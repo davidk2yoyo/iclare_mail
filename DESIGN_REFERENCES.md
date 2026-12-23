@@ -1,0 +1,22 @@
+# Design references
+
+Mobbin web research, viewed as previews only. No proprietary screens, artwork or code ship with the app. The table includes future directions.
+
+| Reference | Decision |
+| --- | --- |
+| [Superhuman Mail inbox](https://mobbin.com/screens/ff1ecafd-a234-4528-bd5d-bcf29f7d0029?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Preserve sender, subject and time in a compact scan line. Our separate reading pane keeps the list visible. |
+| [Superhuman Mail confirmation](https://mobbin.com/screens/f6e204ca-c4b1-4e29-af53-c71495ffc080?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Interrupt high-impact actions with a focused dialog. Our checklist binds approval to individual messages. |
+| [ClickUp](https://mobbin.com/screens/27365f31-3c50-4b93-8e0e-a044451e0d14?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Place contextual tools next to the prompt. A small + menu teaches supported commands. |
+| [ClickUp](https://mobbin.com/screens/e57dad77-db0c-4c80-9cc1-d38ae9dfe044?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Show the actor and result together in history. Use a separate preflight dialog for consent. |
+| [ClickUp](https://mobbin.com/screens/52aa60b5-f945-43a5-84dd-3bd576c6cca4?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Keep account setup separate from mailbox filters. The returned screen was email integration settings. |
+| [FLORA](https://mobbin.com/screens/c42ddcdf-7392-43e5-a30f-f9d4d7015a15?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Reserve a graph canvas for later branching workflows. Simple rules should remain keyboard-editable. |
+| [Programa](https://mobbin.com/screens/15c595c3-5c0a-4c64-82c1-f88cf5a44499?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Use explicit per-service connection actions when providers are available. |
+| [Programa](https://mobbin.com/screens/1f0dc8ab-9148-4ede-8b01-fb8882d88754?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Keep private annotations visually separate from outgoing text. |
+| [ClickUp](https://mobbin.com/screens/3006e745-1244-4b43-a7f7-38fdcb992785?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Offer model choice in context when multiple models actually exist. |
+| [ClickUp](https://mobbin.com/screens/22fd3d97-880a-40ee-a92c-9a906b53eecf?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Use time and status in the activity feed. Keep notifications quiet until attention is needed. |
+| [Front](https://mobbin.com/screens/8581a33d-0fee-4596-88f7-de00a2ccc034?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Offer explicit account choice before requesting scopes in a future onboarding flow. |
+| [Superhuman Mail](https://mobbin.com/screens/5fe817b0-a251-4662-9571-14b69c874157?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Leave space when the inbox is empty. Avoid competing with the last task. |
+| [Bonsai](https://mobbin.com/screens/9ac215d0-36c7-489c-8c66-62c7db75a791?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Use row checkboxes and a selection count. This reference shows a company list. |
+| [Superhuman Docs](https://mobbin.com/screens/9b2afe85-a016-4caa-8f10-ba9d3db97973?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Keep source context available beside proposed actions. The main prompt stays central. |
+
+Search and filtering use familiar keyboard and tab patterns. Rich query builders, notification routing and workflow configuration need separate usability studies.

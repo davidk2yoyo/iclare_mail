@@ -1,0 +1,42 @@
+{
+  "name": "iclare_mail",
+  "version": "0.1.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test tests/*.mjs",
+    "build": "tsc --noEmit && vite build",
+    "dev": "vite",
+    "licenses": "node scripts/licenses.mjs",
+    "browser": "node scripts/browser.mjs",
+    "sbom": "npm sbom --sbom-format=cyclonedx --package-lock-only > sbom.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davidk2yoyo/iclare_mail.git"
+  },
+  "keywords": [],
+  "author": "INNOVALY BUSINESS",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/davidk2yoyo/iclare_mail/issues"
+  },
+  "homepage": "https://github.com/davidk2yoyo/iclare_mail#readme",
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-pgvector": "^0.2.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  },
+  "private": true
+}

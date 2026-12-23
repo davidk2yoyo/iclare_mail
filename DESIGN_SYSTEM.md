@@ -1,0 +1,5 @@
+# iClare UI
+
+Inter variable, local Latin subset. Source palette follows the supplied sheet and brief with corporate #2563EB, cyan #22D3EE and navy #0B1F3B. CSS variables in src/style.css set theme surfaces, accent, readable secondary text, borders and shadows. Reserve blur for large cards and modal backdrops. Keep message text on solid surfaces. Use a 238px sidebar, flexible reading split and single-pane phone navigation. Keyboard focus, native dialogs, labeled icon buttons, reduced motion and keyboard resizing are part of the pattern.
+
+Reusable primitives live in src/ui.tsx. Use Lucide for daily controls and dimensional illustrations for agent identities. scripts/brand.mjs draws original transparent SVGs in public/brand, including light and dark lockups, wordmarks, orbital mark, envelope and three agents. scripts/screens.mjs renders the app icon PNG sizes. The official sheet was visible in chat only. These are provisional vector interpretations, pending the original transparent files and brand sign-off. SVG wordmarks use installed Inter or Arial. No contact-sheet crops.

@@ -1,0 +1,40 @@
+# Architecture and storage decision
+
+Start with a single React/TypeScript package and explicit provider, command, UI and persistence boundaries. Extract shared packages once a desktop host or authenticated API exists. Production topology below is a proposal. This build keeps every mailbox operation in the browser.
+
+## Authority and modes
+
+| Mode | Authoritative records | Cache, policy and limits |
+| --- | --- | --- |
+| Provider-backed (default) | Gmail, Graph or IMAP owns provider messages. PostgreSQL owns app records. | Cursor per scope and bounded headers. Fetch bodies and attachments on demand. No server mailbox mirror. |
+| Local-first desktop | Provider owns messages. Desktop SQLite tracks local changes and optional offline windows. | One encrypted file per profile with key in OS keychain. Explicit offline pins only. Browser IndexedDB is a disposable cache. |
+| Authorized cloud | Provider still owns mail. PostgreSQL holds only explicitly scoped projections for persistent jobs. | Require unexpired account, agent, message and operation grants. Separate semantic and external processing grants. Recheck before reads, retries and side effects. No blanket access. |
+
+The browser simulates all three preferences with local fixtures. The Node SQLite harness exercises a bounded, append-only mock delta, checkpoint and expiry. It is independent of the web bundle and unencrypted, for fixtures only. The browser snapshot simulates provider and app state for a small demo. Production must separate disposable cache from durable notes, grants, drafts and events.
+
+## PostgreSQL proposal
+
+Apply db/001.sql then db/002.sql once with an isolated migration owner on an empty PostgreSQL instance with pgvector available. Tests use ephemeral PGlite. Hosted databases may require a DBA to create the role or set the extension schema. Verify search paths and restrict CREATE privileges. Version deployments with a migration ledger, checksums, backup and upgrade rehearsal before production.
+
+- accounts scopes ownership, mode, consent deadlines, quota and usage. credentials reserves fields for a sealed token, nonce and external key reference. No token exchange or key service exists.
+- cursors records a provider scope and checkpoint. messages keys metadata by tenant, owner, account and stable provider handle. A generated simple-language search document and GIN index cover subject and sender. Use parameterized websearch_to_tsquery with the same configuration. No body or attachment column.
+- embeddings relates 384-dimensional fixture vectors to cached messages and a model. Keep dimensions and model versions separate. Start with exact distance on authorized rows. Benchmark tenant partitions before adding approximate indexes. Prevent inference through counts, diagnostics, exports or shared caches.
+- comments and audit survive header eviction. Agents, permissions and automations have independent records. No cross-user sharing yet. Audit uniqueness models a single final outcome per request. Production needs a separate append-only stream for intermediate steps and signed approval receipts.
+
+## Synchronization
+
+1. Discover provider capabilities. Start with a user-selected recent window and a bounded header page. Save mailbox identity, scope, generation and checkpoint. Do not automatically backfill.
+2. Use Gmail historyId with label changes, Graph per-folder delta links with immutable IDs where supported, or IMAP UIDVALIDITY plus UID and optional MODSEQ/QRESYNC. SMTP is submission only. Push events wake the poller. Deduplicate by account, scope, stable identifier and revision.
+3. Apply upserts, tombstones and checkpoint atomically. Invalidate affected vectors, previews and stale plans. On cursor expiry reconcile the authorized window. For UIDVALIDITY changes discard invalid mappings and grants. Refresh provider state before retrying a write. Never retry uncertain sends automatically.
+4. Honor Retry-After, capped exponential backoff with jitter, account fairness and bounded retries. A durable outbox stores operation IDs. Require conflict review for changed items. Start with PostgreSQL row locks. Add Valkey for short-lived leases and rate limits only when contention warrants it. Durable records stay in PostgreSQL.
+5. Stream attachments only on request after provider and access checks. For explicit offline or workflow needs, use tenant-scoped S3-compatible keys, encryption, scanning, short-lived downloads and lifecycle expiry. Count bytes before admission. No bucket configured.
+
+## Supabase evaluation and portability
+
+Supabase is a reasonable first hosted pilot for managed PostgreSQL, pgvector, backup options and optional S3-compatible Storage. Validate region, data processing terms, extension versions, pooler semantics, backup retention, restore granularity, egress and plan pricing before purchase. Keep application roles behind an authenticated API. Never expose service credentials to browsers. Use transaction-local identity with pooled connections. Avoid reliance on vendor auth SQL helpers, realtime or edge functions for correctness. Exercise a logical dump and restore on self-hosted PostgreSQL with the same extensions. Self-hosting gives control over keys and residency but needs patching, replication, on-call and recovery management.
+
+## Cost model
+
+Illustrative assumptions in decimal GB, not a provider quote. For 1,000 accounts × 2,000 headers × 1.5 kB, allow 3 GB raw and 6 GB with a 2× row/index allowance. If 100 accounts opt in for 500 vectors each, 50,000 × 384 × 4 bytes adds 76.8 MB before row and index overhead. Budget another 1 GB for app records. At an assumed $0.15/GB-month for 7.08 GB plus $0.03/GB-month for one equivalent backup, variable storage is about $1.27/month before minimums. A separately authorized 20 GB of objects at $0.025/GB-month adds $0.50. Default objects cost zero. Add base compute, WAL, replicas, requests, downloads, bandwidth, provider quotas and separately metered inference. Do not infer a total bill from storage alone.
+
+In production reserve bytes transactionally, reconcile table/index/object sizes daily and report per tenant. Alert at 80%, stop optional indexing at 90% and reject new cached content at quota. Keep deletion, export and checkpoint repair available. Enforce configured maximum age at read and purge expired headers, vectors, caches and objects on a schedule. SQL currently checks counter bounds only. No production metering job exists.

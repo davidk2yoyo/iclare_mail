@@ -1,0 +1,39 @@
+import { readFileSync, writeFileSync } from "node:fs";
+const lock = JSON.parse(readFileSync("package-lock.json"));
+const lines = [
+  "# Dependency inventory",
+  "",
+  "Package | Version | License | Scope",
+  "---|---|---|---",
+];
+let text =
+  "# Third-party notices\n\nProduction dependencies and type peers follow. See DEPENDENCIES.md for build and test tools.\n";
+for (const [path, p] of Object.entries(lock.packages)) {
+  if (!path) continue;
+  const name = path.split("node_modules/").pop();
+  if (
+    !["MIT", "Apache-2.0", "ISC", "BSD-2-Clause", "BSD-3-Clause"].includes(
+      p.license,
+    ) &&
+    !(name === "@fontsource-variable/inter" && p.license === "OFL-1.1") &&
+    !(p.dev && /^lightningcss(?:-|$)/.test(name) && p.license === "MPL-2.0")
+  )
+    throw Error("Review required: " + name);
+  lines.push(
+    [name, p.version, p.license, p.dev ? "Development" : "Runtime / peer"].join(
+      " | ",
+    ),
+  );
+  if (!p.dev)
+    text +=
+      "\n## " +
+      name +
+      " " +
+      p.version +
+      "\n\n```\n" +
+      readFileSync(path + "/LICENSE", "utf8") +
+      "\n```\n";
+}
+writeFileSync("DEPENDENCIES.md", lines.join("\n") + "\n");
+writeFileSync("THIRD_PARTY_LICENSES.md", text);
+writeFileSync("public/licenses.txt", text);

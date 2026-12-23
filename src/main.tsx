@@ -1,0 +1,1225 @@
+import { useEffect, useState, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  PanelLeft,
+  SquarePen,
+  Inbox,
+  Star,
+  Send,
+  FileText,
+  Archive,
+  Trash2,
+  Bot,
+  Activity,
+  Settings,
+  Search,
+  Moon,
+  Sun,
+  Sparkles,
+  ArrowUp,
+  ArrowRight,
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  Plus,
+  MailOpen,
+  Mail,
+  Download,
+  Check,
+  Undo2,
+  Ellipsis,
+  MessageSquare,
+  Reply,
+  Clock3,
+  X,
+  Layers,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import {
+  interpret,
+  prompts,
+  propose,
+  execute,
+  undo,
+  reversible,
+} from "./core.ts";
+import type { Mail as Message, Plan, Operation } from "./core.ts";
+import { openStore, cache, provider, initial } from "./provider.ts";
+import type { Local } from "./provider.ts";
+import { Avatar, IconButton as Btn, Modal, Waves } from "./ui";
+import { labels } from "./i18n";
+import "./style.css";
+const nav: [string, LucideIcon][] = [
+  ["home", Sparkles],
+  ["inbox", Inbox],
+  ["star", Star],
+  ["drafts", FileText],
+  ["sent", Send],
+  ["archive", Archive],
+  ["trash", Trash2],
+  ["agents", Bot],
+  ["activity", Activity],
+];
+const categories = ["work", "finance", "follow", "news"];
+const agents = ["assistant", "bills", "reminder"];
+const icons = ["inbox", "finance", "follow"];
+const download = (file: Blob, name: string) => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+function App({ db, data }: { db?: IDBDatabase; data: Local }) {
+  const [local, setLocal] = useState(data),
+    [lang, setLang] = useState(Number(localStorage.lang === "es")),
+    [dark, theme] = useState(localStorage.theme === "dark");
+  const [page, setPage] = useState("home"),
+    [modal, show] = useState(""),
+    [drawer, toggle] = useState(false),
+    [small, collapse] = useState(false);
+  const [query, search] = useState(""),
+    [filter, filterBy] = useState("all"),
+    [current, select] = useState(""),
+    [checked, check] = useState<string[]>([]);
+  const [agent, pick] = useState(0),
+    [prompt, type] = useState(""),
+    [answer, setAnswer] = useState<string | null>(null),
+    [menu, setMenu] = useState("");
+  const [plan, preview] = useState<Plan>(),
+    [chosen, choose] = useState<string[]>([]),
+    [note, write] = useState("");
+  const [draft, edit] = useState({ from: "", subject: "", body: "", id: "" });
+  const [toast, notify] = useState(""),
+    [offline, fail] = useState(!db),
+    [width, resize] = useState(380);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const { box, notes } = local,
+    { mail, log } = box;
+  const tr = (en: string, es: string) => (lang ? es : en),
+    t = (k: string) => labels[k]?.[lang] ?? k;
+  const act = (k: string) => (labels[k + "Action"] ? t(k + "Action") : t(k));
+  const locale = lang ? "es" : "en",
+    time = (n: number) =>
+      new Intl.DateTimeFormat(locale, {
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(n);
+  const inbox = mail.filter((m) => m.folder === "inbox"),
+    unread = inbox.filter((m) => m.unread).length,
+    priority = inbox.filter((m) => m.star);
+  const match = (m: Message) =>
+    [m.subject, m.from, m.body]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase());
+  const rows = mail
+    .filter((m) =>
+      categories.includes(page)
+        ? m.label === page && m.folder !== "trash"
+        : page === "star"
+          ? m.star && m.folder !== "trash"
+          : page === m.folder,
+    )
+    .filter(
+      (m) => filter === "all" || (filter === "unread" ? m.unread : m.star),
+    );
+  const selected = rows.find((m) => m.id === current) ?? rows[0];
+  useEffect(() => {
+    write("");
+  }, [selected?.id]);
+  const isHome = page === "home",
+    isAgent = page === "agents",
+    isMail = !isHome && !isAgent && page !== "activity";
+  const agentName = t(agents[agent]);
+  const suggestions =
+    agent === 1 ? [1, 5, 0] : agent === 2 ? [2, 3, 4] : [3, 0, 2];
+  const response = answer === null ? null : interpret(answer, mail);
+  const usage = new Blob([JSON.stringify(local)]).size;
+  const setData = (value: Local) => {
+    if (new Blob([JSON.stringify(value)]).size > value.quota * 1048576) {
+      notify(tr("Demo quota exceeded", "Cuota excedida"));
+      return false;
+    }
+    setLocal(value);
+    if (db) cache(db, value).catch(() => fail(true));
+    return true;
+  };
+  const close = () => {
+    show("");
+    search("");
+    setMenu("");
+  };
+  function go(k: string, id = "") {
+    close();
+    setPage(k);
+    toggle(false);
+    check([]);
+    filterBy("all");
+    select(id);
+    setAnswer(null);
+    type("");
+    write("");
+  }
+  function open(m: Message) {
+    go(m.folder, m.id);
+  }
+  function agentPage(i: number) {
+    pick(i);
+    go("agents");
+  }
+  function palette() {
+    search("");
+    show("search");
+    toggle(false);
+  }
+  function compose(m?: Message) {
+    edit(
+      m?.folder === "drafts"
+        ? m
+        : {
+            id: "",
+            from: m?.from ?? "",
+            body: "",
+            subject: m ? "Re: " + m.subject : "",
+          },
+    );
+    show("compose");
+  }
+  function review(action: Operation, targets: Message[], actor = "you") {
+    const p = propose(action, targets, actor);
+    preview(p);
+    choose(targets.map((m) => m.id));
+    show("plan");
+  }
+  function commit(p: Plan, ids: string[]) {
+    try {
+      if (setData({ ...local, box: execute(box, p, ids) })) {
+        close();
+        check([]);
+        setAnswer(null);
+        notify(t("done") + " · " + ids.length);
+      }
+    } catch {
+      notify(
+        tr(
+          "Messages changed. Review again.",
+          "Los mensajes cambiaron. Vuelve a revisar.",
+        ),
+      );
+    }
+  }
+  function quick(op: Operation, m: Message) {
+    commit(propose(op, [m], "you"), [m.id]);
+  }
+  function run(q: string) {
+    toggle(false);
+    check([]);
+    select("");
+    if (!q.trim()) return;
+    const result = interpret(q, mail);
+    setMenu("");
+    setAnswer(q);
+    type("");
+    setPage("agents");
+    if (result?.action && result.rows.length)
+      review(result.action, result.rows, agents[agent]);
+  }
+  function save() {
+    const m = {
+      ...draft,
+      id: draft.id || crypto.randomUUID(),
+      date: Date.now(),
+      label: "",
+      star: false,
+      unread: false,
+      folder: "drafts" as const,
+      version: (mail.find((m) => m.id === draft.id)?.version ?? 0) + 1,
+    };
+    if (
+      setData({
+        ...local,
+        box: { ...box, mail: [m, ...mail.filter((x) => x.id !== m.id)] },
+      })
+    )
+      open(m);
+  }
+  function changeTheme() {
+    localStorage.theme = dark ? "light" : "dark";
+    theme(!dark);
+  }
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    localStorage.lang = locale;
+  }, [lang]);
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!modal) palette();
+        else if (modal === "search") close();
+      }
+      if (e.key === "Escape" && !modal) {
+        setMenu("");
+        toggle(false);
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [modal]);
+  useEffect(() => {
+    if (toast) {
+      const h = setTimeout(() => notify(""), 3400);
+      return () => clearTimeout(h);
+    }
+  }, [toast]);
+  const listItem = ([key, I]: [string, LucideIcon]) => (
+    <button
+      key={key}
+      className={page === key ? "active" : ""}
+      onClick={() => go(key)}
+    >
+      <I />
+      {t(key)}
+      {["inbox", "drafts"].includes(key) && (
+        <small>
+          {key === "inbox"
+            ? unread
+            : mail.filter((m) => m.folder === "drafts").length}
+        </small>
+      )}
+    </button>
+  );
+  const avatarList = (items: Message[]) =>
+    items.length ? (
+      items.map((m) => (
+        <button className="row" key={m.id} onClick={() => open(m)}>
+          <Avatar name={m.from} />
+          <span className="grow">
+            <b>{m.from}</b>
+            <span>{m.subject}</span>
+          </span>
+          <time>{time(m.date)}</time>
+          <ChevronRight />
+        </button>
+      ))
+    ) : (
+      <p>{t("empty")}</p>
+    );
+  const pickAgents = agents.map((k, i) => (
+    <button key={k} className="row" onClick={() => agentPage(i)}>
+      <img width="40" src={"/brand/" + icons[i] + ".svg"} alt="" />
+      <span className="grow">
+        <b>{t(k)}</b>
+        <span>
+          {
+            [
+              tr("Organize and summarize mail", "Organiza y resume correo"),
+              tr("Track invoices and payments", "Revisa facturas y pagos"),
+              tr(
+                "Find conversations to revisit",
+                "Busca respuestas pendientes",
+              ),
+            ][i]
+          }
+        </span>
+      </span>
+      <ChevronRight />
+    </button>
+  ));
+  const agentPanel = (
+    <section className="glass card">
+      <div className="line">
+        <h2>{tr("Your agents", "Tus agentes")}</h2>
+        <Btn label={t("agents")} onClick={() => agentPage(agent)}>
+          <ArrowRight />
+        </Btn>
+      </div>
+      {pickAgents}
+    </section>
+  );
+  const name = (k: string) => (k === "you" ? t("you") : t(k));
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12
+      ? tr("Good morning", "Buenos días")
+      : hour < 18
+        ? tr("Good afternoon", "Buenas tardes")
+        : tr("Good evening", "Buenas noches");
+  const models = tr("Local demo", "Demo local");
+  return (
+    <div
+      className={
+        "app " +
+        (dark ? "dark " : "") +
+        (small ? "mini " : "") +
+        (drawer ? "drawer" : "")
+      }
+      onClick={() => setMenu("")}
+    >
+      {drawer && (
+        <button
+          className="shade"
+          aria-label={t("close")}
+          onClick={() => toggle(false)}
+        />
+      )}
+      <aside>
+        <button className="brand" onClick={() => go("home")}>
+          <img src="/brand/mark.svg" alt="" />
+          iClare<span>Mail</span>
+        </button>
+        <button className="primary compose" onClick={() => compose()}>
+          <SquarePen />
+          {t("compose")}
+        </button>
+        <nav>
+          {nav.slice(0, 7).map(listItem)}
+          <h3>{tr("Workspace", "Espacio")}</h3>
+          {nav.slice(7).map(listItem)}
+          <h3>{tr("Labels", "Etiquetas")}</h3>
+          {categories.map((k) => (
+            <button
+              className={page === k ? "active" : ""}
+              key={k}
+              onClick={() => go(k)}
+            >
+              <i className={"dot " + k} />
+              {t(k)}
+            </button>
+          ))}
+        </nav>
+        <footer>
+          <button onClick={() => show("settings")}>
+            <Settings />
+            {t("settings")}
+          </button>
+          <button className="profile" onClick={() => show("settings")}>
+            <Avatar name="Alex Morgan" />
+            <span className="grow">
+              <b>Alex Morgan</b>
+              <span>alex@example.test</span>
+            </span>
+            <Ellipsis />
+          </button>
+        </footer>
+      </aside>
+      <main>
+        <header>
+          <Btn
+            label={t("menu")}
+            onClick={() =>
+              window.innerWidth <= 950 ? toggle(!drawer) : collapse(!small)
+            }
+          >
+            <PanelLeft />
+          </Btn>
+          <strong>{t(page)}</strong>
+          <button className="search" onClick={palette}>
+            <Search />
+            <span>{tr("Search or run a command", "Buscar o ejecutar")}</span>
+            <kbd>⌘ K</kbd>
+          </button>
+          <button className="demo" onClick={() => show("demo")}>
+            <i />
+            {t("demo")}
+          </button>
+          <Btn label={t("appearance")} onClick={changeTheme}>
+            {dark ? <Sun /> : <Moon />}
+          </Btn>
+          <Btn label={t("activity")} onClick={() => go("activity")}>
+            <Activity />
+          </Btn>
+        </header>
+        {offline && (
+          <div role="alert">
+            {tr(
+              "Storage unavailable. Changes may be temporary.",
+              "Sin almacenamiento. Cambios temporales.",
+            )}
+          </div>
+        )}
+        {(isHome || isAgent) && (
+          <div className="dashboard">
+            <Waves />
+            <div className="wrap">
+              <div className="hero">
+                <img
+                  className="orb"
+                  src={
+                    isHome
+                      ? "/brand/orbit.svg"
+                      : "/brand/" + icons[agent] + ".svg"
+                  }
+                  alt=""
+                />
+                <h1>
+                  {isHome ? (
+                    <>
+                      {greeting}, <em>Alex</em>
+                    </>
+                  ) : (
+                    agentName
+                  )}
+                </h1>
+                <p>
+                  {isHome ? (
+                    <>
+                      {tr("You have ", "Tienes ")}
+                      <b>
+                        {unread} {tr("unread emails", "correos sin leer")}
+                      </b>
+                      {tr(" and ", " y ")}
+                      <b>
+                        {priority.length}{" "}
+                        {tr(
+                          "priority conversations",
+                          "conversaciones prioritarias",
+                        )}
+                      </b>
+                      .
+                    </>
+                  ) : (
+                    tr(
+                      "Simulated agent · Review every change before it runs.",
+                      "Agente simulado · Revisa cada cambio antes de ejecutarlo.",
+                    )
+                  )}
+                </p>
+              </div>
+              <div className="ask">
+                <textarea
+                  ref={input}
+                  maxLength={300}
+                  rows={2}
+                  value={prompt}
+                  onChange={(e) => type(e.target.value)}
+                  aria-label={t("agents")}
+                  placeholder={tr(
+                    "Ask iClare to find, summarize, or organize your mail…",
+                    "Pide a iClare buscar, resumir u organizar tu correo…",
+                  )}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      run(prompt);
+                    }
+                  }}
+                />
+                <div className="controls" onClick={(e) => e.stopPropagation()}>
+                  <Btn
+                    label={t("options")}
+                    onClick={() => setMenu(menu === "plus" ? "" : "plus")}
+                  >
+                    <Plus />
+                  </Btn>
+                  <button
+                    onClick={() => setMenu(menu === "agent" ? "" : "agent")}
+                  >
+                    <Bot />
+                    {agentName}
+                    <ChevronDown />
+                  </button>
+                  <button className="model" onClick={() => show("demo")}>
+                    <Layers />
+                    {models}
+                  </button>
+                  <button
+                    aria-label={tr("Run command", "Ejecutar comando")}
+                    className="primary submit"
+                    onClick={() =>
+                      prompt.trim() ? run(prompt) : setMenu("plus")
+                    }
+                  >
+                    <ArrowUp />
+                  </button>
+                  {menu && (
+                    <div className="glass dropdown">
+                      {menu === "agent"
+                        ? pickAgents
+                        : prompts.map((p) => (
+                            <button
+                              key={p[0]}
+                              onClick={() => {
+                                type(p[lang]);
+                                input.current?.focus();
+                                setMenu("");
+                              }}
+                            >
+                              {p[lang]}
+                            </button>
+                          ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="chips">
+                {suggestions.map((v, i) => {
+                  const I = [Sparkles, Archive, Clock3][i];
+                  return (
+                    <button key={v} onClick={() => run(prompts[v][lang])}>
+                      <I />
+                      {prompts[v][lang]}
+                    </button>
+                  );
+                })}
+              </div>
+              {answer !== null ? (
+                <section className="card glass results">
+                  <div className="line">
+                    <h2>{answer}</h2>
+                    <Btn label={t("close")} onClick={() => setAnswer(null)}>
+                      <X />
+                    </Btn>
+                  </div>
+                  {!response ? (
+                    <p>
+                      {tr(
+                        "I couldn’t match that request. Choose a supported command with + or try “Show emails from Maya Chen”.",
+                        "Elige un comando con + o prueba “Mostrar correos de Maya Chen”.",
+                      )}
+                    </p>
+                  ) : (
+                    <>
+                      <p>
+                        {t("results")} · {response.rows.length}
+                      </p>
+                      {response.rows.map((m) => (
+                        <button
+                          className="result"
+                          key={m.id}
+                          onClick={() => open(m)}
+                        >
+                          <b>
+                            {m.from} · {m.subject}
+                          </b>
+                          <span>{m.body.split(". ")[0]}.</span>
+                        </button>
+                      ))}
+                      {response.rows.length > 0 && (
+                        <button
+                          className="primary"
+                          onClick={() =>
+                            review(
+                              response.action ?? "archive",
+                              response.rows,
+                              agents[agent],
+                            )
+                          }
+                        >
+                          {t("preview")} · {act(response.action ?? "archive")}
+                        </button>
+                      )}
+                    </>
+                  )}
+                </section>
+              ) : (
+                <div className="cards">
+                  <section className="glass card">
+                    <div className="line">
+                      <h2>
+                        {t("priority")} <small>{priority.length}</small>
+                      </h2>
+                      <button
+                        className="link"
+                        onClick={() => {
+                          go("inbox");
+                          filterBy("star");
+                        }}
+                      >
+                        {t("see")}
+                        <ArrowRight />
+                      </button>
+                    </div>
+                    {avatarList(priority.slice(0, 4))}
+                  </section>
+                  {agentPanel}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        {isMail && (
+          <div
+            className={"workspace " + (current ? "reading" : "")}
+            style={{ "--width": width + "px" } as React.CSSProperties}
+          >
+            <section className="messages">
+              <div className="filters">
+                {["all", "unread", "star"].map((f) => (
+                  <button
+                    className={filter === f ? "active" : ""}
+                    key={f}
+                    onClick={() => {
+                      filterBy(f);
+                      check([]);
+                      select("");
+                    }}
+                  >
+                    {f === "unread" ? tr("Unread", "Sin leer") : t(f)}
+                  </button>
+                ))}
+              </div>
+              {checked.length > 0 && (
+                <div className="tools">
+                  <span>{checked.length}</span>
+                  <Btn
+                    label={act("archive")}
+                    onClick={() =>
+                      review(
+                        "archive",
+                        rows.filter((m) => checked.includes(m.id)),
+                      )
+                    }
+                  >
+                    <Archive />
+                  </Btn>
+                  <Btn
+                    label={act("trash")}
+                    onClick={() =>
+                      review(
+                        "trash",
+                        rows.filter((m) => checked.includes(m.id)),
+                      )
+                    }
+                  >
+                    <Trash2 />
+                  </Btn>
+                  <Btn label={t("cancel")} onClick={() => check([])}>
+                    <X />
+                  </Btn>
+                </div>
+              )}
+              {!rows.length && <p>{t("empty")}</p>}
+              {rows.map((m) => (
+                <div
+                  className={"item " + (m === selected ? "selected" : "")}
+                  key={m.id}
+                >
+                  <input
+                    type="checkbox"
+                    aria-label={m.subject}
+                    checked={checked.includes(m.id)}
+                    onChange={(e) =>
+                      check(
+                        e.target.checked
+                          ? [...checked, m.id]
+                          : checked.filter((id) => id !== m.id),
+                      )
+                    }
+                  />
+                  <button
+                    onClick={() => {
+                      select(m.id);
+                      write("");
+                    }}
+                  >
+                    <span className="line">
+                      <b>
+                        {m.unread && <i className="dot work" />}
+                        {m.from}
+                      </b>
+                      <time>{time(m.date)}</time>
+                    </span>
+                    <strong>{m.subject}</strong>
+                    <span>{m.body}</span>
+                  </button>
+                  <Btn
+                    label={m.star ? t("unstar") : act("star")}
+                    onClick={() => quick(m.star ? "unstar" : "star", m)}
+                  >
+                    <Star className={m.star ? "gold" : ""} />
+                  </Btn>
+                </div>
+              ))}
+            </section>
+            <div
+              role="separator"
+              aria-label={tr("Panel width", "Ancho")}
+              aria-orientation="vertical"
+              aria-valuenow={width}
+              aria-valuemin={290}
+              aria-valuemax={560}
+              tabIndex={0}
+              className="resize"
+              onPointerDown={(e) =>
+                e.currentTarget.setPointerCapture(e.pointerId)
+              }
+              onPointerMove={(e) => {
+                if (e.currentTarget.hasPointerCapture(e.pointerId))
+                  resize(
+                    Math.max(
+                      290,
+                      Math.min(
+                        560,
+                        e.clientX -
+                          e.currentTarget.parentElement!.getBoundingClientRect()
+                            .left,
+                      ),
+                    ),
+                  );
+              }}
+              onKeyDown={(e) =>
+                resize(
+                  Math.min(
+                    560,
+                    Math.max(
+                      290,
+                      width +
+                        (e.key === "ArrowRight"
+                          ? 10
+                          : e.key === "ArrowLeft"
+                            ? -10
+                            : 0),
+                    ),
+                  ),
+                )
+              }
+            />
+            {selected && (
+              <article>
+                <div className="tools">
+                  <button className="back" onClick={() => select("")}>
+                    <ArrowLeft />
+                    {t("back")}
+                  </button>
+                  <Btn
+                    label={selected.unread ? t("read") : t("unread")}
+                    onClick={() =>
+                      quick(selected.unread ? "read" : "unread", selected)
+                    }
+                  >
+                    {selected.unread ? <MailOpen /> : <Mail />}
+                  </Btn>
+                  {selected.folder === "inbox" ? (
+                    <Btn
+                      label={act("archive")}
+                      onClick={() => quick("archive", selected)}
+                    >
+                      <Archive />
+                    </Btn>
+                  ) : (
+                    <button onClick={() => quick("inbox", selected)}>
+                      <Inbox />
+                      {act("inbox")}
+                    </button>
+                  )}
+                  {selected.folder !== "trash" && (
+                    <Btn
+                      label={act("trash")}
+                      onClick={() => review("trash", [selected])}
+                    >
+                      <Trash2 />
+                    </Btn>
+                  )}
+                  <Btn
+                    label={selected.star ? t("unstar") : act("star")}
+                    onClick={() =>
+                      quick(selected.star ? "unstar" : "star", selected)
+                    }
+                  >
+                    <Star className={selected.star ? "gold" : ""} />
+                  </Btn>
+                </div>
+                <h2>{selected.subject}</h2>
+                <div className="row">
+                  <Avatar name={selected.from} />
+                  <div className="grow">
+                    <b>{selected.from}</b>
+                    <span>
+                      {selected.folder === "sent" ||
+                      selected.folder === "drafts"
+                        ? t("to")
+                        : tr("to me", "para mí")}
+                    </span>
+                  </div>
+                  <time>{new Date(selected.date).toLocaleString(locale)}</time>
+                </div>
+                <p className="body">{selected.body}</p>
+                {selected.id === "3" && (
+                  <button
+                    onClick={async () =>
+                      download(await provider.attachment("3"), "1042.txt")
+                    }
+                  >
+                    <Download />
+                    1042.txt
+                  </button>
+                )}
+                <button className="outline" onClick={() => compose(selected)}>
+                  <Reply />
+                  {selected.folder === "drafts"
+                    ? t("compose")
+                    : tr("Reply", "Responder")}
+                </button>
+                <div className="notes">
+                  <h2>
+                    <MessageSquare />
+                    {t("notes")}
+                  </h2>
+                  {notes[selected.id]?.map((n, i) => (
+                    <p key={i}>{n}</p>
+                  ))}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (
+                        note.trim() &&
+                        setData({
+                          ...local,
+                          notes: {
+                            ...notes,
+                            [selected.id]: [
+                              ...(notes[selected.id] ?? []),
+                              note,
+                            ],
+                          },
+                        })
+                      )
+                        write("");
+                    }}
+                  >
+                    <input
+                      value={note}
+                      onChange={(e) => write(e.target.value)}
+                      placeholder={tr("Only visible to you", "Solo para ti")}
+                      aria-label={t("notes")}
+                    />
+                    <button>{t("add")}</button>
+                  </form>
+                </div>
+              </article>
+            )}
+          </div>
+        )}
+        {page === "activity" && (
+          <div className="history">
+            <section className="glass card">
+              <h2>{tr("Activity history", "Historial de actividad")}</h2>
+              {!log.length && (
+                <p>
+                  {tr(
+                    "Approved changes will appear here.",
+                    "Aquí verás los cambios aprobados.",
+                  )}
+                </p>
+              )}
+              {log.map((e) => (
+                <div className="entry" key={e.id}>
+                  <div className="line">
+                    <b>
+                      {e.undoOf ? t("undo") + " · " : ""}
+                      {act(e.action)} · {name(e.agent)}
+                    </b>
+                    {reversible(box, e) && (
+                      <button
+                        className="link"
+                        onClick={() =>
+                          setData({ ...local, box: undo(box, e.id) })
+                        }
+                      >
+                        <Undo2 />
+                        {t("undo")}
+                      </button>
+                    )}
+                    {e.undone && t("undone")}
+                  </div>
+                  <p>
+                    {e.targets
+                      .map(
+                        (target) =>
+                          mail.find((m) => m.id === target.id)?.subject,
+                      )
+                      .join(" · ")}
+                  </p>
+                  <time>{new Date(e.at).toLocaleString(locale)}</time>
+                </div>
+              ))}
+            </section>
+          </div>
+        )}
+      </main>
+      {modal && (
+        <Modal key={modal} title={t(modal)} close={close} exit={t("close")}>
+          {modal === "search" && (
+            <>
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => search(e.target.value)}
+                placeholder={t("search")}
+                aria-label={t("search")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    const q = query;
+                    close();
+                    if (interpret(q, mail)) run(q);
+                    else if (mail.find(match)) open(mail.find(match)!);
+                    else run(q);
+                  }
+                }}
+              />
+              {nav
+                .filter(([k]) =>
+                  t(k).toLowerCase().includes(query.toLowerCase()),
+                )
+                .map(listItem)}
+              {prompts
+                .filter((p) =>
+                  p[lang].toLowerCase().includes(query.toLowerCase()),
+                )
+                .map((p) => (
+                  <button
+                    key={p[0]}
+                    onClick={() => {
+                      close();
+                      run(p[lang]);
+                    }}
+                  >
+                    <Sparkles />
+                    {p[lang]}
+                  </button>
+                ))}
+              {avatarList(mail.filter(match))}
+            </>
+          )}
+          {modal === "demo" && (
+            <>
+              <p>
+                {tr(
+                  "Fictional mail, local rules and simulated agents. Nothing is sent. Use + for supported commands.",
+                  "Correos ficticios, reglas locales y agentes simulados. No se envía nada. Usa + para ver comandos.",
+                )}
+              </p>
+              <button onClick={() => show("settings")}>
+                <Settings />
+                {t("settings")}
+              </button>
+            </>
+          )}
+          {modal === "plan" && plan && (
+            <>
+              <h3>
+                {t("demo")} · {name(plan.agent)}
+              </h3>
+              <h2>
+                {act(plan.action)} · {chosen.length} / {plan.targets.length}
+              </h2>
+              <p>
+                {tr(
+                  "Only selected messages will change. Undo in Activity.",
+                  "Solo se modificarán los correos seleccionados. Deshaz en Actividad.",
+                )}
+              </p>
+              {plan.targets.map(({ id }) => {
+                const m = mail.find((m) => m.id === id)!;
+                return (
+                  <label className="row" key={id}>
+                    <input
+                      type="checkbox"
+                      checked={chosen.includes(id)}
+                      onChange={(e) =>
+                        choose(
+                          e.target.checked
+                            ? [...chosen, id]
+                            : chosen.filter((x) => x !== id),
+                        )
+                      }
+                    />
+                    <span className="grow">
+                      <b>{m.from}</b>
+                      {m.subject}
+                    </span>
+                  </label>
+                );
+              })}
+              <div className="actions">
+                <button onClick={close}>{t("cancel")}</button>
+                <button
+                  className="primary"
+                  disabled={!chosen.length}
+                  onClick={() => commit(plan, chosen)}
+                >
+                  <Check />
+                  {t("approve")} ({chosen.length})
+                </button>
+              </div>
+            </>
+          )}
+          {modal === "compose" && (
+            <>
+              <input
+                placeholder={t("to")}
+                aria-label={t("to")}
+                value={draft.from}
+                onChange={(e) => edit({ ...draft, from: e.target.value })}
+              />
+              <input
+                placeholder={t("subject")}
+                aria-label={t("subject")}
+                value={draft.subject}
+                onChange={(e) => edit({ ...draft, subject: e.target.value })}
+              />
+              <textarea
+                aria-label={t("compose")}
+                rows={8}
+                value={draft.body}
+                onChange={(e) => edit({ ...draft, body: e.target.value })}
+              />
+              <div className="line">
+                <time>{tr("Local draft only", "Solo borrador local")}</time>
+                <button
+                  disabled={!draft.subject.trim() || !draft.from.trim()}
+                  className="primary"
+                  onClick={save}
+                >
+                  {t("save")}
+                </button>
+              </div>
+            </>
+          )}
+          {modal === "settings" && (
+            <>
+              <label>
+                {t("language")}
+                <select value={lang} onChange={(e) => setLang(+e.target.value)}>
+                  <option value="0">English</option>
+                  <option value="1">Español</option>
+                </select>
+              </label>
+              <button onClick={changeTheme}>
+                <Sun />
+                {t("appearance")} ·{" "}
+                {dark ? tr("Dark", "Oscuro") : tr("Light", "Claro")}
+              </button>
+              <h3>
+                {tr("Storage simulation", "Simulación de almacenamiento")}
+              </h3>
+              <label>
+                {tr("Mode", "Modo")}
+                <select
+                  value={local.mode}
+                  onChange={(e) => setData({ ...local, mode: +e.target.value })}
+                >
+                  {[
+                    tr("Provider-backed", "Proveedor"),
+                    tr("Local desktop", "Escritorio local"),
+                    tr("Authorized cloud", "Nube autorizada"),
+                  ].map((v, i) => (
+                    <option key={i} value={i}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {tr("Cache window (days)", "Caché (días)")}
+                <select
+                  value={local.days}
+                  onChange={(e) => setData({ ...local, days: +e.target.value })}
+                >
+                  {[7, 30, 90].map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {(usage / 1024).toLocaleString(locale, {
+                  maximumFractionDigits: 1,
+                })}{" "}
+                KiB /{" "}
+                <select
+                  aria-label="MiB"
+                  value={local.quota}
+                  onChange={(e) =>
+                    setData({ ...local, quota: +e.target.value })
+                  }
+                >
+                  {[1, 5, 10].map((n) => (
+                    <option value={n} key={n}>
+                      {n} MiB
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>
+                {tr(
+                  "Mode and retention are previews. Demo data stays in this browser. Cloud agents, external AI and semantic indexing are disabled.",
+                  "Modo y retención de prueba. Datos solo en el navegador. Sin agentes en nube, IA externa ni indexación semántica.",
+                )}
+              </p>
+              <button
+                onClick={() =>
+                  download(
+                    new Blob([JSON.stringify(local)], {
+                      type: "application/json",
+                    }),
+                    "iclare-demo.json",
+                  )
+                }
+              >
+                <Download />
+                {tr("Export demo", "Exportar demo")}
+              </button>
+              <button onClick={() => show("restore")}>
+                <Trash2 />
+                {tr("Delete demo data", "Borrar datos de prueba")}
+              </button>
+            </>
+          )}
+          {modal === "restore" && (
+            <>
+              <p>
+                {tr(
+                  "Erase all local mail changes, notes and activity and reload the sample inbox? This cannot be undone.",
+                  "¿Borrar cambios, notas y actividad y restaurar la demo? Es irreversible.",
+                )}
+              </p>
+              <button
+                className="primary"
+                onClick={async () => {
+                  if (db) await cache(db, null);
+                  setLocal(initial());
+                  go("home");
+                }}
+              >
+                {t("restore")}
+              </button>
+            </>
+          )}
+        </Modal>
+      )}
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+          <button
+            onClick={() => {
+              go("activity");
+              notify("");
+            }}
+          >
+            {t("activity")}
+            <ArrowRight />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+async function start() {
+  let db: IDBDatabase | undefined, data: Local | undefined;
+  try {
+    db = await openStore();
+    data = await cache(db);
+    if (!data) {
+      data = initial();
+      await cache(db, data);
+    }
+  } catch {
+    db = undefined;
+  }
+  createRoot(document.getElementById("root")!).render(
+    <App db={db} data={data ?? initial()} />,
+  );
+}
+start();

@@ -1,0 +1,155 @@
+export type Folder = "inbox" | "archive" | "trash" | "sent" | "drafts";
+export type Mail = {
+  id: string;
+  from: string;
+  subject: string;
+  body: string;
+  date: number;
+  folder: Folder;
+  star: boolean;
+  unread: boolean;
+  label: string;
+  version: number;
+};
+export type Action = Folder | "read" | "unread" | "star" | "unstar";
+export type Target = Pick<Mail, "id" | "version">;
+export type Plan = {
+  id: string;
+  action: Action;
+  targets: Target[];
+  agent: string;
+};
+export type Event = Plan & {
+  at: number;
+  before: Mail[];
+  undone?: boolean;
+  undoOf?: string;
+};
+export type Box = { mail: Mail[]; log: Event[] };
+export const tools = {
+  archive: ["folder", "archive"],
+  trash: ["folder", "trash"],
+  inbox: ["folder", "inbox"],
+  read: ["unread", false],
+  unread: ["unread", true],
+  star: ["star", true],
+  unstar: ["star", false],
+} as const;
+export type Operation = keyof typeof tools;
+export function propose(action: Operation, mail: Mail[], agent: string): Plan {
+  return {
+    id: crypto.randomUUID(),
+    action,
+    targets: mail.map(({ id, version }) => ({ id, version })),
+    agent,
+  };
+}
+export function execute(state: Box, plan: Plan, ids: string[]): Box {
+  if (state.log.some((e) => e.id === plan.id)) return state;
+  if (
+    !Object.hasOwn(tools, plan.action) ||
+    !ids.length ||
+    new Set(ids).size !== ids.length ||
+    ids.length > 100
+  )
+    throw Error("invalid");
+  const [field, value] = tools[plan.action as Operation];
+  const before = ids.map((id) => {
+    const m = state.mail.find((m) => m.id === id);
+    if (!m || !plan.targets.some((t) => t.id === id && t.version === m.version))
+      throw Error("stale");
+    return m;
+  });
+  return {
+    mail: state.mail.map((m) =>
+      ids.includes(m.id) ? { ...m, [field]: value, version: m.version + 1 } : m,
+    ),
+    log: [
+      {
+        ...plan,
+        targets: plan.targets.filter((t) => ids.includes(t.id)),
+        at: Date.now(),
+        before,
+      },
+      ...state.log,
+    ],
+  };
+}
+export function reversible(state: Box, e: Event) {
+  return (
+    !e.undone &&
+    !e.undoOf &&
+    e.before.length > 0 &&
+    e.before.every((b) =>
+      state.mail.some((m) => m.id === b.id && m.version === b.version + 1),
+    )
+  );
+}
+export function undo(state: Box, id: string): Box {
+  const e = state.log.find((x) => x.id === id);
+  if (!e || !reversible(state, e)) throw Error("stale");
+  return {
+    mail: state.mail.map((m) => {
+      const old = e.before.find((b) => b.id === m.id);
+      return old ? { ...old, version: m.version + 1 } : m;
+    }),
+    log: [
+      {
+        ...e,
+        at: Date.now(),
+        id: crypto.randomUUID(),
+        undoOf: id,
+        agent: "you",
+        before: [],
+      },
+      ...state.log.map((x) => (x.id === id ? { ...x, undone: true } : x)),
+    ],
+  };
+}
+export const prompts = [
+  ["Archive all newsletters", "Archivar todos los boletines"],
+  ["Show unpaid invoices", "Mostrar facturas pendientes"],
+  ["Find follow-ups", "Buscar seguimientos"],
+  ["Summarize priority emails", "Resumir correos prioritarios"],
+  ["Mark unread emails as read", "Marcar los correos no leídos como leídos"],
+  ["Star all invoices", "Destacar todas las facturas"],
+];
+export function interpret(text: string, mail: Mail[]) {
+  const q = text
+    .trim()
+    .toLowerCase()
+    .replace(/[.!?]+$/, "");
+  const rows = mail.filter((m) => m.folder === "inbox");
+  const i = prompts.findIndex((a) => a.some((s) => q === s.toLowerCase()));
+  if (i === 4)
+    return { action: "read" as const, rows: rows.filter((m) => m.unread) };
+  const parts =
+    /^(archive|archivar|show|mostrar|find|buscar|star|destacar|summarize|resumir) (?:all |todos los |todas las |my |the )?(newsletters?|boletines|invoices?|facturas|unpaid invoices|facturas pendientes|follow-ups|seguimientos|priority emails|correos prioritarios|unread emails|emails from [\p{L} .'-]+|correos de [\p{L} .'-]+)$/u.exec(
+      q,
+    );
+  if (!parts) return null;
+  const [, verb, scope] = parts;
+  const action: Operation | null = /^arch/.test(verb)
+    ? "archive"
+    : /star|destacar/.test(verb)
+      ? "star"
+      : null;
+  return {
+    action,
+    rows: rows.filter((m) =>
+      /^(emails from|correos de)/.test(scope)
+        ? m.from.toLowerCase() ===
+          scope.replace(/^(emails from|correos de) /, "")
+        : /^news|boletines/.test(scope)
+          ? m.label === "news"
+          : /invoic|factur/.test(scope)
+            ? m.label === "finance" &&
+              (!/unpaid|pendientes/.test(scope) || m.body.includes("unpaid"))
+            : /follow|segui/.test(scope)
+              ? m.label === "follow"
+              : scope === "unread emails"
+                ? m.unread
+                : m.star,
+    ),
+  };
+}
