@@ -84,6 +84,78 @@ try {
   await p.getByText("Recibidos", { exact: false }).first().click();
   await p.locator(".item button").first().click();
   await by("Volver").click();
+  await p.setViewportSize({ width: 1350, height: 890 });
+  const switcher = () => p.locator(".accountSwitch").click();
+  const switchTo = async (name) => {
+    await switcher();
+    await p
+      .locator(".accountLine")
+      .filter({ hasText: name })
+      .locator("button")
+      .first()
+      .click();
+  };
+  await switchTo("alex@studio.test");
+  await p.locator("nav").getByText("Recibidos").click();
+  assert.equal(await p.locator(".item").count(), 3);
+  assert.doesNotMatch(await p.locator(".messages").innerText(), /Maya Chen/);
+  await p.locator("summary").click();
+  await p.getByText("Responder", { exact: true }).click();
+  assert.equal(
+    await p.locator(".editor select").first().inputValue(),
+    "studio",
+  );
+  await by("Firma").click();
+  assert.match(
+    await p.locator(".editor textarea").inputValue(),
+    /Studio North/,
+  );
+  await by("Guardar borrador").click();
+  await p
+    .locator("article")
+    .getByText("Re: Visual identity · final review")
+    .waitFor();
+  await switchTo("alex@example.test");
+  assert.doesNotMatch(
+    await p.locator(".messages").innerText(),
+    /Visual identity/,
+  );
+  await switcher();
+  await p
+    .locator(".accountLine")
+    .filter({ hasText: "alex@studio.test" })
+    .locator(".icon")
+    .click();
+  await p.locator("input[type=file]").setInputFiles("public/brand/app-192.png");
+  await p.waitForSelector(".sampleAccount .has-logo");
+  await p.locator(".swatches button").nth(3).click();
+  await by("Guardar cambios").click();
+  await p.locator(".accountSwitch .has-logo").waitFor();
+  await p.locator("nav").getByText("Automatizaciones").click();
+  await p.locator(".rulePrompt input").fill("Destacar seguimientos");
+  await by("Crear").click();
+  await by("Guardar regla").click();
+  await p.locator(".studio .entry button.link").click();
+  assert.match(await p.locator("dialog").innerText(), /Noah Kim/);
+  await by("Aprobar (1)").click();
+  await p.getByRole("status").filter({ hasText: "Completado · 1" }).waitFor();
+  await p.reload();
+  await p.locator(".customOrb").waitFor();
+  assert.equal(
+    await p
+      .locator(".app")
+      .evaluate((el) => el.style.getPropertyValue("--tint")),
+    "#eb577f",
+  );
+  await switcher();
+  await by("Añadir cuenta de prueba").click();
+  await p.locator(".personalize input:not([type])").fill("Demo QA");
+  await p.locator("input[type=email]").fill("qa@example.test");
+  await by("Añadir cuenta de prueba").click();
+  await p.getByText("Welcome to iClare Mail").first().waitFor();
+  assert.equal(await p.locator(".item").count(), 1);
+  await switchTo("Todas las cuentas");
+  assert.ok((await p.locator(".item").count()) > 10);
   assert.equal(errors.length, 0);
   console.log("Browser checks passed");
 } finally {

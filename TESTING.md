@@ -7,3 +7,5 @@ Install Chromium via npx playwright install chromium and run npm run browser. Fo
 For visual inspection start npm run dev -- --port 3000 then run node scripts/screens.mjs with CHROME set to an installed Chromium path. Inspect screens/desktop.png, dark.png, tablet.png, mobile.png, review.png and inbox.png. Only the PNG app icons from this script are tracked. The dev and production builds are client-only. Vite may warn about Lucide's use-client directives. No server component boundary depends on them.
 
 GitHub Actions uses the stable Chrome installation on the Ubuntu runner via CHROME to avoid a separate browser download.
+
+The expanded suite includes eight tests total. Four account tests cover legacy migration, scoped history, target binding, branding isolation, unique addresses and command parsing. The browser test also checks a Spanish multi-account workflow across draft creation, profile artwork, color persistence, rule review and a newly added demo account. Run node scripts/accounts-shots.mjs with the site on localhost:3000 to capture account screens using a clean profile and the bundled demo logo.

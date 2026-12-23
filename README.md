@@ -4,6 +4,12 @@
 
 Fictional, browser-only prototype. No sign-in, API keys, real sending, external models or production services. Use a single tab and fictional inputs.
 
+## Accounts and personalization
+
+Use the account selector in the header or the sidebar footer. The three sample inboxes work individually or together. Select the palette next to any identity to set its background, local logo, display name and signature. All accounts has its own independent color and logo. Add demo account creates a fictional inbox, with no provider connection. Use test addresses. The logo and other preferences are local to this browser.
+
+Choose a sender in Compose, insert a template or signature and save the draft. In the Studio North mailbox expand the first conversation to view prior messages. Use the filter button for text or attachments. In Automations, try “Star follow-ups”, then Build, Preview and Approve. Rules run on demand only. Integrations includes a fictional contact directory.
+
 ## Start
 
 Use Node 24 with npm. Run `npm ci`, then `npm run dev` and open the printed localhost address. Run `npm run build` for static output in dist. See [testing](TESTING.md) for verification.

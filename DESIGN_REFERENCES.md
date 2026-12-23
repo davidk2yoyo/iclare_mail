@@ -20,3 +20,7 @@ Mobbin web research, viewed as previews only. No proprietary screens, artwork or
 | [Superhuman Docs](https://mobbin.com/screens/9b2afe85-a016-4caa-8f10-ba9d3db97973?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Keep source context available beside proposed actions. The main prompt stays central. |
 
 Search and filtering use familiar keyboard and tab patterns. Rich query builders, notification routing and workflow configuration need separate usability studies.
+
+## Mail identity
+
+[folk sender settings](https://mobbin.com/screens/3ba5d713-df76-401e-9b5b-21cbb90d4427?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) groups sender names and addresses with a separate add action. iClare combines that hierarchy with a top-bar switcher, unread counts, an explicit unified scope and a palette beside each address. Identity and access are separate. A mailbox color is only a cue. Confirmations include the address as text.
