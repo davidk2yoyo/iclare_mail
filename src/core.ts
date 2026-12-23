@@ -1,5 +1,26 @@
-export type Folder = "inbox" | "archive" | "trash" | "sent" | "drafts";
-export type Mail = {
+export type Folder =
+  `folder:${string}` | "inbox" | "archive" | "trash" | "sent" | "drafts";
+export type Run = {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+};
+export type LocalFile = {
+  id: string;
+  name: string;
+  size: number;
+  url: string;
+  inline: boolean;
+};
+export type Content = {
+  body: string;
+  lines?: Run[][];
+  signature?: { text: string; logo: string };
+  files?: LocalFile[];
+  replyTo?: string;
+};
+export type Mail = Content & {
   cc?: string;
   bcc?: string;
   account: string;
@@ -7,15 +28,16 @@ export type Mail = {
   id: string;
   from: string;
   subject: string;
-  body: string;
   date: number;
   folder: Folder;
   star: boolean;
   unread: boolean;
+  tags?: string[];
   label: string;
   version: number;
 };
-export type Action = Folder | "read" | "unread" | "star" | "unstar";
+export type Action =
+  "organize" | Folder | "read" | "unread" | "star" | "unstar";
 export type Target = Pick<Mail, "id" | "version" | "account">;
 export type Plan = {
   id: string;
@@ -25,7 +47,7 @@ export type Plan = {
 };
 export type Event = Plan & {
   at: number;
-  before: Mail[];
+  before: (Target & Pick<Mail, "folder" | "star" | "unread" | "tags">)[];
   undone?: boolean;
   undoOf?: string;
 };
@@ -47,6 +69,17 @@ export function propose(action: Operation, mail: Mail[], agent: string): Plan {
     targets: mail.map(({ id, version, account }) => ({ id, version, account })),
     agent,
   };
+}
+export function snapshot({
+  account,
+  id,
+  version,
+  folder,
+  unread,
+  star,
+  tags,
+}: Mail) {
+  return { account, id, version, folder, unread, star, tags };
 }
 export function execute(
   state: Box,
@@ -74,7 +107,8 @@ export function execute(
       )
     )
       throw Error("stale");
-    return m;
+    // Undo restores metadata. Keep large files out of the audit trail.
+    return snapshot(m);
   });
   return {
     mail: state.mail.map((m) =>
@@ -117,7 +151,7 @@ export function undo(state: Box, id: string, scope = "all"): Box {
   return {
     mail: state.mail.map((m) => {
       const old = e.before.find((b) => b.id === m.id);
-      return old ? { ...old, version: m.version + 1 } : m;
+      return old ? { ...m, ...old, version: m.version + 1 } : m;
     }),
     log: [
       {

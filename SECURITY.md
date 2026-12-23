@@ -18,3 +18,9 @@ For fictional inputs only. No production credentials, outbound mail, remote imag
 4. Reconnect providers in read-only reconciliation mode. Verify checkpoints, pending actions, idempotency and quotas. Do not replay sends. Switch traffic after validation, monitor and record recovery duration. Use SQLite online backup for local-only app data and rebuild disposable headers from provider deltas. No production drill has run.
 
 In the multi-account demo every profile shares one browser store, including the local logo and signature. Use fictional names, addresses and assets. Each viewer should use a separate browser profile on shared devices. Treat JSON exports as private because they include every account. Personalization never changes Site access or GitHub permissions.
+
+## Local compose and protocol tests
+
+Paste reads plain text. The editor rejects dropped markup and the reader renders typed spans. The attachment picker checks browser MIME, file extension, count and size and decodes image files before display. This is not malware detection. Only use trusted synthetic files. Downloads, logos, signatures, files in drafts or simulated sent mail, and exported snapshots are sensitive. Existing snapshots may retain old full-message undo entries until reset. New undo snapshots exclude content. Private notes are never assembled into the submission object. Simulation checks draft version and account scope, and records the confirmation locally. There is no remote authorization guarantee.
+
+Fixture servers bind only 127.0.0.1. Plaintext transport and fictional authentication in these tests must never be used for real servers. The site contains static browser assets only. Do not supply any password or token to this prototype.

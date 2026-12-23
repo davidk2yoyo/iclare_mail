@@ -126,7 +126,7 @@ export function extraMail(now = Date.now()): Mail[] {
 }
 export function upgrade(data: Local): Local {
   if (data.accounts) return data;
-  const own = (m: Mail) => ({ ...m, account: "personal" });
+  const own = <T>(m: T) => ({ ...m, account: "personal" });
   return {
     ...data,
     accounts: identities,

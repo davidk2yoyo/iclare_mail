@@ -9,3 +9,7 @@ Unified and individual mailboxes, local profile creation, color and logo setting
 ## Phase 2 · composer
 
 Replaced stacked tinted fields with a dedicated writing surface, account badge, compact address rows, optional Cc/Bcc, expandable dialog, template previews and a bottom action bar. Added unsaved-change confirmation and Ctrl/⌘ S. All drafts remain local.
+
+## Phase 2.5 · Local correspondence
+
+Added rich drafts, file and image selection, branded signatures, contact suggestions, simulated send review, linked replies, account folders and labels, incremental demo arrivals and activity receipts. Added isolated IMAP, POP3 and SMTP interoperability tests. Live mail remains disabled.

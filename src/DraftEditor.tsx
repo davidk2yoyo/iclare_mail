@@ -8,6 +8,8 @@ import {
   PanelsTopLeft,
   Signature,
   Save,
+  Send,
+  ArrowLeft,
   Check,
   RefreshCw,
   CalendarDays,
@@ -15,32 +17,30 @@ import {
 } from "lucide-react";
 import { Badge } from "./AccountsPanel";
 import { IconButton } from "./ui";
-import "./composer.css";
+
 import type { Identity } from "./accounts";
-export type Draft = {
-  cc?: string;
-  bcc?: string;
-  id: string;
-  from: string;
-  subject: string;
-  body: string;
-  account: string;
-};
+import { WritingArea, type Writing } from "./RichBody";
+import { SignatureBlock, Files, MessageBody } from "./MessageBody";
+import { prepare, validRecipients, type Draft } from "./outbox";
+import type { Mail } from "./core";
+import { addFiles, imageTypes, fileTypes } from "./localFiles";
 type Props = {
   draft: Draft;
   edit: (d: Draft) => void;
-  save: () => void;
+  save: (message: Mail) => boolean;
+  contacts: { name: string; address: string }[];
   close: () => void;
   accounts: Identity[];
   t: (s: string) => string;
   tr: (a: string, b: string) => string;
 };
-export function DraftEditor({
+export default function DraftEditor({
   draft,
   edit,
   save,
   close,
   accounts,
+  contacts,
   t,
   tr,
 }: Props) {
@@ -62,7 +62,45 @@ export function DraftEditor({
     ),
   ];
   const dialog = useRef<HTMLDialogElement>(null);
-  const body = useRef<HTMLTextAreaElement>(null);
+  const body = useRef<Writing>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [pending, review] = useState<Mail>();
+  const [loading, load] = useState(false);
+  const current = useRef(draft);
+  current.current = draft;
+  const locked = !!draft.id || !!draft.replyTo;
+  const signatureFor = (a: Identity) =>
+    a.signature ? { text: a.signature, logo: a.logo } : undefined;
+  function attach(inline: boolean) {
+    const el = fileInput.current!;
+    el.accept = inline ? imageTypes : fileTypes;
+    el.click();
+  }
+  async function readFiles(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? []);
+    input.value = "";
+    if (!files.length) return;
+    load(true);
+    warn("");
+    try {
+      const next = await addFiles(
+        draft.files ?? [],
+        files,
+        input.accept === imageTypes,
+      );
+      edit({ ...current.current, files: next });
+    } catch {
+      warn(
+        tr(
+          "Choose up to 6 files (1 MB total). Use PNG, JPG or WebP up to 16 MP, PDF or TXT.",
+          "Elige hasta 6 archivos (1 MB en total). Usa PNG, JPG o WebP hasta 16 MP, PDF o TXT.",
+        ),
+      );
+    } finally {
+      load(false);
+    }
+  }
+
   const to = useRef<HTMLInputElement>(null);
   const subject = useRef<HTMLInputElement>(null);
   const chooser = useRef<HTMLButtonElement>(null);
@@ -73,10 +111,12 @@ export function DraftEditor({
   const [error, warn] = useState("");
   const [copies, show] = useState({ cc: !!draft.cc, bcc: !!draft.bcc });
   const title = tr("New message", "Nuevo mensaje");
-  const signed =
-    !!sender.signature &&
-    (draft.body === sender.signature ||
-      draft.body.endsWith("\n\n" + sender.signature));
+  const signed = !!draft.signature;
+  const back = () => {
+    review(undefined);
+    warn("");
+    requestAnimationFrame(() => body.current?.focus());
+  };
   const names = [
     tr("Thank you", "Agradecimiento"),
     t("follow"),
@@ -92,6 +132,11 @@ export function DraftEditor({
     return () => el.close();
   }, []);
   function dismiss() {
+    if (pending) {
+      back();
+      return;
+    }
+    if (loading) return;
     if (picker) {
       showPicker(false);
       chooser.current?.focus();
@@ -103,60 +148,63 @@ export function DraftEditor({
       return;
     }
     const changed = (
-      ["account", "from", "subject", "body", "cc", "bcc"] as const
+      [
+        "account",
+        "from",
+        "subject",
+        "body",
+        "cc",
+        "bcc",
+        "lines",
+        "files",
+        "signature",
+      ] as const
     ).some((k) => (draft[k] ?? "") !== (original.current[k] ?? ""));
     if (changed) ask(true);
     else close();
   }
-  function submit() {
+  function persist(message: Mail) {
+    if (!save(message)) warn(t("quotaError"));
+  }
+  function submit(send = false) {
+    if (loading || pending) return;
+
     if (!draft.from.trim()) {
-      warn(
-        tr("Add a recipient to save.", "Añade un destinatario para guardar."),
-      );
+      warn(tr("Add a recipient.", "Añade un destinatario."));
       to.current?.focus();
       return;
     }
     if (!draft.subject.trim()) {
-      warn(tr("Add a subject to save.", "Añade un asunto para guardar."));
+      warn(tr("Add a subject.", "Añade un asunto."));
       subject.current?.focus();
       return;
     }
     warn("");
-    save();
+    if (send && !validRecipients(draft)) {
+      warn(tr("Check the recipient list.", "Revisa los destinatarios."));
+      return;
+    }
+    const value = prepare(draft, send);
+    if (send) review(value);
+    else persist(value);
   }
   function changeSender(account: string) {
     const next = accounts.find((a) => a.id === account)!;
-    const text = signed
-      ? [
-          draft.body.slice(0, -sender.signature.length).trimEnd(),
-          next.signature,
-        ]
-          .filter(Boolean)
-          .join("\n\n")
-      : draft.body;
-    edit({ ...draft, account, body: text });
-  }
-  function add(text: string, signature = false) {
-    const split = signed && !signature;
-    const content = split
-      ? draft.body.slice(0, -sender.signature.length).trimEnd()
-      : draft.body;
-    const inserted = [content, text].filter(Boolean).join("\n\n");
     edit({
       ...draft,
-      body: split ? inserted + "\n\n" + sender.signature : inserted,
+      account,
+      signature: signed ? signatureFor(next) : undefined,
     });
+  }
+  function add(text: string) {
+    body.current?.append(text);
     showPicker(false);
-    requestAnimationFrame(() => {
-      body.current?.focus();
-      body.current?.setSelectionRange(inserted.length, inserted.length);
-    });
   }
   return (
     <dialog
       ref={dialog}
       className={"composer" + (wide ? " wide" : "")}
-      aria-label={title}
+      aria-label={pending ? tr("Review message", "Revisar mensaje") : title}
       onCancel={(e) => {
         e.preventDefault();
         dismiss();
@@ -165,10 +213,10 @@ export function DraftEditor({
         if (e.target === dialog.current) dismiss();
       }}
       onKeyDown={(e) => {
-        if (picker && e.key === "Escape") {
+        if (e.key === "Escape" && !e.nativeEvent.isComposing) {
           e.preventDefault();
-          showPicker(false);
-          chooser.current?.focus();
+          dismiss();
+          return;
         }
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
           e.preventDefault();
@@ -184,11 +232,13 @@ export function DraftEditor({
       >
         <div className="composeTop">
           <img src="/brand/envelope.svg" alt="" />
-          <h2>{title}</h2>
-          <span className="localHint">
-            <Monitor />
-            {tr("Local draft", "Borrador local")}
-          </span>
+          <h2>{pending ? tr("Review message", "Revisar mensaje") : title}</h2>
+          {!pending && (
+            <span className="localHint">
+              <Monitor />
+              {tr("Local draft", "Borrador local")}
+            </span>
+          )}
           <IconButton
             label={
               wide
@@ -203,108 +253,181 @@ export function DraftEditor({
             <X />
           </IconButton>
         </div>
-        <div className="writePane">
-          <div className="addressRow">
-            <label htmlFor="sender">{t("sender")}</label>
-            <div className="senderPicker">
-              <Badge identity={sender} />
-              <b>{sender.name}</b>
-              <span>{sender.address}</span>
-              {!draft.id && accounts.length > 1 && <ChevronDown />}
-              <select
-                id="sender"
-                disabled={!!draft.id || accounts.length === 1}
-                value={sender.id}
-                onChange={(e) => changeSender(e.target.value)}
-              >
-                {accounts.map((a) => (
-                  <option value={a.id} key={a.id}>
-                    {a.name} · {a.address}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="addressRow">
-            <label htmlFor="recipient">{t("to")}</label>
-            <input
-              id="recipient"
-              ref={to}
-              value={draft.from}
-              placeholder={tr(
-                "Name or email address",
-                "Nombre o correo electrónico",
+        {pending ? (
+          <div className="writePane reviewMessage">
+            <p>
+              <Monitor />
+              {tr(
+                "Simulation only. Nothing leaves this browser.",
+                "Solo simulación. Nada sale de este navegador.",
               )}
-              spellCheck={false}
-              onChange={(e) => {
-                warn("");
-                edit({ ...draft, from: e.target.value });
-              }}
+            </p>
+            <dl>
+              {[
+                [t("sender"), sender.address],
+                [t("to"), pending.from],
+                ["Cc", pending.cc],
+                [copyLabel.bcc, pending.bcc],
+              ].map(([label, text]) =>
+                text ? (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{text}</dd>
+                  </div>
+                ) : null,
+              )}
+            </dl>
+            <h2>{pending.subject}</h2>
+            <MessageBody value={pending} tr={tr} />
+          </div>
+        ) : (
+          <div className="writePane">
+            <datalist id="addresses">
+              {contacts.map((c) => (
+                <option key={c.address} value={c.address}>
+                  {c.name}
+                </option>
+              ))}
+            </datalist>
+            <input
+              hidden
+              type="file"
+              multiple
+              ref={fileInput}
+              onChange={(e) => readFiles(e.target)}
             />
+            <div className="addressRow">
+              <label htmlFor="sender">{t("sender")}</label>
+              <div className="senderPicker">
+                <Badge identity={sender} />
+                <b>{sender.name}</b>
+                <span>{sender.address}</span>
+                {!locked && accounts.length > 1 && <ChevronDown />}
+                <select
+                  id="sender"
+                  disabled={locked || accounts.length === 1}
+                  value={sender.id}
+                  onChange={(e) => changeSender(e.target.value)}
+                >
+                  {accounts.map((a) => (
+                    <option value={a.id} key={a.id}>
+                      {a.name} · {a.address}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="addressRow">
+              <label htmlFor="recipient">{t("to")}</label>
+              <input
+                id="recipient"
+                list="addresses"
+                autoComplete="off"
+                ref={to}
+                value={draft.from}
+                placeholder={tr(
+                  "Name or email address",
+                  "Nombre o correo electrónico",
+                )}
+                spellCheck={false}
+                onChange={(e) => {
+                  warn("");
+                  edit({ ...draft, from: e.target.value });
+                }}
+              />
+              {copiesKeys.map(
+                (key) =>
+                  !copies[key] && (
+                    <button
+                      key={key}
+                      onClick={() => show({ ...copies, [key]: true })}
+                    >
+                      {copyLabel[key]}
+                    </button>
+                  ),
+              )}
+            </div>
             {copiesKeys.map(
               (key) =>
-                !copies[key] && (
-                  <button
-                    key={key}
-                    onClick={() => show({ ...copies, [key]: true })}
-                  >
-                    {copyLabel[key]}
-                  </button>
+                copies[key] && (
+                  <div key={key} className="addressRow">
+                    <label htmlFor={key}>{copyLabel[key]}</label>
+                    <input
+                      id={key}
+                      list="addresses"
+                      autoComplete="off"
+                      autoFocus={!draft[key]}
+                      value={draft[key] || ""}
+                      spellCheck={false}
+                      placeholder={tr("Add recipients", "Añadir destinatarios")}
+                      onChange={(e) =>
+                        edit({ ...draft, [key]: e.target.value })
+                      }
+                    />
+                    {!draft[key] && (
+                      <IconButton
+                        label={t("close") + " " + copyLabel[key]}
+                        onClick={() => show({ ...copies, [key]: false })}
+                      >
+                        <X />
+                      </IconButton>
+                    )}
+                  </div>
                 ),
             )}
-          </div>
-          {copiesKeys.map(
-            (key) =>
-              copies[key] && (
-                <div key={key} className="addressRow">
-                  <label htmlFor={key}>{copyLabel[key]}</label>
-                  <input
-                    id={key}
-                    autoFocus={!draft[key]}
-                    value={draft[key] || ""}
-                    spellCheck={false}
-                    placeholder={tr("Add recipients", "Añadir destinatarios")}
-                    onChange={(e) => edit({ ...draft, [key]: e.target.value })}
-                  />
-                  {!draft[key] && (
-                    <IconButton
-                      label={t("close") + " " + copyLabel[key]}
-                      onClick={() => show({ ...copies, [key]: false })}
-                    >
-                      <X />
-                    </IconButton>
-                  )}
-                </div>
-              ),
-          )}
-          <div className="addressRow subjectRow">
-            <label htmlFor="subject">{t("subject")}</label>
-            <input
-              id="subject"
-              ref={subject}
-              placeholder={tr("Add a subject", "Añade un asunto")}
-              value={draft.subject}
-              onChange={(e) => {
-                warn("");
-                edit({ ...draft, subject: e.target.value });
-              }}
+            <div className="addressRow subjectRow">
+              <label htmlFor="subject">{t("subject")}</label>
+              <input
+                id="subject"
+                ref={subject}
+                placeholder={tr("Add a subject", "Añade un asunto")}
+                value={draft.subject}
+                onChange={(e) => {
+                  warn("");
+                  edit({ ...draft, subject: e.target.value });
+                }}
+              />
+            </div>
+            <WritingArea
+              ref={body}
+              tr={tr}
+              value={draft}
+              update={(value) => edit({ ...draft, ...value })}
+              attach={attach}
             />
+            <Files
+              files={draft.files}
+              tr={tr}
+              remove={
+                loading
+                  ? undefined
+                  : (id) =>
+                      edit({
+                        ...draft,
+                        files: draft.files?.filter((f) => f.id !== id),
+                      })
+              }
+            />
+            <SignatureBlock signature={draft.signature} />
           </div>
-          <textarea
-            ref={body}
-            aria-label={tr("Message", "Mensaje")}
-            spellCheck={false}
-            placeholder={tr("Write your message…", "Escribe tu mensaje…")}
-            value={draft.body}
-            onChange={(e) => edit({ ...draft, body: e.target.value })}
-          />
-        </div>
+        )}
         {error && (
           <p className="writeError" role="alert">
             {error}
           </p>
         )}
-        {confirm ? (
+        {pending ? (
+          <div className="composeBar reviewBar">
+            <button autoFocus onClick={back}>
+              <ArrowLeft />
+              {tr("Edit", "Editar")}
+            </button>
+            <button className="primary" onClick={() => persist(pending)}>
+              <Send />
+              {tr("Confirm simulation", "Confirmar simulación")}
+            </button>
+          </div>
+        ) : confirm ? (
           <div className="composeBar discardBar" role="alert">
             <strong>
               {tr(
@@ -327,12 +450,13 @@ export function DraftEditor({
               }}
             >
               <button
+                aria-label={t("templates")}
                 aria-expanded={picker}
                 ref={chooser}
                 onClick={() => showPicker(!picker)}
               >
                 <PanelsTopLeft />
-                {t("templates")}
+                <span>{t("templates")}</span>
                 <ChevronDown />
               </button>
               {picker && (
@@ -366,19 +490,35 @@ export function DraftEditor({
                   "Configura tu firma en Cuentas",
                 )
               }
-              disabled={!sender.signature || signed}
-              onClick={() => add(sender.signature, true)}
+              disabled={!sender.signature && !signed}
+              aria-pressed={signed}
+              onClick={() =>
+                edit({
+                  ...draft,
+                  signature: signed ? undefined : signatureFor(sender),
+                })
+              }
             >
               {signed ? <Check /> : <Signature />}
-              {t("signature")}
+              <span>{t("signature")}</span>
+            </button>
+            <button
+              className="saveDraft"
+              disabled={loading}
+              aria-label={t("save")}
+              title={t("save") + " (Ctrl / ⌘ S)"}
+              onClick={() => submit()}
+            >
+              <Save />
+              <span>{t("save")}</span>
             </button>
             <button
               className="primary"
-              title={t("save") + " (Ctrl / ⌘ S)"}
-              onClick={submit}
+              disabled={loading}
+              onClick={() => submit(true)}
             >
-              <Save />
-              {t("save")}
+              <Send />
+              {tr("Simulate send", "Simular envío")}
             </button>
           </div>
         )}

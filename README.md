@@ -29,3 +29,12 @@ Mail, actions, notes and drafts persist in IndexedDB. Theme and language use loc
 ## Writing a message
 
 Use Compose, choose the sender in the unified view and add recipients and a subject. Cc and Bcc expand on demand. Pick a template to insert it above the signature. The expand icon gives extra room. Save draft or Ctrl/⌘ S stores the message in this browser. Closing with unsaved edits asks before discarding them.
+
+## Try the mail flow with fictional inputs
+
+1. Pick Studio North and open Inbox. The refresh icon fetches one new fictional message per selected mailbox per click, up to three per mailbox. Each cursor persists with its messages.
+2. Choose Reply. Try Ctrl/⌘ B, I or U, insert the signature and attach a sample text file. Personalize the account first to include a logo. In a new message the address fields suggest fictional contacts from the selected sender's mailbox.
+3. Choose **Simulate send**. Review sender, recipients, optional copies, content and attachments. Edit or explicitly confirm. The message appears in Sent, the conversation and Activity. No transport runs. Private notes are separate.
+4. Open an inbox message and use **Organize message** to create a folder or label. Save, then visit Activity to undo the assignment. The empty collection remains available in its account.
+
+Use only fictional attachments. The local limit is six files and 1 MiB combined per message, within the overall snapshot quota. Supported formats are TXT, PDF, PNG, JPEG and WebP. Embedded images appear below the text. Demo data and exports are unencrypted. The application has no live account setup. Protocol interoperability tests are separate Node processes on loopback.

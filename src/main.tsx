@@ -1,5 +1,11 @@
 import { AccountsPanel, Badge } from "./AccountsPanel";
-import { DraftEditor, type Draft } from "./DraftEditor";
+import { syncDemo } from "./delta";
+import { Organize } from "./Organize";
+import { RefreshCw, Folder, FolderInput, Tag } from "lucide-react";
+import { MessageBody } from "./MessageBody";
+import { contactsFor, storeMessage, conversation, type Draft } from "./outbox";
+import { lazy, Suspense } from "react";
+const DraftEditor = lazy(() => import("./DraftEditor"));
 import { Studio, Connections } from "./Studio";
 import { view, addIdentity, upgrade } from "./accounts";
 import {
@@ -62,6 +68,7 @@ import { Avatar, IconButton as Btn, Modal, Waves } from "./ui";
 import { labels } from "./i18n";
 import "./style.css";
 import "./account.css";
+import "./composer.css";
 const nav: [string, LucideIcon][] = [
   ["home", Sparkles],
   ["inbox", Inbox],
@@ -126,6 +133,10 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     (a) => a.id !== "all" && (active === "all" || a.id === active),
   );
   const all = active === "all";
+  const collections = (local.collections ?? []).filter(
+    (c) => all || c.account === active,
+  );
+  const custom = collections.find((c) => c.id === page);
   const marker = (m: Message) =>
     all ? (
       <span
@@ -142,7 +153,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
   }
   function switchAccount(id: string) {
     if (!setData({ ...local, active: id })) return;
-    go(page);
+    go(custom ? "inbox" : page);
     preview(undefined);
     choose([]);
     notify("");
@@ -168,18 +179,20 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
   const rows = mail
     .filter(
       (m) =>
-        (!withFile || m.id === "3") &&
+        (!withFile || m.id === "3" || m.files?.length) &&
         [m.from, m.subject, m.body, identity(m.account).address]
           .join(" ")
           .toLowerCase()
           .includes(narrow.trim().toLowerCase()),
     )
     .filter((m) =>
-      categories.includes(page)
-        ? m.label === page && m.folder !== "trash"
-        : page === "star"
-          ? m.star && m.folder !== "trash"
-          : page === m.folder,
+      page.startsWith("tag:")
+        ? m.tags?.includes(page) && m.folder !== "trash"
+        : categories.includes(page)
+          ? m.label === page && m.folder !== "trash"
+          : page === "star"
+            ? m.star && m.folder !== "trash"
+            : page === m.folder,
     )
     .filter(
       (m) => filter === "all" || (filter === "unread" ? m.unread : m.star),
@@ -248,8 +261,9 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
             id: "",
             account: m?.account ?? senders[0].id,
             from: m?.from ?? "",
+            replyTo: m?.replyTo ?? m?.id,
             body: "",
-            subject: m ? "Re: " + m.subject : "",
+            subject: m ? "Re: " + m.subject.replace(/^re: */i, "") : "",
           },
     );
     show("compose");
@@ -296,29 +310,38 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     if (result?.action && result.rows.length)
       review(result.action, result.rows, agents[agent]);
   }
-  function save() {
-    const m = {
-      account: draft.account,
-      from: draft.from,
-      subject: draft.subject,
-      cc: draft.cc?.trim(),
-      bcc: draft.bcc?.trim(),
-      body: draft.body,
-      id: draft.id || crypto.randomUUID(),
-      date: Date.now(),
-      label: "",
-      star: false,
-      unread: false,
-      folder: "drafts" as const,
-      version: (mail.find((m) => m.id === draft.id)?.version ?? 0) + 1,
-    };
+  function save(m: Message) {
+    const next = storeMessage(
+      box,
+      m,
+      senders.map((a) => a.id),
+    );
     if (
-      setData({
-        ...local,
-        box: { ...box, mail: [m, ...box.mail.filter((x) => x.id !== m.id)] },
-      })
+      !setData({ ...local, box: next }, () =>
+        notify(
+          m.folder === "sent"
+            ? tr("Simulated send · Local only", "Envío simulado · Solo local")
+            : tr("Draft saved", "Borrador guardado"),
+        ),
+      )
     )
-      open(m);
+      return false;
+    open(m);
+    return true;
+  }
+  function syncInbox() {
+    const value = syncDemo(local);
+    const count = value.box.mail.length - box.mail.length;
+    if (!count && value === local) {
+      notify(tr("Demo inbox up to date", "Bandeja de prueba al día"));
+      return;
+    }
+    if (
+      setData(value, () =>
+        notify(tr("Demo · New messages: ", "Demo · Mensajes nuevos: ") + count),
+      )
+    )
+      go("inbox");
   }
   function changeTheme() {
     localStorage.theme = dark ? "light" : "dark";
@@ -469,6 +492,24 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
               {t(k)}
             </button>
           ))}
+          {collections.map((c) => (
+            <button
+              key={c.id}
+              className={page === c.id ? "active" : ""}
+              onClick={() => go(c.id)}
+              title={identity(c.account).address}
+            >
+              {c.id.startsWith("tag:") ? <Tag /> : <Folder />}
+              <span className="collectionName">{c.name}</span>
+              {all && (
+                <i
+                  className="accountDot"
+                  style={{ background: identity(c.account).color }}
+                  aria-label={identity(c.account).address}
+                />
+              )}
+            </button>
+          ))}
         </nav>
         <footer>
           <button onClick={() => show("settings")}>
@@ -497,7 +538,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
           >
             <PanelLeft />
           </Btn>
-          <strong>{t(page)}</strong>
+          <strong>{custom?.name ?? t(page)}</strong>
           <button
             className="accountSwitch"
             aria-label={t("accounts")}
@@ -766,6 +807,17 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                     {f === "unread" ? tr("Unread", "Sin leer") : t(f)}
                   </button>
                 ))}
+                {page === "inbox" && (
+                  <Btn
+                    label={tr(
+                      "Sync demo inbox",
+                      "Sincronizar bandeja de prueba",
+                    )}
+                    onClick={syncInbox}
+                  >
+                    <RefreshCw />
+                  </Btn>
+                )}
                 <Btn
                   label={tr("Filter mail", "Filtrar correo")}
                   onClick={() => expand(!advanced)}
@@ -954,11 +1006,16 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                       <Archive />
                     </Btn>
                   ) : (
-                    <button onClick={() => quick("inbox", selected)}>
-                      <Inbox />
-                      {act("inbox")}
-                    </button>
+                    !["drafts", "sent"].includes(selected.folder) && (
+                      <button onClick={() => quick("inbox", selected)}>
+                        <Inbox />
+                        {act("inbox")}
+                      </button>
+                    )
                   )}
+                  <Btn label={t("organize")} onClick={() => show("organize")}>
+                    <FolderInput />
+                  </Btn>
                   {selected.folder !== "trash" && (
                     <Btn
                       label={act("trash")}
@@ -977,6 +1034,21 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                   </Btn>
                 </div>
                 <h2>{selected.subject}</h2>
+                {!!selected.tags?.length && (
+                  <div className="tagList">
+                    {collections
+                      .filter((c) => selected.tags?.includes(c.id))
+                      .map((c) => (
+                        <button
+                          key={c.id}
+                          onClick={() => go(c.id, selected.id)}
+                        >
+                          <Tag />
+                          {c.name}
+                        </button>
+                      ))}
+                  </div>
+                )}
                 <button
                   className="mailAddress"
                   onClick={() => show("accounts")}
@@ -998,7 +1070,8 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                   </div>
                   <time>{new Date(selected.date).toLocaleString(locale)}</time>
                 </div>
-                {selected.folder === "drafts" && (
+                {(selected.folder === "drafts" ||
+                  selected.folder === "sent") && (
                   <>
                     {selected.cc && <p>Cc · {selected.cc}</p>}
                     {selected.bcc && (
@@ -1022,7 +1095,22 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                     ))}
                   </details>
                 )}
-                <p className="body">{selected.body}</p>
+                {conversation(mail, selected).map((m) => (
+                  <details className="thread" key={m.id}>
+                    <summary>
+                      {m.folder === "sent" ? t("you") : m.from} ·{" "}
+                      {new Date(m.date).toLocaleString(locale)}
+                    </summary>
+                    {m.history?.map((h, i) => (
+                      <div key={i}>
+                        <b>{h.name}</b>
+                        <p>{h.text}</p>
+                      </div>
+                    ))}
+                    <MessageBody value={m} tr={tr} />
+                  </details>
+                ))}
+                <MessageBody value={selected} tr={tr} />
                 {selected.id === "3" && (
                   <button
                     onClick={async () =>
@@ -1142,18 +1230,41 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
         )}
       </main>
       {modal === "compose" && (
-        <DraftEditor
-          close={close}
-          draft={draft}
-          edit={edit}
-          accounts={senders}
-          save={save}
-          t={t}
-          tr={tr}
-        />
+        <Suspense
+          fallback={
+            <div className="toast" role="status">
+              {t("compose")}…
+            </div>
+          }
+        >
+          <DraftEditor
+            close={close}
+            draft={draft}
+            contacts={contactsFor(mail, draft.account)}
+            edit={edit}
+            accounts={senders}
+            save={save}
+            t={t}
+            tr={tr}
+          />
+        </Suspense>
       )}
       {modal && modal !== "compose" && (
         <Modal key={modal} title={t(modal)} close={close} exit={t("close")}>
+          {modal === "organize" && selected && (
+            <Organize
+              message={selected}
+              local={local}
+              t={t}
+              tr={tr}
+              save={(value) => {
+                if (setData(value, () => notify(t("organizeAction")))) {
+                  const m = value.box.mail.find((m) => m.id === selected.id)!;
+                  open(m);
+                }
+              }}
+            />
+          )}
           {(modal === "accounts" || modal === "customize") && (
             <AccountsPanel
               data={local}
@@ -1165,7 +1276,9 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                 if (!setData(next)) return false;
                 if (next.active !== active)
                   go(
-                    accounts.some((item) => item.id === a.id) ? page : "inbox",
+                    !custom && accounts.some((item) => item.id === a.id)
+                      ? page
+                      : "inbox",
                   );
                 else close();
                 return true;

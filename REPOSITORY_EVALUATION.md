@@ -24,3 +24,7 @@ Only the mail candidates claim mail transport. The remaining tools need separate
 ## Frontend decision
 
 React and strict TypeScript give a shared typed action layer. Vite packages a static client. CSS tokens and native dialogs cover this slice. Lucide supplies controls, Inter is bundled locally. Avoid stacking Tailwind, shadcn, Radix, ReUI, Motion and third-party snippets before interaction complexity warrants them. Re-evaluate TanStack Virtual and Query with paginated mail, Zustand at shared state boundaries, Tiptap for sanitized rich drafts, cmdk for ranking, React Flow for branching, Tauri for OS keychains. Assistant UI libraries would add little to a finite result registry. No unreviewed extension or AI SDK is installed.
+
+## Phase 2.5 package decisions
+
+Use the ProseMirror modules in DEPENDENCIES.md for a minimal writing schema with keyboard handling and undo, loaded on demand. No general HTML import, remote images or rich extension catalog. ImapFlow 2.15.2, Nodemailer 11.1.0 and node-pop3 0.15.5 are pinned for isolated test clients only. The installed Nodemailer release declares MIT-0, which supersedes the initial repository description for this package. The dependency-free POP3 client exposes UIDL and TOP. Its suitability for production and provider-specific authentication remains unverified. See LICENSE_POLICY.md for package terms and INTEGRATION_CONTRACTS.md for the tested boundaries.

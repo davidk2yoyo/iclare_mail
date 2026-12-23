@@ -49,7 +49,7 @@ try {
   await p.locator(".notes input").fill("Private test");
   await by("Add").click();
   await by("Reply").click();
-  assert.equal(await p.locator("dialog textarea").inputValue(), "");
+  assert.equal(await p.locator(".ProseMirror").textContent(), "");
   await p.keyboard.press("Escape");
   await p.locator(".resize").focus();
   await p.keyboard.press("ArrowRight");
@@ -106,10 +106,7 @@ try {
     "studio",
   );
   await by("Firma").click();
-  assert.match(
-    await p.locator(".editor textarea").inputValue(),
-    /Studio North/,
-  );
+  assert.match(await p.locator(".signatureBlock").innerText(), /Studio North/);
   await by("Guardar borrador").click();
   await p
     .locator("article")
@@ -176,17 +173,20 @@ try {
   await p.locator("dialog[open]").waitFor();
   await by("Plantillas").click();
   await p.getByText("Agradecimiento", { exact: true }).click();
-  const text = await p.locator(".editor textarea").inputValue();
+  const text = await p.locator(".ProseMirror").innerText();
   assert.ok(text.startsWith("Hola Clara,"));
-  assert.ok(text.endsWith("Alex Morgan\nNova"));
+  assert.match(
+    await p.locator(".signatureBlock").innerText(),
+    /Alex Morgan\nNova/,
+  );
   await by("Cerrar").click();
   await by("Seguir editando").click();
   assert.ok(
     await p
-      .locator(".editor textarea")
+      .locator(".ProseMirror")
       .evaluate((el) => el === document.activeElement),
   );
-  assert.equal(await p.locator(".editor textarea").inputValue(), text);
+  assert.equal(await p.locator(".ProseMirror").innerText(), text);
   await p.keyboard.press("Control+s");
   await p.locator("article").getByText("Propuesta de diseño").waitFor();
   await p.locator("article .outline").click();
@@ -207,7 +207,104 @@ try {
   }
   await p.keyboard.press("Escape");
   await p.locator("dialog").waitFor({ state: "hidden" });
-  assert.equal(errors.length, 0);
+  await switchTo("alex@studio.test");
+  await p.locator("nav").getByText("Recibidos").click();
+  const sync = by("Sincronizar bandeja de prueba");
+  await sync.click();
+  await p
+    .getByRole("status")
+    .filter({ hasText: "Mensajes nuevos: 1" })
+    .waitFor();
+  await p.reload();
+  await p.locator("nav").getByText("Recibidos").click();
+  await sync.click();
+  await p
+    .getByRole("status")
+    .filter({ hasText: "Mensajes nuevos: 1" })
+    .waitFor();
+  assert.equal(await p.locator(".item").count(), 5);
+  await p
+    .locator(".item")
+    .filter({ hasText: "Visual identity" })
+    .locator("button")
+    .first()
+    .click();
+  await p.locator(".notes input").fill("Confidencial");
+  await by("Añadir").click();
+  await by("Responder").click();
+  assert.equal(await p.locator("#sender").isDisabled(), true);
+  const editor = p.locator(".ProseMirror");
+  assert.equal(
+    await p
+      .locator('#addresses option[value="clara.stone@example.test"]')
+      .count(),
+    1,
+  );
+  await editor.click();
+  await p.keyboard.press("Control+b");
+  await p.keyboard.type("Todo listo");
+  await p.keyboard.press("Control+b");
+  await p.keyboard.press("Enter");
+  await p.keyboard.type("Adjunto el documento.");
+  await by("Firma").click();
+  await p.locator(".signatureBlock img").waitFor();
+  assert.equal(await editor.locator("strong").innerText(), "Todo listo");
+  const attach = async (name, file) => {
+    const chooser = p.waitForEvent("filechooser");
+    await by(name).click();
+    await (await chooser).setFiles(file);
+  };
+  await attach("Adjuntar archivos", {
+    name: "resumen.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Solo demo"),
+  });
+  await p.locator(".localFiles a").waitFor();
+  await attach("Insertar imagen", "public/brand/app-192.png");
+  await p.locator(".localFiles img").waitFor();
+  await by("Quitar app-192.png").click();
+  await by("Guardar borrador").click();
+  await p
+    .getByRole("status")
+    .filter({ hasText: "Borrador guardado" })
+    .waitFor();
+  await p.reload();
+  await p.locator("nav").getByText("Borradores").click();
+  await p.locator("article .outline").click();
+  assert.equal(await editor.locator("strong").innerText(), "Todo listo");
+  await by("Simular envío").click();
+  assert.doesNotMatch(
+    await p.locator(".reviewMessage").innerText(),
+    /Confidencial/,
+  );
+  await by("Editar").click();
+  await editor.waitFor();
+  await by("Simular envío").click();
+  assert.equal(await p.locator(".reviewMessage .localFiles a").count(), 1);
+  await by("Confirmar simulación").click();
+  await p.getByRole("status").filter({ hasText: "Envío simulado" }).waitFor();
+  await p.locator("article .thread summary").click();
+  assert.match(await p.locator("article .thread").innerText(), /color palette/);
+  await p.locator("nav").getByText("Actividad").click();
+  assert.match(await p.locator(".entry").first().innerText(), /Envío simulado/);
+  await p.locator("nav").getByText("Recibidos").click();
+  await by("Organizar mensaje").click();
+  await by("Nueva carpeta").click();
+  await p.getByPlaceholder("Nombre de la carpeta").fill("Propuestas");
+  await p.locator("dialog").getByText("Añadir", { exact: true }).click();
+  await by("Nueva etiqueta").click();
+  await p.getByPlaceholder("Nombre de la etiqueta").fill("Revisión");
+  await p.keyboard.press("Enter");
+  await by("Guardar cambios").click();
+  await p.locator(".tagList").getByText("Revisión").click();
+  assert.equal(await p.locator(".item").count(), 1);
+  await p.locator("nav").getByText("Actividad").click();
+  await p.locator(".entry").first().getByText("Deshacer").click();
+  await p.locator("nav").getByText("Propuestas").click();
+  assert.equal(await p.locator(".item").count(), 0);
+  await switchTo("alex@example.test");
+  assert.equal(await p.locator("nav").getByText("Propuestas").count(), 0);
+  assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {
   await browser?.close();

@@ -95,8 +95,7 @@ dialog.composer.wide {
   font-size: 14px;
   cursor: text;
 }
-.composer .addressRow input,
-.composer .writePane textarea {
+.composer .addressRow input {
   border: none;
   outline: none;
   border-radius: 0;
@@ -177,20 +176,6 @@ dialog.composer.wide {
 }
 .subjectRow input::placeholder {
   font-weight: 400;
-}
-.composer .writePane textarea {
-  flex: 1;
-  min-height: 160px;
-  resize: none;
-  font-size: 16px;
-  line-height: 1.7;
-  padding: 21px 0;
-}
-.composer .writePane textarea:focus-visible {
-  outline: none;
-}
-.composer .writePane:has(textarea:focus-visible) .subjectRow {
-  border-bottom-color: var(--accent);
 }
 .composer .writeError {
   padding: 6px var(--edge);
@@ -316,9 +301,7 @@ dialog.composer.wide {
   .composer .addressRow button:not(.icon) {
     padding: 8px 5px;
   }
-  .composer .writePane textarea {
-    padding: 16px 0;
-  }
+
   .composeBar {
     padding: 10px;
     gap: 2px;
@@ -346,17 +329,6 @@ dialog.composer.wide {
   }
 }
 @media (max-width: 380px) {
-  .composeBar:not(.discardBar) {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .composeBar .templates button,
-  .composeBar button.primary {
-    width: 100%;
-  }
-  .composeBar .primary {
-    grid-column: 1/-1;
-  }
   .composeTop img {
     display: none;
   }
@@ -373,7 +345,209 @@ dialog.composer.wide {
   .writePane {
     display: block;
   }
-  .composer .writePane textarea {
-    min-height: 145px;
+}
+.formatTools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  margin: 10px 0 6px -6px;
+}
+.formatTools svg,
+.localFiles svg {
+  width: 17px;
+  height: 17px;
+}
+.formatTools i {
+  height: 16px;
+  border-left: 1px solid var(--line);
+  margin: 0 7px;
+}
+.composer button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--accent);
+}
+.writing {
+  display: flex;
+  flex: 1;
+  min-height: 115px;
+}
+.composer .ProseMirror {
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  line-height: 1.7;
+  font-size: 16px;
+  padding: 4px 0 18px;
+  overflow-wrap: anywhere;
+}
+.ProseMirror:has(> div:only-child > br:only-child)::before {
+  position: absolute;
+  content: attr(data-hint);
+  pointer-events: none;
+  color: var(--mid);
+  opacity: 0.78;
+}
+.composer .writePane:has(.ProseMirror:focus) .subjectRow {
+  border-color: var(--accent);
+}
+.localFiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex: none;
+}
+.localFiles > div {
+  max-width: 100%;
+}
+.localFiles > div > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--hover) 40%, transparent);
+}
+.localFiles a {
+  text-decoration: none;
+  color: inherit;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  font-size: 13px;
+}
+.localFiles a:hover {
+  color: var(--accent);
+}
+.localFiles a span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.localFiles a small {
+  white-space: nowrap;
+  color: var(--mid);
+  padding-right: 6px;
+}
+.localFiles a svg {
+  color: var(--accent);
+}
+.localFiles .icon {
+  width: 28px;
+  height: 28px;
+}
+.localFiles .embedded {
+  width: 100%;
+}
+.embedded img {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
+.embedded > div {
+  width: fit-content;
+  max-width: 100%;
+}
+.signatureBlock {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: pre-line;
+  line-height: 1.5;
+  color: var(--mid);
+  padding: 10px 0 10px 15px;
+  border-left: 3px solid var(--accent);
+  margin: 0 0 22px;
+  overflow-wrap: anywhere;
+  flex: none;
+}
+.signatureBlock img {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+}
+.signatureBlock strong {
+  color: var(--text);
+}
+.composeBar .saveDraft {
+  margin-left: auto;
+}
+.composeBar .saveDraft + button.primary {
+  margin-left: 4px;
+}
+.reviewMessage > p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--hover);
+  color: var(--accent);
+  padding: 10px 14px;
+  margin: 18px 0 0;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.reviewMessage {
+  overflow-wrap: anywhere;
+}
+.reviewMessage dl {
+  display: grid;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 20px;
+  padding: 20px 0;
+}
+.reviewMessage dl div {
+  display: flex;
+}
+.reviewMessage dt {
+  color: var(--mid);
+  flex: 0 0 72px;
+}
+.reviewMessage dd {
+  margin: 0;
+}
+.reviewMessage .body {
+  margin: 14px 0 22px;
+}
+@media (max-width: 685px) {
+  .composeBar:not(.discardBar) > button > span,
+  .composeBar .templates > button > span,
+  .composeBar .templates > button svg:last-child,
+  .composeBar i {
+    display: none;
+  }
+  .composeBar .templateList button > span {
+    display: block;
+  }
+  .composeBar button:not(.icon) {
+    min-width: 36px;
+  }
+  .composeBar:not(.discardBar) {
+    padding-inline: 12px;
+    gap: 4px;
+  }
+  .composer .composeBar button.primary {
+    padding-inline: 14px;
+  }
+  .formatTools {
+    margin: 6px 0 4px -6px;
+  }
+}
+@media (max-width: 380px) {
+  .composeTop .localHint {
+    display: none;
+  }
+  .composeBar:not(.discardBar) {
+    padding-inline: 6px;
+    gap: 1px;
+  }
+  .composer .composeBar button.primary {
+    padding-inline: 9px;
   }
 }

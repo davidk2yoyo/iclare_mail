@@ -1,4 +1,6 @@
 export const labels: Record<string, [string, string]> = {
+  organize: ["Organize message", "Organizar mensaje"],
+  organizeAction: ["Message organized", "Mensaje organizado"],
   accounts: ["Email accounts", "Cuentas de correo"],
   unified: ["All accounts", "Todas las cuentas"],
   mailboxes: ["mailboxes", "buzones"],
@@ -34,6 +36,7 @@ export const labels: Record<string, [string, string]> = {
   home: ["Command Center", "Centro de mando"],
   inbox: ["Inbox", "Recibidos"],
   star: ["Starred", "Destacados"],
+  sentAction: ["Simulated send", "Envío simulado"],
   sent: ["Sent", "Enviados"],
   drafts: ["Drafts", "Borradores"],
   archive: ["Archive", "Archivo"],

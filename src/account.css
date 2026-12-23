@@ -247,7 +247,7 @@
   color: var(--accent);
   font-weight: 600;
 }
-.thread div {
+.thread > div:not(.localFiles, .signatureBlock) {
   padding: 13px 14px;
   margin-top: 8px;
   background: var(--nav);
@@ -434,5 +434,79 @@
   }
   .studio .actions button {
     font-size: 12px;
+  }
+}
+.filters .icon {
+  flex: 0 0 30px;
+}
+.filters button:not(.icon) {
+  padding-inline: 5px;
+  white-space: nowrap;
+}
+.filters {
+  padding-inline: 6px;
+  gap: 2px;
+}
+@container (max-width:330px) {
+  .filters {
+    font-size: 12px;
+  }
+}
+.messages {
+  container-type: inline-size;
+}
+.organize label,
+.organize h3,
+.organize form,
+.tagList {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.organize h3 {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.organize select {
+  margin-left: auto;
+}
+.organize form {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.organize form input:not([type="checkbox"]) {
+  margin: 0;
+  flex: 1;
+  min-width: 120px;
+}
+.organize form button:not(.icon) {
+  width: auto;
+}
+.organize p {
+  overflow-wrap: anywhere;
+}
+.collectionName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tagList {
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+.tagList button {
+  font-size: 12px;
+  padding: 5px 9px;
+  color: var(--accent);
+  background: var(--hover);
+}
+.tagList svg {
+  width: 14px;
+}
+@media (max-width: 600px) {
+  article .tools {
+    gap: 1px;
+    flex-wrap: wrap;
+    padding-inline: 0;
   }
 }

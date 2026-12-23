@@ -128,6 +128,8 @@ export function seed(): Box {
   return { mail: provider.changes().items, log: [] };
 }
 export type Local = {
+  collections?: import("./collections.ts").Collection[];
+  cursors?: Record<string, number>;
   accounts: Identity[];
   active: string;
   rules: Rule[];
