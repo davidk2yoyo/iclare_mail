@@ -5,6 +5,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,5 +16,4 @@ jobs:
       - run: npm run licenses && git diff --exit-code
       - run: npm audit --audit-level=high
       - run: npm run build && npm test
-      - run: npx playwright install --with-deps chromium
-      - run: npm run browser
+      - run: CHROME="$(command -v google-chrome)" npm run browser
