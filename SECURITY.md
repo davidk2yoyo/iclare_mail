@@ -24,3 +24,9 @@ In the multi-account demo every profile shares one browser store, including the 
 Paste reads plain text. The editor rejects dropped markup and the reader renders typed spans. The attachment picker checks browser MIME, file extension, count and size and decodes image files before display. This is not malware detection. Only use trusted synthetic files. Downloads, logos, signatures, files in drafts or simulated sent mail, and exported snapshots are sensitive. Existing snapshots may retain old full-message undo entries until reset. New undo snapshots exclude content. Private notes are never assembled into the submission object. Simulation checks draft version and account scope, and records the confirmation locally. There is no remote authorization guarantee.
 
 Fixture servers bind only 127.0.0.1. Plaintext transport and fictional authentication in these tests must never be used for real servers. The site contains static browser assets only. Do not supply any password or token to this prototype.
+
+## Voice and text assistance
+
+The app requires processLocally for microphone input and has no remote speech fallback. Browser-managed packs and local model downloads may contact the browser vendor to install components. OS keyboard dictation is outside iClare's controls. No application audio recording or transcript persistence occurs before insertion. Inserted words share the target field's normal lifecycle. Use fictional content only.
+
+The local model receives a bounded instruction and the relevant text (up to 6,000 characters) with a first name for drafts or replies. Files, internal notes, address lists, signatures and other messages are excluded by construction. Treat generated text as untrusted. Only the user can apply it and a separate review still precedes simulated delivery. Rewriting can alter facts. The scripted fallback is labeled and does not invoke a language model.

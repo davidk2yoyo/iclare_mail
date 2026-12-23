@@ -188,7 +188,7 @@ aside {
   background: transparent;
 }
 .brand span,
-em {
+h1 em {
   color: var(--accent);
 }
 .brand img {
@@ -414,13 +414,13 @@ h1 {
   font-weight: 640;
   line-height: 1.17;
 }
-em {
+h1 em {
   font-style: normal;
   background: linear-gradient(112deg, #265cff, #0195fa);
   color: transparent;
   background-clip: text;
 }
-.dark em {
+.dark h1 em {
   background: linear-gradient(112deg, #7da7ff, #3be5ff);
   background-clip: text;
 }

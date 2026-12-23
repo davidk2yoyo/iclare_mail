@@ -13,3 +13,7 @@ Replaced stacked tinted fields with a dedicated writing surface, account badge, 
 ## Phase 2.5 · Local correspondence
 
 Added rich drafts, file and image selection, branded signatures, contact suggestions, simulated send review, linked replies, account folders and labels, incremental demo arrivals and activity receipts. Added isolated IMAP, POP3 and SMTP interoperability tests. Live mail remains disabled.
+
+## Phase 2.5 · Voice and writing
+
+Added local-only browser dictation with transcript review, optional device text generation, a bilingual demo writer, summaries and editable reply suggestions. The default requires no downloads. No Whisper runtime, cloud inference or external mail connection is configured.

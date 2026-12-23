@@ -8,3 +8,5 @@
 5. Build supervised, revocable workflows with schedules, retry control, cancellation and execution history.
 6. Add authorized MCP, calendar and CRM adapters when documentation and permissions exist.
 7. Complete security review, load, accessibility, localization, packaging, incident response and release gates. No production access or deployment included.
+
+Device assistance now has a browser API adapter and an explicit deterministic fallback. Next validate speech packs and model inference across supported machines. Evaluate a portable offline Whisper adapter and bring-your-own-model options with separate consent gates.

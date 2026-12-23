@@ -69,6 +69,9 @@ import { labels } from "./i18n";
 import "./style.css";
 import "./account.css";
 import "./composer.css";
+import "./assistant.css";
+import { Dictation } from "./Dictation";
+import { ReadingAssistant } from "./WritingAssistant";
 const nav: [string, LucideIcon][] = [
   ["home", Sparkles],
   ["inbox", Inbox],
@@ -253,7 +256,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     show("search");
     toggle(false);
   }
-  function compose(m?: Message) {
+  function compose(m?: Message, suggestion = "") {
     edit(
       m?.folder === "drafts"
         ? m
@@ -262,7 +265,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
             account: m?.account ?? senders[0].id,
             from: m?.from ?? "",
             replyTo: m?.replyTo ?? m?.id,
-            body: "",
+            body: suggestion,
             subject: m ? "Re: " + m.subject.replace(/^re: */i, "") : "",
           },
     );
@@ -671,6 +674,16 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                     <Layers />
                     {models}
                   </button>
+                  <Dictation
+                    tr={tr}
+                    label={tr("Dictate command", "Dictar comando")}
+                    insert={(words) => {
+                      type(
+                        [prompt, words].filter(Boolean).join(" ").slice(0, 300),
+                      );
+                      input.current?.focus();
+                    }}
+                  />
                   <button
                     aria-label={tr("Run command", "Ejecutar comando")}
                     className="primary submit"
@@ -1081,6 +1094,15 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                     )}
                   </>
                 )}
+                {selected.body.trim() &&
+                  !["drafts", "sent", "trash"].includes(selected.folder) && (
+                    <ReadingAssistant
+                      key={selected.id}
+                      message={selected}
+                      tr={tr}
+                      reply={(text) => compose(selected, text)}
+                    />
+                  )}
                 {selected.history && (
                   <details className="thread">
                     <summary>
@@ -1241,6 +1263,11 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
             close={close}
             draft={draft}
             contacts={contactsFor(mail, draft.account)}
+            reply={
+              mail.find(
+                (m) => m.account === draft.account && m.id === draft.replyTo,
+              )?.body
+            }
             edit={edit}
             accounts={senders}
             save={save}

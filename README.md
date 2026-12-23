@@ -38,3 +38,11 @@ Use Compose, choose the sender in the unified view and add recipients and a subj
 4. Open an inbox message and use **Organize message** to create a folder or label. Save, then visit Activity to undo the assignment. The empty collection remains available in its account.
 
 Use only fictional attachments. The local limit is six files and 1 MiB combined per message, within the overall snapshot quota. Supported formats are TXT, PDF, PNG, JPEG and WebP. Embedded images appear below the text. Demo data and exports are unencrypted. The application has no live account setup. Protocol interoperability tests are separate Node processes on loopback.
+
+## Assisted writing and dictation
+
+Open Sales → Partnership proposal. Try Summarize, Suggest reply and Edit reply. In Compose, choose **Write with AI**. Describe the message, use the arrow, edit the suggestion and insert it. Try Shorten, Formal, Friendly, Polish and Subject. Replacing the full draft body removes inline text styling. Ctrl/⌘ Z restores the previous body. The signature and files stay separate.
+
+**Local demo** is the default. It uses sample responses and rules. Where a compatible browser exposes the built-in LanguageModel API, the engine selector offers **On-device AI** with translation to the interface language. Choosing it and requesting an action may download browser model data. Results depend on OS, hardware, language, browser version, origin permissions and available storage. No cloud model or API key is used.
+
+The microphone appears in Command Center, the composer and the writing instructions. Pick a language and install a language pack if your browser offers it. Start dictation requests microphone access. Stop and review the editable transcript before inserting. Command Center still needs an explicit command submission. The browser must support local speech recognition over a secure context or localhost. If unsupported, type or use the OS keyboard at your discretion. Check its privacy settings separately.

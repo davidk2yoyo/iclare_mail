@@ -1,3 +1,4 @@
+import { assistantChecks } from "./assistant-checks.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -305,6 +306,7 @@ try {
   await switchTo("alex@example.test");
   assert.equal(await p.locator("nav").getByText("Propuestas").count(), 0);
   assert.deepEqual(errors, []);
+  await assistantChecks(browser);
   console.log("Browser checks passed");
 } finally {
   await browser?.close();

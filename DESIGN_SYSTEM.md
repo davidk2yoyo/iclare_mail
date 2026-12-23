@@ -9,3 +9,5 @@ Account components live in src/AccountsPanel.tsx with styles in src/account.css.
 The composer is a dedicated native dialog in DraftEditor.tsx. Its header carries a subtle account tint and local-draft status. The editor inherits the neutral theme surface. On narrow screens the account address stays visible, the action bar wraps and addressing rows scroll with the body. composer.css scopes these changes to the writing window.
 
 Keep text formatting and file controls next to the body. Use labeled buttons with pressed state for the three marks. Compact layouts retain the accessible names and use icon actions. Separate sender, recipient and copy fields from the fixed confirmation footer. The review renders the same body as the reading pane and keeps the simulation notice visible at the top.
+
+An assistant panel sits directly under the formatting tools. The local demo badge or device engine selector identifies the source. Text proposals remain editable until acceptance. A separate dictation dialog names the input language, indicates listening state and keeps insertion under user control.

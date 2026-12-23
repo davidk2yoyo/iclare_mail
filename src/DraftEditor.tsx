@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import {
   ChevronDown,
+  Sparkles,
   Monitor,
   Maximize2,
   Minimize2,
@@ -15,6 +16,8 @@ import {
   CalendarDays,
   FileText,
 } from "lucide-react";
+import { WritingAssistant } from "./WritingAssistant";
+import { Dictation } from "./Dictation";
 import { Badge } from "./AccountsPanel";
 import { IconButton } from "./ui";
 
@@ -28,6 +31,7 @@ type Props = {
   draft: Draft;
   edit: (d: Draft) => void;
   save: (message: Mail) => boolean;
+  reply?: string;
   contacts: { name: string; address: string }[];
   close: () => void;
   accounts: Identity[];
@@ -41,6 +45,7 @@ export default function DraftEditor({
   close,
   accounts,
   contacts,
+  reply,
   t,
   tr,
 }: Props) {
@@ -105,6 +110,7 @@ export default function DraftEditor({
   const subject = useRef<HTMLInputElement>(null);
   const chooser = useRef<HTMLButtonElement>(null);
   const original = useRef(draft);
+  const [assistant, assist] = useState(false);
   const [wide, expand] = useState(false);
   const [picker, showPicker] = useState(false);
   const [confirm, ask] = useState(false);
@@ -140,6 +146,11 @@ export default function DraftEditor({
     if (picker) {
       showPicker(false);
       chooser.current?.focus();
+      return;
+    }
+    if (assistant) {
+      assist(false);
+      body.current?.focus();
       return;
     }
     if (confirm) {
@@ -394,7 +405,47 @@ export default function DraftEditor({
               value={draft}
               update={(value) => edit({ ...draft, ...value })}
               attach={attach}
-            />
+              tools={
+                <>
+                  <button
+                    className="aiTrigger"
+                    aria-expanded={assistant}
+                    onClick={() => assist(!assistant)}
+                    aria-label={tr("Write with AI", "Escribir con IA")}
+                  >
+                    <Sparkles />
+                    <span>{tr("Write with AI", "Escribir con IA")}</span>
+                  </button>
+                  <Dictation
+                    tr={tr}
+                    label={tr("Dictate message", "Dictar mensaje")}
+                    insert={(words) => body.current?.append(words)}
+                  />
+                </>
+              }
+            >
+              {assistant && (
+                <WritingAssistant
+                  key={draft.account}
+                  body={draft.body}
+                  first={first}
+                  reply={reply}
+                  tr={tr}
+                  close={() => {
+                    assist(false);
+                    body.current?.focus();
+                  }}
+                  apply={(text, isSubject) => {
+                    if (isSubject)
+                      edit({
+                        ...draft,
+                        subject: text.replace(/[\r\n]+/g, " ").slice(0, 150),
+                      });
+                    else body.current?.replace(text);
+                  }}
+                />
+              )}
+            </WritingArea>
             <Files
               files={draft.files}
               tr={tr}

@@ -28,3 +28,7 @@ Search and filtering use familiar keyboard and tab patterns. Rich query builders
 ## New message dialog
 
 [Attio](https://mobbin.com/screens/c9e01f1e-f936-4f81-bb41-3fbbdce1e7cd?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) shows a centered composer, aligned addressing rows, optional copies and a bottom action strip. [Superhuman Mail](https://mobbin.com/screens/28015fb0-2df9-4c7f-a6de-534bb84067c6?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) leaves the writing area unboxed and groups actions beneath it. We retained our own envelope, account identity, palette, local templates and explicit draft saving. Formatting and attachments sit next to the message, with a separate review step for simulated sending. The window opens wider and expands without leaving the mailbox.
+
+## Writing assistance
+
+[Pipedrive](https://mobbin.com/screens/b5baec3a-d198-46fd-8b21-1d0b123334dd?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) separates a generated suggestion from the message and includes tone and length controls. [Rox](https://mobbin.com/screens/749b3cd2-579f-420d-9ea6-71a3135b42c5?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) keeps a draft visible beside suggestions. iClare places an editable suggestion above the current draft. The second microphone targets instructions while the toolbar microphone appends to the body. A transcript review separates speech recognition from command execution.

@@ -4,6 +4,7 @@ import {
   useState,
   useImperativeHandle,
   type Ref,
+  type ReactNode,
 } from "react";
 import { Schema, type Node } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
@@ -67,7 +68,11 @@ function content(node: Node) {
   });
   return { lines, body: node.textBetween(0, node.content.size, "\n") };
 }
-export type Writing = { focus: () => void; append: (text: string) => void };
+export type Writing = {
+  replace: (text: string) => void;
+  focus: () => void;
+  append: (text: string) => void;
+};
 type Tr = (a: string, b: string) => string;
 export function WritingArea({
   ref,
@@ -75,12 +80,16 @@ export function WritingArea({
   update,
   tr,
   attach,
+  tools,
+  children,
 }: {
   ref: Ref<Writing>;
   value: Content;
   update: (v: Pick<Content, "lines" | "body">) => void;
   tr: Tr;
   attach: (inline: boolean) => void;
+  tools: ReactNode;
+  children: ReactNode;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -91,6 +100,18 @@ export function WritingArea({
     ref,
     () => ({
       focus: () => view.current?.focus(),
+      replace: (text) => {
+        const v = view.current!;
+        const tx = v.state.tr.replaceWith(
+          0,
+          v.state.doc.content.size,
+          doc(plain(text)).content,
+        );
+        v.dispatch(
+          tx.setSelection(TextSelection.atEnd(tx.doc)).scrollIntoView(),
+        );
+        v.focus();
+      },
       append: (text) => {
         const v = view.current!;
         const { state } = v;
@@ -205,7 +226,9 @@ export function WritingArea({
         >
           <ImagePlus />
         </IconButton>
+        {tools}
       </div>
+      {children}
       <div className="writing" ref={host} />
     </>
   );
