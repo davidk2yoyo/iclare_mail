@@ -136,13 +136,16 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     agent === 1 ? [1, 5, 0] : agent === 2 ? [2, 3, 4] : [3, 0, 2];
   const response = answer === null ? null : interpret(answer, mail);
   const usage = new Blob([JSON.stringify(local)]).size;
-  const setData = (value: Local) => {
+  const setData = (value: Local, onSaved?: () => void) => {
     if (new Blob([JSON.stringify(value)]).size > value.quota * 1048576) {
       notify(tr("Demo quota exceeded", "Cuota excedida"));
       return false;
     }
     setLocal(value);
-    if (db) cache(db, value).catch(() => fail(true));
+    if (db)
+      cache(db, value)
+        .then(() => onSaved?.())
+        .catch(() => fail(true));
     return true;
   };
   const close = () => {
@@ -194,11 +197,14 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
   }
   function commit(p: Plan, ids: string[]) {
     try {
-      if (setData({ ...local, box: execute(box, p, ids) })) {
+      if (
+        setData({ ...local, box: execute(box, p, ids) }, () =>
+          notify(t("done") + " · " + ids.length),
+        )
+      ) {
         close();
         check([]);
         setAnswer(null);
-        notify(t("done") + " · " + ids.length);
       }
     } catch {
       notify(

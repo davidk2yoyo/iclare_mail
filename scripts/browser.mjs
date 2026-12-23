@@ -33,6 +33,7 @@ try {
   await p.keyboard.press("Enter");
   await p.getByRole("checkbox").first().uncheck();
   await by("Approve (2)").click();
+  await p.getByRole("status").filter({ hasText: "Completed · 2" }).waitFor();
   await p.reload();
   await p.locator("nav").getByText("Activity").click();
   assert.match(await p.locator(".entry").innerText(), /The Sunday edition/);
