@@ -156,6 +156,57 @@ try {
   assert.equal(await p.locator(".item").count(), 1);
   await switchTo("Todas las cuentas");
   assert.ok((await p.locator(".item").count()) > 10);
+  // Local compose controls in the unified view, with Spanish keyboard navigation.
+  await p.locator(".compose").click();
+  await by("Guardar borrador").click();
+  await p.getByRole("alert").filter({ hasText: "destinatario" }).waitFor();
+  await p.locator("#recipient").fill("Clara Stone");
+  await p.locator("#subject").fill("Propuesta de diseño");
+  await by("Cc").click();
+  await p.locator("#cc").fill("review@example.test");
+  await by("Cco").click();
+  await p.locator("#bcc").fill("copy@example.test");
+  await by("Ampliar").click();
+  await p.locator("dialog.wide").waitFor();
+  await by("Restaurar tamaño").click();
+  await by("Firma").click();
+  await p.locator("#sender").selectOption("sales");
+  await by("Plantillas").click();
+  await p.keyboard.press("Escape");
+  await p.locator("dialog[open]").waitFor();
+  await by("Plantillas").click();
+  await p.getByText("Agradecimiento", { exact: true }).click();
+  const text = await p.locator(".editor textarea").inputValue();
+  assert.ok(text.startsWith("Hola Clara,"));
+  assert.ok(text.endsWith("Alex Morgan\nNova"));
+  await by("Cerrar").click();
+  await by("Seguir editando").click();
+  assert.ok(
+    await p
+      .locator(".editor textarea")
+      .evaluate((el) => el === document.activeElement),
+  );
+  assert.equal(await p.locator(".editor textarea").inputValue(), text);
+  await p.keyboard.press("Control+s");
+  await p.locator("article").getByText("Propuesta de diseño").waitFor();
+  await p.locator("article .outline").click();
+  assert.equal(await p.locator("#cc").inputValue(), "review@example.test");
+  assert.equal(await p.locator("#bcc").inputValue(), "copy@example.test");
+  assert.equal(await p.locator("#sender").inputValue(), "sales");
+  for (const width of [320, 390, 474, 820, 1366]) {
+    await p.setViewportSize({ width, height: width === 474 ? 521 : 820 });
+    assert.ok(
+      await p
+        .locator("dialog")
+        .evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            el.scrollHeight <= el.clientHeight,
+        ),
+    );
+  }
+  await p.keyboard.press("Escape");
+  await p.locator("dialog").waitFor({ state: "hidden" });
   assert.equal(errors.length, 0);
   console.log("Browser checks passed");
 } finally {

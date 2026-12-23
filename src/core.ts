@@ -1,5 +1,7 @@
 export type Folder = "inbox" | "archive" | "trash" | "sent" | "drafts";
 export type Mail = {
+  cc?: string;
+  bcc?: string;
   account: string;
   history?: { name: string; text: string }[];
   id: string;

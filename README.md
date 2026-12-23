@@ -25,3 +25,7 @@ Mail, actions, notes and drafts persist in IndexedDB. Theme and language use loc
 ## Guide
 
 [Product](PRODUCT_VISION.md) · [Architecture and costs](ARCHITECTURE.md) · [Security and recovery](SECURITY.md) · [Agent tools](AGENT_TOOLS.md) · [Integrations](INTEGRATION_CONTRACTS.md) · [Design](DESIGN_SYSTEM.md) · [References](DESIGN_REFERENCES.md) · [Reuse study](REPOSITORY_EVALUATION.md) · [License policy](LICENSE_POLICY.md) · [Inventory](DEPENDENCIES.md) · [Notices](THIRD_PARTY_LICENSES.md) · [SBOM](sbom.json) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md).
+
+## Writing a message
+
+Use Compose, choose the sender in the unified view and add recipients and a subject. Cc and Bcc expand on demand. Pick a template to insert it above the signature. The expand icon gives extra room. Save draft or Ctrl/⌘ S stores the message in this browser. Closing with unsaved edits asks before discarding them.

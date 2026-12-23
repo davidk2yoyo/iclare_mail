@@ -9,3 +9,5 @@ For visual inspection start npm run dev -- --port 3000 then run node scripts/scr
 GitHub Actions uses the stable Chrome installation on the Ubuntu runner via CHROME to avoid a separate browser download.
 
 The expanded suite includes eight tests total. Four account tests cover legacy migration, scoped history, target binding, branding isolation, unique addresses and command parsing. The browser test also checks a Spanish multi-account workflow across draft creation, profile artwork, color persistence, rule review and a newly added demo account. Run node scripts/accounts-shots.mjs with the site on localhost:3000 to capture account screens using a clean profile and the bundled demo logo.
+
+The composer flow exercises required fields, Cc/Bcc storage, sender and signature changes, expansion, template selection, Escape, discard cancellation, focus return, keyboard save, reopen and widths from 320 to 1366 px. Run node scripts/composer-shots.mjs with the local production preview on port 3000 to capture the Spanish sales mailbox in both themes.

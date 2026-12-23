@@ -5,3 +5,7 @@ First fictional agent workflow, bilingual responsive shell, mailbox, notes, draf
 ## Phase 2 · account workspaces
 
 Unified and individual mailboxes, local profile creation, color and logo settings, signatures, editable draft templates, per-account search and approval scope, attachment filters, sample thread history, reusable approval-gated rules, and a mock contact lookup. Existing browser state migrates on first load.
+
+## Phase 2 · composer
+
+Replaced stacked tinted fields with a dedicated writing surface, account badge, compact address rows, optional Cc/Bcc, expandable dialog, template previews and a bottom action bar. Added unsaved-change confirmation and Ctrl/⌘ S. All drafts remain local.

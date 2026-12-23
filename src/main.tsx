@@ -301,6 +301,8 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
       account: draft.account,
       from: draft.from,
       subject: draft.subject,
+      cc: draft.cc?.trim(),
+      bcc: draft.bcc?.trim(),
       body: draft.body,
       id: draft.id || crypto.randomUUID(),
       date: Date.now(),
@@ -996,6 +998,16 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                   </div>
                   <time>{new Date(selected.date).toLocaleString(locale)}</time>
                 </div>
+                {selected.folder === "drafts" && (
+                  <>
+                    {selected.cc && <p>Cc · {selected.cc}</p>}
+                    {selected.bcc && (
+                      <p>
+                        {tr("Bcc", "Cco")} · {selected.bcc}
+                      </p>
+                    )}
+                  </>
+                )}
                 {selected.history && (
                   <details className="thread">
                     <summary>
@@ -1129,7 +1141,18 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
           </div>
         )}
       </main>
-      {modal && (
+      {modal === "compose" && (
+        <DraftEditor
+          close={close}
+          draft={draft}
+          edit={edit}
+          accounts={senders}
+          save={save}
+          t={t}
+          tr={tr}
+        />
+      )}
+      {modal && modal !== "compose" && (
         <Modal key={modal} title={t(modal)} close={close} exit={t("close")}>
           {(modal === "accounts" || modal === "customize") && (
             <AccountsPanel
@@ -1257,16 +1280,6 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                 </button>
               </div>
             </>
-          )}
-          {modal === "compose" && (
-            <DraftEditor
-              draft={draft}
-              edit={edit}
-              accounts={senders}
-              save={save}
-              t={t}
-              tr={tr}
-            />
           )}
           {modal === "settings" && (
             <>

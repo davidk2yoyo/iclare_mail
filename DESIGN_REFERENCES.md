@@ -24,3 +24,7 @@ Search and filtering use familiar keyboard and tab patterns. Rich query builders
 ## Mail identity
 
 [folk sender settings](https://mobbin.com/screens/3ba5d713-df76-401e-9b5b-21cbb90d4427?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) groups sender names and addresses with a separate add action. iClare combines that hierarchy with a top-bar switcher, unread counts, an explicit unified scope and a palette beside each address. Identity and access are separate. A mailbox color is only a cue. Confirmations include the address as text.
+
+## New message dialog
+
+[Attio](https://mobbin.com/screens/c9e01f1e-f936-4f81-bb41-3fbbdce1e7cd?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) shows a centered composer, aligned addressing rows, optional copies and a bottom action strip. [Superhuman Mail](https://mobbin.com/screens/28015fb0-2df9-4c7f-a6de-534bb84067c6?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) leaves the writing area unboxed and groups actions beneath it. We retained our own envelope, account identity, palette, local templates and save-only action. The window opens wider and expands without leaving the mailbox.
