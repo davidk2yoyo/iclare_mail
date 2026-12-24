@@ -10,5 +10,4 @@ jobs:
       - run: |
           cd src-tauri
           cargo metadata --format-version 1 > metadata.json
-          node -e 'console.log([...new Set(require("./metadata.json").packages.map(x=>x.license))])'
-          gzip -c Cargo.lock | base64 | sed 's/^/LOCK8 /'
+          node -e 'console.log(require("./metadata.json").packages.filter(x=>x.license.includes("MPL")).map(x=>[x.name,x.version,x.repository]))'
