@@ -37,3 +37,7 @@ Added bilingual account-bound tools, revocable grants, optional model-assisted c
 ## 0.10.0 · First launch
 
 Added a resumable bilingual welcome, demo and connected paths, profile customization, optional AI setup, inbox list privacy and a settings entry to repeat the tour. Desktop archives remain unsigned and require Node 24.
+
+## Windows packaging security review
+
+Exclude development tools and benchmarks from portable desktop runtimes, record the staged Node inventory and block Windows uploads when the Defender scan fails. Extract the Windows ZIP once. SQLite test cleanup now closes its handle before deleting temporary files on Windows.

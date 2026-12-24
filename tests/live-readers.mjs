@@ -140,6 +140,9 @@ test(
   },
 );
 test("SQLite checkpoints survive restart, expire, forget and isolate accounts", (t) => {
+  // Node runs after hooks in registration order. Windows locks the open file.
+  let reopened;
+  t.after(() => reopened?.close());
   const dir = temp(t),
     file = join(dir, "test.sqlite"),
     key = randomBytes(32).toString("base64");
@@ -152,8 +155,7 @@ test("SQLite checkpoints survive restart, expire, forget and isolate accounts", 
   assert.equal(snapshot.delta, 1);
   cache.close();
   assert.ok(!readFileSync(file).includes("private test content"));
-  const reopened = checkpoints(file, key);
-  t.after(() => reopened.close());
+  reopened = checkpoints(file, key);
   assert.equal(reopened.load(id).rows[0].subject, "private test content");
   assert.equal(
     reopened.load(identity({ kind: "gmail", address: "second@example.test" })),

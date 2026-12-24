@@ -1,8 +1,21 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+const cwd = process.argv[2] ?? "desktop-out/runtime";
+const files = readdirSync(join(cwd, "node_modules"), { recursive: true });
+for (const file of files) {
+  assert.doesNotMatch(
+    file.replaceAll("\\", "/"),
+    /(^|\/)(?:benchmarks?|tests?|fixtures?|examples?|\.bin|\.github)(\/|$)/i,
+    "Development files in desktop runtime: " + file,
+  );
+}
+assert.ok(files.some((f) => f.replaceAll("\\", "/") === "pino/pino.js"));
+assert.ok(!files.some((f) => f.endsWith("generate-benchmark-doc.js")));
 const server = spawn(process.execPath, ["server/local.mjs"], {
-  cwd: "desktop-out/runtime",
+  cwd,
   env: { ...process.env, ICLARE_DESKTOP: "1" },
   timeout: 15000,
   stdio: ["pipe", "pipe", "inherit"],

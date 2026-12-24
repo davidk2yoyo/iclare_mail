@@ -41,3 +41,7 @@ Run node scripts/provider-contracts.mjs with curl for an optional public metadat
 ## First launch
 
 Run npm run build:worker and npm run browser. Playwright covers interrupted setup, media and theme persistence, list privacy, offline AI controls, skipping and replay, missing sessions, and an IMAP handshake with a fictional gateway through to the unified inbox. Run node scripts/onboarding-shots.mjs against a clean local test server at 127.0.0.1:4198 for light and dark captures at four widths. Do not run the screenshot script against a profile with private accounts.
+
+## Desktop packaging checks
+
+Use a clean checkout with Node 24. Run `npm ci --ignore-scripts`, `npm audit signatures`, `npm audit` and the license and worker builds. After locked Rust compilation and metadata generation, run `npm run desktop:stage` with a fresh desktop-out directory. On Windows run `./scripts/scan-desktop.ps1 -Path desktop-out` before any launch. Run `node scripts/check-desktop.mjs` with TCP 4198 free. It rejects development assets and checks the staged server's startup, status and shutdown. Verify IMAP, POP3, SMTP and MIME using fictional fixtures when changing runtime files. Inspect the actual downloaded artifact with current Defender signatures before manual acceptance.

@@ -2,8 +2,8 @@ name: Desktop
 on:
   workflow_dispatch:
   push:
-    branches: [phase2/accounts]
-    paths: ["src-tauri/**", "scripts/desktop.mjs", "scripts/check-desktop.mjs", "server/local.mjs", ".github/workflows/desktop.yml"]
+    branches: [phase2/accounts, "fix/desktop-*"]
+    paths: ["src-tauri/**", "scripts/*desktop*", "server/**", "src/**", "package*.json", ".github/workflows/desktop.yml"]
 permissions:
   contents: read
 jobs:
@@ -19,6 +19,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -26,7 +28,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
       - if: runner.os == 'Windows'
         run: choco install zip -y
-      - run: npm ci && npm run licenses && git diff --exit-code && npm run build:worker
+      - run: npm ci --ignore-scripts && npm run licenses && git diff --exit-code
+      - run: npm audit --audit-level=high && npm audit signatures
+      - run: npm run build:worker
       - run: npx --yes @tauri-apps/cli@2.13.1 icon public/brand/app-512.png
       - run: cd src-tauri && cargo metadata --locked --format-version 1 > metadata.json
       - uses: actions/cache@v4
@@ -35,10 +39,23 @@ jobs:
           key: native-${{ matrix.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
           restore-keys: native-${{ matrix.os }}-
       - run: cd src-tauri && cargo build --release --locked
-      - run: node scripts/desktop.mjs
+      - run: npm run desktop:stage
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Update-MpSignature
+          ./scripts/scan-desktop.ps1 -Path desktop-out
       - run: node scripts/check-desktop.mjs
-      - run: tar -czf iclare-mail.tar.gz desktop-out
-      - uses: actions/upload-artifact@v4
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: iclare-windows-latest
+          path: desktop-out/
+          if-no-files-found: error
+      - if: runner.os != 'Windows'
+        run: tar -czf iclare-mail.tar.gz desktop-out
+      - if: runner.os != 'Windows'
+        uses: actions/upload-artifact@v4
         with:
           name: iclare-${{ matrix.os }}
           path: iclare-mail.tar.gz

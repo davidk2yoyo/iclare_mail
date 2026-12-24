@@ -8,6 +8,7 @@
     "dev": "vite",
     "licenses": "node scripts/licenses.mjs",
     "browser": "node scripts/browser.mjs",
+    "desktop:stage": "node scripts/desktop.mjs",
     "sbom": "npm sbom --sbom-format=cyclonedx --package-lock-only > sbom.json",
     "build:worker": "npm run build && node scripts/worker.mjs",
     "local": "npm run build:worker && node server/local.mjs",

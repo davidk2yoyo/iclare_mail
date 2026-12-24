@@ -90,3 +90,7 @@ The optional model translation step uses the existing provider abstraction and a
 ## First-run state
 
 The wizard replaces the shell until exit, suppressing global mailbox shortcuts and avoiding background inbox mounts. The origin-local marker iclare.welcome.v1 stores a step (0–6) and demo/live choice, or done. Missing or invalid markers show welcome without resetting data. A live selection is only a route hint. The local status endpoint must still report a receiving account. The wizard delegates connection, identity validation and AI changes to their existing panels. Credentials, message contents and unsubmitted form fields are excluded from progress. List privacy is a display preference, not access control.
+
+## Desktop distribution
+
+The worker embeds the web assets. The desktop runtime packages only the local server, its shared modules and the npm dependency trees for mail protocols and parsing. npm resolves the installed graph offline. Staging admits library code, data, entry points and notices and records package locations, versions and registry integrity values. Windows CI scans the complete staging tree and uploads its contents directly as a single ZIP.

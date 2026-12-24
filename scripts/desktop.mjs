@@ -6,11 +6,12 @@ import {
   cpSync,
   chmodSync,
 } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { stageRuntime } from "./desktop-runtime.mjs";
 import { dirname } from "node:path";
 const out = "desktop-out/";
-const runtime = out + "runtime/";
 const crates = JSON.parse(readFileSync("src-tauri/metadata.json")).packages;
+// Never mix files from a previous release into a new archive.
+mkdirSync(out);
 const inventory = [];
 for (const { name, version, license, manifest_path } of crates) {
   const directory = dirname(manifest_path);
@@ -67,32 +68,7 @@ writeFileSync(
   out + "rust-dependencies.json",
   JSON.stringify(inventory, null, 2),
 );
-for (const file of [
-  "server/local.mjs",
-  "server/api.ts",
-  "server/providers.ts",
-  "server/0001_ai.sql",
-  "src/assistant.ts",
-  "src/inbox-agent.ts",
-  "src/ai-contract.ts",
-  "site-build/server/index.js",
-  "package.json",
-  "package-lock.json",
-  "LICENSE",
-  "NOTICE",
-  "THIRD_PARTY_LICENSES.md",
-  "CONEXIONES.md",
-  "LICENSE_POLICY.md",
-]) {
-  mkdirSync(dirname(runtime + file), { recursive: true });
-  copyFileSync(file, runtime + file);
-}
-cpSync("server/mail", runtime + "server/mail", { recursive: true });
-execFileSync(
-  process.platform === "win32" ? "npm.cmd" : "npm",
-  ["ci", "--omit=dev", "--ignore-scripts", "--no-audit"],
-  { cwd: runtime, stdio: "inherit", shell: process.platform === "win32" },
-);
+stageRuntime(out + "runtime");
 const exe = "iclare-mail" + (process.platform === "win32" ? ".exe" : "");
 copyFileSync("src-tauri/target/release/" + exe, out + exe);
 chmodSync(out + exe, 0o755);
