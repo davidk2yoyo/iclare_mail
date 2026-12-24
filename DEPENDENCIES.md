@@ -54,9 +54,16 @@ Package | Version | License | Scope
 atomic-sleep | 1.0.0 | MIT | Runtime / peer
 csstype | 3.2.4 | MIT | Runtime / peer
 detect-libc | 2.1.2 | Apache-2.0 | Development
+dom-serializer | 3.2.0 | MIT | Runtime / peer
+entities | 9.0.0 | BSD-2-Clause | Runtime / peer
+domelementtype | 3.0.0 | BSD-2-Clause | Runtime / peer
+domhandler | 6.0.1 | BSD-2-Clause | Runtime / peer
+domutils | 4.1.2 | BSD-2-Clause | Runtime / peer
 encoding-japanese | 2.5.0 | MIT | Runtime / peer
+entities | 8.1.0 | BSD-2-Clause | Runtime / peer
 fdir | 6.5.0 | MIT | Development
 fsevents | 2.3.3 | MIT | Development
+htmlparser2 | 12.0.0 | MIT | Runtime / peer
 iconv-lite | 0.7.3 | MIT | Runtime / peer
 imapflow | 2.15.2 | MIT | Runtime / peer
 ip-address | 10.7.8 | MIT | Runtime / peer
@@ -89,6 +96,7 @@ pino-abstract-transport | 3.0.0 | MIT | Runtime / peer
 pino-std-serializers | 7.1.0 | MIT | Runtime / peer
 playwright | 1.66.1 | Apache-2.0 | Development
 playwright-core | 1.66.1 | Apache-2.0 | Development
+postal-mime | 4.3.0 | MIT-0 | Runtime / peer
 postcss | 8.5.35 | MIT | Development
 prettier | 3.10.3 | MIT | Development
 process-warning | 5.1.1 | MIT | Runtime / peer

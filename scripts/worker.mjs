@@ -23,7 +23,7 @@ for (const f of await readdir("dist", {
   withFileTypes: true,
 })) {
   if (!f.isFile()) continue;
-  const file = f.parentPath + "/" + f.name;
+  const file = f.parentPath.replaceAll("\\", "/") + "/" + f.name;
   const type = media[extname(file)];
   if (!type) throw Error(file);
   assets[file.slice("dist".length)] = [

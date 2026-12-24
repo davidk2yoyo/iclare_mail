@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:1263cd5a-9a6b-46b9-be4e-016cb105404c",
+  "serialNumber": "urn:uuid:43902686-273a-4fb4-afff-f7d2dd1eb890",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-24T04:20:46.642Z",
+    "timestamp": "2026-12-24T05:01:49.207Z",
     "lifecycles": [
       {
         "phase": "pre-build"
@@ -1731,6 +1731,146 @@
       ]
     },
     {
+      "bom-ref": "dom-serializer@3.2.0",
+      "type": "library",
+      "name": "dom-serializer",
+      "version": "3.2.0",
+      "scope": "required",
+      "purl": "pkg:npm/dom-serializer@3.2.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/dom-serializer/-/dom-serializer-3.2.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a92c32db00480c011c12502b748be8d9321aadf589bb22abb663453d0e3797700378476f5f14dc9a314a6fe5f0fb5af2a250133102c2b1e7159f2a539c57872a"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "entities@9.0.0",
+      "type": "library",
+      "name": "entities",
+      "version": "9.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/entities@9.0.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/entities/-/entities-9.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a0914d0c98379133f0003d5c367dbe5a652ae30168a34f67a5cdd875fd43ec40f8b264625abb0a9da2f1ca4ad35a0c8611cbac73cecfe5dc650257a897d92992"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "domelementtype@3.0.0",
+      "type": "library",
+      "name": "domelementtype",
+      "version": "3.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/domelementtype@3.0.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/domelementtype/-/domelementtype-3.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ba609089dde329b0e6563c7c8c6696eee532926e031147b2576d613f134ca369d5f79e438544e1c2ac8e203b6b79ea4fdf5865f385fb1b953d65fb16bc80773e"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "domhandler@6.0.1",
+      "type": "library",
+      "name": "domhandler",
+      "version": "6.0.1",
+      "scope": "required",
+      "purl": "pkg:npm/domhandler@6.0.1",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/domhandler/-/domhandler-6.0.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "818cefb4cef666dc503b44f4e3c91de875926db18234e5307277d0d3572a209e17d8860a1451d9e662afad01137055f1b1139b66e94368a9b2fff47b4cfb6c06"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "domutils@4.1.2",
+      "type": "library",
+      "name": "domutils",
+      "version": "4.1.2",
+      "scope": "required",
+      "purl": "pkg:npm/domutils@4.1.2",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/domutils/-/domutils-4.1.2.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a1282b2a1f4a686cb102c2524e1424b268001310b51fea67b3a8e247adca62c8663883bde8be66b7bed1c1c8ec553f52c911ff0328cb395a8e44ae3d1d0f9702"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
       "bom-ref": "encoding-japanese@2.5.0",
       "type": "library",
       "name": "encoding-japanese",
@@ -1754,6 +1894,34 @@
         {
           "license": {
             "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "entities@8.1.0",
+      "type": "library",
+      "name": "entities",
+      "version": "8.1.0",
+      "scope": "required",
+      "purl": "pkg:npm/entities@8.1.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/entities/-/entities-8.1.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9312fb9ac21f7d2ba1f5a68500c0fbaf1008b9344c00731e06d8075b6c94756c3bdf664d87831e86417681d8efb5d9a29246883fd6c50c324e3e5b2f9bb6afac"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
           }
         }
       ]
@@ -1814,6 +1982,34 @@
         {
           "alg": "SHA-512",
           "content": "e71a037d7f9f2fb7da0139da82658fa5b16dc21fd1efb5a630caaa1c64bae42defbc1d181eb805f81d58999df8e35b4c8f99fade4d36d765cda09c339617df43"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "htmlparser2@12.0.0",
+      "type": "library",
+      "name": "htmlparser2",
+      "version": "12.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/htmlparser2@12.0.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/htmlparser2/-/htmlparser2-12.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4f3eeed62f79fe0db1da3cfcd7ec741415610616396914ef0f7b575dd15a963b8d7730cb27c506351ad3723d9c810bc0837896fe1efb173d799cb5b42f40ab67"
         }
       ],
       "licenses": [
@@ -2811,6 +3007,34 @@
       ]
     },
     {
+      "bom-ref": "postal-mime@4.3.0",
+      "type": "library",
+      "name": "postal-mime",
+      "version": "4.3.0",
+      "scope": "required",
+      "purl": "pkg:npm/postal-mime@4.3.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/postal-mime/-/postal-mime-4.3.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "45614502e2a80b4553f28d77c4813065250ef7ac45dff1f4220d6b67d8495ff4555380535a285362b491ef319b647cc87c424fbad15bea275e0bb9fec37a00f8"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT-0"
+          }
+        }
+      ]
+    },
+    {
       "bom-ref": "postcss@8.5.35",
       "type": "library",
       "name": "postcss",
@@ -3692,11 +3916,13 @@
       "dependsOn": [
         "@fontsource-variable/inter@5.3.2",
         "@iconify/react@6.0.5",
+        "htmlparser2@12.0.0",
         "imapflow@2.15.2",
         "libmime@5.6.5",
         "lucide-react@1.96.0",
         "node-pop3@0.15.5",
         "nodemailer@11.1.0",
+        "postal-mime@4.3.0",
         "prosemirror-commands@1.7.3",
         "prosemirror-history@1.5.3",
         "prosemirror-keymap@1.2.3",
@@ -3942,7 +4168,41 @@
       "dependsOn": []
     },
     {
+      "ref": "dom-serializer@3.2.0",
+      "dependsOn": [
+        "domelementtype@3.0.0",
+        "domhandler@6.0.1",
+        "entities@9.0.0"
+      ]
+    },
+    {
+      "ref": "entities@9.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "domelementtype@3.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "domhandler@6.0.1",
+      "dependsOn": [
+        "domelementtype@3.0.0"
+      ]
+    },
+    {
+      "ref": "domutils@4.1.2",
+      "dependsOn": [
+        "dom-serializer@3.2.0",
+        "domelementtype@3.0.0",
+        "domhandler@6.0.1"
+      ]
+    },
+    {
       "ref": "encoding-japanese@2.5.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "entities@8.1.0",
       "dependsOn": []
     },
     {
@@ -3954,6 +4214,15 @@
     {
       "ref": "fsevents@2.3.3",
       "dependsOn": []
+    },
+    {
+      "ref": "htmlparser2@12.0.0",
+      "dependsOn": [
+        "domelementtype@3.0.0",
+        "domhandler@6.0.1",
+        "domutils@4.1.2",
+        "entities@8.1.0"
+      ]
     },
     {
       "ref": "iconv-lite@0.7.3",
@@ -4129,6 +4398,10 @@
     },
     {
       "ref": "playwright-core@1.66.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "postal-mime@4.3.0",
       "dependsOn": []
     },
     {

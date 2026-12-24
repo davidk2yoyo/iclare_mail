@@ -50,3 +50,6 @@ createServer(async (req, res) => {
     res.writeHead(500).end();
   }
 }).listen(4198, "127.0.0.1", () => console.log(origin));
+// Exit if the desktop parent disappears, including an unexpected termination.
+if (process.env.ICLARE_DESKTOP === "1")
+  process.stdin.resume().on("end", () => process.exit());
