@@ -55,3 +55,7 @@ The website check covers provider assets and brand destinations, daily briefing,
 ## Manual connections
 
 Run the Node and browser suites. The desktop mock covers manual server, login, custom port, protocol defaults, STARTTLS, consent invalidation and credential isolation. Gateway tests reject web overrides, malformed names, invalid ports, private DNS destinations and attempts to bypass operator restrictions. Run node website/check.mjs with CHROME configured to check both static languages at two widths.
+
+## SMTP onboarding
+
+Browser coverage uses a fictional IMAP session and a separate SMTP gateway. Check that the sender address is locked, secrets and host approval start empty, verification alone grants no sending, enabling requires explicit consent, the linked state survives reload only with a live session, and no test message leaves setup.

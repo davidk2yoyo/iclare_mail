@@ -27,6 +27,8 @@ Abre http://127.0.0.1:4198 en el mismo equipo. El servidor es de un solo usuario
 
 En la aplicación de escritorio, elige **Conectar mi correo** y luego **IMAP**, **POP3** o **SMTP**. También puedes entrar desde **Integraciones → Conexiones de correo**. Elige el protocolo aunque no hayas usado **Detectar proveedor**. Introduce el servidor que te dio tu proveedor (sin https://), el puerto, tu correo y la contraseña de aplicación. Si el usuario de acceso coincide con tu correo, deja **Usuario** vacío. Revisa el destino, marca la autorización y pulsa **Conectar y leer encabezados** o **Verificar SMTP**.
 
+En el paso **Tus cuentas**, IMAP y POP3 aparecen como **Solo recepción**. Pulsa **Configurar envío (SMTP)** en la misma bandeja. Comprueba el servidor y el puerto de salida con tu proveedor. La dirección queda seleccionada y la contraseña se solicita de nuevo. **Verificar SMTP** solo comprueba la conexión. Para activar el remitente, marca **Habilitar envío con revisión** y pulsa **Conectar SMTP**. Verás **Recepción y envío (SMTP)** en la misma fila. También puedes continuar solo con recepción y añadir SMTP en **Integraciones**.
+
 IMAP usa TLS en 993 y POP3 en 995. SMTP usa TLS en 465 y exige STARTTLS en 587. Los puertos personalizados entre 1024 y 65535 requieren TLS desde el inicio. Se necesita un nombre público con IPv4 y certificado válido. La autorización manual dura hasta 15 minutos en memoria. El servidor de salida se configura por separado y la verificación SMTP no envía mensajes. Si el proveedor exige OAuth, usa la opción correspondiente cuando esté habilitada.
 
 En instalaciones administradas, la lista ICLARE_MAIL_HOSTS tiene prioridad. El servidor local iniciado por separado requiere esa lista. La demo web solo usa ejemplos ficticios.

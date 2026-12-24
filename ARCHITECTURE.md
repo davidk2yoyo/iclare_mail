@@ -104,3 +104,7 @@ website/build.mjs emits two static HTML documents sharing a local stylesheet, sc
 ## Manual mail setup
 
 Onboarding and Integrations share the connection form. Manual desktop approvals are scoped to a host and port, with independent IMAP, POP3 and SMTP sessions. The cache identity includes the login and port for manual sessions. The public website is the static tree at website/public on main. It has no mailbox backend.
+
+## SMTP onboarding
+
+The onboarding account list projects live inboxes and matches active SMTP senders by exact address, as in the composer. Outgoing setup preselects the address alone. Credentials, destination consent and send grants stay separate. The server remains the authority on session expiry.

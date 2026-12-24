@@ -81,16 +81,23 @@ export function Onboarding({
   const [dirty, mark] = useState(false);
   const [busy, wait] = useState(false);
   const [status, update] = useState<Status>();
+  const [outgoingId, setupOutgoing] = useState("");
   const [unavailable, fail] = useState(false);
   const [error, warn] = useState(false);
   const { profile, pending } = useAi();
   const title = useRef<HTMLHeadingElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const identity = data.accounts.find((a) => a.id === data.active)!;
-  const accounts =
-    status?.accounts.filter(
-      (a) => a.kind !== "smtp" && (!a.until || a.until > Date.now()),
-    ) ?? [];
+  const sessions =
+    status?.accounts.filter((a) => !a.until || a.until > Date.now()) ?? [];
+  const accounts = sessions.filter((a) => a.kind !== "smtp");
+  const outgoing = accounts.find((a) => a.id === outgoingId);
+  const senders = new Set(
+    sessions.filter((a) => a.kind === "smtp").map((a) => a.address),
+  );
+  const needsSending = accounts.some(
+    (a) => (a.kind === "imap" || a.kind === "pop") && !senders.has(a.address),
+  );
   const connected = !!profile?.localRuntime && !!accounts.length;
   const writer =
     profile && isProvider(profile.writer)
@@ -98,10 +105,17 @@ export function Onboarding({
       : profile?.writer === "device"
         ? tr("On-device AI", "IA del dispositivo")
         : tr("Local demo", "Demo local");
-  const onStatus = useCallback((s: Status | undefined, b: boolean) => {
-    update(s);
-    wait(b);
-  }, []);
+  const onStatus = useCallback(
+    (s: Status | undefined, b: boolean) => {
+      if (s || !outgoingId) update(s);
+      wait(b);
+    },
+    [outgoingId],
+  );
+  useEffect(() => {
+    if (outgoingId && (!outgoing || senders.has(outgoing.address)))
+      setupOutgoing("");
+  }, [outgoingId, status]);
   const onEdit = useCallback((d: boolean, b: boolean) => {
     mark(d);
     wait(b);
@@ -110,7 +124,7 @@ export function Onboarding({
     localStorage.setItem(setupKey, step + ":" + (live ? "live" : "demo"));
     if (scroll.current) scroll.current.scrollTop = 0;
     title.current?.focus({ preventScroll: true });
-  }, [step, live]);
+  }, [step, live, outgoingId]);
   // On resume, verify sessions with the local server. Never restore authorization from the wizard.
   useEffect(() => {
     if (!live || step < 3 || !profile?.localRuntime) return;
@@ -151,6 +165,7 @@ export function Onboarding({
   }
   function go(next: number, real = live) {
     if (!canLeave()) return;
+    setupOutgoing("");
     mark(false);
     expand(false);
     warn(false);
@@ -169,7 +184,9 @@ export function Onboarding({
     tr("Welcome to", "Te damos la bienvenida a"),
     tr("Make it yours", "Personaliza tu espacio"),
     tr("Choose your inbox", "Elige tu bandeja"),
-    tr("Your accounts", "Tus cuentas"),
+    outgoing
+      ? tr("Outgoing mail", "Correo de salida")
+      : tr("Your accounts", "Tus cuentas"),
     tr("Privacy and storage", "Privacidad y almacenamiento"),
     tr("Writing and dictation", "Escritura y dictado"),
     tr("You're all set", "Todo listo"),
@@ -188,10 +205,15 @@ export function Onboarding({
       "Conecta una cuenta existente o prueba iClare con mensajes ficticios.",
     ),
     live
-      ? tr(
-          "Pick a color for each connected inbox.",
-          "Asigna un color a cada bandeja conectada.",
-        )
+      ? needsSending
+        ? tr(
+            "Your inbox is connected. Set up SMTP to send from the same address, or continue with incoming mail only.",
+            "Tu bandeja ya está conectada. Configura SMTP para enviar desde la misma dirección o continúa solo con recepción.",
+          )
+        : tr(
+            "Pick a color for each connected inbox.",
+            "Asigna un color a cada bandeja conectada.",
+          )
       : tr(
           "Choose your starting view. Edit a demo account to add a logo or signature.",
           "Elige una vista inicial. Edita una cuenta de prueba para añadir un logo o una firma.",
@@ -231,7 +253,7 @@ export function Onboarding({
       expand(false);
     }
   }, [lost]);
-  const wide = (step === 2 && live) || (step === 5 && advanced);
+  const wide = (step === 2 && live) || !!outgoing || (step === 5 && advanced);
   const inbox = live
     ? tr("Open unified inbox", "Abrir bandeja unificada")
     : tr("Open demo inbox", "Abrir bandeja de prueba");
@@ -325,7 +347,14 @@ export function Onboarding({
                   {headings[step]}
                 </h1>
               </div>
-              <p>{descriptions[step]}</p>
+              <p>
+                {outgoing
+                  ? tr(
+                      "Use your provider’s outgoing server. Enter the password again and enable sending after review. Connecting does not send a message.",
+                      "Usa el servidor de salida de tu proveedor. Vuelve a escribir la contraseña y habilita el envío con revisión. Conectar no envía ningún mensaje.",
+                    )
+                  : descriptions[step]}
+              </p>
               {checking ? (
                 <p role="status">
                   {tr(
@@ -460,27 +489,82 @@ export function Onboarding({
                       </div>
                     ))}
                   {step === 3 &&
-                    (live ? (
+                    (outgoing ? (
+                      <div className="studio">
+                        <MailConnections
+                          key={outgoing.id}
+                          tr={tr}
+                          outgoingFor={outgoing.address}
+                          onStatus={onStatus}
+                        />
+                      </div>
+                    ) : live ? (
                       <>
-                        {accounts.map((a, i) => (
-                          <label key={a.id} className="welcomeRow">
-                            <Brand id={a.kind} />
-                            <span>{a.address}</span>
-                            <input
-                              type="color"
-                              defaultValue={
-                                localStorage.getItem("mail.color." + a.id) ||
-                                palette[i % palette.length]
-                              }
-                              onChange={(e) =>
-                                localStorage.setItem(
-                                  "mail.color." + a.id,
-                                  e.target.value,
-                                )
-                              }
-                            />
-                          </label>
-                        ))}
+                        {accounts.map((a, i) => {
+                          const enabled = senders.has(a.address);
+                          const protocol =
+                            a.kind === "pop"
+                              ? "POP3"
+                              : a.kind === "microsoft"
+                                ? "Microsoft 365"
+                                : a.kind === "gmail"
+                                  ? "Gmail"
+                                  : "IMAP";
+                          const supportsSetup =
+                            a.kind === "imap" || a.kind === "pop";
+                          return (
+                            <div key={a.id} className="welcomeRow mailPair">
+                              <div className="mailPairIdentity">
+                                <Brand id={a.kind} />
+                                <span>
+                                  {a.address}
+                                  <small>
+                                    {protocol} ·{" "}
+                                    {enabled
+                                      ? tr(
+                                          "Receiving and sending (SMTP)",
+                                          "Recepción y envío (SMTP)",
+                                        )
+                                      : tr("Receiving only", "Solo recepción")}
+                                  </small>
+                                </span>
+                                <input
+                                  type="color"
+                                  aria-label={
+                                    tr(
+                                      "Inbox color for ",
+                                      "Color de bandeja de ",
+                                    ) + a.address
+                                  }
+                                  defaultValue={
+                                    localStorage.getItem(
+                                      "mail.color." + a.id,
+                                    ) || palette[i % palette.length]
+                                  }
+                                  onChange={(e) =>
+                                    localStorage.setItem(
+                                      "mail.color." + a.id,
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                              </div>
+                              {supportsSetup && !enabled && (
+                                <button
+                                  className="outline"
+                                  disabled={busy}
+                                  onClick={() => setupOutgoing(a.id)}
+                                >
+                                  <Icon name="send" />
+                                  {tr(
+                                    "Set up sending (SMTP)",
+                                    "Configurar envío (SMTP)",
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
                         <button
                           className="demoLink"
                           onClick={() => go(2, true)}
@@ -665,32 +749,44 @@ export function Onboarding({
               <button
                 disabled={busy}
                 onClick={() =>
-                  go(
-                    step === 2 && live ? 2 : step - 1,
-                    step === 2 ? false : live,
-                  )
+                  outgoing
+                    ? setupOutgoing("")
+                    : go(
+                        step === 2 && live ? 2 : step - 1,
+                        step === 2 ? false : live,
+                      )
                 }
               >
                 <ArrowLeft />
                 {t("back")}
               </button>
-              {!(step === 2 && !live) && (
+              {outgoing ? (
                 <button
-                  className="primary"
-                  disabled={busy || checking}
-                  onClick={() => {
-                    if (lost || (step === 2 && !connected)) go(3, false);
-                    else if (step === 6) finish(destination);
-                    else go(step + 1);
-                  }}
+                  className="outline"
+                  disabled={busy}
+                  onClick={() => go(4)}
                 >
-                  {lost || (step === 2 && !connected)
-                    ? tr("Use demo accounts", "Usar cuentas de prueba")
-                    : step === 6
-                      ? inbox
-                      : next}
-                  <ArrowRight />
+                  {tr("Set up later", "Configurar más tarde")}
                 </button>
+              ) : (
+                !(step === 2 && !live) && (
+                  <button
+                    className="primary"
+                    disabled={busy || checking}
+                    onClick={() => {
+                      if (lost || (step === 2 && !connected)) go(3, false);
+                      else if (step === 6) finish(destination);
+                      else go(step + 1);
+                    }}
+                  >
+                    {lost || (step === 2 && !connected)
+                      ? tr("Use demo accounts", "Usar cuentas de prueba")
+                      : step === 6
+                        ? inbox
+                        : next}
+                    <ArrowRight />
+                  </button>
+                )
               )}
             </div>
           </div>

@@ -582,3 +582,40 @@ div.welcomeRow {
     font-size: 14px;
   }
 }
+
+.mailPair {
+  display: grid;
+  gap: 12px;
+}
+.mailPairIdentity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.mailPairIdentity > .aiBrand {
+  flex: 0 0 38px;
+}
+.mailPairIdentity > span:not(.aiBrand) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mailPairIdentity input[type="color"] {
+  flex-shrink: 0;
+}
+.mailPair .outline {
+  justify-self: start;
+  border-color: var(--line);
+  color: var(--accent);
+  min-height: 40px;
+  gap: 8px;
+  white-space: normal;
+  text-align: left;
+}
+@media (max-width: 540px) {
+  .mailPair .outline {
+    width: 100%;
+    justify-content: center;
+  }
+}

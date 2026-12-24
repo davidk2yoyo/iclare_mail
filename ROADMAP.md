@@ -24,3 +24,7 @@ Website follow-up — replace the Health preview symbol with the approved source
 ## Desktop connection setup
 
 Manual IMAP, POP3 and SMTP setup ships in the native app. Validate with authorized provider test accounts before release. IPv6-only servers, custom OAuth registrations in the UI, OS-managed persistence and production signing are pending.
+
+## SMTP onboarding
+
+Manual SMTP pairing is available for IMAP and POP3 during onboarding. Provider-specific automatic outgoing discovery and OAuth sending remain pending.

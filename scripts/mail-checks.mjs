@@ -18,6 +18,15 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     { ICLARE_DESKTOP: "1" },
     undefined,
     async (account) => {
+      if (account.kind === "smtp") {
+        assert.equal(account.host, "smtp.example.test");
+        assert.equal(account.port, 587);
+        assert.equal(account.address, "pilot@example.test");
+        assert.equal(account.login, account.address);
+        assert.equal(account.password, "fake-smtp-secret");
+        calls.push(account.kind);
+        return { epoch: "verify", rows: [] };
+      }
       assert.equal(account.host, "imap.example.test");
       assert.equal(account.port, 1993);
       assert.equal(account.login, "pilot");
@@ -145,17 +154,58 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     assert.deepEqual(calls, ["imap"]);
     await by("Continuar").click();
     await page.reload();
-    await page.locator(".welcomeRow").getByText("pilot@example.test").waitFor();
+    const pair = page.locator(".mailPair");
+    await pair.getByText("pilot@example.test").waitFor();
+    await pair.getByText(/IMAP · Solo recepción/).waitFor();
+    const configure = by("Configurar envío (SMTP)");
+    await configure.click();
+    await host.waitFor();
+    assert.equal(
+      await setup.locator("[type=email]").inputValue(),
+      "pilot@example.test",
+    );
+    assert.equal(await setup.locator("[type=email]").isEditable(), false);
+    assert.equal(await setup.locator("[type=password]").inputValue(), "");
+    assert.equal(await host.inputValue(), "");
+    assert.equal(await port.inputValue(), "465");
+    assert.equal(await consent.isChecked(), false);
+    await by("Configurar más tarde").click();
+    assert.deepEqual(calls, ["imap"]);
+    await by("Volver").click();
+    await configure.click();
+    await by("Volver").click();
+    await configure.click();
+    await host.fill("smtp.example.test");
+    await port.fill("587");
+    await consent.check();
+    await setup.locator("[type=password]").fill("fake-smtp-secret");
+    await by("Verificar SMTP").click();
+    await page.getByText(/SMTP verificado/).waitFor();
+    assert.equal(await pair.count(), 0);
+    assert.equal(
+      await page.getByLabel("Habilitar envío con revisión").isChecked(),
+      false,
+    );
+    await page.getByLabel("Habilitar envío con revisión").check();
+    await setup.locator("[type=password]").fill("fake-smtp-secret");
+    await by("Conectar SMTP").click();
+    await pair.getByText(/Recepción y envío/).waitFor();
+    assert.equal(await pair.count(), 1);
+    assert.equal(await configure.count(), 0);
+    assert.equal(deliveries.length, 0);
+    assert.deepEqual(calls, ["imap", "smtp", "smtp"]);
+    await page.reload();
+    await pair.getByText(/Recepción y envío/).waitFor();
     assert.doesNotMatch(
       await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
-      /test-setup-fake|pilot@example/,
+      /test-setup-fake|fake-smtp-secret|pilot@example/,
     );
     await by("Continuar").click();
     await by("Continuar").click();
     await by("Continuar").click();
     await by("Abrir bandeja unificada").click();
     await page.locator(".liveRow").first().waitFor();
-    assert.deepEqual(calls, ["imap"]);
+    assert.deepEqual(calls, ["imap", "smtp", "smtp"]);
     await by("Configurar cuentas").click();
     await page.locator(".linkedMail button").first().click();
     page.once("dialog", (d) => d.accept());

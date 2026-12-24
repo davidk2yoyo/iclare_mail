@@ -73,9 +73,11 @@ export function MailConnections({
   tr,
   manage,
   onStatus,
+  outgoingFor,
   openInbox,
 }: {
   tr: Tr;
+  outgoingFor?: string;
   onStatus?: (state: Status | undefined, busy: boolean) => void;
   manage?: () => void;
   openInbox?: () => void;
@@ -83,13 +85,13 @@ export function MailConnections({
   const { profile } = useAi();
   const local = !!profile?.localRuntime;
   const [state, set] = useState<Status>();
-  const [kind, choose] = useState<Kind>("imap");
+  const [kind, choose] = useState<Kind>(outgoingFor ? "smtp" : "imap");
   const [active, pick] = useState("");
-  const [port, changePort] = useState("993");
+  const [port, changePort] = useState(outgoingFor ? "465" : "993");
   const [login, changeLogin] = useState("");
   const [approved, approve] = useState(false);
   const [host, select] = useState("");
-  const [address, user] = useState("");
+  const [address, user] = useState(outgoingFor ?? "");
   const [password, secret] = useState("");
   const [busy, wait] = useState(false);
   const [error, warn] = useState("");
@@ -337,7 +339,7 @@ export function MailConnections({
           </button>
         )}
       </div>
-      {local && !account && (
+      {local && !outgoingFor && !account && (
         <form
           className="mailWizard"
           onSubmit={(e) => {
@@ -386,7 +388,7 @@ export function MailConnections({
           </button>
         </form>
       )}
-      {state?.accounts.length ? (
+      {!outgoingFor && state?.accounts.length ? (
         <div className="linkedMail">
           {state.accounts.map((a) => (
             <button
@@ -407,30 +409,32 @@ export function MailConnections({
           ))}
         </div>
       ) : null}
-      <div className="mailTabs">
-        {kinds.map((id) => (
-          <button
-            key={id}
-            aria-pressed={kind === id && !account}
-            disabled={busy}
-            onClick={() => {
-              if (kind === id && !account) return;
-              reset(id);
-              user(address || hint.trim());
-            }}
-          >
-            <Brand id={id} />
-            <span>
-              <b>{titles[id]}</b>
-              <small>
-                {id === "smtp" && state?.desktop && !state.hosts.length
-                  ? "TLS · 465 / 587"
-                  : methods[id]}
-              </small>
-            </span>
-          </button>
-        ))}
-      </div>
+      {!outgoingFor && (
+        <div className="mailTabs">
+          {kinds.map((id) => (
+            <button
+              key={id}
+              aria-pressed={kind === id && !account}
+              disabled={busy}
+              onClick={() => {
+                if (kind === id && !account) return;
+                reset(id);
+                user(address || hint.trim());
+              }}
+            >
+              <Brand id={id} />
+              <span>
+                <b>{titles[id]}</b>
+                <small>
+                  {id === "smtp" && state?.desktop && !state.hosts.length
+                    ? "TLS · 465 / 587"
+                    : methods[id]}
+                </small>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mailDetail">
         <div className="mailIntro">
           <div>
@@ -439,7 +443,9 @@ export function MailConnections({
               {account
                 ? account.address
                 : smtp
-                  ? tr("Connection test", "Prueba de conexión")
+                  ? outgoingFor
+                    ? "SMTP · " + outgoingFor
+                    : tr("Connection test", "Prueba de conexión")
                   : tr("Read-only inbox", "Bandeja de solo lectura")}
             </strong>
             <p>
@@ -636,6 +642,7 @@ export function MailConnections({
                   <input
                     type="email"
                     value={address}
+                    readOnly={!!outgoingFor}
                     required
                     disabled={busy}
                     onChange={(e) => {

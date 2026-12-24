@@ -55,3 +55,7 @@ Website 1.1 replaces feature descriptions with three simulated workflows and use
 ## Desktop manual configuration and website integration
 
 Combine the private desktop installer and the bilingual website on main. Desktop users can enter mail servers, ports and optional usernames without a shell. Keep operator restrictions, host and port approval, encrypted connections and separate sending consent. Publish only website/public when the site owner deploys to Vercel.
+
+## SMTP onboarding
+
+Show incoming-only status on the account step and offer optional SMTP setup for IMAP and POP3. A verified sender appears on its matching inbox without a duplicate row.
