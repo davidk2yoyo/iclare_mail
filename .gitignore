@@ -3,3 +3,6 @@ dist/
 .env*
 screens/
 *.sqlite*
+
+site-build/
+/public/iclare-mail-plugin.zip

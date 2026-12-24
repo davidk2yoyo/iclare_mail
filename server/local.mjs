@@ -1,0 +1,44 @@
+// Single-user development only. No proxy identity, public listener or key on disk.
+import { DatabaseSync } from "node:sqlite";
+import { createServer } from "node:http";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { aiRequest } from "./api.ts";
+import worker from "../site-build/server/index.js";
+const sqlite = new DatabaseSync(":memory:");
+sqlite.exec(readFileSync(new URL("./0001_ai.sql", import.meta.url), "utf8"));
+const env = {
+  ICLARE_VAULT_KEY: randomBytes(32).toString("base64"),
+  DB: {
+    prepare: (sql) => ({
+      bind: (...args) => ({
+        first: () => sqlite.prepare(sql).get(...args),
+        run: () => ({ meta: sqlite.prepare(sql).run(...args) }),
+      }),
+    }),
+  },
+};
+const origin = "http://127.0.0.1:4198";
+createServer(async (req, res) => {
+  try {
+    if (
+      req.headers.host !== "127.0.0.1:4198" ||
+      (req.headers.origin && req.headers.origin !== origin)
+    ) {
+      res.writeHead(403).end();
+      return;
+    }
+    const request = new Request(origin + req.url, {
+      method: req.method,
+      headers: req.headers,
+      ...(req.method === "POST" ? { body: req, duplex: "half" } : {}),
+    });
+    const response = req.url.startsWith("/api/ai/")
+      ? await aiRequest(request, env, "local-single-user")
+      : await worker.fetch(request, env);
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    res.end(Buffer.from(await response.arrayBuffer()));
+  } catch {
+    res.writeHead(500).end();
+  }
+}).listen(4198, "127.0.0.1", () => console.log(origin));

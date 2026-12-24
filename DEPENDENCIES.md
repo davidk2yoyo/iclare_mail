@@ -5,6 +5,9 @@ Package | Version | License | Scope
 @electric-sql/pglite | 0.6.4 | Apache-2.0 | Development
 @electric-sql/pglite-pgvector | 0.2.0 | Apache-2.0 | Development
 @fontsource-variable/inter | 5.3.2 | OFL-1.1 | Runtime / peer
+@iconify-json/tabler | 1.2.54 | MIT | Development
+@iconify/react | 6.0.5 | MIT | Runtime / peer
+@iconify/types | 2.0.0 | MIT | Runtime / peer
 @oxc-project/types | 0.163.0 | MIT | Development
 @pinojs/redact | 0.4.0 | MIT | Development
 @rolldown/binding-android-arm-eabi | 1.5.1 | MIT | Development

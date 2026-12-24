@@ -15,7 +15,7 @@ export type Brief = {
   text: string;
   first?: string;
 };
-const jobs: Record<Task, string> = {
+export const jobs: Record<Task, string> = {
   write:
     "Turn the user's notes into a concise email, with a greeting and no signature.",
   reply:

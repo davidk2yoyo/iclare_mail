@@ -8,13 +8,7 @@ import { lazy, Suspense } from "react";
 const DraftEditor = lazy(() => import("./DraftEditor"));
 import { Studio, Connections } from "./Studio";
 import { view, addIdentity, upgrade } from "./accounts";
-import {
-  Workflow,
-  Plug,
-  Palette,
-  AtSign,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Palette, AtSign, SlidersHorizontal } from "lucide-react";
 
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -23,8 +17,6 @@ import {
   SquarePen,
   Inbox,
   Star,
-  Send,
-  FileText,
   Archive,
   Trash2,
   Bot,
@@ -50,9 +42,11 @@ import {
   Reply,
   Clock3,
   X,
-  Layers,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { AiCenter } from "./AiCenter";
+import { SymbolIcon, type Glyph } from "./Icons";
+import { AiSession, useAi } from "./AiSession";
+import { isProvider, names } from "./ai-contract";
 import {
   interpret,
   prompts,
@@ -72,18 +66,19 @@ import "./composer.css";
 import "./assistant.css";
 import { Dictation } from "./Dictation";
 import { ReadingAssistant } from "./WritingAssistant";
-const nav: [string, LucideIcon][] = [
-  ["home", Sparkles],
-  ["inbox", Inbox],
-  ["star", Star],
-  ["drafts", FileText],
-  ["sent", Send],
-  ["archive", Archive],
-  ["trash", Trash2],
-  ["agents", Bot],
-  ["rules", Workflow],
-  ["connections", Plug],
-  ["activity", Activity],
+const nav: [string, Glyph][] = [
+  ["home", "atom"],
+  ["inbox", "inbox"],
+  ["star", "star"],
+  ["drafts", "file-pencil"],
+  ["sent", "send"],
+  ["archive", "archive"],
+  ["trash", "trash"],
+  ["agents", "robot"],
+  ["rules", "automation"],
+  ["ai", "brain-ai"],
+  ["connections", "plug"],
+  ["activity", "activity"],
 ];
 const categories = ["work", "finance", "follow", "news"];
 const agents = ["assistant", "bills", "reminder"];
@@ -209,7 +204,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     isMail =
       !isHome &&
       !isAgent &&
-      !["activity", "connections", "rules"].includes(page);
+      !["activity", "ai", "connections", "rules"].includes(page);
   const agentName = t(agents[agent]);
   const suggestions =
     agent === 1 ? [1, 5, 0] : agent === 2 ? [2, 3, 4] : [3, 0, 2];
@@ -375,13 +370,13 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
       return () => clearTimeout(h);
     }
   }, [toast]);
-  const listItem = ([key, I]: [string, LucideIcon]) => (
+  const listItem = ([key, glyph]: [string, Glyph]) => (
     <button
       key={key}
       className={page === key ? "active" : ""}
       onClick={() => go(key)}
     >
-      <I />
+      <SymbolIcon name={glyph} />
       {t(key)}
       {["inbox", "drafts"].includes(key) && (
         <small>
@@ -451,7 +446,11 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
       : hour < 18
         ? tr("Good afternoon", "Buenas tardes")
         : tr("Good evening", "Buenas noches");
-  const models = tr("Local demo", "Demo local");
+  const { profile } = useAi();
+  const models =
+    profile && isProvider(profile.writer)
+      ? names[profile.writer]
+      : tr("AI settings", "Configurar IA");
   return (
     <div
       className={
@@ -670,8 +669,12 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                     {agentName}
                     <ChevronDown />
                   </button>
-                  <button className="model" onClick={() => show("demo")}>
-                    <Layers />
+                  <button
+                    className="model"
+                    aria-label={t("ai")}
+                    onClick={() => go("ai")}
+                  >
+                    <SymbolIcon name="brain-ai" />
                     {models}
                   </button>
                   <Dictation
@@ -1199,8 +1202,19 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
             run={(rule, items) => review(rule.action, items, "workflow")}
           />
         )}
+        {page === "ai" && (
+          <AiCenter
+            initial={isProvider(current) ? current : undefined}
+            tr={tr}
+          />
+        )}
         {page === "connections" && (
-          <Connections t={t} tr={tr} accounts={() => show("accounts")} />
+          <Connections
+            ai={(id) => go("ai", id)}
+            t={t}
+            tr={tr}
+            accounts={() => show("accounts")}
+          />
         )}
         {page === "activity" && (
           <div className="history">
@@ -1358,8 +1372,8 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
             <>
               <p>
                 {tr(
-                  "Fictional mail, local rules and simulated agents. Nothing is sent. Use + for supported commands.",
-                  "Correos ficticios, reglas locales y agentes simulados. No se envía nada. Usa + para ver comandos.",
+                  "Fictional mail, local rules and simulated agents. No email is sent. External AI requires confirmation.",
+                  "Correos ficticios, reglas locales y agentes simulados. No se envían correos. La IA externa requiere confirmación.",
                 )}
               </p>
               <button onClick={() => show("settings")}>
@@ -1423,6 +1437,10 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
           )}
           {modal === "settings" && (
             <>
+              <button onClick={() => go("ai")}>
+                <SymbolIcon name="brain-ai" />
+                {t("ai")}
+              </button>
               <button onClick={() => show("accounts")}>
                 <AtSign />
                 {t("accounts")}
@@ -1432,7 +1450,9 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                 {t("customize")} · {all ? t("unified") : account.name}
               </button>
               <label>
-                {t("language")}
+                <span>
+                  <SymbolIcon name="language" size={16} /> {t("language")}
+                </span>
                 <select value={lang} onChange={(e) => setLang(+e.target.value)}>
                   <option value="0">English</option>
                   <option value="1">Español</option>
@@ -1444,6 +1464,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                 {dark ? tr("Dark", "Oscuro") : tr("Light", "Claro")}
               </button>
               <h3>
+                <SymbolIcon name="database" size={16} />{" "}
                 {tr("Storage simulation", "Simulación de almacenamiento")}
               </h3>
               <label>
@@ -1495,8 +1516,8 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
               </label>
               <p>
                 {tr(
-                  "Mode and retention are previews. Demo data stays in this browser. Cloud agents, external AI and semantic indexing are disabled.",
-                  "Modo y retención de prueba. Datos solo en el navegador. Sin agentes en nube, IA externa ni indexación semántica.",
+                  "Mode and retention are previews. Mail stays in this browser unless you approve AI requests. AI settings are separate.",
+                  "Modo y retención de prueba. El correo queda en el navegador salvo que autorices solicitudes de IA. Sus ajustes se guardan por separado.",
                 )}
               </p>
               <button
@@ -1580,7 +1601,9 @@ async function start() {
     db = undefined;
   }
   createRoot(document.getElementById("root")!).render(
-    <App db={db} data={data ?? initial()} />,
+    <AiSession>
+      <App db={db} data={data ?? initial()} />
+    </AiSession>,
   );
 }
 start();

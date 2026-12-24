@@ -1,3 +1,4 @@
+import { cloudChecks } from "./cloud-checks.mjs";
 import { assistantChecks } from "./assistant-checks.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
@@ -23,7 +24,10 @@ try {
     });
     server.once("exit", fail);
   });
-  browser = await chromium.launch({ executablePath: process.env.CHROME });
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME,
+    args: ["--use-fake-device-for-media-stream"],
+  });
   const p = await browser.newPage({ viewport: { width: 1400, height: 940 } });
   p.setDefaultTimeout(12000);
   const errors = [];
@@ -307,6 +311,7 @@ try {
   assert.equal(await p.locator("nav").getByText("Propuestas").count(), 0);
   assert.deepEqual(errors, []);
   await assistantChecks(browser);
+  await cloudChecks(browser);
   console.log("Browser checks passed");
 } finally {
   await browser?.close();

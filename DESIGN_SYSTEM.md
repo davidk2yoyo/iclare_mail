@@ -11,3 +11,7 @@ The composer is a dedicated native dialog in DraftEditor.tsx. Its header carries
 Keep text formatting and file controls next to the body. Use labeled buttons with pressed state for the three marks. Compact layouts retain the accessible names and use icon actions. Separate sender, recipient and copy fields from the fixed confirmation footer. The review renders the same body as the reading pane and keeps the simulation notice visible at the top.
 
 An assistant panel sits directly under the formatting tools. The local demo badge or device engine selector identifies the source. Text proposals remain editable until acceptance. A separate dictation dialog names the input language, indicates listening state and keeps insertion under user control.
+
+## Service icons
+
+Use SymbolIcon and Brand in src/Icons.tsx for navigation, integrations and AI actions. Adjacent words convey labels and state. The offline Iconify renderer reads a fixed Tabler subset. Update scripts/icons.mjs and run `node scripts/icons.mjs` when adding glyphs. Preserve MIT attribution and brand owners' trademark rights. Existing Lucide controls remain supported.

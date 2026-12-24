@@ -1,6 +1,7 @@
 export const labels: Record<string, [string, string]> = {
   organize: ["Organize message", "Organizar mensaje"],
   organizeAction: ["Message organized", "Mensaje organizado"],
+  ai: ["AI settings", "Configuración de IA"],
   accounts: ["Email accounts", "Cuentas de correo"],
   unified: ["All accounts", "Todas las cuentas"],
   mailboxes: ["mailboxes", "buzones"],

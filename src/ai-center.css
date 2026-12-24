@@ -1,0 +1,528 @@
+.aiCenter.studio {
+  padding-block: 30px;
+}
+.aiCenter .centerGrid {
+  max-width: 950px;
+  margin: 24px auto;
+  display: grid;
+  grid-template-columns: minmax(230px, 0.86fr) 2fr;
+  gap: 20px;
+  align-items: start;
+}
+.centerGrid section {
+  padding: 22px;
+  border-radius: 20px;
+}
+.centerGrid .providerRail section {
+  padding: 16px;
+}
+.aiCenter .providerRail {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.providerRail h2 {
+  margin: 6px 8px 16px;
+}
+.providerRail h2 svg,
+.integrationGrid h2 svg,
+.controlName a,
+.setup label svg,
+.aiMore summary svg {
+  color: var(--accent);
+}
+.providerRail button,
+.integrationBrands button {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 11px;
+  padding: 12px 8px;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 14px;
+}
+.providerRail button[aria-pressed="true"] {
+  background: var(--hover);
+  border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.providerRail button > svg {
+  margin-left: auto;
+  width: 16px;
+  flex: none;
+  color: var(--mid);
+}
+.aiBrand {
+  width: 39px;
+  height: 39px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--hover);
+  color: var(--accent);
+  border-radius: 12px;
+}
+.aiBrand.openai {
+  background: #daf6eb;
+  color: #057959;
+}
+.aiBrand.anthropic {
+  background: #ffebe1;
+  color: #ba4e21;
+}
+.aiBrand.gemini,
+.aiBrand.microsoft {
+  color: #225ddd;
+  background: #dfedff;
+}
+.aiBrand.openrouter,
+.aiBrand.mcp {
+  background: #eee7ff;
+  color: #6840bc;
+}
+.aiBrand.gmail {
+  background: #ffe9ea;
+  color: #d13946;
+}
+.aiBrand.pop {
+  background: #ffeaca;
+  color: #ac6100;
+}
+.aiBrand.voice {
+  background: #d6f7fa;
+  color: #087783;
+}
+.providerRail button > span:last-of-type,
+.integrationBrands button > span:last-of-type {
+  display: grid;
+  gap: 4px;
+}
+.providerRail button span span,
+.integrationBrands button span span,
+.setup p,
+.aiMeter p {
+  font-size: 13px;
+  color: var(--mid);
+  font-weight: 400;
+}
+.aiMeter b {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+}
+.aiMeter h2 {
+  margin-left: 0;
+}
+.aiMeter progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+  margin: 8px 0;
+  height: 10px;
+}
+.centerGrid .providerRail .aiMeter {
+  padding: 20px 24px;
+}
+.providerHeading,
+.controlName,
+.vaultNotice,
+.setup label > span,
+.badgeState,
+.aiMore summary,
+.controlName a {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.controlName,
+.providerHeading {
+  justify-content: space-between;
+}
+.providerHeading h2 {
+  margin: 0 auto 0 4px;
+  font-size: 21px;
+}
+.badgeState {
+  font-weight: 500;
+  color: var(--mid);
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 5px 9px;
+}
+.vaultNotice,
+.serviceAlert {
+  margin: 14px 0 6px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--hover) 70%, transparent);
+  border-radius: 12px;
+}
+.vaultNotice svg {
+  flex: none;
+  color: var(--accent);
+}
+.setup fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.setup fieldset:disabled {
+  opacity: 0.65;
+}
+.setup label,
+.aiMore summary {
+  margin: 14px 0 8px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.controlName label,
+.setup label[for] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.controlName a {
+  font-size: 13px;
+  text-decoration: none;
+  gap: 4px;
+  margin-top: 6px;
+}
+.controlName a:hover {
+  text-decoration: underline;
+}
+.setup input,
+.setup select,
+.setup textarea {
+  padding: 11px 12px;
+  min-width: 0;
+  width: 100%;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.45;
+  border: 1px solid var(--line);
+  background-color: color-mix(in srgb, var(--solid) 58%, var(--nav));
+  border-radius: 11px;
+}
+.setup select {
+  padding-right: 28px;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--mid) 50%),
+    linear-gradient(135deg, var(--mid) 50%, transparent 50%);
+  background-position:
+    calc(100% - 18px) center,
+    calc(100% - 13px) center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.setup textarea {
+  resize: vertical;
+}
+.setup .choiceGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.choiceGrid label {
+  min-width: 0;
+}
+.quickModels,
+.configActions,
+.decision {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 9px 0 4px;
+}
+.quickModels button {
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--mid);
+  padding: 6px 10px;
+}
+.quickModels button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--accent);
+  border-color: transparent;
+}
+.aiMore summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding: 5px 0 9px;
+}
+.aiMore summary:after {
+  content: "+";
+  margin-left: auto;
+}
+.aiMore[open] summary:after {
+  content: "−";
+}
+.configActions,
+.setup .decision {
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 14px;
+}
+.setup .decision p {
+  width: 100%;
+}
+.configActions .primary {
+  margin-left: auto;
+}
+.setup p[role] {
+  margin-top: 12px;
+  color: var(--accent);
+}
+.setup p[role="alert"] {
+  color: #cf435c;
+}
+.dark .setup p[role="alert"] {
+  color: #ff9dad;
+}
+.integrationAi {
+  grid-column: 1/-1;
+}
+.integrationGrid .integrationAi .line {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.integrationAi .line h2,
+.integrationAi .line .link {
+  margin: 0;
+}
+.integrationBrands {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(154px, 1fr));
+  gap: 9px;
+}
+.integrationBrands button {
+  border-color: var(--line);
+}
+.integrationGrid .row {
+  height: auto;
+  min-height: 56px;
+  padding-block: 9px;
+}
+.integrationGrid .row .aiBrand {
+  width: 33px;
+  height: 33px;
+}
+.integrationGrid .row .aiBrand svg {
+  width: 19px;
+}
+@media (max-width: 1100px) {
+  .aiCenter.studio {
+    padding-inline: 22px;
+  }
+  .aiCenter .centerGrid {
+    grid-template-columns: minmax(198px, 0.85fr) 2fr;
+    gap: 14px;
+  }
+  .centerGrid .providerRail section {
+    padding: 10px;
+  }
+  .centerGrid section {
+    padding: 18px;
+  }
+  .providerRail button {
+    gap: 7px;
+  }
+}
+@media (max-width: 740px) {
+  .aiCenter .centerGrid {
+    display: flex;
+    flex-direction: column;
+  }
+  .aiCenter .providerRail {
+    width: 100%;
+  }
+  .aiCenter .providerRail section:first-child {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+  }
+  .providerRail h2 {
+    grid-column: 1/-1;
+    margin-bottom: 6px;
+  }
+  .centerGrid .providerRail .aiMeter {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+  }
+  .aiMeter h2,
+  .aiMeter progress {
+    margin: 0;
+  }
+  .aiMeter b {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .aiMeter p,
+  .providerRail button > svg {
+    display: none;
+  }
+  .aiMeter progress {
+    flex: 1;
+    width: 0;
+  }
+  .aiCenter.studio {
+    padding: 20px 13px;
+  }
+  .aiCenter .centerGrid .setup {
+    padding: 16px;
+  }
+  .setup .choiceGrid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .providerRail button {
+    padding: 8px 5px;
+    min-width: 0;
+  }
+  .providerRail button span span {
+    font-size: 11px;
+  }
+  .providerRail .aiBrand {
+    width: 31px;
+    height: 31px;
+  }
+  .configActions button {
+    padding-inline: 6px;
+    gap: 5px;
+  }
+  .centerGrid .setup label {
+    min-width: 0;
+  }
+  .providerHeading {
+    flex-wrap: wrap;
+  }
+  .integrationGrid .integrationAi {
+    padding: 17px;
+  }
+  .integrationBrands {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .integrationBrands button {
+    gap: 7px;
+  }
+  .integrationBrands button span span {
+    font-size: 11px;
+  }
+  .integrationBrands .aiBrand {
+    width: 28px;
+    height: 30px;
+  }
+  .aiCenter h1 {
+    font-size: 26px;
+  }
+}
+.remoteVoice .voiceActions {
+  margin-block: 15px 0;
+  gap: 10px;
+}
+.remoteVoice audio {
+  width: 100%;
+  margin-top: 12px;
+}
+.remoteVoice p[role="alert"],
+.transferReview p[role="alert"] {
+  color: #dd5268;
+}
+.transferReview {
+  padding: 8px 0;
+}
+.transferReview strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+.transferReview .reviewText {
+  background: var(--nav);
+  border-radius: 10px;
+  padding: 10px;
+  max-height: 150px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+.aiCard .transferReview .aiActions button {
+  width: auto;
+}
+.history.studio .integrationAi {
+  max-width: none;
+}
+.integrationGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.integrationGrid .card {
+  max-width: none;
+}
+.pluginOffer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.pluginOffer .aiBrand + .aiBrand {
+  margin-left: -18px;
+  box-shadow: 0 0 0 2px var(--solid);
+}
+.pluginOffer p {
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 3px 0 0;
+}
+.pluginOffer a {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  text-decoration: none;
+  color: var(--accent);
+  font-weight: 550;
+  font-size: 13px;
+  margin-left: auto;
+  flex: none;
+}
+.pluginOffer a:hover {
+  text-decoration: underline;
+}
+@media (min-width: 1101px) {
+  .integrationBrands {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .integrationBrands button {
+    gap: 7px;
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 900px) {
+  .integrationGrid {
+    grid-template-columns: 100%;
+  }
+  .pluginOffer {
+    flex-wrap: wrap;
+  }
+  .pluginOffer div {
+    flex: 1;
+    min-width: 150px;
+  }
+}
+@media (max-width: 400px) {
+  .integrationGrid .integrationAi {
+    padding: 13px;
+  }
+  .integrationBrands button {
+    padding: 9px 4px;
+    gap: 5px;
+    font-size: 13px;
+  }
+}

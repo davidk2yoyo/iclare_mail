@@ -1,0 +1,10 @@
+{
+  "name": "iclare-local",
+  "interface": { "displayName": "iClare Mail" },
+  "plugins": [{
+    "name": "iclare-mail",
+    "source": { "source": "local", "path": "./plugins/iclare-mail" },
+    "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+    "category": "Productivity"
+  }]
+}

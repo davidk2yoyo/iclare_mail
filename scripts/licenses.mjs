@@ -37,9 +37,16 @@ for (const [path, p] of Object.entries(lock.packages)) {
       " " +
       p.version +
       "\n\n```\n" +
-      readFileSync(path + "/LICENSE", "utf8") +
+      readFileSync(
+        path + (name.startsWith("@iconify/") ? "/license.txt" : "/LICENSE"),
+        "utf8",
+      ) +
       "\n```\n";
 }
+text +=
+  "\n## Tabler Icons via Iconify (bundled SVG subset)\n\n```\n" +
+  readFileSync("licenses/tabler-MIT.txt", "utf8") +
+  "\n```\n";
 writeFileSync("DEPENDENCIES.md", lines.join("\n") + "\n");
 writeFileSync("THIRD_PARTY_LICENSES.md", text);
 writeFileSync("public/licenses.txt", text);

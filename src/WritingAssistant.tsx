@@ -10,6 +10,9 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { IconButton } from "./ui";
+import { useAi, errorText } from "./AiSession";
+import { isProvider, names } from "./ai-contract";
+import { SymbolIcon } from "./Icons";
 import { Dictation } from "./Dictation";
 import {
   demoWriting,
@@ -28,7 +31,13 @@ function useAssistant(tr: Tr) {
   const api = (window as Window & { LanguageModel?: DeviceModel })
     .LanguageModel;
   const [status, report] = useState<Availability>("unavailable");
-  const [local, select] = useState(false);
+  const { profile, invoke } = useAi();
+  const [override, select] = useState<string>();
+  const mode = override ?? profile?.writer ?? "demo";
+  const local = mode === "device";
+  const remote = isProvider(mode);
+  const [review, ask] = useState<Brief>();
+  const [problem, setProblem] = useState("");
   const [result, show] = useState<{ task: Task; text: string }>();
   const [busy, wait] = useState(false);
   const [failed, fail] = useState(false);
@@ -52,37 +61,67 @@ function useAssistant(tr: Tr) {
   function clear() {
     request.current?.abort();
     request.current = null;
+    ask(undefined);
+    setProblem("");
     show(undefined);
     fail(false);
     wait(false);
   }
-  async function run(task: Task, text: string, first?: string) {
+  async function run(
+    task: Task,
+    text: string,
+    first?: string,
+    confirmed = false,
+  ) {
     clear();
     if (!text.trim()) return;
-    if (local && text.length > 6000) {
+    if (local && (!api || status === "unavailable")) {
+      setProblem(
+        tr(
+          "On-device AI is unavailable. Select another engine.",
+          "La IA del dispositivo no está disponible. Elige otro motor.",
+        ),
+      );
+      return;
+    }
+    if ((remote || local) && text.length > 6000) {
       fail(true);
       return;
     }
     const controller = new AbortController();
     request.current = controller;
-    const brief = { task, language: lang, text, first };
+    const brief = {
+      task,
+      language: lang,
+      text,
+      first:
+        task === "reply" || task === "write" ? first?.slice(0, 120) : undefined,
+    };
+    if (remote && !confirmed) {
+      ask(brief);
+      return;
+    }
     wait(true);
     try {
-      const value =
-        local && api
+      const value = remote
+        ? await invoke("write", brief, controller.signal)
+        : local && api
           ? await deviceWriting(api, brief, controller.signal)
           : demoWriting(brief);
       if (!controller.signal.aborted) {
         if (local) report("available");
         show({ task, text: value });
       }
-    } catch {
-      if (!controller.signal.aborted) fail(true);
+    } catch (e) {
+      if (!controller.signal.aborted) setProblem(errorText(e, tr));
     } finally {
       if (!controller.signal.aborted) wait(false);
     }
   }
   const engine =
+    !isProvider(profile?.writer) &&
+    !remote &&
+    !local &&
     status === "unavailable" ? (
       <small
         title={tr(
@@ -95,39 +134,82 @@ function useAssistant(tr: Tr) {
     ) : (
       <select
         aria-label={tr("Writing engine", "Motor de escritura")}
-        value={local ? "device" : "demo"}
+        value={mode}
         onChange={(e) => {
           clear();
-          select(e.target.value === "device");
+          select(e.target.value);
         }}
       >
         <option value="demo">{tr("Local demo", "Demo local")}</option>
-        <option value="device">
+        {profile && isProvider(profile.writer) && (
+          <option value={profile.writer}>
+            {names[profile.writer]} · {profile.models[profile.writer]}
+          </option>
+        )}
+        <option value="device" disabled={status === "unavailable"}>
           {tr("On-device AI", "IA del dispositivo")}
         </option>
       </select>
     );
-  const notice = busy ? (
-    <p role="status">
-      <LoaderCircle className="spin" />
-      {tr("Preparing suggestion…", "Preparando sugerencia…")}
-    </p>
-  ) : failed ? (
-    <p role="alert">
-      {tr(
-        "Try a shorter text (up to 6,000 characters) or select Local demo.",
-        "Prueba un texto más corto (hasta 6000 caracteres) o elige Demo local.",
-      )}
-    </p>
-  ) : local && status !== "available" ? (
-    <p>
-      {tr(
-        "The next action downloads the browser's local AI model. It may require several GB.",
-        "La siguiente acción descarga el modelo local del navegador. Puede ocupar varios GB.",
-      )}
-    </p>
-  ) : null;
-  return { local, engine, notice, result, run, busy, clear };
+  const notice =
+    review && isProvider(mode) && profile ? (
+      <div className="transferReview">
+        <strong>
+          <SymbolIcon name="cloud-upload" />
+          {names[mode]} · {profile.models[mode]}
+        </strong>
+        <p>
+          {tr(
+            "Send this text for one paid API request? Private notes and files stay here.",
+            "¿Enviar este texto en una solicitud con coste? Las notas privadas y los archivos se quedan aquí.",
+          )}
+        </p>
+        <div className="reviewText">
+          {review.first && <b>{review.first} · </b>}
+          {review.text}
+          {profile.style && (
+            <p>
+              {tr("Style", "Estilo")} · {profile.style}
+            </p>
+          )}
+        </div>
+        <div className="aiActions">
+          <button onClick={clear}>
+            <SymbolIcon name="x" />
+            {tr("Cancel", "Cancelar")}
+          </button>
+          <button
+            className="primary"
+            onClick={() => run(review.task, review.text, review.first, true)}
+          >
+            <SymbolIcon name="check" />
+            {tr("Authorize once", "Autorizar una vez")}
+          </button>
+        </div>
+      </div>
+    ) : problem ? (
+      <p role="alert">{problem}</p>
+    ) : busy ? (
+      <p role="status">
+        <LoaderCircle className="spin" />
+        {tr("Preparing suggestion…", "Preparando sugerencia…")}
+      </p>
+    ) : failed ? (
+      <p role="alert">
+        {tr(
+          "Try a shorter text (up to 6,000 characters) or select Local demo.",
+          "Prueba un texto más corto (hasta 6000 caracteres) o elige Demo local.",
+        )}
+      </p>
+    ) : local && status !== "available" ? (
+      <p>
+        {tr(
+          "The next action downloads the browser's local AI model. It may require several GB.",
+          "La siguiente acción descarga el modelo local del navegador. Puede ocupar varios GB.",
+        )}
+      </p>
+    ) : null;
+  return { local, remote, review, engine, notice, result, run, busy, clear };
 }
 export function WritingAssistant({
   body,
@@ -160,7 +242,7 @@ export function WritingAssistant({
     ["friendly", tr("Friendly", "Cercano")],
     ["subject", tr("Subject", "Asunto")],
   ];
-  if (a.local)
+  if (a.local || a.remote)
     actions.push([
       "translate",
       tr("Translate to English", "Traducir al español"),
@@ -200,7 +282,7 @@ export function WritingAssistant({
           <X />
         </IconButton>
       </div>
-      {!a.result && !a.busy && (
+      {!a.result && !a.busy && !a.review && (
         <>
           <div className="ideaRow">
             <textarea
@@ -248,11 +330,29 @@ export function WritingAssistant({
                 disabled={key !== "reply" && !hasBody && !idea.trim()}
                 onClick={() => run(key)}
               >
+                <SymbolIcon
+                  size={15}
+                  name={
+                    (
+                      {
+                        reply: "mail-forward",
+                        polish: "wand",
+                        shorten: "text-size",
+                        formal: "writing",
+                        friendly: "user-circle",
+                        subject: "file-text",
+                        translate: "language",
+                        summary: "notes",
+                        write: "writing",
+                      } as const
+                    )[key]
+                  }
+                />
                 {label}
               </button>
             ))}
           </div>
-          {!a.local && (
+          {!a.local && !a.remote && (
             <p>
               {tr(
                 "Uses templates and text rules. Choose on-device AI when supported.",

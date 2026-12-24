@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:8c42dc0a-a65a-4027-b763-bb41d5d01fac",
+  "serialNumber": "urn:uuid:8809edf7-05ef-4e83-b083-867250717fa2",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-23T21:30:55.547Z",
+    "timestamp": "2026-12-23T22:14:18.081Z",
     "lifecycles": [
       {
         "phase": "pre-build"
@@ -146,6 +146,95 @@
         {
           "license": {
             "id": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@iconify-json/tabler@1.2.54",
+      "type": "library",
+      "name": "@iconify-json/tabler",
+      "version": "1.2.54",
+      "scope": "optional",
+      "purl": "pkg:npm/%40iconify-json/tabler@1.2.54",
+      "properties": [
+        {
+          "name": "cdx:npm:package:development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@iconify-json/tabler/-/tabler-1.2.54.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3aa4f70080bcfd6621e04baa4630e59556b8dddd4545fa28e6fe518d8202100e416a3b813007fe48f2d4f155ce1a646b155325ce7faf016ba87b42a50ce42730"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@iconify/react@6.0.5",
+      "type": "library",
+      "name": "@iconify/react",
+      "version": "6.0.5",
+      "scope": "required",
+      "purl": "pkg:npm/%40iconify/react@6.0.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@iconify/react/-/react-6.0.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d0d568027ad5e5dfb2c74b83672b08edc269f3fed622d24ecf44d46649caa2c80d355b0617e58b0a1856ae8b31c822966bc2df5ababb7972594944fde4b28a30"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@iconify/types@2.0.0",
+      "type": "library",
+      "name": "@iconify/types",
+      "version": "2.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/%40iconify/types@2.0.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@iconify/types/-/types-2.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "fb096ebc2ad1857ae1c8e9910c9deaf26bb1f4990acb9489feff28976b6ee05563c98bed13391cff7a4ad79113e912a0e1be30e01993935fa0b025217f6d5892"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
           }
         }
       ]
@@ -3737,6 +3826,7 @@
       "ref": "iclare_mail@0.1.0",
       "dependsOn": [
         "@fontsource-variable/inter@5.3.2",
+        "@iconify/react@6.0.5",
         "lucide-react@1.96.0",
         "prosemirror-commands@1.7.3",
         "prosemirror-history@1.5.3",
@@ -3748,6 +3838,7 @@
         "react-dom@19.3.1",
         "@electric-sql/pglite@0.6.4",
         "@electric-sql/pglite-pgvector@0.2.0",
+        "@iconify-json/tabler@1.2.54",
         "@types/react@19.3.4",
         "@types/react-dom@19.3.0",
         "imapflow@2.15.2",
@@ -3771,6 +3862,23 @@
     },
     {
       "ref": "@fontsource-variable/inter@5.3.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "@iconify-json/tabler@1.2.54",
+      "dependsOn": [
+        "@iconify/types@2.0.0"
+      ]
+    },
+    {
+      "ref": "@iconify/react@6.0.5",
+      "dependsOn": [
+        "react@19.3.1",
+        "@iconify/types@2.0.0"
+      ]
+    },
+    {
+      "ref": "@iconify/types@2.0.0",
       "dependsOn": []
     },
     {

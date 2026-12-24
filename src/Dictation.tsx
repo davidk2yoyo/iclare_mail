@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Check, X, Download } from "lucide-react";
 import { IconButton } from "./ui";
+import { useAi } from "./AiSession";
+import { WhisperDialog } from "./WhisperDialog";
 import type { Availability } from "./assistant";
 type Recognition = {
   processLocally: boolean;
@@ -27,13 +29,19 @@ type Props = {
 };
 export function Dictation({ tr, insert, label }: Props) {
   const [open, show] = useState(false);
+  const { profile } = useAi();
   const title = label ?? tr("Dictate", "Dictar");
   return (
     <>
       <IconButton label={title} onClick={() => show(true)}>
         <Mic />
       </IconButton>
-      {open && <VoicePanel tr={tr} insert={insert} close={() => show(false)} />}
+      {open &&
+        (profile && profile.voice !== "local" ? (
+          <WhisperDialog tr={tr} insert={insert} close={() => show(false)} />
+        ) : (
+          <VoicePanel tr={tr} insert={insert} close={() => show(false)} />
+        ))}
     </>
   );
 }

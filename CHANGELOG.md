@@ -17,3 +17,7 @@ Added rich drafts, file and image selection, branded signatures, contact suggest
 ## Phase 2.5 · Voice and writing
 
 Added local-only browser dictation with transcript review, optional device text generation, a bilingual demo writer, summaries and editable reply suggestions. The default requires no downloads. No Whisper runtime, cloud inference or external mail connection is configured.
+
+## Phase 2 · personal AI settings
+
+Added a private per-visitor vault, four writing adapters, OpenAI audio transcription, editable reviews, usage caps, a downloadable text-only plugin, and offline Iconify navigation, actions and integration marks. Mail remains fictional. Upstream billing tests and plugin installation are pending.

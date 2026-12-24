@@ -1,3 +1,7 @@
+import { Brand, SymbolIcon as Icon } from "./Icons";
+import { providers, names, type ProviderId } from "./ai-contract";
+import { useAi } from "./AiSession";
+import { Avatar } from "./ui";
 import { useState } from "react";
 import {
   ArrowDown,
@@ -7,9 +11,6 @@ import {
   Play,
   SquarePen,
   Trash2,
-  Plug,
-  CheckCircle2,
-  Lock,
 } from "lucide-react";
 import type { Local } from "./provider";
 import { parseRule, matches, type Rule } from "./rules";
@@ -181,7 +182,10 @@ export function Studio({ data, t, tr, store, run }: Props) {
           </div>
         </section>
         <section className="glass card">
-          <h2>{tr("Saved rules", "Reglas guardadas")}</h2>
+          <h2>
+            <Icon name="automation" />
+            {tr("Saved rules", "Reglas guardadas")}
+          </h2>
           {!rules.length && (
             <p>
               {tr(
@@ -263,11 +267,14 @@ export function Connections({
   tr,
   t,
   accounts,
+  ai,
 }: {
   tr: Props["tr"];
   t: Props["t"];
   accounts: () => void;
+  ai: (id?: ProviderId) => void;
 }) {
+  const { profile } = useAi();
   const [query, search] = useState("");
   const contacts = [
     ["Maya Chen", "Atlas Studio"],
@@ -277,11 +284,75 @@ export function Connections({
   return (
     <div className="history studio">
       <h1>{t("connections")}</h1>
-      <p>{t("localOnly")}</p>
-      <div className="studioGrid">
+      <p>
+        {tr(
+          "Your personal AI connections and demo mail accounts.",
+          "Tus conexiones personales de IA y cuentas de correo de prueba.",
+        )}
+      </p>
+      <div className="studioGrid integrationGrid">
+        <section className="glass card integrationAi">
+          <div className="line">
+            <h2>
+              <Icon name="brain-ai" />
+              {tr("Writing & dictation", "Escritura y dictado")}
+            </h2>
+            <button className="link" onClick={() => ai()}>
+              <Icon name="settings" />
+              {t("ai")}
+            </button>
+          </div>
+          <div className="integrationBrands">
+            {providers.map((p) => (
+              <button key={p} onClick={() => ai(p)}>
+                <Brand id={p} />
+                <span>
+                  <b>{names[p]}</b>
+                  <span>
+                    {profile?.keys.includes(p)
+                      ? tr("Key saved", "Clave guardada")
+                      : tr("Add API key", "Añadir clave API")}
+                  </span>
+                </span>
+              </button>
+            ))}
+            <button onClick={() => ai("openai")}>
+              <Brand id="voice" />
+              <span>
+                <b>
+                  {profile?.voice === "gpt-transcribe"
+                    ? "GPT Transcribe"
+                    : "Whisper"}
+                </b>
+                <span>
+                  {profile && profile.voice !== "local"
+                    ? tr("Selected", "Seleccionado")
+                    : tr("Voice to text", "Voz a texto")}
+                </span>
+              </span>
+            </button>
+          </div>
+          <div className="pluginOffer">
+            <Brand id="openai" />
+            <Brand id="anthropic" />
+            <div>
+              <b>ChatGPT Desktop · Claude Code</b>
+              <p>
+                {tr(
+                  "Draft from text you paste. Local plugin, no mailbox access. Setup in README.",
+                  "Redacta con el texto que pegues. Complemento local sin acceso al buzón. Instrucciones en README.",
+                )}
+              </p>
+            </div>
+            <a href="/iclare-mail-plugin.zip" download>
+              <Icon name="download" />
+              {tr("Get plugin", "Descargar complemento")}
+            </a>
+          </div>
+        </section>
         <section className="glass card">
           <h2>
-            <Plug />
+            <Icon name="address-book" />
             iClare 360 · {t("demo")}
           </h2>
           <input
@@ -296,6 +367,7 @@ export function Connections({
             )
             .map(([name, org]) => (
               <div key={name} className="row">
+                <Avatar name={name} />
                 <span className="grow">
                   <b>{name}</b>
                   <span>{org}</span>
@@ -307,14 +379,25 @@ export function Connections({
           ) && <p>{tr("No matching contacts", "Sin resultados")}</p>}
         </section>
         <section className="glass card">
-          <h2>{t("accounts")}</h2>
+          <h2>
+            <Icon name="mail-cog" />
+            {t("accounts")}
+          </h2>
           <button className="link" onClick={accounts}>
-            <CheckCircle2 />
+            <Icon name="settings" />
             {tr("Manage demo accounts", "Administrar cuentas de prueba")}
           </button>
-          {["Gmail", "Microsoft 365", "IMAP / SMTP", "MCP"].map((s) => (
+          {(
+            [
+              ["Gmail", "gmail"],
+              ["Microsoft 365", "microsoft"],
+              ["IMAP / SMTP", "imap"],
+              ["POP3", "pop"],
+              ["MCP", "mcp"],
+            ] as const
+          ).map(([s, id]) => (
             <div key={s} className="row">
-              <Lock />
+              <Brand id={id} />
               {s} <time>{tr("Disconnected", "Sin conexión")}</time>
             </div>
           ))}

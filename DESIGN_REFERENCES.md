@@ -32,3 +32,7 @@ Search and filtering use familiar keyboard and tab patterns. Rich query builders
 ## Writing assistance
 
 [Pipedrive](https://mobbin.com/screens/b5baec3a-d198-46fd-8b21-1d0b123334dd?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) separates a generated suggestion from the message and includes tone and length controls. [Rox](https://mobbin.com/screens/749b3cd2-579f-420d-9ea6-71a3135b42c5?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) keeps a draft visible beside suggestions. iClare places an editable suggestion above the current draft. The second microphone targets instructions while the toolbar microphone appends to the body. A transcript review separates speech recognition from command execution.
+
+## Personal AI settings
+
+[Braintrust](https://mobbin.com/screens/df7dc902-f414-4799-80e0-6c0b833d0fe0?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed the distinction between a recognizable provider and its configuration status. [Cohere](https://mobbin.com/screens/57fe2433-aebd-4d9d-bcbd-fe4063272b8d?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed masked credential entry. iClare uses an empty replacement field after saving, separate writing and voice choices, and an explicit review step before external processing.

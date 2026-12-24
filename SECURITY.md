@@ -1,6 +1,6 @@
 # Security boundary
 
-For fictional inputs only. No production credentials, outbound mail, remote images, external inference, live CRM, telemetry or persistent agent process. Message content renders as React text. Attachments are synthesized locally on demand. Private notes stay outside draft objects. IndexedDB and exported JSON are plaintext and readable by the browser profile. Reset clears demo state and recreates sample mail. Theme and language remain. Concurrent tabs may overwrite state. Client-side controls cannot authorize real operations.
+Use fictional inputs. Mail credentials, outbound mail, remote images, live CRM, telemetry and persistent agents remain disabled. The optional AI integration sends approved data and requires a dedicated provider key. Message content renders as React text. Attachments are synthesized locally on demand. Private notes stay outside draft objects. IndexedDB and exported JSON are plaintext and readable by the browser profile. Reset clears demo state and recreates sample mail. Theme and language remain. Concurrent tabs may overwrite state. Client-side controls cannot authorize real operations.
 
 ## Required before live use
 
@@ -27,6 +27,16 @@ Fixture servers bind only 127.0.0.1. Plaintext transport and fictional authentic
 
 ## Voice and text assistance
 
-The app requires processLocally for microphone input and has no remote speech fallback. Browser-managed packs and local model downloads may contact the browser vendor to install components. OS keyboard dictation is outside iClare's controls. No application audio recording or transcript persistence occurs before insertion. Inserted words share the target field's normal lifecycle. Use fictional content only.
+On-device dictation requires processLocally for microphone input and has no remote speech fallback. Browser-managed packs and local model downloads may contact the browser vendor to install components. OS keyboard dictation is outside iClare's controls. No application audio recording or transcript persistence occurs before insertion. Inserted words share the target field's normal lifecycle. Use fictional content only.
 
 The local model receives a bounded instruction and the relevant text (up to 6,000 characters) with a first name for drafts or replies. Files, internal notes, address lists, signatures and other messages are excluded by construction. Treat generated text as untrusted. Only the user can apply it and a separate review still precedes simulated delivery. Rewriting can alter facts. The scripted fallback is labeled and does not invoke a language model.
+
+## Personal AI gateway
+
+The private Site dispatcher supplies the stable visitor identity. The Worker rejects missing identity. Never expose the Worker origin directly or trust a client-supplied identity behind a different host. Local development uses a separate single-user, loopback-only in-memory database. The host and authorized code deployers must be trusted. Encryption at rest cannot protect against a compromised host, browser extension or active authenticated session.
+
+- Only the password field accepts a provider key. Saving passes it over the same origin to the Worker. Keep secrets out of model IDs, styles, logs, chat, screenshots, URLs, browser storage and test fixtures. Never log bodies or provider responses. The key is unavailable from the profile endpoint. The client and server use no automatic provider retry.
+- The D1 profile stores a random revision, UTC request counter, hashed site identity and AES-256-GCM encrypted preferences and key map. Each write uses a fresh 96-bit nonce and binds ciphertext to the viewer. Provision a random 32-byte base64 secret named `ICLARE_VAULT_KEY` through the hosting secret manager. Preserve it between deployments. Rotation requires a separately reviewed decrypt and re-encrypt migration or clearing profiles and re-enrollment. Losing the secret makes existing ciphertext unrecoverable.
+- Reject cross-site fetches, require a custom header, bind writes to the current viewer and revision, and check one-request confirmation. These checks support interactive use. They are not a signed consent receipt or delegation for background agents. Reserve quota atomically before sending. The daily cap limits requests, not dollars. Configure provider-side spending limits.
+- The gateway transiently handles requests and returns plain text. No raw input or output goes in the profile database. Approved requests are subject to upstream retention, including OpenRouter's selected provider. A clip stays in memory before upload. Review transcripts before insertion. Demo mail including inserted text persists per browser origin, so use separate browser profiles on shared machines.
+- Stored settings persist until replaced. Remove each key separately and revoke it upstream, including before leaving the Site. Historical encrypted copies may remain in managed backups. Before broader use, add full profile erasure, tested key rotation and recovery, per-minute rate limits, audit receipts, a provider retention review and a tenant-aware identity layer.
