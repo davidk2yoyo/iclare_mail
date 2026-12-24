@@ -497,7 +497,7 @@
 }
 @media (min-width: 1101px) {
   .integrationBrands {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
   .integrationBrands button {
     gap: 7px;
@@ -523,6 +523,52 @@
   .integrationBrands button {
     padding: 9px 4px;
     gap: 5px;
+    font-size: 13px;
+  }
+}
+.aiBrand.nebius {
+  background: #e6eaff;
+  color: #4743c5;
+}
+.aiBrand.ollama,
+.aiBrand.ollamaLocal {
+  background: #ebeff5;
+  color: #202f46;
+}
+.aiBrand.ollamaLocal {
+  background: #def5fb;
+  color: #006575;
+}
+.localGuide {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.localGuide a {
+  display: inline-flex;
+  color: var(--accent);
+  gap: 6px;
+  align-items: center;
+}
+.quickModels button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.providerRail button > span,
+.integrationBrands button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.aiCenter .setup .quickModels {
+  max-width: 100%;
+}
+@media (max-width: 740px) {
+  .aiCenter .providerRail button {
+    font-size: 13px;
+  }
+  .integrationBrands button {
     font-size: 13px;
   }
 }

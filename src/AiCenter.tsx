@@ -13,6 +13,9 @@ import {
 import { useAi, errorText, type Tr } from "./AiSession";
 import "./ai-center.css";
 const links = {
+  nebius: "https://tokenfactory.nebius.com/project/api-keys",
+  ollama: "https://ollama.com/settings/keys",
+  ollamaLocal: "https://ollama.com/download",
   openai: "https://platform.openai.com/api-keys",
   anthropic: "https://console.anthropic.com/settings/keys",
   gemini: "https://aistudio.google.com/apikey",
@@ -32,11 +35,13 @@ export function AiCenter({ tr, initial }: { tr: Tr; initial?: ProviderId }) {
   const [error, warn] = useState(false);
 
   const prefs = changes ?? profile ?? defaults;
+  const onMachine = id === "ollamaLocal";
   const saved = profile?.keys.includes(id);
   const has = (p: ProviderId) =>
-    profile?.keys.includes(p) || (p === id && !!key.trim());
-  const local =
-    location.hostname === "127.0.0.1" || location.hostname === "localhost";
+    p === "ollamaLocal"
+      ? !!profile?.localRuntime
+      : profile?.keys.includes(p) || (p === id && !!key.trim());
+  const local = profile?.localRuntime;
   function update(v: Partial<Preferences>) {
     stage({ ...prefs, ...v });
     notify("");
@@ -151,10 +156,18 @@ export function AiCenter({ tr, initial }: { tr: Tr; initial?: ProviderId }) {
                         ? "Anthropic"
                         : p === "gemini"
                           ? "Google"
-                          : tr("Model router", "Catálogo de modelos")}
+                          : p === "nebius"
+                            ? "Token Factory"
+                            : p === "ollama"
+                              ? "ollama.com"
+                              : p === "ollamaLocal"
+                                ? tr("This computer", "Este equipo")
+                                : tr("Model router", "Catálogo de modelos")}
                   </span>
                 </span>
-                {profile?.keys.includes(p) ? (
+                {p === "ollamaLocal" ? (
+                  <I name="device-desktop" />
+                ) : profile?.keys.includes(p) ? (
                   <I name="circle-check" />
                 ) : (
                   <I name="circle-plus" />
@@ -188,10 +201,15 @@ export function AiCenter({ tr, initial }: { tr: Tr; initial?: ProviderId }) {
             <Brand id={id} />
             <h2>{names[id]}</h2>
             <span className="badgeState">
-              <I name={saved ? "lock" : "key"} size={15} />
-              {saved
-                ? tr("Key saved", "Clave guardada")
-                : tr("No key", "Sin clave")}
+              <I
+                name={onMachine ? "server" : saved ? "lock" : "key"}
+                size={15}
+              />
+              {onMachine
+                ? tr("No API key", "Sin clave API")
+                : saved
+                  ? tr("Key saved", "Clave guardada")
+                  : tr("No key", "Sin clave")}
             </span>
           </div>
           {!profile ? (
@@ -223,41 +241,74 @@ export function AiCenter({ tr, initial }: { tr: Tr; initial?: ProviderId }) {
                   )}
             </p>
           )}
-          <fieldset disabled={!profile || busy}>
-            <div className="controlName">
-              <label htmlFor="apiKey">
-                <I name="key" />
-                {tr("API key", "Clave API")}
-              </label>
-              <a href={links[id]} rel="noopener noreferrer" target="_blank">
-                {tr("Get a key", "Obtener clave")}
-                <I name="external-link" size={15} />
-              </a>
-            </div>
-            <input
-              id="apiKey"
-              type="password"
-              autoComplete="new-password"
-              maxLength={512}
-              spellCheck={false}
-              value={key}
-              placeholder={
-                saved
+          {onMachine && (
+            <div className="localGuide">
+              <p>
+                {local
                   ? tr(
-                      "Enter a new key to replace",
-                      "Introduce otra clave para reemplazarla",
+                      "Use an installed model on port 11434. Disable Ollama cloud features before working with private text.",
+                      "Usa un modelo instalado en el puerto 11434. Desactiva la nube de Ollama antes de trabajar con texto privado.",
                     )
                   : tr(
-                      "Paste your personal API key",
-                      "Pega tu clave API personal",
-                    )
-              }
-              onChange={(e) => {
-                secret(e.target.value);
-                notify("");
-                ask(undefined);
-              }}
-            />
+                      "To use models on your computer, run iClare Mail locally with npm run local. For this site choose Ollama Cloud.",
+                      "Para usar modelos de tu equipo, inicia iClare Mail con npm run local. Para este sitio elige Ollama Cloud.",
+                    )}
+              </p>
+              <a
+                href={links.ollamaLocal}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <I name="download" />
+                {tr("Install Ollama", "Instalar Ollama")}
+              </a>
+              {!local && (
+                <button onClick={() => choose("ollama")}>
+                  <I name="cloud-lock" />
+                  Ollama Cloud
+                </button>
+              )}
+            </div>
+          )}
+          <fieldset disabled={!profile || busy || (onMachine && !local)}>
+            {!onMachine && (
+              <>
+                <div className="controlName">
+                  <label htmlFor="apiKey">
+                    <I name="key" />
+                    {tr("API key", "Clave API")}
+                  </label>
+                  <a href={links[id]} rel="noopener noreferrer" target="_blank">
+                    {tr("Get a key", "Obtener clave")}
+                    <I name="external-link" size={15} />
+                  </a>
+                </div>
+                <input
+                  id="apiKey"
+                  type="password"
+                  autoComplete="new-password"
+                  maxLength={2048}
+                  spellCheck={false}
+                  value={key}
+                  placeholder={
+                    saved
+                      ? tr(
+                          "Enter a new key to replace",
+                          "Introduce otra clave para reemplazarla",
+                        )
+                      : tr(
+                          "Paste your personal API key",
+                          "Pega tu clave API personal",
+                        )
+                  }
+                  onChange={(e) => {
+                    secret(e.target.value);
+                    notify("");
+                    ask(undefined);
+                  }}
+                />
+              </>
+            )}
             <label htmlFor="modelId">
               <I name="brain" />
               {tr("Writing model ID", "Modelo de escritura")}
@@ -360,14 +411,17 @@ export function AiCenter({ tr, initial }: { tr: Tr; initial?: ProviderId }) {
                 )}
               </p>
             )}
-            {prefs.voice === "local" && id !== "openai" && !has("openai") && (
-              <p>
-                {tr(
-                  "Whisper requires an OpenAI API key.",
-                  "Whisper requiere una clave API de OpenAI.",
-                )}
-              </p>
-            )}
+            {!onMachine &&
+              prefs.voice === "local" &&
+              id !== "openai" &&
+              !has("openai") && (
+                <p>
+                  {tr(
+                    "Whisper requires an OpenAI API key.",
+                    "Whisper requiere una clave API de OpenAI.",
+                  )}
+                </p>
+              )}
             <details className="aiMore">
               <summary>
                 <I name="adjustments-horizontal" />
@@ -412,20 +466,25 @@ export function AiCenter({ tr, initial }: { tr: Tr; initial?: ProviderId }) {
             {decision ? (
               <div className="decision">
                 <p>
-                  {decision === "test"
+                  {decision === "test" && onMachine
                     ? tr(
-                        "Send a short test to ",
-                        "¿Enviar una prueba breve a ",
-                      ) +
-                      prefs.models[id] +
-                      tr(
-                        "? This may incur charges. No mail is included.",
-                        "? Puede tener coste. No incluye correos.",
+                        "Test the installed model without email content?",
+                        "¿Probar el modelo instalado sin enviar correos?",
                       )
-                    : tr(
-                        "Remove this key and disable its features? This does not revoke it at the provider.",
-                        "¿Quitar la clave y desactivar sus funciones? Esto no la revoca en el proveedor.",
-                      )}
+                    : decision === "test"
+                      ? tr(
+                          "Send a short test to ",
+                          "¿Enviar una prueba breve a ",
+                        ) +
+                        prefs.models[id] +
+                        tr(
+                          "? This may incur charges. No mail is included.",
+                          "? Puede tener coste. No incluye correos.",
+                        )
+                      : tr(
+                          "Remove this key and disable its features? This does not revoke it at the provider.",
+                          "¿Quitar la clave y desactivar sus funciones? Esto no la revoca en el proveedor.",
+                        )}
                 </p>
                 <button onClick={() => ask(undefined)}>
                   <I name="x" />
@@ -446,7 +505,8 @@ export function AiCenter({ tr, initial }: { tr: Tr; initial?: ProviderId }) {
                     {tr("Remove", "Quitar")}
                   </button>
                 )}
-                {saved && (
+                {(saved ||
+                  (onMachine && local && profile?.revision !== "new")) && (
                   <button disabled={dirty} onClick={() => ask("test")}>
                     <I name="test-pipe" />
                     {tr("Test model", "Probar modelo")}

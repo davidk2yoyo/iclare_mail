@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:8809edf7-05ef-4e83-b083-867250717fa2",
+  "serialNumber": "urn:uuid:1263cd5a-9a6b-46b9-be4e-016cb105404c",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-23T22:14:18.081Z",
+    "timestamp": "2026-12-24T04:20:46.642Z",
     "lifecycles": [
       {
         "phase": "pre-build"
@@ -277,14 +277,9 @@
       "type": "library",
       "name": "@pinojs/redact",
       "version": "0.4.0",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/%40pinojs/redact@0.4.0",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -1625,14 +1620,9 @@
       "type": "library",
       "name": "@zone-eu/mailsplit",
       "version": "5.4.33",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/%40zone-eu/mailsplit@5.4.33",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -1656,14 +1646,9 @@
       "type": "library",
       "name": "atomic-sleep",
       "version": "1.0.0",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/atomic-sleep@1.0.0",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -1750,14 +1735,9 @@
       "type": "library",
       "name": "encoding-japanese",
       "version": "2.5.0",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/encoding-japanese@2.5.0",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -1849,14 +1829,9 @@
       "type": "library",
       "name": "iconv-lite",
       "version": "0.7.3",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/iconv-lite@0.7.3",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -1882,14 +1857,9 @@
       "type": "library",
       "name": "imapflow",
       "version": "2.15.2",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/imapflow@2.15.2",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -1915,14 +1885,9 @@
       "type": "library",
       "name": "ip-address",
       "version": "10.7.8",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/ip-address@10.7.8",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -1948,14 +1913,9 @@
       "type": "library",
       "name": "libbase64",
       "version": "1.4.1",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/libbase64@1.4.1",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -1981,14 +1941,9 @@
       "type": "library",
       "name": "libmime",
       "version": "5.6.5",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/libmime@5.6.5",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -2014,14 +1969,9 @@
       "type": "library",
       "name": "libqp",
       "version": "3.0.2",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/libqp@3.0.2",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -2537,14 +2487,9 @@
       "type": "library",
       "name": "node-pop3",
       "version": "0.15.5",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/node-pop3@0.15.5",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -2570,14 +2515,9 @@
       "type": "library",
       "name": "nodemailer",
       "version": "11.1.0",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/nodemailer@11.1.0",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -2603,14 +2543,9 @@
       "type": "library",
       "name": "on-exit-leak-free",
       "version": "2.1.2",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/on-exit-leak-free@2.1.2",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -2730,14 +2665,9 @@
       "type": "library",
       "name": "pino",
       "version": "10.3.1",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/pino@10.3.1",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -2763,14 +2693,9 @@
       "type": "library",
       "name": "pino-abstract-transport",
       "version": "3.0.0",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/pino-abstract-transport@3.0.0",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -2796,14 +2721,9 @@
       "type": "library",
       "name": "pino-std-serializers",
       "version": "7.1.0",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/pino-std-serializers@7.1.0",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -2961,14 +2881,9 @@
       "type": "library",
       "name": "process-warning",
       "version": "5.1.1",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/process-warning@5.1.1",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -3190,14 +3105,9 @@
       "type": "library",
       "name": "quick-format-unescaped",
       "version": "4.0.4",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/quick-format-unescaped@4.0.4",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -3279,14 +3189,9 @@
       "type": "library",
       "name": "real-require",
       "version": "0.2.0",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/real-require@0.2.0",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -3373,14 +3278,9 @@
       "type": "library",
       "name": "safe-stable-stringify",
       "version": "2.5.0",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/safe-stable-stringify@2.5.0",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -3406,14 +3306,9 @@
       "type": "library",
       "name": "safer-buffer",
       "version": "2.1.2",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/safer-buffer@2.1.2",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -3467,14 +3362,9 @@
       "type": "library",
       "name": "smart-buffer",
       "version": "4.2.0",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/smart-buffer@4.2.0",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -3500,14 +3390,9 @@
       "type": "library",
       "name": "socks",
       "version": "2.8.11",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/socks@2.8.11",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -3533,14 +3418,9 @@
       "type": "library",
       "name": "sonic-boom",
       "version": "4.2.1",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/sonic-boom@4.2.1",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -3599,14 +3479,9 @@
       "type": "library",
       "name": "split2",
       "version": "4.2.0",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/split2@4.2.0",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -3632,14 +3507,9 @@
       "type": "library",
       "name": "thread-stream",
       "version": "4.2.1",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/thread-stream@4.2.1",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -3665,14 +3535,9 @@
       "type": "library",
       "name": "real-require",
       "version": "1.0.0",
-      "scope": "optional",
+      "scope": "required",
       "purl": "pkg:npm/real-require@1.0.0",
-      "properties": [
-        {
-          "name": "cdx:npm:package:development",
-          "value": "true"
-        }
-      ],
+      "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
@@ -3827,7 +3692,11 @@
       "dependsOn": [
         "@fontsource-variable/inter@5.3.2",
         "@iconify/react@6.0.5",
+        "imapflow@2.15.2",
+        "libmime@5.6.5",
         "lucide-react@1.96.0",
+        "node-pop3@0.15.5",
+        "nodemailer@11.1.0",
         "prosemirror-commands@1.7.3",
         "prosemirror-history@1.5.3",
         "prosemirror-keymap@1.2.3",
@@ -3841,9 +3710,6 @@
         "@iconify-json/tabler@1.2.54",
         "@types/react@19.3.4",
         "@types/react-dom@19.3.0",
-        "imapflow@2.15.2",
-        "node-pop3@0.15.5",
-        "nodemailer@11.1.0",
         "playwright@1.66.1",
         "prettier@3.10.3",
         "typescript@7.1.2",

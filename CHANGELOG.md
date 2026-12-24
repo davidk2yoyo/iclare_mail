@@ -21,3 +21,7 @@ Added local-only browser dictation with transcript review, optional device text 
 ## Phase 2 · personal AI settings
 
 Added a private per-visitor vault, four writing adapters, OpenAI audio transcription, editable reviews, usage caps, a downloadable text-only plugin, and offline Iconify navigation, actions and integration marks. Mail remains fictional. Upstream billing tests and plugin installation are pending.
+
+## Phase 3 · first read-only window
+
+Added Ollama Cloud, optional local Ollama and Nebius Token Factory. Integrations now includes local OAuth for Gmail and Microsoft 365, TLS readers for IMAP and POP3, SMTP verification, encrypted rolling headers and a separate hosted preview. No mail delivery or background sync.

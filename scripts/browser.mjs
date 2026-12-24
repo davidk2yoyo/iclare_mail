@@ -1,3 +1,4 @@
+import { mailChecks } from "./mail-checks.mjs";
 import { cloudChecks } from "./cloud-checks.mjs";
 import { assistantChecks } from "./assistant-checks.mjs";
 import { chromium } from "playwright";
@@ -312,6 +313,7 @@ try {
   assert.deepEqual(errors, []);
   await assistantChecks(browser);
   await cloudChecks(browser);
+  await mailChecks(browser);
   console.log("Browser checks passed");
 } finally {
   await browser?.close();

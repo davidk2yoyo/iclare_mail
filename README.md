@@ -2,7 +2,7 @@
 
 **The Agentic Email Platform** · INNOVALY BUSINESS
 
-Fictional mailbox prototype with optional, billable AI calls. Mail never sends or connects to real accounts. Use a single browser tab and fictional examples. AI starts in local demo mode.
+Fictional mailbox prototype with optional, billable AI calls. A separate local read-only pilot can connect to approved test accounts. Sending remains simulated. Use a single browser tab and fictional examples. AI starts in local demo mode.
 
 ## Accounts and personalization
 
@@ -37,7 +37,7 @@ Use Compose, choose the sender in the unified view and add recipients and a subj
 3. Choose **Simulate send**. Review sender, recipients, optional copies, content and attachments. Edit or explicitly confirm. The message appears in Sent, the conversation and Activity. No transport runs. Private notes are separate.
 4. Open an inbox message and use **Organize message** to create a folder or label. Save, then visit Activity to undo the assignment. The empty collection remains available in its account.
 
-Use only fictional attachments. The local limit is six files and 1 MiB combined per message, within the overall snapshot quota. Supported formats are TXT, PDF, PNG, JPEG and WebP. Embedded images appear below the text. Demo data and exports are unencrypted. The application has no live account setup. Protocol interoperability tests are separate Node processes on loopback.
+Use only fictional attachments. The local limit is six files and 1 MiB combined per message, within the overall snapshot quota. Supported formats are TXT, PDF, PNG, JPEG and WebP. Embedded images appear below the text. Demo data and exports are unencrypted. Live header connections stay separate under Integrations in the Node app. Protocol interoperability tests are separate Node processes on loopback.
 
 ## Assisted writing and dictation
 
@@ -51,10 +51,23 @@ The microphone appears in Command Center, the composer and the writing instructi
 
 For the complete app, run `npm run local` after `npm ci`. Open http://127.0.0.1:4198 on your own trusted machine. This single-user development server forgets AI settings and keys at restart. Never expose or forward that port. Static builds and `npm run dev` keep local features but disable key entry. The private hosted Worker uses a separate encrypted profile per signed-in visitor, shared across that visitor's demo mailboxes.
 
-1. Open **AI settings**. Select OpenAI, Claude, Gemini or OpenRouter. Follow **Get a key** to your provider and create a limited, dedicated API key. Set a provider-side budget. API charges are separate from [ChatGPT](https://help.openai.com/en/articles/9039756-billing-settings-in-chatgpt-vs-platform) and [Claude](https://support.claude.com/en/articles/9876003-i-have-a-paid-claude-subscription-pro-usage-why-do-i-have-to-pay-for-api-usage-on-console) subscriptions.
+1. Open **AI settings**. Select OpenAI, Claude, Gemini, OpenRouter, Ollama Cloud or Nebius Token Factory. Follow **Get a key** to your provider and create a limited, dedicated API key. Set a provider-side budget. API charges are separate from [ChatGPT](https://help.openai.com/en/articles/9039756-billing-settings-in-chatgpt-vs-platform) and [Claude](https://support.claude.com/en/articles/9876003-i-have-a-paid-claude-subscription-pro-usage-why-do-i-have-to-pay-for-api-usage-on-console) subscriptions.
 2. Enter the key only in the password field. Choose or type the provider's model ID. Availability varies by account. Choose **Default writer** and optionally add style preferences. For cloud voice, add an OpenAI key and select GPT Transcribe or Whisper under **Dictation**, even if another provider handles writing. [OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text/) lists February 26, 2027 as the shutdown date for whisper-1.
 3. **Save changes** stores the profile. **Test model** sends a short billable writing probe after confirmation. Review any resulting provider error before retrying. A successful writing test does not prove transcription access.
 4. Open **Write with AI** in Compose or **Summarize** in the reader. Review the excerpt and model before authorizing. For dictation, record up to two minutes or pick a supported audio file up to 8 MiB, check the language, preview and approve. Edit before inserting. Closing the panel cannot reverse provider charges.
 5. **Remove** deletes that provider key from the current vault and resets dependent selections. Revoke the key at the provider too. Mail export and reset exclude the AI profile.
 
 **Integraciones → Descargar complemento** includes [setup in Spanish and English](plugins/README.md) for a text-only skill for compatible ChatGPT desktop and Claude Code clients. It never connects to a mailbox. Local plugin availability depends on the client and admin settings.
+
+## Phase 3 local mail pilot
+
+[Guía en español de Ollama, Nebius y correo](CONEXIONES.md)
+
+Use Node 24, npm and zip on a trusted single-user machine. Run `npm ci`. Set the following environment variables for the desired connection, then run `npm run local` and open **Integrations** at http://127.0.0.1:4198. Restart after changing environment values. No mail provider is configured by default.
+
+- **Ollama local** needs an installed model and the native API on 127.0.0.1 port 11434. Start Ollama with OLLAMA_NO_CLOUD=1 for offline use. Choose the exact ID from `ollama list` in AI settings, select Ollama local as default writer, save and test. Model licensing and downloads are separate. Ollama Cloud and Nebius use personal keys and work on the hosted Site.
+- **IMAP, POP3, SMTP** require ICLARE_MAIL_HOSTS set to a comma-separated allowlist of verified provider hostnames. Select a host and use an app-specific password on the loopback page. IMAP uses implicit TLS on 993, POP3 on 995 and SMTP on 465. SMTP only verifies the connection. Use a dedicated test account. POP3 requires UIDL and TOP.
+- **Gmail** requires ICLARE_GOOGLE_ID and ICLARE_GOOGLE_SECRET for a registered Google desktop client with Gmail API enabled. **Microsoft 365** requires ICLARE_MICROSOFT_ID for a registered public desktop client. Configure the loopback redirect `http://127.0.0.1:4198/api/mail/callback`. Choose Sign in, then return and select the account. Google uses gmail.metadata. Microsoft uses delegated User.Read and Mail.ReadBasic. No refresh tokens are requested.
+- **Sync headers** reads a bounded INBOX window of up to 20 recent entries. It displays them inside Integrations only. Disconnect clears the local session and its cached window. Revoke at the provider separately. See [security](SECURITY.md) for the optional encrypted cache.
+
+The hosted Site has a fictional preview and setup guide. It never opens email sockets, stores mailbox passwords or reaches into your machine. The shared demo inbox, sending and agents stay simulated.

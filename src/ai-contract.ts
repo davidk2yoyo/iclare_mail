@@ -3,6 +3,9 @@ export const providers = [
   "anthropic",
   "gemini",
   "openrouter",
+  "nebius",
+  "ollama",
+  "ollamaLocal",
 ] as const;
 export type ProviderId = (typeof providers)[number];
 export const names = {
@@ -10,11 +13,20 @@ export const names = {
   anthropic: "Claude",
   gemini: "Gemini",
   openrouter: "OpenRouter",
+  nebius: "Nebius",
+  ollama: "Ollama Cloud",
+  ollamaLocal: "Ollama local",
 };
 export const models = {
   openai: ["gpt-5.4-mini", "gpt-6-luna", "gpt-6.2-sol"],
   anthropic: ["claude-sonnet-5-6", "claude-haiku-5-5", "claude-opus-5-6"],
   gemini: ["gemini-3.5-flash-lite", "gemini-3.8-flash"],
+  nebius: [
+    "meta-llama/Meta-Llama-3.1-70B-Instruct",
+    "deepseek-ai/DeepSeek-R1-0528",
+  ],
+  ollama: ["gemma4:31b", "gpt-oss:20b"],
+  ollamaLocal: ["gemma3:4b", "llama3.2:3b", "qwen3:4b"],
   openrouter: ["openai/gpt-5.4-mini", "anthropic/claude-sonnet-4.6"],
 };
 export const voices = ["local", "whisper-1", "gpt-transcribe"] as const;
@@ -35,9 +47,13 @@ export const defaults: Preferences = {
     anthropic: models.anthropic[0],
     gemini: models.gemini[0],
     openrouter: models.openrouter[0],
+    nebius: models.nebius[0],
+    ollama: models.ollama[0],
+    ollamaLocal: models.ollamaLocal[0],
   },
 };
 export type Profile = Preferences & {
+  localRuntime: boolean;
   keys: ProviderId[];
   revision: string;
   viewer: string;

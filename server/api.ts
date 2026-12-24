@@ -25,7 +25,11 @@ export interface Database {
     };
   };
 }
-export type Env = { DB: Database; ICLARE_VAULT_KEY: string };
+export type Env = {
+  DB: Database;
+  ICLARE_VAULT_KEY: string;
+  localRuntime?: boolean;
+};
 type Row = { revision: string; ciphertext: string; used: number; day: string };
 type Vault = {
   prefs: Preferences;
@@ -76,7 +80,11 @@ async function cipher(secret: string, viewer: string) {
     },
   };
 }
-function validatePrefs(p: Preferences, keys: Vault["secrets"]): Preferences {
+function validatePrefs(
+  p: Preferences,
+  keys: Vault["secrets"],
+  localRuntime = false,
+): Preferences {
   insist(
     p &&
       p.models &&
@@ -89,6 +97,7 @@ function validatePrefs(p: Preferences, keys: Vault["secrets"]): Preferences {
   insist(
     p.writer === "demo" ||
       p.writer === "device" ||
+      (p.writer === "ollamaLocal" && localRuntime) ||
       (isProvider(p.writer) && keys[p.writer]),
     "missing",
   );
@@ -98,13 +107,14 @@ function validatePrefs(p: Preferences, keys: Vault["secrets"]): Preferences {
   );
   const models = { ...defaults.models };
   for (const id of providers) {
-    const v = p.models[id];
+    const v = p.models[id] ?? defaults.models[id];
     insist(
       typeof v === "string" &&
         /^[a-zA-Z0-9][\w.:/-]{0,119}$/.test(v) &&
         !v.includes("..") &&
         !/^sk-/i.test(v) &&
-        (!v.includes("/") || id === "openrouter"),
+        (!v.includes("/") || ["openrouter", "nebius", "ollama"].includes(id)) &&
+        (id !== "ollamaLocal" || !/(?:-|:)cloud$/i.test(v)),
     );
     models[id] = v;
   }
@@ -160,12 +170,18 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
   const vault: Vault = row
     ? await box.open(row.ciphertext)
     : { prefs: defaults, secrets: {} };
+  // Upgrade pre-provider profiles without rewriting the encrypted record.
+  vault.prefs = {
+    ...vault.prefs,
+    models: { ...defaults.models, ...vault.prefs.models },
+  };
   const revision = row?.revision ?? "new";
   const used = row?.day === today() ? row.used : 0;
   const profile = (rev: string): Profile => ({
     ...vault.prefs,
     viewer,
     revision: rev,
+    localRuntime: env.localRuntime === true,
     keys: providers.filter((p) => vault.secrets[p]),
     used,
   });
@@ -185,17 +201,20 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
   if (url.pathname === "/api/ai/save") {
     const { id, key, remove, prefs } = body;
     if (id !== undefined) {
-      insist(isProvider(id));
+      insist(
+        isProvider(id) &&
+          (id !== "ollamaLocal" || (env.localRuntime && key === undefined)),
+      );
       if (remove === true) delete vault.secrets[id];
       else if (key !== undefined) {
         insist(
-          typeof key === "string" && /^[!-~]{12,512}$/.test(key),
+          typeof key === "string" && /^[!-~]{12,2048}$/.test(key),
           "credential",
         );
         vault.secrets[id] = key;
       }
     }
-    vault.prefs = validatePrefs(prefs, vault.secrets);
+    vault.prefs = validatePrefs(prefs, vault.secrets, env.localRuntime);
     const rev = crypto.randomUUID();
     const encrypted = await box.seal(vault);
     const saved = row
@@ -251,7 +270,10 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
   const test = url.pathname === "/api/ai/test";
   insist(test || url.pathname === "/api/ai/write");
   const id = test ? body.provider : prefs.writer;
-  insist(isProvider(id) && secrets[id], "missing");
+  insist(
+    isProvider(id) && (id === "ollamaLocal" ? env.localRuntime : secrets[id]),
+    "missing",
+  );
   const { text, task, language, first } = body as Brief;
   if (!test) {
     insist(
@@ -269,7 +291,7 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
   const count = await reserve();
   const answer = await writeText(
     id,
-    secrets[id]!,
+    secrets[id] ?? "",
     prefs.models[id],
     test ? null : { task, text, language, first },
     prefs.style,

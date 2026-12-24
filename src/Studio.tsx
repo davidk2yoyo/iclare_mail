@@ -1,3 +1,4 @@
+import { MailConnections } from "./MailConnections";
 import { Brand, SymbolIcon as Icon } from "./Icons";
 import { providers, names, type ProviderId } from "./ai-contract";
 import { useAi } from "./AiSession";
@@ -286,8 +287,8 @@ export function Connections({
       <h1>{t("connections")}</h1>
       <p>
         {tr(
-          "Your personal AI connections and demo mail accounts.",
-          "Tus conexiones personales de IA y cuentas de correo de prueba.",
+          "Choose your AI providers and manage your email connections.",
+          "Elige tus proveedores de IA y administra tus conexiones de correo.",
         )}
       </p>
       <div className="studioGrid integrationGrid">
@@ -309,9 +310,13 @@ export function Connections({
                 <span>
                   <b>{names[p]}</b>
                   <span>
-                    {profile?.keys.includes(p)
-                      ? tr("Key saved", "Clave guardada")
-                      : tr("Add API key", "Añadir clave API")}
+                    {p === "ollamaLocal"
+                      ? profile?.localRuntime
+                        ? tr("No API key", "Sin clave API")
+                        : tr("Local app", "App local")
+                      : profile?.keys.includes(p)
+                        ? tr("Key saved", "Clave guardada")
+                        : tr("Add API key", "Añadir clave API")}
                   </span>
                 </span>
               </button>
@@ -350,6 +355,7 @@ export function Connections({
             </a>
           </div>
         </section>
+        <MailConnections tr={tr} manage={accounts} />
         <section className="glass card">
           <h2>
             <Icon name="address-book" />
@@ -380,27 +386,19 @@ export function Connections({
         </section>
         <section className="glass card">
           <h2>
-            <Icon name="mail-cog" />
-            {t("accounts")}
+            <Icon name="plug" />
+            {tr("External tools", "Herramientas externas")}
           </h2>
-          <button className="link" onClick={accounts}>
-            <Icon name="settings" />
-            {tr("Manage demo accounts", "Administrar cuentas de prueba")}
-          </button>
-          {(
-            [
-              ["Gmail", "gmail"],
-              ["Microsoft 365", "microsoft"],
-              ["IMAP / SMTP", "imap"],
-              ["POP3", "pop"],
-              ["MCP", "mcp"],
-            ] as const
-          ).map(([s, id]) => (
-            <div key={s} className="row">
-              <Brand id={id} />
-              {s} <time>{tr("Disconnected", "Sin conexión")}</time>
-            </div>
-          ))}
+          <div className="row">
+            <Brand id="mcp" />
+            MCP<time>{tr("Disconnected", "Sin conexión")}</time>
+          </div>
+          <p>
+            {tr(
+              "The local writing plugin uses pasted text. It cannot read connected inboxes.",
+              "El complemento de escritura utiliza el texto que pegues. No puede leer las bandejas conectadas.",
+            )}
+          </p>
         </section>
       </div>
     </div>

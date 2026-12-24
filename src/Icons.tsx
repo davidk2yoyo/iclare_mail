@@ -13,6 +13,10 @@ export function SymbolIcon({
   );
 }
 export const brandIcons = {
+  nebius: "cloud-computing",
+  ollama: "cloud-lock",
+  ollamaLocal: "server-2",
+  smtp: "send",
   openai: "brand-openai",
   anthropic: "brand-claude",
   gemini: "brand-google-gemini",

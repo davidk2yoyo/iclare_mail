@@ -15,12 +15,8 @@ for (const [path, p] of Object.entries(lock.packages)) {
     !["MIT", "Apache-2.0", "ISC", "BSD-2-Clause", "BSD-3-Clause"].includes(
       p.license,
     ) &&
-    !(p.dev && name === "nodemailer" && p.license === "MIT-0") &&
-    !(
-      p.dev &&
-      name === "@zone-eu/mailsplit" &&
-      p.license === "(MIT OR EUPL-1.1+)"
-    ) &&
+    !(name === "nodemailer" && p.license === "MIT-0") &&
+    !(name === "@zone-eu/mailsplit" && p.license === "(MIT OR EUPL-1.1+)") &&
     !(name === "@fontsource-variable/inter" && p.license === "OFL-1.1") &&
     !(p.dev && /^lightningcss(?:-|$)/.test(name) && p.license === "MPL-2.0")
   )
@@ -38,9 +34,17 @@ for (const [path, p] of Object.entries(lock.packages)) {
       p.version +
       "\n\n```\n" +
       readFileSync(
-        path + (name.startsWith("@iconify/") ? "/license.txt" : "/LICENSE"),
+        path +
+          "/" +
+          ({
+            imapflow: "LICENSE.txt",
+            "node-pop3": "LICENSE-MIT.txt",
+            "@zone-eu/mailsplit": "LICENSE.MIT",
+            "real-require": "LICENSE.md",
+          }[name] ??
+            (name.startsWith("@iconify/") ? "license.txt" : "LICENSE")),
         "utf8",
-      ) +
+      ).replace(/[ \t]+$/gm, "") +
       "\n```\n";
 }
 text +=

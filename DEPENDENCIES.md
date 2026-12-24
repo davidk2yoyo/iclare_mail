@@ -9,7 +9,7 @@ Package | Version | License | Scope
 @iconify/react | 6.0.5 | MIT | Runtime / peer
 @iconify/types | 2.0.0 | MIT | Runtime / peer
 @oxc-project/types | 0.163.0 | MIT | Development
-@pinojs/redact | 0.4.0 | MIT | Development
+@pinojs/redact | 0.4.0 | MIT | Runtime / peer
 @rolldown/binding-android-arm-eabi | 1.5.1 | MIT | Development
 @rolldown/binding-android-arm64 | 1.5.1 | MIT | Development
 @rolldown/binding-darwin-arm64 | 1.5.1 | MIT | Development
@@ -50,19 +50,19 @@ Package | Version | License | Scope
 @typescript/typescript-sunos-x64 | 7.1.2 | Apache-2.0 | Development
 @typescript/typescript-win32-arm64 | 7.1.2 | Apache-2.0 | Development
 @typescript/typescript-win32-x64 | 7.1.2 | Apache-2.0 | Development
-@zone-eu/mailsplit | 5.4.33 | (MIT OR EUPL-1.1+) | Development
-atomic-sleep | 1.0.0 | MIT | Development
+@zone-eu/mailsplit | 5.4.33 | (MIT OR EUPL-1.1+) | Runtime / peer
+atomic-sleep | 1.0.0 | MIT | Runtime / peer
 csstype | 3.2.4 | MIT | Runtime / peer
 detect-libc | 2.1.2 | Apache-2.0 | Development
-encoding-japanese | 2.5.0 | MIT | Development
+encoding-japanese | 2.5.0 | MIT | Runtime / peer
 fdir | 6.5.0 | MIT | Development
 fsevents | 2.3.3 | MIT | Development
-iconv-lite | 0.7.3 | MIT | Development
-imapflow | 2.15.2 | MIT | Development
-ip-address | 10.7.8 | MIT | Development
-libbase64 | 1.4.1 | MIT | Development
-libmime | 5.6.5 | MIT | Development
-libqp | 3.0.2 | MIT | Development
+iconv-lite | 0.7.3 | MIT | Runtime / peer
+imapflow | 2.15.2 | MIT | Runtime / peer
+ip-address | 10.7.8 | MIT | Runtime / peer
+libbase64 | 1.4.1 | MIT | Runtime / peer
+libmime | 5.6.5 | MIT | Runtime / peer
+libqp | 3.0.2 | MIT | Runtime / peer
 lightningcss | 1.33.0 | MPL-2.0 | Development
 lightningcss-android-arm64 | 1.33.0 | MPL-2.0 | Development
 lightningcss-darwin-arm64 | 1.33.0 | MPL-2.0 | Development
@@ -78,20 +78,20 @@ lightningcss-win32-x64-msvc | 1.33.0 | MPL-2.0 | Development
 lucide-react | 1.96.0 | ISC | Runtime / peer
 nanoid | 3.3.20 | MIT | Development
 napi-windows-process-start-time | 0.1.0 | MIT | Development
-node-pop3 | 0.15.5 | MIT | Development
-nodemailer | 11.1.0 | MIT-0 | Development
-on-exit-leak-free | 2.1.2 | MIT | Development
+node-pop3 | 0.15.5 | MIT | Runtime / peer
+nodemailer | 11.1.0 | MIT-0 | Runtime / peer
+on-exit-leak-free | 2.1.2 | MIT | Runtime / peer
 orderedmap | 2.1.1 | MIT | Runtime / peer
 picocolors | 1.1.1 | ISC | Development
 picomatch | 4.0.7 | MIT | Development
-pino | 10.3.1 | MIT | Development
-pino-abstract-transport | 3.0.0 | MIT | Development
-pino-std-serializers | 7.1.0 | MIT | Development
+pino | 10.3.1 | MIT | Runtime / peer
+pino-abstract-transport | 3.0.0 | MIT | Runtime / peer
+pino-std-serializers | 7.1.0 | MIT | Runtime / peer
 playwright | 1.66.1 | Apache-2.0 | Development
 playwright-core | 1.66.1 | Apache-2.0 | Development
 postcss | 8.5.35 | MIT | Development
 prettier | 3.10.3 | MIT | Development
-process-warning | 5.1.1 | MIT | Development
+process-warning | 5.1.1 | MIT | Runtime / peer
 prosemirror-commands | 1.7.3 | MIT | Runtime / peer
 prosemirror-history | 1.5.3 | MIT | Runtime / peer
 prosemirror-keymap | 1.2.3 | MIT | Runtime / peer
@@ -99,22 +99,22 @@ prosemirror-model | 1.26.0 | MIT | Runtime / peer
 prosemirror-state | 1.4.4 | MIT | Runtime / peer
 prosemirror-transform | 1.13.1 | MIT | Runtime / peer
 prosemirror-view | 1.45.0 | MIT | Runtime / peer
-quick-format-unescaped | 4.0.4 | MIT | Development
+quick-format-unescaped | 4.0.4 | MIT | Runtime / peer
 react | 19.3.1 | MIT | Runtime / peer
 react-dom | 19.3.1 | MIT | Runtime / peer
-real-require | 0.2.0 | MIT | Development
+real-require | 0.2.0 | MIT | Runtime / peer
 rolldown | 1.5.1 | MIT | Development
 rope-sequence | 1.3.4 | MIT | Runtime / peer
-safe-stable-stringify | 2.5.0 | MIT | Development
-safer-buffer | 2.1.2 | MIT | Development
+safe-stable-stringify | 2.5.0 | MIT | Runtime / peer
+safer-buffer | 2.1.2 | MIT | Runtime / peer
 scheduler | 0.28.0 | MIT | Runtime / peer
-smart-buffer | 4.2.0 | MIT | Development
-socks | 2.8.11 | MIT | Development
-sonic-boom | 4.2.1 | MIT | Development
+smart-buffer | 4.2.0 | MIT | Runtime / peer
+socks | 2.8.11 | MIT | Runtime / peer
+sonic-boom | 4.2.1 | MIT | Runtime / peer
 source-map-js | 1.3.0 | BSD-3-Clause | Development
-split2 | 4.2.0 | ISC | Development
-thread-stream | 4.2.1 | MIT | Development
-real-require | 1.0.0 | MIT | Development
+split2 | 4.2.0 | ISC | Runtime / peer
+thread-stream | 4.2.1 | MIT | Runtime / peer
+real-require | 1.0.0 | MIT | Runtime / peer
 tinyglobby | 0.2.17 | MIT | Development
 typescript | 7.1.2 | Apache-2.0 | Development
 vite | 8.4.5 | MIT | Development

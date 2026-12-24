@@ -9,15 +9,15 @@ Phase 2 Integrations shows an in-memory contact directory labeled iClare 360 dem
 
 ## Protocol boundary
 
-The only socket clients are in tests/protocols.mjs. Each test creates its own scripted server on an ephemeral IPv4 loopback port. Nothing routes user drafts or files into these processes.
+server/mail is a local Node module only. Socket fixtures in tests/protocols.mjs and tests/live-readers.mjs use ephemeral IPv4 loopback ports. Nothing routes user drafts or files into these processes.
 
 | Protocol | Exercised in tests | Still required |
 | --- | --- | --- |
-| IMAP via ImapFlow | PREAUTH fixture, read-only EXAMINE, UIDVALIDITY, bounded UID FETCH of flags | TLS, OAuth, capabilities, folder mapping, UID epoch reset and reconnect |
-| POP3 via node-pop3 | Synthetic sign-in, UIDL deduplication and TOP 0 for headers | TLS, optional TOP detection, explicit retrieval and durable UIDL journal. Never delete on read. POP3 cannot synchronize folders and read flags. |
+| IMAP via ImapFlow | PREAUTH fixture, read-only EXAMINE, UIDVALIDITY, bounded UID FETCH of flags | live TLS validation, OAuth for IMAP, capabilities, folder mapping and reconnect |
+| POP3 via node-pop3 | Synthetic sign-in, UIDL deduplication and TOP 0 for headers | More live TLS validation and explicit retrieval. UIDL and TOP are required. Never delete on read. POP3 cannot synchronize folders and read flags. |
 | SMTP via Nodemailer | Local envelope and message receipt, Bcc absent from delivered headers | Authenticated submission, idempotent outbox, ambiguous delivery reconciliation and approved MIME generation |
 
-Keep real endpoints disabled until authorization and server-side security gates are in place. The preferred path for a corporate account is IMAP plus SMTP where supported. Offer POP3 only as a limited compatibility option.
+Mail connections are restricted to the explicitly configured local runtime. The preferred path for a corporate account is IMAP plus SMTP where supported. Offer POP3 only as a limited compatibility option.
 
 ## Personal AI contract
 
@@ -32,3 +32,10 @@ GET /api/ai/profile returns key presence, settings, usage, viewer tag and revisi
 | OpenAI voice | [Transcriptions](https://developers.openai.com/api/docs/guides/speech-to-text/) | multipart file, model and language only |
 
 These are implemented adapters. CI substitutes only the external transport for gateway checks. Model access, billing and retention depend on the user's provider. The [local plugin package](plugins/README.md) uses a [portable manifest](https://developers.openai.com/plugins/build/plugins) and a [Claude Code manifest](https://code.claude.com/docs/en/plugins-reference). It handles deliberately pasted text only. Client installation remains unverified. No chat login, subscription tokens, remote MCP server or public listing.
+
+## New AI and mail adapters
+
+- [Ollama Cloud](https://docs.ollama.com/cloud/api) sends bearer-authenticated, non-streamed chat to ollama.com/api/chat. Local Ollama uses the fixed loopback port, first checks /api/show, then calls [/api/chat](https://docs.ollama.com/api/chat) without a key. Both read message.content only. Existing encrypted profiles get missing model defaults at read time.
+- [Nebius Token Factory](https://docs.tokenfactory.nebius.com/quickstart) accepts slash-qualified catalog model IDs, a bearer key and OpenAI-compatible chat completions at api.tokenfactory.nebius.com/v1/chat/completions. Model availability varies by account.
+- Local GET /api/mail/status returns sanitized session metadata. POST /api/mail/authorize starts OAuth. GET /api/mail/callback accepts a single-use state and code. POST /api/mail/sync uses a configured host plus app credential, or an opaque session reference. POST /api/mail/disconnect clears one session and checkpoint. SMTP verification never calls sendMail.
+- [Gmail](https://developers.google.com/workspace/gmail/api/guides/sync) and [Microsoft Graph](https://learn.microsoft.com/en-us/graph/api/message-delta?view=graph-rest-1.0) distinguish the initial window from full delta tracking. Current adapters only implement a rolling window. HTTP 429 is surfaced for a later manual retry. An expired session needs a new login.

@@ -133,7 +133,7 @@ for (const voice of ["whisper-1", "gpt-transcribe"])
       assert.equal(body.get("language"), "es");
     },
   );
-for (const id of providers)
+for (const id of providers.filter((id) => id !== "ollamaLocal"))
   test(
     id + " writes with a personal key and only approved fields",
     async () => {
@@ -146,6 +146,8 @@ for (const id of providers)
         })
       ).json();
       const hosts = {
+        nebius: "api.tokenfactory.nebius.com",
+        ollama: "ollama.com",
         openai: "api.openai.com",
         anthropic: "api.anthropic.com",
         gemini: "generativelanguage.googleapis.com",
@@ -172,7 +174,12 @@ for (const id of providers)
                 },
               },
             ],
-            choices: [{ message: { content: "openrouter" } }],
+            message: { content: "ollama" },
+            choices: [
+              {
+                message: { content: id === "nebius" ? "nebius" : "openrouter" },
+              },
+            ],
           });
         },
       );
@@ -189,3 +196,38 @@ for (const id of providers)
       if (id === "openai") assert.equal(JSON.parse(request.body).store, false);
     },
   );
+test("Local Ollama is keyless and never routed from a hosted session", async () => {
+  const { api, profile, env } = await setup();
+  const setting = {
+    id: "ollamaLocal",
+    prefs: { ...prefs, writer: "ollamaLocal" },
+  };
+  assert.equal((await api("save", profile, setting)).ok, false);
+  env.localRuntime = true;
+  const next = await (await api("save", profile, setting)).json();
+  assert.equal(next.writer, "ollamaLocal");
+  const calls = [];
+  const mock = async (url, options) => {
+    calls.push({ url, options });
+    return Response.json({
+      details: { family: "llama" },
+      message: { content: "Draft" },
+    });
+  };
+  const answer = await api("write", next, brief, "alice", mock);
+  assert.equal((await answer.json()).text, "Draft");
+  assert.deepEqual(
+    calls.map((c) => c.url),
+    ["http://127.0.0.1:11434/api/show", "http://127.0.0.1:11434/api/chat"],
+  );
+  assert.ok(calls.every((c) => !c.options.headers.Authorization));
+  assert.ok(!calls[0].options.body.includes(brief.text));
+  const reject = await api("write", next, brief, "alice", async (url, opts) => {
+    assert.ok(!opts.body.includes(brief.text));
+    return Response.json({
+      details: { family: "test" },
+      remote_host: "https://ollama.com",
+    });
+  });
+  assert.equal((await reject.json()).error, "model");
+});

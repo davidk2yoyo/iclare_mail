@@ -8,6 +8,7 @@ import worker from "../site-build/server/index.js";
 const sqlite = new DatabaseSync(":memory:");
 sqlite.exec(readFileSync(new URL("./0001_ai.sql", import.meta.url), "utf8"));
 const env = {
+  localRuntime: true,
   ICLARE_VAULT_KEY: randomBytes(32).toString("base64"),
   DB: {
     prepare: (sql) => ({
@@ -18,6 +19,8 @@ const env = {
     }),
   },
 };
+import { mailGateway } from "./mail/gateway.mjs";
+const mail = mailGateway(process.env);
 const origin = "http://127.0.0.1:4198";
 createServer(async (req, res) => {
   try {
@@ -33,10 +36,15 @@ createServer(async (req, res) => {
       headers: req.headers,
       ...(req.method === "POST" ? { body: req, duplex: "half" } : {}),
     });
-    const response = req.url.startsWith("/api/ai/")
-      ? await aiRequest(request, env, "local-single-user")
-      : await worker.fetch(request, env);
-    res.writeHead(response.status, Object.fromEntries(response.headers));
+    const response = req.url.startsWith("/api/mail/")
+      ? await mail.request(request)
+      : req.url.startsWith("/api/ai/")
+        ? await aiRequest(request, env, "local-single-user")
+        : await worker.fetch(request, env);
+    res.writeHead(response.status, {
+      ...Object.fromEntries(response.headers),
+      "x-frame-options": "DENY",
+    });
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch {
     res.writeHead(500).end();

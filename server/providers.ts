@@ -43,6 +43,10 @@ async function call(
       );
     try {
       return (await res.json()) as {
+        remote_host?: string;
+        remote_model?: string;
+        details?: { family?: string };
+        message?: { content?: string };
         output?: { content?: { text?: string; type: string }[] }[];
         content?: { text?: string; type: string }[];
         choices?: { message?: { content?: string } }[];
@@ -134,15 +138,51 @@ export async function writeText(
           .join("\n"),
       );
     }
+    case "ollama":
+    case "ollamaLocal": {
+      const local = provider === "ollamaLocal";
+      const base = local
+        ? "http://127.0.0.1:11434/api"
+        : "https://ollama.com/api";
+      if (local) {
+        // Check the installed model before passing it any text. Reject cloud aliases.
+        const info = await call(base + "/show", {}, { model }, send, signal);
+        if (
+          !info.details?.family ||
+          info.remote_host ||
+          info.remote_model ||
+          /(?:-|:)cloud$/i.test(model)
+        )
+          throw new ServiceError("model");
+      }
+      const r = await call(
+        base + "/chat",
+        local ? {} : auth,
+        {
+          model,
+          stream: false,
+          messages: [{ role: "user", content: prompt }],
+          options: { num_predict: max },
+        },
+        send,
+        signal,
+      );
+      return result(r.message?.content);
+    }
+    case "nebius":
     case "openrouter": {
       const r = await call(
-        "https://openrouter.ai/api/v1/chat/completions",
+        provider === "nebius"
+          ? "https://api.tokenfactory.nebius.com/v1/chat/completions"
+          : "https://openrouter.ai/api/v1/chat/completions",
         auth,
         {
           model,
           max_tokens: max,
           messages: [{ role: "user", content: prompt }],
-          provider: { data_collection: "deny", allow_fallbacks: false },
+          ...(provider === "openrouter"
+            ? { provider: { data_collection: "deny", allow_fallbacks: false } }
+            : {}),
         },
         send,
         signal,

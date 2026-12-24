@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { mailGateway } from "../server/mail/gateway.mjs";
+import { aiRequest } from "../server/api.ts";
+import { gateway } from "../tests/helpers/gateway.mjs";
+
+export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
+  const page = await browser.newPage({
+    viewport: { width: 1366, height: 920 },
+  });
+  page.setDefaultTimeout(9000);
+  const calls = [],
+    errors = [];
+  const { env } = gateway();
+  env.localRuntime = true;
+  const app = mailGateway(
+    { ICLARE_MAIL_HOSTS: "mail.example.test" },
+    undefined,
+    async (a) => {
+      calls.push(a.kind);
+      return {
+        epoch: "12",
+        rows:
+          a.kind === "smtp"
+            ? []
+            : [
+                {
+                  id: "13",
+                  from: "Sam",
+                  subject: "Test <img onerror=bad>",
+                  date: 1,
+                  unread: true,
+                },
+              ],
+      };
+    },
+  );
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/api/**", async (route) => {
+    const r = route.request(),
+      h = new Headers(await r.allHeaders());
+    const body = r.postDataBuffer();
+    const mail = r.url().includes("/api/mail/");
+    if (mail) {
+      // Adapt the Vite test origin to the Node loopback origin.
+      if (r.method() === "POST") h.set("origin", "http://127.0.0.1:4198");
+      h.set("sec-fetch-site", "same-origin");
+      if (body) h.set("content-length", String(body.length));
+    }
+    const req = new Request(
+      mail ? r.url().replace(":4197", ":4198") : r.url(),
+      { method: r.method(), headers: h, body: body ?? undefined },
+    );
+    const res = mail
+      ? await app.request(req)
+      : await aiRequest(req, env, "demo", async (url) =>
+          Response.json(
+            url.endsWith("/show")
+              ? { details: { family: "llama" } }
+              : { message: { content: "ok" } },
+          ),
+        );
+    await route.fulfill({
+      status: res.status,
+      contentType: "application/json",
+      body: await res.text(),
+    });
+  });
+  const nav = (name) =>
+    page.locator("nav").getByText(name, { exact: true }).click();
+  const by = (name) => page.getByRole("button", { name, exact: true });
+  try {
+    await page.addInitScript(() => (localStorage.lang = "es"));
+    await page.goto(base);
+    await nav("Integraciones");
+    await page.locator(".integrationBrands").getByText("Ollama local").click();
+    await page
+      .locator(".choiceGrid select")
+      .first()
+      .selectOption("ollamaLocal");
+    assert.equal(await page.locator("#apiKey").count(), 0);
+    await by("Guardar cambios").click();
+    await by("Probar modelo").click();
+    await by("Ejecutar prueba").click();
+    await page.getByText("El modelo respondió correctamente.").waitFor();
+    await nav("Integraciones");
+    await page.locator(".mailTabs").getByText("IMAP").click();
+    const form = page.locator(".mailFields");
+    await form.locator("[type=email]").fill("a@example.test");
+    await form.locator("[type=password]").fill("fake-test-only");
+    assert.equal(calls.length, 0);
+    await by("Conectar y leer encabezados").click();
+    await page
+      .locator(".mailHeaders")
+      .getByText("Test <img onerror=bad>")
+      .waitFor();
+    assert.equal(await page.locator(".mailHeaders img").count(), 0);
+    await by("Sincronizar encabezados").click();
+    await page.getByText(/Nuevos en esta vista · 0/).waitFor();
+    assert.equal(calls.length, 2);
+    page.once("dialog", (d) => d.accept());
+    await by("Desconectar").click();
+    await form.waitFor();
+    assert.equal(await page.locator(".linkedMail").count(), 0);
+    await page.locator(".mailTabs").getByText("SMTP").click();
+    await form.locator("[type=email]").fill("a@example.test");
+    await form.locator("[type=password]").fill("fake-test-only");
+    await by("Verificar SMTP").click();
+    await page.getByText(/SMTP verificado/).waitFor();
+    assert.deepEqual(calls, ["imap", "imap", "smtp"]);
+    assert.deepEqual(errors, []);
+  } finally {
+    app.close();
+    await page.close();
+  }
+}

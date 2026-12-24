@@ -1,6 +1,6 @@
 # Architecture and storage decision
 
-Start with a single React/TypeScript package and explicit provider, command, UI and persistence boundaries. Extract shared packages once a desktop host or authenticated API exists. Production topology below is a proposal. This build keeps every mailbox operation in the browser.
+Start with a single React/TypeScript package and explicit provider, command, UI and persistence boundaries. Extract shared packages once a desktop host or authenticated API exists. Production topology below is a proposal. The demo mailbox stays in the browser. The optional Phase 3 local reader runs in Node.
 
 ## Authority and modes
 
@@ -68,3 +68,9 @@ src/Dictation.tsx probes for local speech availability before enabling recogniti
 Use one same-origin TypeScript gateway alongside the Vite client. A small database interface keeps the AI vault portable. The private Sites deployment uses a Worker and D1 for an encrypted settings record per visitor. D1 is auxiliary. The proposed PostgreSQL mail model and local demo mail cache remain independent. Credentials, usage counters and style preferences do not enter mail state. Browser and device paths work without the gateway.
 
 Build with `npm run build:worker`. The package in site-build contains a standalone server/index.js with embedded assets and the schema migration under drizzle. Deploy behind authenticated Sites dispatch with the existing project ID, the DB binding for D1 and the secret in [SECURITY.md](SECURITY.md). Never use the local harness in shared hosting. The gateway strictly limits targets to HTTPS provider endpoints. Each operation receives the minimum context for the task and returns text only. There are no model tools or background inference jobs.
+
+## Phase 3 local transports
+
+The hosted Worker exposes AI endpoints only. Direct sockets and local model access require a separate installation. server/local.mjs is the composition root for the loopback-only Node pilot. OAuth, protocol readers, cache and HTTP policy live in server/mail. There is no arbitrary proxy or arbitrary executable model action. The client renders provider strings as text in a separate view. Message bodies, attachments, notes, mailbox mutations and agent access are outside this contract.
+
+The cache key scopes the provider, server and account to the fixed INBOX window. IMAP compares UIDVALIDITY, obtains recent UIDs and flags, and requests envelopes only for unknown UIDs. POP3 uses STAT plus individual UIDL calls and TOP 0 only for new identifiers. Gmail lists up to 20 INBOX IDs and requests missing metadata only. Graph projects up to 20 headers and read flags on each sync. A complete successful window replaces the old snapshot atomically. Repeated entries are counted only once, missing entries fall out of the window, and a failed read leaves the last cache intact. This bounded refresh may miss arrivals outside the window. Future historyId, delta links and per-folder checkpoints are still required for continuous synchronization.

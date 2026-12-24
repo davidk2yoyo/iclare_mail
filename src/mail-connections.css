@@ -1,0 +1,177 @@
+.mailConnect {
+  grid-column: 1/-1;
+}
+.mailConnect > .line,
+.mailIntro,
+.mailControls,
+.linkedMail,
+.mailDetail strong,
+.mailSetup summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mailConnect > .line,
+.mailIntro {
+  justify-content: space-between;
+}
+.mailConnect .line h2,
+.mailConnect .line .link {
+  margin: 0;
+}
+.mailTabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0;
+}
+.mailTabs button,
+.linkedMail button {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 8px;
+  padding: 10px;
+  min-width: 0;
+}
+.mailTabs button[aria-pressed="true"],
+.linkedMail button[aria-pressed="true"] {
+  background: var(--hover);
+  border-color: var(--accent);
+}
+.mailTabs .aiBrand {
+  width: 32px;
+  height: 34px;
+}
+.mailTabs b,
+.linkedMail b {
+  display: block;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.mailConnect small {
+  display: block;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+  color: var(--mid);
+  margin-top: 3px;
+}
+.mailDetail {
+  padding: 18px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--nav) 75%, transparent);
+  border: 1px solid var(--line);
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.mailIntro {
+  align-items: flex-start;
+}
+.mailIntro > div {
+  flex: 1;
+  min-width: 175px;
+}
+.mailIntro strong {
+  font-size: 15px;
+}
+.mailConnect .mailDetail p {
+  font-size: 14px;
+  color: var(--mid);
+  margin: 7px 0 10px;
+  line-height: 1.5;
+}
+.mailConnect .mailDetail p[role="alert"] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.mailConnect .mailDetail p[role="status"],
+.mailDetail strong svg,
+.mailSetup summary,
+.mailControls button:not(.primary) {
+  color: var(--accent);
+}
+.mailSetup summary {
+  font-size: 14px;
+  cursor: pointer;
+  padding-block: 8px;
+  font-weight: 550;
+}
+.mailControls details[open] {
+  width: 100%;
+}
+.mailFields,
+.mailHeaders > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+}
+.mailFields label,
+.mailFields select,
+.mailFields input {
+  min-width: 0;
+}
+.mailHeaders > div {
+  grid-template-columns: 1fr 2fr auto;
+  border-top: 1px solid var(--line);
+  padding-block: 12px;
+  font-size: 14px;
+}
+.mailHeaders i {
+  display: inline-block;
+  border-radius: 50%;
+  background: var(--accent);
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+}
+.linkedMail {
+  margin: 12px 0;
+}
+@media (max-width: 1160px) {
+  .mailTabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 740px) {
+  .mailTabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mailTabs button {
+    gap: 5px;
+    padding: 7px 4px;
+  }
+  .mailTabs b {
+    font-size: 12px;
+  }
+  .mailTabs .aiBrand {
+    width: 26px;
+    height: 28px;
+  }
+  .mailTabs .aiBrand svg {
+    width: 18px;
+  }
+  .history.studio .mailConnect {
+    padding: 14px;
+  }
+  .mailFields,
+  .mailHeaders > div {
+    grid-template-columns: 100%;
+    gap: 4px;
+  }
+  .mailDetail {
+    padding: 13px;
+  }
+  .mailIntro > div {
+    min-width: 100%;
+  }
+  .mailIntro {
+    margin-bottom: 10px;
+  }
+  .mailConnect .mailFields label {
+    margin: 6px 0;
+  }
+}

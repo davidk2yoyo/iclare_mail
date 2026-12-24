@@ -159,10 +159,15 @@ function useAssistant(tr: Tr) {
           {names[mode]} · {profile.models[mode]}
         </strong>
         <p>
-          {tr(
-            "Send this text for one paid API request? Private notes and files stay here.",
-            "¿Enviar este texto en una solicitud con coste? Las notas privadas y los archivos se quedan aquí.",
-          )}
+          {mode === "ollamaLocal"
+            ? tr(
+                "Send this text to the Ollama server on this computer?",
+                "¿Enviar este texto a Ollama en este equipo?",
+              )
+            : tr(
+                "Send this text for one paid API request? Private notes and files stay here.",
+                "¿Enviar este texto en una solicitud con coste? Las notas privadas y los archivos se quedan aquí.",
+              )}
         </p>
         <div className="reviewText">
           {review.first && <b>{review.first} · </b>}
