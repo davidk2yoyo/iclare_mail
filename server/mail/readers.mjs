@@ -1,3 +1,4 @@
+import { publicServer } from "./endpoint.mjs";
 import { imapContent, popContent } from "./content.mjs";
 // Desktop-only transports. A sync reads a rolling INBOX window, never bodies.
 import { ImapFlow } from "imapflow";
@@ -103,25 +104,27 @@ export async function popWindow(client, previous) {
   return { epoch: "UIDL", rows };
 }
 export async function readSocket(
-  { kind, address, host, password },
+  { kind, address, host, password, port, login = address, manual },
   previous,
   operation,
 ) {
+  // Resolve on every connection and pin the checked address; TLS still verifies the DNS name.
+  const target = manual ? await publicServer(host) : host;
   const options = {
-    host,
+    host: target,
     servername: host,
     connectionTimeout: 10000,
     greetingTimeout: 10000,
     socketTimeout: 15000,
     logger: false,
-    auth: { user: address, pass: password },
+    auth: { user: login, pass: password },
     secure: true,
     tls: { ...tls, servername: host },
   };
   if (kind === "imap") {
     const client = new ImapFlow({
       ...options,
-      port: 993,
+      port: port ?? 993,
       disableAutoIdle: true,
       disableCompression: true,
     });
@@ -136,13 +139,13 @@ export async function readSocket(
   }
   if (kind === "pop") {
     const client = new Pop3Command({
-      host,
+      host: target,
       servername: host,
-      user: address,
+      user: login,
       password,
       tls: true,
       tlsOptions: tls,
-      port: 995,
+      port: port ?? 995,
       timeout: 10000,
       maxMailSize: 65536,
       parseStreamToString: !operation,
@@ -158,7 +161,9 @@ export async function readSocket(
   if (kind === "smtp") {
     const transport = nodemailer.createTransport({
       ...options,
-      port: 465,
+      port: port ?? 465,
+      secure: port !== 587,
+      requireTLS: port === 587,
       disableFileAccess: true,
       disableUrlAccess: true,
     });

@@ -26,6 +26,8 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
     .filter(Boolean);
   if (hosts.some((h) => !/^([a-z0-9-]+\.)+[a-z]{2,63}$/.test(h)))
     throw Error("Invalid ICLARE_MAIL_HOSTS");
+  // An operator-supplied host list always takes priority, including on desktop.
+  const manual = config.ICLARE_DESKTOP === "1" && !hosts.length;
   const agents = new Map();
   const outbox = delivery();
   const remembered = !!(
@@ -60,11 +62,15 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
     persistent: remembered,
     desktop: config.ICLARE_DESKTOP === "1",
     accounts: [...accounts].map(
-      ([id, { kind, address, host, at, delta, full, remember, until }]) => ({
+      ([
+        id,
+        { kind, address, host, port, at, delta, full, remember, until },
+      ]) => ({
         id,
         kind,
         address,
         host,
+        port,
         full,
         remember,
         until,
@@ -213,7 +219,7 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
       if (
         !Object.hasOwn(ports, kind) ||
         typeof kind !== "string" ||
-        !hosts.includes(host) ||
+        (!manual && !hosts.includes(host)) ||
         typeof address !== "string" ||
         !/^[^\s@]+@[^\s@]+$/.test(address) ||
         address.length > 254 ||
@@ -224,8 +230,32 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
       )
         throw Error("invalid");
       const remember = b.remember === true;
-      if (remember && !remembered) throw Error("config");
+      if (remember && (manual || !remembered)) throw Error("config");
+      const port = b.port ?? ports[kind];
+      const login = b.login ?? address;
+      if (manual) {
+        if (
+          typeof host !== "string" ||
+          host.length > 253 ||
+          !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(
+            host,
+          ) ||
+          /\.(?:localhost|local|internal|home|lan|onion)$/.test(host) ||
+          b.approvedHost !== host + ":" + port ||
+          !Number.isInteger(port) ||
+          (port !== ports[kind] &&
+            !(kind === "smtp" && port === 587) &&
+            (port < 1024 || port > 65535)) ||
+          typeof login !== "string" ||
+          !login.trim() ||
+          login.length > 254 ||
+          /[\u0000-\u001f\u007f]/.test(login)
+        )
+          throw Error("endpoint");
+      } else if (port !== ports[kind] || login !== address)
+        throw Error("invalid");
       account = {
+        ...(manual && { manual, port, login }),
         kind,
         host,
         address: mailbox(address),
@@ -295,6 +325,7 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
           "expired",
           "limited",
           "invalid",
+          "endpoint",
           "config",
         ].includes(e.message)
           ? e.message

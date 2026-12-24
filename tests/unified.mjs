@@ -1,4 +1,5 @@
 import test from "node:test";
+import { publicServer } from "../server/mail/endpoint.mjs";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
@@ -405,4 +406,86 @@ test("Agent data survives encrypted local restart without reviving permissions, 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("Manual servers require desktop consent, secure ports and no administrator restrictions", async (t) => {
+  const manual = { ICLARE_DESKTOP: "1", ICLARE_MAIL_HOSTS: "" };
+  const data = {
+    ...imap,
+    login: "pilot",
+    port: 993,
+    approvedHost: host + ":993",
+  };
+  const { run, calls } = client(t, manual);
+  for (const bad of [
+    { approvedHost: "" },
+    { host: "bad-.example.test" },
+    { login: "abc\r\nQUIT" },
+    { host: "127.0.0.1" },
+    { host: "https://bad.test" },
+    { host: "localhost" },
+    { host: "a.local" },
+    { host: "foo..test" },
+    { host: "x.test/path" },
+    { port: 143 },
+    { port: 70000 },
+    { port: "993" },
+    { port: 993.1 },
+  ]) {
+    const input = { ...data, ...bad };
+    if (!Object.hasOwn(bad, "approvedHost"))
+      input.approvedHost = input.host + ":" + input.port;
+    assert.equal((await run("sync", input)).error, "endpoint");
+  }
+  assert.equal(calls.length, 0);
+  const first = await run("sync", data);
+  assert.equal(first.accounts[0].port, 993);
+  assert.ok(!JSON.stringify(first).includes(password));
+  const second = await run("sync", {
+    ...data,
+    port: 1993,
+    approvedHost: host + ":1993",
+  });
+  assert.notEqual(first.selected, second.selected);
+  const verified = await run("sync", {
+    ...data,
+    kind: "smtp",
+    port: 587,
+    approvedHost: host + ":587",
+  });
+  assert.equal(verified.accounts.length, 2);
+  assert.equal(calls.length, 3);
+  for (const cfg of [
+    { ICLARE_MAIL_HOSTS: "" },
+    { ICLARE_DESKTOP: "1", ICLARE_MAIL_HOSTS: "approved.example.test" },
+  ]) {
+    const other = client(t, cfg);
+    assert.equal((await other.run("sync", data)).error, "invalid");
+    assert.equal(other.calls.length, 0);
+  }
+});
+test("A public name cannot resolve to a local or mixed destination", async () => {
+  const resolve =
+    (...addresses) =>
+    async () =>
+      addresses.map((address) => ({ address, family: 4 }));
+  for (const ip of [
+    "127.0.0.1",
+    "10.0.0.2",
+    "169.254.169.254",
+    "172.31.0.1",
+    "192.168.0.1",
+    "100.64.1.2",
+    "0.0.0.0",
+    "224.0.0.1",
+  ]) {
+    await assert.rejects(
+      publicServer(host, resolve("93.184.216.34", ip)),
+      /endpoint/,
+    );
+  }
+  assert.equal(
+    await publicServer(host, resolve("93.184.216.34")),
+    "93.184.216.34",
+  );
 });

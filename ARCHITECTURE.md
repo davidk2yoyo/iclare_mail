@@ -100,3 +100,7 @@ Windows setup uses the Tauri NSIS bundler. The app starts runtime/node.exe by ab
 ## Public product site
 
 website/build.mjs emits two static HTML documents sharing a local stylesheet, script, images and fonts. The marketing demo never imports client code, mounts private endpoints or writes to browser storage. Host only the website/public tree on a separate origin. The standalone gh-pages history permits independent publication without mirroring the private app repository.
+
+## Manual mail setup
+
+Onboarding and Integrations share the connection form. Manual desktop approvals are scoped to a host and port, with independent IMAP, POP3 and SMTP sessions. The cache identity includes the login and port for manual sessions. The public website is the static tree at website/public on main. It has no mailbox backend.

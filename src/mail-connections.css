@@ -222,3 +222,52 @@
 .mailConnect label.mailOpt input {
   width: 16px;
 }
+
+.mailDetail .manualGuide {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+.manualGuide b {
+  white-space: nowrap;
+}
+.mailDetail .manualGuide svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.mailConnect .mailFields.manualFields {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+}
+.manualFields label {
+  display: grid;
+  gap: 6px;
+  grid-column: span 2;
+}
+.manualFields label:nth-child(1) {
+  grid-column: span 4;
+}
+.mailConnect .manualFields input {
+  width: 100%;
+  min-height: 42px;
+}
+.mailConnect .manualFields + div {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.mailConnect .mailOpt input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 900px) {
+  .mailConnect .mailFields.manualFields {
+    grid-template-columns: minmax(0, 1fr) 104px;
+    gap: 8px;
+  }
+  .manualFields label:nth-child(-n + 2) {
+    grid-column: span 1;
+  }
+}

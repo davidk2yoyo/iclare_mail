@@ -14,6 +14,23 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
   const { env } = gateway();
   env.localRuntime = true;
   const deliveries = [];
+  const desktop = mailGateway(
+    { ICLARE_DESKTOP: "1" },
+    undefined,
+    async (account) => {
+      assert.equal(account.host, "imap.example.test");
+      assert.equal(account.port, 1993);
+      assert.equal(account.login, "pilot");
+      calls.push(account.kind);
+      return {
+        epoch: "12",
+        rows: [
+          { id: "13", from: "Sam", subject: "Example", date: 1, unread: true },
+        ],
+      };
+    },
+  );
+  let setupMode = true;
   const app = mailGateway(
     { ICLARE_MAIL_HOSTS: "mail.example.test" },
     undefined,
@@ -64,7 +81,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
       { method: r.method(), headers: h, body: body ?? undefined },
     );
     const res = mail
-      ? await app.request(req)
+      ? await (setupMode ? desktop : app).request(req)
       : await aiRequest(req, env, "demo", async (url, options) => {
           if (url.endsWith("/show"))
             return Response.json({ details: { family: "llama" } });
@@ -95,11 +112,37 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await page.getByText("Conectar mi correo").click();
     await page.locator(".mailTabs").getByText("IMAP").click();
     const setup = page.locator(".mailFields");
+    const tabs = page.locator(".mailTabs");
+    const port = setup.locator("[type=number]");
+    const host = setup.locator("[type=text]");
+    await host.waitFor();
+    assert.equal(await page.getByText(/npm ci|ICLARE_MAIL_HOSTS/).count(), 0);
+    assert.equal(await port.inputValue(), "993");
+    await tabs.getByText("POP3").click();
+    assert.equal(await port.inputValue(), "995");
+    await tabs.getByText("SMTP").click();
+    assert.equal(await port.inputValue(), "465");
+    await port.fill("587");
+    await page
+      .locator(".manualGuide")
+      .getByText(/STARTTLS/)
+      .waitFor();
+    await tabs.getByText("IMAP").click();
+    await host.fill("imap.example.test");
+    await port.fill("1993");
+    await setup.locator("input[autocomplete=off]").last().fill("pilot");
     await setup.locator("[type=email]").fill("pilot@example.test");
+    const consent = page.locator(".mailDetail input[type=checkbox]").first();
+    await consent.check();
+    await host.fill("edited.example.test");
+    assert.equal(await consent.isChecked(), false);
+    await host.fill("imap.example.test");
+    await consent.check();
     await setup.locator("[type=password]").fill("test-setup-fake");
     assert.equal(calls.length, 0);
     await by("Conectar y leer encabezados").click();
     await page.locator(".mailHeaders").waitFor();
+    assert.deepEqual(calls, ["imap"]);
     await by("Continuar").click();
     await page.reload();
     await page.locator(".welcomeRow").getByText("pilot@example.test").waitFor();
@@ -117,6 +160,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await page.locator(".linkedMail button").first().click();
     page.once("dialog", (d) => d.accept());
     await by("Desconectar").click();
+    setupMode = false;
     await setup.waitFor();
     calls.length = 0;
     await nav("Integraciones");
@@ -231,6 +275,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await page.keyboard.press("Escape");
     assert.deepEqual(errors, []);
   } finally {
+    desktop.close();
     app.close();
     await page.close();
   }

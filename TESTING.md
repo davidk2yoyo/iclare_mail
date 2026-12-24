@@ -51,3 +51,7 @@ Windows CI requires a valid OpenJS signature for the private Node runtime. On a 
 The separate website check uses CHROME=/path/to/chromium node website/check.mjs after node website/build.mjs. It verifies a nested deployment path, local asset loading, both languages, draft escaping, search, filters, partial approval and undo on desktop and mobile.
 
 The website check covers provider assets and brand destinations, daily briefing, selective archiving and undo, and a fictional dictation with an editable tone change. Confirm editing hides the preset so it cannot replace user text.
+
+## Manual connections
+
+Run the Node and browser suites. The desktop mock covers manual server, login, custom port, protocol defaults, STARTTLS, consent invalidation and credential isolation. Gateway tests reject web overrides, malformed names, invalid ports, private DNS destinations and attempts to bypass operator restrictions. Run node website/check.mjs with CHROME configured to check both static languages at two widths.

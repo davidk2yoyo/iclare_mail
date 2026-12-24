@@ -51,3 +51,7 @@ Ship a single per-user setup executable in the Windows Actions ZIP with Spanish 
 Added a standalone Spanish and English product site, an interactive simulated inbox and links to Innovaly, iClare 360 and iClare Health. Mail client behavior is unchanged.
 
 Website 1.1 replaces feature descriptions with three simulated workflows and uses transparent product marks. Dictation and tone examples remain local fixtures.
+
+## Desktop manual configuration and website integration
+
+Combine the private desktop installer and the bilingual website on main. Desktop users can enter mail servers, ports and optional usernames without a shell. Keep operator restrictions, host and port approval, encrypted connections and separate sending consent. Publish only website/public when the site owner deploys to Vercel.

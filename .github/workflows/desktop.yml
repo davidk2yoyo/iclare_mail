@@ -2,7 +2,7 @@ name: Desktop
 on:
   workflow_dispatch:
   push:
-    branches: [phase2/accounts, "fix/desktop-*"]
+    branches: [main, "fix/desktop-*"]
     paths: ["src-tauri/**", "scripts/*desktop*", "server/**", "src/**", "package*.json", ".github/workflows/desktop.yml"]
 permissions:
   contents: read

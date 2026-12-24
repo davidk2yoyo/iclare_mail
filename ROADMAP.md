@@ -20,3 +20,7 @@ First-run setup is available. Next validate the native UI on Pop!_OS and Windows
 Product site follow-up includes final brand approval, the selected hosting domain and public source and download links once actual releases are authorized.
 
 Website follow-up — replace the Health preview symbol with the approved source from iClare Salud once available.
+
+## Desktop connection setup
+
+Manual IMAP, POP3 and SMTP setup ships in the native app. Validate with authorized provider test accounts before release. IPv6-only servers, custom OAuth registrations in the UI, OS-managed persistence and production signing are pending.

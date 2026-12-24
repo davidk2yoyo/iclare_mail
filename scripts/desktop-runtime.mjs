@@ -90,6 +90,7 @@ export function stageRuntime(runtime) {
     "server/mail/cache.mjs",
     "server/mail/content.mjs",
     "server/mail/delivery.mjs",
+    "server/mail/endpoint.mjs",
     "server/mail/gateway.mjs",
     "server/mail/oauth.mjs",
     "server/mail/readers.mjs",

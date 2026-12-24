@@ -25,15 +25,11 @@ Abre http://127.0.0.1:4198 en el mismo equipo. El servidor es de un solo usuario
 
 ### IMAP, POP3 y SMTP
 
-Autoriza solo nombres de servidor que hayas verificado con tu proveedor. Define la variable antes de arrancar la aplicación. Sustituye estos dominios ficticios por los de tu cuenta de pruebas.
+En la aplicación de escritorio, elige **Conectar mi correo** y luego **IMAP**, **POP3** o **SMTP**. También puedes entrar desde **Integraciones → Conexiones de correo**. Elige el protocolo aunque no hayas usado **Detectar proveedor**. Introduce el servidor que te dio tu proveedor (sin https://), el puerto, tu correo y la contraseña de aplicación. Si el usuario de acceso coincide con tu correo, deja **Usuario** vacío. Revisa el destino, marca la autorización y pulsa **Conectar y leer encabezados** o **Verificar SMTP**.
 
-```sh
-ICLARE_MAIL_HOSTS=imap.example.test,pop.example.test,smtp.example.test npm run local
-```
+IMAP usa TLS en 993 y POP3 en 995. SMTP usa TLS en 465 y exige STARTTLS en 587. Los puertos personalizados entre 1024 y 65535 requieren TLS desde el inicio. Se necesita un nombre público con IPv4 y certificado válido. La autorización manual dura hasta 15 minutos en memoria. El servidor de salida se configura por separado y la verificación SMTP no envía mensajes. Si el proveedor exige OAuth, usa la opción correspondiente cuando esté habilitada.
 
-En PowerShell usa `$env:ICLARE_MAIL_HOSTS = "imap.example.test,pop.example.test,smtp.example.test"` y después `npm run local`.
-
-En **Integraciones**, elige el protocolo y servidor, introduce la dirección y una contraseña de aplicación revocable si el proveedor la permite. Evita la contraseña normal del buzón. Solo se admite TLS implícito con certificado válido. Usa IMAP en 993 o POP3 en 995 con UIDL y TOP. SMTP en 465 verifica la conexión por defecto. Para enviar, activa **Habilitar envío con revisión** y pulsa **Conectar SMTP**. Si el proveedor exige OAuth, utiliza la opción correspondiente.
+En instalaciones administradas, la lista ICLARE_MAIL_HOSTS tiene prioridad. El servidor local iniciado por separado requiere esa lista. La demo web solo usa ejemplos ficticios.
 
 ### Gmail y Microsoft 365
 

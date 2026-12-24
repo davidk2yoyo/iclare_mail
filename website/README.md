@@ -29,6 +29,12 @@ git push origin "$commit:refs/heads/gh-pages"
 
 La actualización no utiliza force push. Comprueba antes de publicar que el árbol solo incluye recursos públicos.
 
+### Vercel
+
+Importa el repositorio privado desde la rama de producción `main`. En Vercel selecciona **Other**, **Root Directory** `website/public` y **Output Directory** `.`. Deja vacíos **Build Command** e **Install Command**. Las páginas en español e inglés ya están generadas. La web no necesita variables de entorno ni acceso a credenciales del escritorio. Abre el dominio en la raíz para español y en `/en.html` para inglés.
+
+Para un dominio personalizado, agrégalo en **Settings → Domains**. Copia el tipo, nombre y valor que indique Vercel para ese dominio en tu proveedor de DNS. Conserva los registros de correo existentes.
+
 ### GitHub Pages
 
 En Settings → Pages, selecciona Deploy from a branch, gh-pages y /(root). Un administrador debe habilitar Pages para el repositorio privado y el plan de la cuenta debe admitirlo. GitHub mostrará la URL efectiva cuando se complete la publicación. Mantén el repositorio privado. Si el plan no admite Pages privado, hospeda los archivos estáticos por separado.

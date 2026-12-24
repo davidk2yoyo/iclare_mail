@@ -8,7 +8,13 @@ import {
 import { limit } from "./readers.mjs";
 export function identity(a) {
   return createHash("sha256")
-    .update(JSON.stringify([a.kind, a.host ?? "", a.address]))
+    .update(
+      JSON.stringify(
+        a.manual
+          ? [a.kind, a.host, a.address, a.port, a.login]
+          : [a.kind, a.host ?? "", a.address],
+      ),
+    )
     .digest("hex");
 }
 // The optional on-disk cache needs an operator-managed key independent of the AI vault.
