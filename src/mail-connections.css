@@ -175,3 +175,24 @@
     margin: 6px 0;
   }
 }
+
+.mailDetail form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 14px;
+}
+.mailDetail .mailFields {
+  grid-column: 1/-1;
+  align-items: end;
+}
+.mailDetail form > button {
+  justify-self: end;
+}
+@media (max-width: 740px) {
+  .mailDetail form {
+    grid-template-columns: 100%;
+  }
+  .mailDetail form > button {
+    width: 100%;
+  }
+}

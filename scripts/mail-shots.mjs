@@ -43,6 +43,17 @@ try {
       .locator(".mailConnect")
       .evaluate((el) => el.scrollIntoView({ block: "center" }));
     await shot("imap");
+    await page.setViewportSize({ width: 390, height: 850 });
+    await page
+      .locator(".mailConnect")
+      .evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await shot("imap-mobile");
+    assert.ok(
+      await page
+        .locator(".mailConnect")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 2),
+    );
+    await page.setViewportSize({ width: 1400, height: 1100 });
     await page.locator(".mailTabs").getByText("Gmail").click();
   }
   await shot("connections");
