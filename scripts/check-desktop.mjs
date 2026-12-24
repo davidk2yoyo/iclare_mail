@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 const cwd = process.argv[2] ?? "desktop-out/runtime";
 const files = readdirSync(join(cwd, "node_modules"), { recursive: true });
 for (const file of files) {
@@ -14,7 +14,8 @@ for (const file of files) {
 }
 assert.ok(files.some((f) => f.replaceAll("\\", "/") === "pino/pino.js"));
 assert.ok(!files.some((f) => f.endsWith("generate-benchmark-doc.js")));
-const server = spawn(process.execPath, ["server/local.mjs"], {
+const node = process.platform === "win32" ? resolve(cwd, "node.exe") : process.execPath;
+const server = spawn(node, ["server/local.mjs"], {
   cwd,
   env: { ...process.env, ICLARE_DESKTOP: "1" },
   timeout: 15000,

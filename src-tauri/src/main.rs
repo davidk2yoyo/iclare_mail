@@ -17,6 +17,9 @@ fn main() {
     let app = tauri::Builder::default()
         .setup(|app| {
             let dir = std::env::current_exe()?.parent().ok_or("Missing directory")?.join("runtime");
+            #[cfg(windows)]
+            let mut cmd = Command::new(dir.join("node.exe"));
+            #[cfg(not(windows))]
             let mut cmd = Command::new("node");
             #[cfg(windows)]
             {
@@ -41,7 +44,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("iClare Mail requires Node 24 and a free TCP port 4198");
+        .expect("iClare Mail could not start its backend. Check the runtime and TCP port 4198.");
     app.run(|app, event| {
         if let tauri::RunEvent::Exit = event {
             if let Some(state) = app.try_state::<Mutex<Option<Backend>>>() {

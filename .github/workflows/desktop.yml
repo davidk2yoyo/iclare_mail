@@ -49,12 +49,21 @@ jobs:
           & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -SignatureUpdate -MMPC
           if ($LASTEXITCODE -ne 0) { throw "Signature update failed ($LASTEXITCODE)" }
           ./scripts/scan-desktop.ps1 -Path desktop-out
+          $signature = Get-AuthenticodeSignature desktop-out/runtime/node.exe
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=OpenJS Foundation,') {
+            throw 'Unexpected Node executable signature'
+          }
       - run: node scripts/check-desktop.mjs
+      - if: runner.os == 'Windows'
+        run: npx --yes @tauri-apps/cli@2.13.1 bundle --bundles nsis --config src-tauri/installer.json
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: ./scripts/test-desktop-installer.ps1
       - if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: iclare-windows-latest
-          path: desktop-out/
+          name: iClare-Mail-Windows-x64
+          path: windows-installer/iClare-Mail-Setup.exe
           if-no-files-found: error
       - if: runner.os != 'Windows'
         run: tar -czf iclare-mail.tar.gz desktop-out

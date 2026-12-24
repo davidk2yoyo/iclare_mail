@@ -1,0 +1,60 @@
+# Run only on a disposable, clean GitHub Actions Windows runner.
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+    throw 'Installer test requires a GitHub-hosted runner.'
+}
+$builds = @(Get-ChildItem 'src-tauri/target/release/bundle/nsis/*-setup.exe')
+if ($builds.Count -ne 1) { throw 'Expected one Windows setup executable' }
+New-Item -ItemType Directory -Path windows-installer | Out-Null
+$setup = Join-Path $PWD 'windows-installer\iClare-Mail-Setup.exe'
+Copy-Item -LiteralPath $builds[0].FullName -Destination $setup
+./scripts/scan-desktop.ps1 -Path $setup
+Get-FileHash -LiteralPath $setup -Algorithm SHA256 | Format-List
+
+$dir = Join-Path $env:RUNNER_TEMP 'iClare Mail'
+if (Test-Path -LiteralPath $dir) { throw 'Test folder is already in use' }
+$install = Start-Process $setup -ArgumentList "/S /D=$dir" -PassThru -Wait -WindowStyle Hidden
+if ($install.ExitCode -ne 0) { throw "Setup failed: $($install.ExitCode)" }
+$exe = Join-Path $dir 'iclare-mail.exe'
+$runtime = Join-Path $dir 'runtime'
+$uninstall = Join-Path $dir 'uninstall.exe'
+foreach ($file in Get-ChildItem desktop-out -File -Recurse) {
+    $relative = $file.FullName.Substring((Resolve-Path desktop-out).Path.Length + 1)
+    $installed = Join-Path $dir $relative
+    if ((Get-FileHash -LiteralPath $installed).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+        throw "Installed file mismatch: $relative"
+    }
+}
+./scripts/scan-desktop.ps1 -Path $dir
+node scripts/check-desktop.mjs $runtime
+if ($LASTEXITCODE -ne 0) { throw 'Installed backend failed' }
+
+# A normal user has no system Node, npm or development tools on PATH.
+$env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+$app = Start-Process $exe -WorkingDirectory $dir -WindowStyle Hidden -PassThru
+try {
+    $ready = $false
+    for ($i = 0; $i -lt 60; $i++) {
+        if ($app.HasExited) { throw "Native app exited: $($app.ExitCode)" }
+        try {
+            $response = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:4198/ -TimeoutSec 2
+            if ($response.Content -match 'iClare' -and $app.MainWindowHandle -ne 0) {
+                $ready = $true
+                break
+            }
+        } catch [System.Net.WebException] {
+            # The local listener is still starting.
+        }
+        Start-Sleep -Milliseconds 500
+        $app.Refresh()
+    }
+    if (!$ready) { throw 'Desktop window or mailbox service failed to start' }
+    if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) { throw 'Desktop shutdown failed' }
+} finally {
+    if (!$app.HasExited) { $app.Kill() }
+}
+$remove = Start-Process $uninstall -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
+if ($remove.ExitCode -ne 0 -or (Test-Path $exe) -or (Test-Path "$runtime\node.exe")) {
+    throw 'Uninstall did not remove the desktop application'
+}
+Write-Output 'Verified setup, installed files, native window, local service, shutdown and uninstall.'

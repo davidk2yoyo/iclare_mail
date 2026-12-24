@@ -1,0 +1,21 @@
+{
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "resources": {
+      "../desktop-out/runtime/": "runtime/",
+      "../desktop-out/licenses/": "licenses/",
+      "../desktop-out/mpl-source/": "mpl-source/",
+      "../desktop-out/rust-dependencies.json": "rust-dependencies.json"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "languages": ["Spanish", "English"],
+        "displayLanguageSelector": true
+      }
+    }
+  }
+}
