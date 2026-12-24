@@ -41,9 +41,13 @@ jobs:
       - run: cd src-tauri && cargo build --release --locked
       - run: npm run desktop:stage
       - if: runner.os == 'Windows'
-        shell: pwsh
+        shell: powershell
         run: |
-          Update-MpSignature
+          # Hosted Server images have Windows Update disabled. Use Microsoft's
+          # direct signature feed and scan the unpacked distribution explicitly.
+          Start-Service WinDefend
+          & "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -SignatureUpdate -MMPC
+          if ($LASTEXITCODE -ne 0) { throw "Signature update failed ($LASTEXITCODE)" }
           ./scripts/scan-desktop.ps1 -Path desktop-out
       - run: node scripts/check-desktop.mjs
       - if: runner.os == 'Windows'
