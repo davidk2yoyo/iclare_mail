@@ -33,6 +33,7 @@ jobs:
         with:
           path: src-tauri/target
           key: native-${{ matrix.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: native-${{ matrix.os }}-
       - run: cd src-tauri && cargo build --release --locked
       - run: node scripts/desktop.mjs
       - run: node scripts/check-desktop.mjs

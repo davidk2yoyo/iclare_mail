@@ -73,6 +73,7 @@ for (const file of [
   "server/providers.ts",
   "server/0001_ai.sql",
   "src/assistant.ts",
+  "src/inbox-agent.ts",
   "src/ai-contract.ts",
   "site-build/server/index.js",
   "package.json",

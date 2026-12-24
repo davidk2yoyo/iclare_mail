@@ -664,6 +664,19 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                     )
                   )}
                 </p>
+                {isAgent && (
+                  <button
+                    className="liveAgentLink"
+                    onClick={() => go("live", "agent")}
+                  >
+                    <SymbolIcon name="sparkles" />
+                    {tr(
+                      "Open unified inbox agent",
+                      "Abrir agente de correo unificado",
+                    )}
+                    <SymbolIcon name="arrow-right" />
+                  </button>
+                )}
               </div>
               <div className="ask">
                 <textarea
@@ -1239,6 +1252,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
         )}
         {page === "live" && (
           <LiveMail
+            startAgent={current === "agent"}
             key={String(profile?.localRuntime)}
             local={!!profile?.localRuntime}
             tr={tr}

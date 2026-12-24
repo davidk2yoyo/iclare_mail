@@ -341,6 +341,7 @@ export function WritingAssistant({
                     (
                       {
                         reply: "mail-forward",
+                        plan: "brain-ai",
                         polish: "wand",
                         shorten: "text-size",
                         formal: "writing",
@@ -408,7 +409,7 @@ export function ReadingAssistant({
   tr,
   reply,
 }: {
-  message: Mail;
+  message: Pick<Mail, "from" | "body">;
   tr: Tr;
   reply: (text: string) => void;
 }) {

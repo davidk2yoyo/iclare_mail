@@ -1,3 +1,4 @@
+import { inboxAgent } from "../../src/inbox-agent.ts";
 import { webContent } from "./content.mjs";
 import { delivery, mailbox } from "./delivery.mjs";
 import { execFile } from "node:child_process";
@@ -25,6 +26,7 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
     .filter(Boolean);
   if (hosts.some((h) => !/^([a-z0-9-]+\.)+[a-z]{2,63}$/.test(h)))
     throw Error("Invalid ICLARE_MAIL_HOSTS");
+  const agents = new Map();
   const outbox = delivery();
   const remembered = !!(
     config.ICLARE_CACHE_PATH && config.ICLARE_CACHE_PATH !== ":memory:"
@@ -45,6 +47,7 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
     for (const [id, a] of accounts)
       if (a.until <= Date.now()) {
         accounts.delete(id);
+        agents.delete(id);
         cache.forget(id);
         outbox.forget(id);
       }
@@ -78,6 +81,7 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
       // A single-use, expiring PKCE challenge is the only cross-site entry point.
       try {
         const a = await auth.finish(u.searchParams);
+        agents.delete(identity(a));
         accounts.set(identity(a), a);
         return new Response(
           "Account authorized. Return to iClare Mail to review and sync. / Cuenta autorizada. Vuelve a iClare Mail para revisar y sincronizar.",
@@ -136,11 +140,21 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
     }
     if (u.pathname === "/api/mail/disconnect") {
       if (!accounts.has(b.id) || locks.has(b.id)) throw Error("expired");
+      agents.delete(b.id);
+      cache.drop("agent:" + b.id);
       cache.drop(b.id);
       cache.forget(b.id);
       outbox.forget(b.id);
       accounts.delete(b.id);
       return result(state());
+    }
+    if (u.pathname === "/api/mail/agent") {
+      const account = accounts.get(b.id);
+      if (!account || account.kind === "smtp") throw Error("expired");
+      if (!agents.has(b.id)) agents.set(b.id, inboxAgent(cache.journal(b.id)));
+      return result(
+        agents.get(b.id).run(b.action, cache.load(b.id), account.until),
+      );
     }
     const route = u.pathname;
     if (
@@ -238,11 +252,13 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
       account.delta = snap.delta;
       if (account.kind !== "smtp" || b.enable === true || b.id) {
         if (!b.id) {
+          agents.delete(id);
           outbox.forget(id);
           if (account.remember) cache.remember(id, account);
           else cache.forget(id);
         }
         accounts.set(id, account);
+        agents.get(id)?.onSync(snap);
       }
       return result({
         ...state(),
@@ -267,6 +283,11 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
       } catch (e) {
         const code = [
           "busy",
+          "command",
+          "quota",
+          "flags",
+          "duplicate",
+          "stale",
           "size",
           "changed",
           "scope",

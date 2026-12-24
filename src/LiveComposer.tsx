@@ -1,3 +1,5 @@
+import { WritingAssistant } from "./WritingAssistant";
+import { Dictation } from "./Dictation";
 import { useState, useRef, useEffect } from "react";
 import { request, type Account } from "./MailConnections";
 import { SymbolIcon as Icon } from "./Icons";
@@ -35,6 +37,7 @@ export function LiveComposer({
   local: boolean;
   close: (status?: string) => void;
 }) {
+  const [assistant, assist] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   const [form, edit] = useState(initial),
     [preview, review] = useState<Preview>(),
@@ -163,12 +166,7 @@ export function LiveComposer({
         cancel();
       }}
     >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!preview) void submit();
-        }}
-      >
+      <div className="liveForm">
         <div className="liveHead">
           <img src="/brand/envelope.svg" width="30" alt="" />
           <h2>{title}</h2>
@@ -181,7 +179,14 @@ export function LiveComposer({
             <Icon name="x" />
           </button>
         </div>
-        <div className="liveFields">
+        <form
+          className="liveFields"
+          id="mailForm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!preview && !assistant) void submit();
+          }}
+        >
           <label>
             <span>{tr("From", "De")}</span>
             {preview ? (
@@ -249,8 +254,45 @@ export function LiveComposer({
             />
           )}
           {error && <p role="alert">{error}</p>}
-        </div>
+        </form>
+        {!preview && assistant && (
+          <WritingAssistant
+            body={form.text}
+            tr={tr}
+            first=""
+            close={() => assist(false)}
+            apply={(value, subject) =>
+              edit({ ...form, [subject ? "subject" : "text"]: value })
+            }
+          />
+        )}
         <div className="liveFoot">
+          {!preview && (
+            <>
+              <button
+                disabled={busy}
+                aria-expanded={assistant}
+                onClick={() => assist(!assistant)}
+                className="agentLaunch"
+              >
+                <Icon name="sparkles" />
+                {tr("Write with AI", "Escribir con IA")}
+              </button>
+              <Dictation
+                tr={tr}
+                label={tr("Dictate message", "Dictar mensaje")}
+                insert={(text) =>
+                  edit((f) => ({
+                    ...f,
+                    text: [f.text, text]
+                      .filter(Boolean)
+                      .join(" ")
+                      .slice(0, 32000),
+                  }))
+                }
+              />
+            </>
+          )}
           <small>
             {local
               ? tr("Real SMTP · Text only", "SMTP real · Solo texto")
@@ -267,11 +309,12 @@ export function LiveComposer({
           )}
           {!blocked && (
             <button
+              form="mailForm"
               type={preview ? "button" : "submit"}
               onClick={preview ? () => void submit() : undefined}
               key={String(!!preview)}
               className="primary"
-              disabled={busy}
+              disabled={busy || assistant}
             >
               <Icon name={preview ? "send" : "eye"} />
               {busy
@@ -284,7 +327,7 @@ export function LiveComposer({
             </button>
           )}
         </div>
-      </form>
+      </div>
     </dialog>
   );
 }

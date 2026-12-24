@@ -1,0 +1,384 @@
+.liveMail .agentLaunch {
+  font-weight: 600;
+  background: linear-gradient(
+    110deg,
+    var(--hover),
+    color-mix(in srgb, #28d5ec 9%, var(--solid))
+  );
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+  white-space: nowrap;
+}
+.liveEditor > .liveForm {
+  padding: 0;
+}
+.liveEditor .liveFields {
+  display: block;
+}
+.liveForm > .aiCard {
+  margin: 8px 16px;
+}
+.liveEditor .liveFoot {
+  padding: 14px 16px;
+  gap: 8px;
+}
+.liveEditor .liveFoot button {
+  font-size: 13px;
+}
+.liveReader .readAssist {
+  margin-top: 20px;
+}
+.liveReader .readAssist small {
+  color: var(--mid);
+}
+dialog.mailAgent {
+  width: min(610px, 94%);
+  max-height: 92dvh;
+  border-radius: 24px;
+}
+dialog.mailAgent > div {
+  padding: 24px;
+  background:
+    radial-gradient(
+      ellipse 92% 140px at 12% 0%,
+      color-mix(in srgb, #2bd8ed 10%, transparent),
+      transparent
+    ),
+    var(--solid);
+}
+.mailAgent button:not(.icon) {
+  width: auto;
+  justify-content: center;
+  font-size: 13px;
+}
+.mailAgent .agentHeading,
+.agentAccount,
+.agentTabs,
+.agentGrant,
+.agentBottom,
+.agentHistory,
+.agentExamples,
+.agentPrompt > div,
+.agentRule strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.agentHeading > div {
+  flex: 1;
+}
+.agentHeading span,
+.agentBottom span,
+.agentHistory time {
+  font-size: 12px;
+  color: var(--mid);
+}
+.agentHeading h2 {
+  font-size: 20px;
+  margin: 0 0 2px;
+}
+.mailAgent label.agentAccount {
+  justify-content: start;
+  margin: 16px 0;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px 12px;
+  font-size: 13px;
+  color: var(--mid);
+}
+.agentAccount select {
+  flex: 1;
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  padding: 7px 0;
+  background: var(--bg);
+  border: none;
+  color: var(--text);
+  font-weight: 600;
+}
+.agentTabs {
+  gap: 2px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+.mailAgent .agentTabs button {
+  padding: 10px 12px 13px;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--mid);
+}
+.agentTabs b {
+  border-radius: 8px;
+  background: var(--hover);
+  padding: 2px 5px;
+  font-size: 11px;
+}
+.mailAgent .agentTabs button[aria-pressed="true"] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.mailAgent h3 {
+  font-size: 18px;
+  color: var(--text);
+  letter-spacing: -0.035em;
+  margin: 20px 0 9px;
+  text-transform: none;
+}
+.mailAgent p {
+  line-height: 1.5;
+  font-size: 13px;
+  color: var(--mid);
+  margin: 10px 0 14px;
+}
+.mailAgent [role="alert"] {
+  color: var(--text);
+  border-left: 3px solid #e47c4e;
+  padding-left: 10px;
+}
+.mailAgent .agentSuccess {
+  color: var(--accent);
+}
+.mailAgent .grantChoice > button {
+  justify-content: flex-start;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  width: 100%;
+  padding: 15px;
+  gap: 14px;
+  text-align: left;
+  margin-bottom: 10px;
+}
+.mailAgent .grantChoice > button[aria-pressed="true"] {
+  background: var(--hover);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.grantChoice > button span {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--mid);
+}
+.grantChoice > button b {
+  display: block;
+  font-size: 15px;
+  margin-bottom: 3px;
+  color: var(--text);
+}
+.grantChoice > button > svg:first-child {
+  height: 23px;
+  width: 23px;
+}
+.agentBottom {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.agentBottom span {
+  max-width: 55%;
+  line-height: 1.5;
+}
+.agentGrant {
+  border-radius: 11px;
+  background: color-mix(in srgb, #16be9e 9%, var(--solid));
+  padding: 6px 10px 6px 14px;
+  font-size: 13px;
+}
+.agentGrant svg {
+  color: #12a88d;
+}
+.agentGrant span,
+.agentHistory span {
+  flex: 1;
+}
+.agentGrant button {
+  color: var(--accent);
+}
+.agentPrompt,
+.agentTransfer,
+.agentRule {
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 12px;
+  background: var(--nav);
+  margin-top: 16px;
+}
+.agentPrompt {
+  border-color: color-mix(in srgb, var(--accent) 36%, transparent);
+  box-shadow: 0 5px 20px #197fea10;
+}
+.mailAgent .agentPrompt textarea {
+  resize: vertical;
+  background: none;
+  border: none;
+  padding: 5px 4px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.agentPrompt > div {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.agentPrompt > div > .primary {
+  margin-left: auto;
+}
+.agentExamples {
+  flex-wrap: wrap;
+  margin-top: 15px;
+  gap: 6px;
+}
+.mailAgent .agentExamples button {
+  padding: 7px 10px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  color: var(--mid);
+}
+.agentExamples svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+.agentTransfer blockquote {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin: 0;
+}
+.agentList {
+  max-height: 37dvh;
+  overflow: auto;
+}
+.mailAgent .agentList label,
+.mailAgent .agentList button,
+.agentHistory {
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: start;
+  text-align: left;
+  padding: 12px 8px;
+  width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.agentList span {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.agentList b {
+  display: block;
+  color: var(--text);
+}
+.agentList label:has(:checked) {
+  background: var(--hover);
+}
+.agentList label {
+  color: var(--mid);
+}
+.agentHistory svg,
+.agentBatch button:last-child,
+.agentExport {
+  color: var(--accent);
+}
+.agentRule strong {
+  overflow-wrap: anywhere;
+}
+.agentExport {
+  margin-top: 14px;
+}
+.mailAgent .agentList .agentBatch > button:last-child {
+  justify-content: end;
+  font-size: 12px;
+}
+@media (max-width: 740px) {
+  .liveMail .liveTools {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .liveMail .liveTools button {
+    font-size: 12px;
+    padding: 8px;
+    gap: 4px;
+  }
+  .liveMail .liveTools small {
+    font-size: 11px;
+  }
+  .liveEditor .liveFoot {
+    padding: 12px 10px;
+  }
+  .liveEditor .liveFoot small {
+    width: auto;
+    flex: 1;
+    min-width: 84px;
+  }
+  .liveForm > .aiCard {
+    margin: 5px;
+  }
+  dialog.mailAgent > div {
+    padding: 16px;
+  }
+  .mailAgent .agentTabs button {
+    padding: 10px 5px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .mailAgent .agentTabs {
+    justify-content: space-between;
+  }
+  .agentTabs button svg {
+    display: none;
+  }
+  .agentBottom span {
+    max-width: 100%;
+  }
+  .mailAgent .grantChoice .agentBottom .primary {
+    width: 100%;
+  }
+  .agentAccount select {
+    font-size: 12px;
+  }
+  .agentGrant {
+    font-size: 12px;
+    gap: 4px;
+    padding: 4px 6px;
+  }
+  .mailAgent .agentPrompt > div > button {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .mailAgent .agentPrompt > div > button svg {
+    width: 15px;
+  }
+}
+.liveMail .liveTools {
+  flex: 0 1 auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+@media (max-width: 1150px) {
+  .liveMail .liveTools {
+    flex: 1 1 max-content;
+  }
+}
+@media (max-width: 950px) {
+  .liveMail .liveTools {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 740px) {
+  .liveMail .liveTools small {
+    flex-basis: 100%;
+    padding: 0 4px;
+  }
+  .liveMail .liveTools .agentLaunch {
+    margin-right: auto;
+  }
+}
+.liveAgentLink {
+  margin: 12px auto 0;
+  color: var(--accent);
+  font-size: 13px;
+}

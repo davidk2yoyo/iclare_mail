@@ -1,3 +1,6 @@
+import { inboxAgent } from "./inbox-agent";
+import { MailAgent } from "./MailAgent";
+import { ReadingAssistant } from "./WritingAssistant";
 import { useState, useEffect, useRef } from "react";
 import type { Tr } from "./AiSession";
 import { SymbolIcon as Icon } from "./Icons";
@@ -46,10 +49,12 @@ function reason(e: unknown, tr: Tr) {
   }
 }
 export function LiveMail({
+  startAgent,
   local,
   tr,
   setup,
 }: {
+  startAgent: boolean;
   local: boolean;
   tr: Tr;
   setup: () => void;
@@ -67,9 +72,22 @@ export function LiveMail({
     [auto, enable] = useState<string[]>([]),
     [draft, write] = useState<Draft>(),
     [tone, tint] = useState<Record<string, string>>({});
+  const [assistant, agent] = useState(startAgent);
+  const demos = useRef(new Map<string, ReturnType<typeof inboxAgent>>());
+  const demo = (id: string) => {
+    if (!demos.current.has(id)) demos.current.set(id, inboxAgent());
+    return demos.current.get(id)!;
+  };
+  const [sequence, advance] = useState(0);
   const lock = useRef(false),
     generation = useRef(0);
-  const preview = sample(tr, now);
+  const preview = sample(tr, now, sequence);
+  useEffect(() => {
+    if (!local)
+      for (const [id, window] of Object.entries(preview.windows)) {
+        if (demos.current.has(id)) demo(id).onSync(window);
+      }
+  }, [sequence]);
   const box = local ? saved : preview;
   const accounts = box?.accounts.filter((a) => a.kind !== "smtp") ?? [];
   const senders = box?.accounts.filter((a) => a.kind === "smtp") ?? [];
@@ -112,6 +130,7 @@ export function LiveMail({
     if (lock.current) return;
     if (!local) {
       clock(Date.now());
+      advance((n) => n + 1);
       note(tr("Demo refreshed", "Demo actualizada"));
       return;
     }
@@ -216,7 +235,7 @@ export function LiveMail({
       if (seq === generation.current) wait(false);
     }
   }
-  function compose(mode?: "reply" | "forward") {
+  function compose(mode?: "reply" | "forward", suggested = "") {
     if (!senders.length) {
       note(
         tr(
@@ -244,7 +263,7 @@ export function LiveMail({
             selected!.from +
             " —\n" +
             body!.runs.map((x) => x.text).join("")
-          : "",
+          : suggested,
     });
   }
   const all = tr("All accounts", "Todas las cuentas");
@@ -287,6 +306,14 @@ export function LiveMail({
               ? tr("Local", "Local")
               : tr("Fictional data", "Datos ficticios")}
           </small>
+          <button
+            className="agentLaunch"
+            disabled={!accounts.length}
+            onClick={() => agent(true)}
+          >
+            <Icon name="sparkles" />
+            {tr("Inbox agent", "Agente de correo")}
+          </button>
           <button
             aria-label={tr("Sync mail", "Sincronizar correo")}
             title={tr("Sync headers", "Sincronizar encabezados")}
@@ -511,6 +538,15 @@ export function LiveMail({
                         <Icon name="download" />
                       </button>
                     ))}
+                    <ReadingAssistant
+                      key={active}
+                      tr={tr}
+                      message={{
+                        from: selected.from,
+                        body: body.runs.map((r) => r.text).join(""),
+                      }}
+                      reply={(text) => compose("reply", text)}
+                    />
                     <div className="liveActions">
                       <button
                         className="primary"
@@ -533,6 +569,34 @@ export function LiveMail({
             )}
           </section>
         </div>
+      )}
+      {assistant && !!accounts.length && (
+        <MailAgent
+          local={local}
+          tr={tr}
+          demo={demo}
+          initial={scope || selected?.a.id || ""}
+          scopes={accounts.map((a) => ({
+            a,
+            rows: box?.windows[a.id]?.rows ?? [],
+            epoch: box?.windows[a.id]?.epoch ?? "",
+          }))}
+          close={() => agent(false)}
+          open={(id, message, epoch) => {
+            const row = rows.find(
+              (r) => r.a.id === id && r.id === message && r.epoch === epoch,
+            );
+            agent(false);
+            if (!row) {
+              note(tr("Message no longer available", "Mensaje no disponible"));
+              return;
+            }
+            clear();
+            filter(id);
+            search("");
+            void load(row);
+          }}
+        />
       )}
       {draft && (
         <LiveComposer

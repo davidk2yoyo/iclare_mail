@@ -294,7 +294,7 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
     secrets[id] ?? "",
     prefs.models[id],
     test ? null : { task, text, language, first },
-    prefs.style,
+    task === "plan" ? "" : prefs.style,
     send,
     req.signal,
   );

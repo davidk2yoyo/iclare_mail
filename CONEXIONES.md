@@ -66,3 +66,15 @@ En el sitio privado, **Correo unificado** contiene dos cuentas ficticias. La con
 ## Escritorio experimental
 
 En GitHub Actions abre la ejecución de Desktop correspondiente, descarga el artefacto de tu sistema, extrae el ZIP y luego iclare-mail.tar.gz. Conserva la carpeta desktop-out completa. Usa Node 24 en PATH, el puerto 4198 libre y el motor web del sistema (WebView2 en Windows, WebKitGTK 4.1 en Linux). Ejecuta iclare-mail o iclare-mail.exe desde un terminal con las variables anteriores. No arranques npm run local a la vez. El ejecutable abre su propio servidor local. Los paquetes son de prueba, sin firma ni instalador. No desactives controles de seguridad del equipo para abrirlos. Si tu sistema requiere firma, usa la opción web local desde el código.
+
+## Agente de correo · versión 9
+
+En **Correo unificado → Agente de correo**, confirma la cuenta y elige **Solo lectura** o **Copiloto**. Pulsa **Permitir acceso**. El permiso se limita a encabezados recientes y caduca en 15 minutos o al finalizar la sesión si termina antes. **Revocar** detiene la regla y cancela la revisión. Cerrar el cuadro deja el permiso vigente hasta su vencimiento.
+
+- Prueba «Mostrar de Maya», «Mostrar hoy» o «Mostrar asunto Atlas». Para consultar no leídos, el proveedor debe comunicar el estado de lectura.
+- Con Copiloto prueba «Dar seguimiento a los no leídos». Revisa la lista y selecciona los correos antes de aprobar. **Seguimientos** permite deshacer el lote y descargar un recordatorio de calendario sin contenido de correo para mañana a las 9. El calendario externo no se modifica al deshacer.
+- «Vigila asunto Atlas» propone una regla para crear hasta cinco seguimientos locales al sincronizar mensajes nuevos. Actívala por separado. Pulsa **Sincronizar correo** o habilita la sincronización periódica por cuenta. En la demo, actualizar añade un mensaje ficticio de Atlas en la primera cuenta. Puedes pausar, reanudar o detener la regla. Al reanudar se omiten los mensajes vistos durante la pausa.
+- Si has configurado un modelo en Configuración de IA, **Interpretar con IA** muestra la orden que recibirá ese proveedor. Solo rellena el editor. Debes revisar la orden y pulsar **Vista previa**. Los comandos básicos funcionan sin clave.
+- En un mensaje abierto puedes resumir o sugerir una respuesta y, al redactar, dictar o mejorar el texto. Elige el motor y revisa cada transferencia. El permiso de encabezados nunca autoriza una llamada al modelo. No uses información confidencial con proveedores sin autorización.
+
+Los seguimientos no cambian el buzón del proveedor. La demo los conserva mientras permanezcas en Correo unificado. En la edición local se guardan hasta 100 tareas y 100 eventos por cuenta. Con caché cifrada el registro caduca 24 horas después de la última escritura. Desconectar elimina ese registro. Las reglas y autorizaciones no se guardan al reiniciar.

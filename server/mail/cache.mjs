@@ -38,6 +38,13 @@ export function checkpoints(path, secret) {
   }
   purge();
   return {
+    journal(id) {
+      const name = "agent:" + id;
+      return {
+        read: () => this.load(name),
+        write: (value) => save(name, value, Date.now() + 86400000),
+      };
+    },
     remember(id, a) {
       if (!path || !a.password || !a.remember) throw Error("config");
       save("session:" + id, a, a.until);

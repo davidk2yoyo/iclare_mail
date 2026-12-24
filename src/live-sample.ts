@@ -1,6 +1,6 @@
 import type { Tr } from "./AiSession";
 import type { Account } from "./MailConnections";
-export function sample(tr: Tr, now: number) {
+export function sample(tr: Tr, now: number, sequence = 0) {
   const data = [
     [
       "Maya Chen",
@@ -129,6 +129,15 @@ export function sample(tr: Tr, now: number) {
           ],
     }),
   );
+  for (let n = sequence; n > Math.max(0, sequence - 15); n--) {
+    const entry = {
+      ...rows[0],
+      id: "demo-" + n,
+      subject: tr("Atlas · Update ", "Atlas · Actualización ") + n,
+      date: now - (sequence - n) * 60000,
+    };
+    rows.push(entry);
+  }
   return {
     accounts,
     rows,
