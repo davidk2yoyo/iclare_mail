@@ -197,11 +197,13 @@
 .livePrefs label {
   gap: 4px;
 }
-.livePrefs input[type="color"] {
-  width: 28px;
-  height: 26px;
-  padding: 1px;
-  cursor: pointer;
+.livePrefs .inboxPaint {
+  padding: 4px 8px;
+  min-height: 32px;
+  gap: 6px;
+}
+.liveRow {
+  border-inline-start-width: 3px;
 }
 .liveFoot,
 .liveHead {

@@ -1,3 +1,4 @@
+import { MailboxColor, useMailboxColors } from "./MailboxColor";
 import { inboxAgent } from "./inbox-agent";
 import { MailAgent } from "./MailAgent";
 import { ReadingAssistant } from "./WritingAssistant";
@@ -18,7 +19,7 @@ type Content = {
   files: { name: string; id: string; size: number }[];
 };
 const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
-export const palette = ["#3478ed", "#0caa93", "#9258db", "#e8813f"];
+
 function reason(e: unknown, tr: Tr) {
   switch (e instanceof Error ? e.message : "") {
     case "scope":
@@ -72,8 +73,8 @@ export function LiveMail({
     [loading, wait] = useState(false),
     [syncing, spin] = useState(false),
     [auto, enable] = useState<string[]>([]),
-    [draft, write] = useState<Draft>(),
-    [tone, tint] = useState<Record<string, string>>({});
+    [draft, write] = useState<Draft>();
+  const { color: swatch, change, temporary } = useMailboxColors();
   const [assistant, agent] = useState(startAgent);
   const demos = useRef(new Map<string, ReturnType<typeof inboxAgent>>());
   const demo = (id: string) => {
@@ -109,10 +110,7 @@ export function LiveMail({
   );
   const selected = visible.find((m) => key(m) === active);
   const account = accounts.find((a) => a.id === scope);
-  const color = (a: Account) =>
-    tone[a.id] ||
-    localStorage.getItem("mail.color." + a.id) ||
-    palette[accounts.indexOf(a) % palette.length];
+  const color = (a: Account) => swatch(a.id, accounts.indexOf(a));
   const date = (n: number | null, long = false) =>
     n
       ? new Date(n).toLocaleString(tr("en-US", "es-ES"), {
@@ -378,18 +376,20 @@ export function LiveMail({
             </label>
             {account && (
               <div className="livePrefs">
-                <label>
-                  <input
-                    type="color"
-                    value={color(account)}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      localStorage.setItem("mail.color." + account.id, value);
-                      tint({ ...tone, [account.id]: value });
-                    }}
-                  />
-                  {tr("Color", "Color")}
-                </label>
+                <MailboxColor
+                  tr={tr}
+                  address={account.address}
+                  value={color(account)}
+                  onChange={(hex) => change(account.id, hex)}
+                />
+                {temporary && (
+                  <small role="status">
+                    {tr(
+                      "Color could not be saved on this device.",
+                      "No se pudo guardar el color en el equipo.",
+                    )}
+                  </small>
+                )}
                 {local && (
                   <label>
                     <input
@@ -415,6 +415,7 @@ export function LiveMail({
               {visible.map((r) => (
                 <button
                   className="liveRow"
+                  style={{ borderInlineStartColor: color(r.a) }}
                   key={key(r)}
                   aria-pressed={key(r) === active}
                   onClick={() => load(r)}

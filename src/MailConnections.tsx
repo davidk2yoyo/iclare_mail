@@ -104,6 +104,14 @@ export function MailConnections({
     [hint, suggest] = useState("");
   useEffect(() => onStatus?.(state, busy), [onStatus, state, busy]);
   const account = state?.accounts.find((a) => a.id === active);
+  const sender =
+    account &&
+    state?.accounts.find(
+      (a) =>
+        a.kind === "smtp" &&
+        a.address === account.address &&
+        (!a.until || a.until > Date.now()),
+    );
   const web = kind === "gmail" || kind === "microsoft";
   const smtp = kind === "smtp";
   const manual = state?.desktop && !web && state.hosts.length === 0;
@@ -243,8 +251,12 @@ export function MailConnections({
           if (enable) pick(res.selected);
           notify(
             tr(
-              "SMTP verified. No message sent.",
-              "SMTP verificado. No se envió ningún mensaje.",
+              enable
+                ? "SMTP connected. Sending requires review."
+                : "SMTP verified. No message sent.",
+              enable
+                ? "SMTP conectado. Cada envío requiere revisión."
+                : "SMTP verificado. No se envió ningún mensaje.",
             ),
           );
           return;
@@ -497,6 +509,22 @@ export function MailConnections({
                 tr(" · Encrypted cache · 24 h", " · Caché cifrada · 24 h")}
             </p>
             <div className="mailControls">
+              {manage &&
+                (account.kind === "imap" || account.kind === "pop") && (
+                  <button
+                    className="outline"
+                    disabled={busy}
+                    onClick={() => {
+                      reset("smtp", sender?.id);
+                      user(account.address);
+                    }}
+                  >
+                    <Icon name="send" />
+                    {sender
+                      ? tr("Manage sending (SMTP)", "Administrar envío (SMTP)")
+                      : tr("Set up sending (SMTP)", "Configurar envío (SMTP)")}
+                  </button>
+                )}
               {!smtp && openInbox && (
                 <button className="primary" disabled={busy} onClick={openInbox}>
                   <Icon name="inbox" />

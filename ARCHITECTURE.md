@@ -108,3 +108,7 @@ Onboarding and Integrations share the connection form. Manual desktop approvals 
 ## SMTP onboarding
 
 The onboarding account list projects live inboxes and matches active SMTP senders by exact address, as in the composer. Outgoing setup preselects the address alone. Credentials, destination consent and send grants stay separate. The server remains the authority on session expiry.
+
+## Inbox colors and optional sending
+
+The setup wizard and unified inbox use the same reactive color picker keyed by mailbox ID. The existing mail.color preference remains compatible across upgrades. The connections screen offers a separate SMTP action for IMAP and POP3. It resets the destination approval, password and send permission before opening a form, and selects an existing live sender for the same address when available.

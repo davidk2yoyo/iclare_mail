@@ -59,3 +59,7 @@ Combine the private desktop installer and the bilingual website on main. Desktop
 ## SMTP onboarding
 
 Show incoming-only status on the account step and offer optional SMTP setup for IMAP and POP3. A verified sender appears on its matching inbox without a duplicate row.
+
+## Inbox colors and optional sending
+
+Show the chosen inbox color immediately on the account card and message list. Allow users to add or manage optional outgoing mail from an incoming account in Integrations. Verification and send permission remain independent.

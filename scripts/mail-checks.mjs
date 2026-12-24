@@ -157,6 +157,20 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     const pair = page.locator(".mailPair");
     await pair.getByText("pilot@example.test").waitFor();
     await pair.getByText(/IMAP · Solo recepción/).waitFor();
+    const paint = pair.locator('input[type="color"]');
+    const swatch = pair.locator(".inboxPaint i");
+    await paint.fill("#c2396d");
+    assert.equal(
+      await swatch.evaluate((el) => getComputedStyle(el).backgroundColor),
+      "rgb(194, 57, 109)",
+    );
+    assert.equal(
+      await pair.evaluate((el) => getComputedStyle(el).borderInlineStartColor),
+      "rgb(194, 57, 109)",
+    );
+    await page.reload();
+    await paint.waitFor();
+    assert.equal(await paint.inputValue(), "#c2396d");
     const configure = by("Configurar envío (SMTP)");
     await configure.click();
     await host.waitFor();
@@ -206,7 +220,24 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await by("Abrir bandeja unificada").click();
     await page.locator(".liveRow").first().waitFor();
     assert.deepEqual(calls, ["imap", "smtp", "smtp"]);
+    const scope = page.locator(".liveScope").getByText("pilot@example.test");
+    await scope.click();
+    await page.locator(".livePrefs input[type=color]").waitFor();
+    assert.equal(
+      await page.locator(".livePrefs input[type=color]").inputValue(),
+      "#c2396d",
+    );
+    assert.equal(
+      await page
+        .locator(".liveRow")
+        .first()
+        .evaluate((el) => getComputedStyle(el).borderInlineStartColor),
+      "rgb(194, 57, 109)",
+    );
     await by("Configurar cuentas").click();
+    await page.locator(".linkedMail button").first().click();
+    await by("Administrar envío (SMTP)").click();
+    await page.locator(".mailDetail").getByText("Envío habilitado").waitFor();
     await page.locator(".linkedMail button").first().click();
     page.once("dialog", (d) => d.accept());
     await by("Desconectar").click();
@@ -239,6 +270,18 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await by("Sincronizar encabezados").click();
     await page.getByText(/Nuevos en esta vista · 0/).waitFor();
     assert.equal(calls.length, 2);
+    await by("Configurar envío (SMTP)").click();
+    assert.equal(
+      await form.locator("[type=email]").inputValue(),
+      "a@example.test",
+    );
+    assert.equal(await form.locator("[type=password]").inputValue(), "");
+    assert.equal(
+      await page.getByLabel("Habilitar envío con revisión").isChecked(),
+      false,
+    );
+    assert.equal(calls.length, 2);
+    await page.locator(".linkedMail button").first().click();
     page.once("dialog", (d) => d.accept());
     await by("Desconectar").click();
     await form.waitFor();

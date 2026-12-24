@@ -6,7 +6,7 @@ import { AiCenter } from "./AiCenter";
 import { useAi, type Tr } from "./AiSession";
 import { names, providers, isProvider } from "./ai-contract";
 import { Brand, SymbolIcon as Icon, type Glyph } from "./Icons";
-import { palette } from "./LiveMail";
+import { MailboxColor, useMailboxColors } from "./MailboxColor";
 import { MailConnections, request, type Status } from "./MailConnections";
 import type { Local } from "./provider";
 import { Modal, Waves } from "./ui";
@@ -81,6 +81,7 @@ export function Onboarding({
   const [dirty, mark] = useState(false);
   const [busy, wait] = useState(false);
   const [status, update] = useState<Status>();
+  const { color, change, temporary } = useMailboxColors();
   const [outgoingId, setupOutgoing] = useState("");
   const [unavailable, fail] = useState(false);
   const [error, warn] = useState(false);
@@ -502,6 +503,7 @@ export function Onboarding({
                       <>
                         {accounts.map((a, i) => {
                           const enabled = senders.has(a.address);
+                          const shade = color(a.id, i);
                           const protocol =
                             a.kind === "pop"
                               ? "POP3"
@@ -513,7 +515,11 @@ export function Onboarding({
                           const supportsSetup =
                             a.kind === "imap" || a.kind === "pop";
                           return (
-                            <div key={a.id} className="welcomeRow mailPair">
+                            <div
+                              key={a.id}
+                              className="welcomeRow mailPair"
+                              style={{ borderInlineStartColor: shade }}
+                            >
                               <div className="mailPairIdentity">
                                 <Brand id={a.kind} />
                                 <span>
@@ -528,25 +534,11 @@ export function Onboarding({
                                       : tr("Receiving only", "Solo recepción")}
                                   </small>
                                 </span>
-                                <input
-                                  type="color"
-                                  aria-label={
-                                    tr(
-                                      "Inbox color for ",
-                                      "Color de bandeja de ",
-                                    ) + a.address
-                                  }
-                                  defaultValue={
-                                    localStorage.getItem(
-                                      "mail.color." + a.id,
-                                    ) || palette[i % palette.length]
-                                  }
-                                  onChange={(e) =>
-                                    localStorage.setItem(
-                                      "mail.color." + a.id,
-                                      e.target.value,
-                                    )
-                                  }
+                                <MailboxColor
+                                  tr={tr}
+                                  address={a.address}
+                                  value={shade}
+                                  onChange={(hex) => change(a.id, hex)}
                                 />
                               </div>
                               {supportsSetup && !enabled && (
@@ -565,6 +557,14 @@ export function Onboarding({
                             </div>
                           );
                         })}
+                        {temporary && (
+                          <p role="status">
+                            {tr(
+                              "Color changes last until this view closes. Check device storage.",
+                              "El color solo se conservará en esta vista. Revisa el almacenamiento del equipo.",
+                            )}
+                          </p>
+                        )}
                         <button
                           className="demoLink"
                           onClick={() => go(2, true)}

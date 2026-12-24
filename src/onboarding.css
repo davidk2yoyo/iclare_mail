@@ -583,8 +583,9 @@ div.welcomeRow {
   }
 }
 
-.mailPair {
+.welcomeRow.mailPair {
   display: grid;
+  border-inline-start-width: 4px;
   gap: 12px;
 }
 .mailPairIdentity {
@@ -601,9 +602,7 @@ div.welcomeRow {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.mailPairIdentity input[type="color"] {
-  flex-shrink: 0;
-}
+
 .mailPair .outline {
   justify-self: start;
   border-color: var(--line);
@@ -614,6 +613,15 @@ div.welcomeRow {
   text-align: left;
 }
 @media (max-width: 540px) {
+  .mailPairIdentity {
+    gap: 8px;
+  }
+  .mailPairIdentity .inboxPaint {
+    padding: 6px;
+    min-width: 40px;
+    font-size: 0;
+    gap: 0;
+  }
   .mailPair .outline {
     width: 100%;
     justify-content: center;
