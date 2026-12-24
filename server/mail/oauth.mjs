@@ -29,7 +29,7 @@ export function oauth(config, send = fetch) {
   );
   return {
     enabled,
-    start(kind) {
+    start(kind, full = false) {
       if (!enabled.includes(kind)) throw Error("config");
       const s = specs[kind];
       const verifier = random(),
@@ -38,7 +38,11 @@ export function oauth(config, send = fetch) {
         client_id: s.id,
         response_type: "code",
         redirect_uri: redirect,
-        scope: s.scope,
+        scope: full
+          ? s.scope
+              .replace("gmail.metadata", "gmail.readonly")
+              .replace("Mail.ReadBasic", "Mail.Read")
+          : s.scope,
         prompt: "select_account",
         state,
         code_challenge_method: "S256",
@@ -47,7 +51,7 @@ export function oauth(config, send = fetch) {
           .digest("base64url"),
       });
       pending.clear();
-      pending.set(state, { kind, verifier, until: Date.now() + 300000 });
+      pending.set(state, { kind, verifier, full, until: Date.now() + 300000 });
       return s.auth + "?" + params;
     },
     async finish(params) {
@@ -86,6 +90,7 @@ export function oauth(config, send = fetch) {
         kind,
         address,
         token,
+        full: flow.full,
         until: Date.now() + Math.min(3600, Number(r.expires_in)) * 1000,
       };
     },

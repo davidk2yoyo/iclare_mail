@@ -1,3 +1,4 @@
+import { imapContent, popContent } from "./content.mjs";
 // Desktop-only transports. A sync reads a rolling INBOX window, never bodies.
 import { ImapFlow } from "imapflow";
 import Pop3Command from "node-pop3";
@@ -101,7 +102,11 @@ export async function popWindow(client, previous) {
   }
   return { epoch: "UIDL", rows };
 }
-export async function readSocket({ kind, address, host, password }, previous) {
+export async function readSocket(
+  { kind, address, host, password },
+  previous,
+  operation,
+) {
   const options = {
     host,
     servername: host,
@@ -123,6 +128,7 @@ export async function readSocket({ kind, address, host, password }, previous) {
     client.on("error", () => client.close());
     try {
       await client.connect();
+      if (operation) return await imapContent(client, operation);
       return await imapWindow(client, previous);
     } finally {
       client.close();
@@ -139,9 +145,11 @@ export async function readSocket({ kind, address, host, password }, previous) {
       port: 995,
       timeout: 10000,
       maxMailSize: 65536,
+      parseStreamToString: !operation,
       streamReadTimeout: 10000,
     });
     try {
+      if (operation) return await popContent(client, operation);
       return await popWindow(client, previous);
     } finally {
       await client.QUIT().catch(() => {});
@@ -155,6 +163,15 @@ export async function readSocket({ kind, address, host, password }, previous) {
       disableUrlAccess: true,
     });
     try {
+      if (operation?.draft) {
+        const receipt = await transport.sendMail({
+          ...operation.draft,
+          from: address,
+          disableFileAccess: true,
+          disableUrlAccess: true,
+        });
+        return { accepted: receipt.accepted, rejected: receipt.rejected };
+      }
       await transport.verify();
       return { epoch: "verify", rows: [] };
     } finally {

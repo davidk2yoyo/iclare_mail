@@ -1,3 +1,4 @@
+import { LiveMail } from "./LiveMail";
 import { AccountsPanel, Badge } from "./AccountsPanel";
 import { syncDemo } from "./delta";
 import { Organize } from "./Organize";
@@ -68,6 +69,7 @@ import { Dictation } from "./Dictation";
 import { ReadingAssistant } from "./WritingAssistant";
 const nav: [string, Glyph][] = [
   ["home", "atom"],
+  ["live", "mail-check"],
   ["inbox", "inbox"],
   ["star", "star"],
   ["drafts", "file-pencil"],
@@ -204,7 +206,11 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     isMail =
       !isHome &&
       !isAgent &&
-      !["activity", "ai", "connections", "rules"].includes(page);
+      !["activity", "ai", "connections", "rules", "live"].includes(page);
+  useEffect(() => {
+    if (page === "connections" && current === "mailSetup")
+      document.getElementById("mailSetup")?.scrollIntoView({ block: "start" });
+  }, [page, current]);
   const agentName = t(agents[agent]);
   const suggestions =
     agent === 1 ? [1, 5, 0] : agent === 2 ? [2, 3, 4] : [3, 0, 2];
@@ -475,14 +481,22 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
           <img src="/brand/mark.svg" alt="" />
           iClare<span>Mail</span>
         </button>
-        <button className="primary compose" onClick={() => compose()}>
+        <button
+          className="primary compose"
+          onClick={() => {
+            if (page === "live") {
+              toggle(false);
+              document.getElementById("liveWrite")?.click();
+            } else compose();
+          }}
+        >
           <SquarePen />
           {t("compose")}
         </button>
         <nav>
-          {nav.slice(0, 7).map(listItem)}
+          {nav.slice(0, 8).map(listItem)}
           <h3>{tr("Workspace", "Espacio")}</h3>
-          {nav.slice(7).map(listItem)}
+          {nav.slice(8).map(listItem)}
           <h3>{tr("Labels", "Etiquetas")}</h3>
           {categories.map((k) => (
             <button
@@ -541,25 +555,39 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
             <PanelLeft />
           </Btn>
           <strong>{custom?.name ?? t(page)}</strong>
-          <button
-            className="accountSwitch"
-            aria-label={t("accounts")}
-            title={account.address || t("unified")}
-            onClick={() => show("accounts")}
-          >
-            <Badge identity={account} />
-            <span>{account.address || t("unified")}</span>
-            <ChevronDown />
-          </button>
-          <button className="search" onClick={palette}>
-            <Search />
-            <span>{tr("Search or run a command", "Buscar o ejecutar")}</span>
-            <kbd>⌘ K</kbd>
-          </button>
-          <button className="demo" onClick={() => show("demo")}>
-            <i />
-            {t("demo")}
-          </button>
+          {page === "live" ? (
+            <button
+              className="liveSetup"
+              onClick={() => go("connections", "mailSetup")}
+            >
+              <SymbolIcon name="mail-cog" />
+              <span>{tr("Set up accounts", "Configurar cuentas")}</span>
+            </button>
+          ) : (
+            <>
+              <button
+                className="accountSwitch"
+                aria-label={t("accounts")}
+                title={account.address || t("unified")}
+                onClick={() => show("accounts")}
+              >
+                <Badge identity={account} />
+                <span>{account.address || t("unified")}</span>
+                <ChevronDown />
+              </button>
+              <button className="search" onClick={palette}>
+                <Search />
+                <span>
+                  {tr("Search or run a command", "Buscar o ejecutar")}
+                </span>
+                <kbd>⌘ K</kbd>
+              </button>
+              <button className="demo" onClick={() => show("demo")}>
+                <i />
+                {t("demo")}
+              </button>
+            </>
+          )}
           <Btn label={t("appearance")} onClick={changeTheme}>
             {dark ? <Sun /> : <Moon />}
           </Btn>
@@ -1208,8 +1236,17 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
             tr={tr}
           />
         )}
+        {page === "live" && (
+          <LiveMail
+            key={String(profile?.localRuntime)}
+            local={!!profile?.localRuntime}
+            tr={tr}
+            setup={() => go("connections", "mailSetup")}
+          />
+        )}
         {page === "connections" && (
           <Connections
+            openInbox={() => go("live")}
             ai={(id) => go("ai", id)}
             t={t}
             tr={tr}

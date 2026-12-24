@@ -1,0 +1,442 @@
+.liveMail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  padding: 18px 24px 24px;
+  gap: 16px;
+  background: radial-gradient(ellipse at 84% 0%, #37cde20e, transparent 55%);
+}
+.liveBar,
+.liveScope,
+.liveTools,
+.livePrefs,
+.livePrefs label,
+.liveHead,
+.liveFoot,
+.liveMeta,
+.liveSender,
+.liveActions,
+.liveMail small,
+.liveNotice,
+.liveFind {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.liveBar,
+.liveFoot,
+.liveMeta,
+.liveNotice,
+.livePrefs {
+  justify-content: space-between;
+}
+.liveBar {
+  flex-wrap: wrap;
+}
+.liveScope {
+  gap: 5px;
+  overflow: auto;
+  max-width: 100%;
+  scrollbar-width: thin;
+  padding: 3px;
+}
+.liveScope button {
+  white-space: nowrap;
+  color: var(--mid);
+  font-size: 13px;
+  min-height: 38px;
+  border: 1px solid transparent;
+}
+.liveScope button[aria-pressed="true"] {
+  background: var(--solid);
+  color: var(--accent);
+  box-shadow: var(--shadow);
+  border-color: var(--line);
+  font-weight: 600;
+}
+.liveScope b {
+  font-size: 11px;
+  background: var(--hover);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.liveMail i {
+  width: 8px;
+  height: 8px;
+  display: inline-block;
+  border-radius: 50%;
+  flex: none;
+}
+.liveMail small,
+.liveMail time {
+  color: var(--mid);
+  font-size: 12px;
+  font-weight: 450;
+  gap: 6px;
+}
+.liveTools small {
+  margin-right: auto;
+}
+.liveTools button {
+  padding: 9px 12px;
+  font-size: 13px;
+}
+.liveNotice {
+  background: var(--hover);
+  padding: 5px 14px;
+  border-radius: 12px;
+}
+.livePanes {
+  flex: 1;
+  display: grid;
+  grid-template-columns: clamp(315px, 33%, 445px) minmax(0, 1fr);
+  min-height: 0;
+  overflow: hidden;
+  border-color: var(--line);
+}
+.liveIndex {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-right: 1px solid var(--line);
+}
+.liveFind {
+  margin: 16px;
+  background: var(--bg);
+  color: var(--mid);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  gap: 8px;
+}
+.liveFind input {
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  padding: 11px 0;
+  width: 100%;
+  outline: none;
+}
+.liveFind:focus-within {
+  border-color: var(--accent);
+}
+.liveRows {
+  overflow: auto;
+  flex: 1;
+  padding: 0 8px;
+  scrollbar-width: thin;
+}
+.liveRow {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  text-align: left;
+  padding: 16px 10px;
+  border: 1px solid transparent;
+  gap: 11px;
+  border-radius: 13px;
+  position: relative;
+}
+.liveRow:not(:first-child):before {
+  content: "";
+  position: absolute;
+  left: 58px;
+  right: 14px;
+  top: -1px;
+  border-top: 1px solid var(--line);
+}
+.liveRow[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.liveMail .avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  font-size: 13px;
+  border-radius: 50%;
+}
+.liveRow > span:nth-child(2) {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.liveRow > span:nth-child(2) > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.liveRow > span:nth-child(2) > span {
+  font-size: 13px;
+  font-weight: 450;
+}
+.liveRow time {
+  display: grid;
+  justify-items: end;
+  gap: 11px;
+  font-size: 11px;
+}
+.liveRow time i {
+  background: var(--accent);
+  width: 7px;
+  height: 7px;
+}
+.liveRow b,
+.liveSender b {
+  font-weight: 650;
+}
+.livePrefs {
+  padding: 0 16px 12px;
+  font-size: 12px;
+  flex-wrap: wrap;
+  color: var(--mid);
+}
+.livePrefs label {
+  gap: 4px;
+}
+.livePrefs input[type="color"] {
+  width: 28px;
+  height: 26px;
+  padding: 1px;
+  cursor: pointer;
+}
+.liveFoot,
+.liveHead {
+  border-top: 1px solid var(--line);
+  background: var(--nav);
+  padding: 7px 12px 7px 18px;
+}
+.liveReader {
+  padding: 24px clamp(23px, 3vw, 54px);
+  overflow: auto;
+  background: color-mix(in srgb, var(--solid) 84%, transparent);
+  overflow-wrap: anywhere;
+}
+.liveMeta {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.liveMeta small:last-child {
+  color: var(--mid);
+}
+.liveMeta small:last-child svg {
+  color: #12ad91;
+}
+.liveBack {
+  display: none;
+}
+.liveReader h2 {
+  font-size: clamp(21px, 1.9vw, 30px);
+  margin: 30px 0 20px;
+  letter-spacing: -0.045em;
+}
+.liveSender {
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.liveSender small {
+  margin-top: 4px;
+}
+.liveSender time {
+  margin-left: auto;
+}
+.liveBody {
+  font-size: 15px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 18px 0 26px;
+  max-width: 74ch;
+}
+.liveFile {
+  border: 1px solid var(--line);
+  background: var(--nav);
+  padding: 12px 15px;
+  gap: 12px;
+  max-width: 100%;
+  font-size: 13px;
+  text-align: left;
+  margin-bottom: 10px;
+}
+.liveFile span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.liveFile small {
+  margin-top: 3px;
+}
+.liveFile svg:first-child {
+  color: var(--accent);
+  width: 22px;
+  height: 22px;
+}
+.liveFile svg:last-child {
+  margin-left: 12px;
+  color: var(--mid);
+}
+.liveActions {
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+  padding: 22px 0 10px;
+  flex-wrap: wrap;
+}
+.liveActions button:first-child svg {
+  transform: scaleX(-1);
+}
+.liveEmpty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  margin: auto;
+  max-width: 430px;
+  padding: 28px;
+  gap: 14px;
+  align-content: center;
+  min-height: 80%;
+}
+.liveEmpty.glass {
+  min-height: auto;
+}
+.liveEmpty p,
+.liveRows p {
+  color: var(--mid);
+  line-height: 1.6;
+  text-align: center;
+}
+.liveEditor {
+  width: min(685px, 95%);
+  max-height: 92dvh;
+}
+.liveEditor .liveHead {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+  border-top: none;
+}
+.liveEditor .liveHead h2 {
+  font-size: 18px;
+  flex: 1;
+}
+.liveFields {
+  padding: 4px 24px;
+  overflow-wrap: anywhere;
+}
+.liveFields label {
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--line);
+  padding: 7px 0;
+  min-height: 46px;
+  font-size: 14px;
+}
+.liveFields label span {
+  width: 76px;
+  color: var(--mid);
+  flex: none;
+}
+.liveFields input:not([type="checkbox"]),
+.liveFields select,
+.liveFields textarea {
+  padding: 7px 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  margin: 0;
+  max-width: 100%;
+  flex: 1;
+}
+.liveFields textarea {
+  min-height: 23vh;
+  resize: vertical;
+  padding: 18px 0;
+  line-height: 1.6;
+}
+.liveEditor .liveFoot {
+  padding: 15px 22px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.liveEditor .liveFoot small {
+  margin-right: auto;
+}
+.liveEditor button:not(.icon) {
+  width: auto;
+}
+.liveEditor .liveBody {
+  max-height: 35vh;
+  overflow: auto;
+}
+@media (max-width: 1150px) {
+  .liveMail {
+    padding: 14px;
+  }
+  .liveBar {
+    gap: 6px;
+  }
+  .liveTools {
+    flex: 1;
+    min-width: 240px;
+  }
+  .liveTools small {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 740px) {
+  .liveMail {
+    padding: 8px;
+    gap: 8px;
+  }
+  .livePanes {
+    grid-template-columns: 100%;
+  }
+  .liveIndex {
+    border-right: none;
+  }
+  .liveMail:not(.liveReading) .liveReader,
+  .liveReading .liveIndex,
+  .liveReading .liveBar,
+  .liveSetup span {
+    display: none;
+  }
+  .liveBack {
+    display: flex;
+    padding: 6px 0;
+    color: var(--accent);
+  }
+  .liveBack svg {
+    transform: rotate(180deg);
+  }
+  .liveReader {
+    padding: 16px;
+  }
+  .liveMeta small:last-child {
+    display: none;
+  }
+  .liveReader h2 {
+    margin-top: 18px;
+  }
+  .liveSender time {
+    margin-left: 46px;
+  }
+  .liveEditor .liveFoot small {
+    width: 100%;
+  }
+  .liveFields {
+    padding: 0 14px;
+  }
+  .liveFields label span {
+    width: 63px;
+  }
+  .liveEditor .liveFoot {
+    padding: 12px;
+  }
+  .liveEditor .liveHead {
+    padding: 12px;
+  }
+  .liveActions button {
+    padding: 10px 12px;
+  }
+}

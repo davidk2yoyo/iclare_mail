@@ -1,3 +1,7 @@
+import { webContent } from "./content.mjs";
+import { delivery, mailbox } from "./delivery.mjs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { checkpoints, identity } from "./cache.mjs";
 import { oauth } from "./oauth.mjs";
 import { readSocket, readWeb } from "./readers.mjs";
@@ -21,24 +25,50 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
     .filter(Boolean);
   if (hosts.some((h) => !/^([a-z0-9-]+\.)+[a-z]{2,63}$/.test(h)))
     throw Error("Invalid ICLARE_MAIL_HOSTS");
+  const outbox = delivery();
+  const remembered = !!(
+    config.ICLARE_CACHE_PATH && config.ICLARE_CACHE_PATH !== ":memory:"
+  );
+  for (const [id, a] of cache.sessions()) {
+    if (
+      a?.remember &&
+      a.password &&
+      identity(a) === id &&
+      hosts.includes(a.host) &&
+      a.until > Date.now()
+    )
+      accounts.set(id, a);
+    else cache.forget(id);
+  }
   const purge = () => {
+    outbox.expire(Date.now());
     for (const [id, a] of accounts)
-      if (a.until <= Date.now()) accounts.delete(id);
+      if (a.until <= Date.now()) {
+        accounts.delete(id);
+        cache.forget(id);
+        outbox.forget(id);
+      }
   };
   const timer = setInterval(purge, 60000);
   timer.unref();
   const state = () => ({
     hosts,
     oauth: auth.enabled,
-    persistent: !!config.ICLARE_CACHE_PATH,
-    accounts: [...accounts].map(([id, { kind, address, host, at, delta }]) => ({
-      id,
-      kind,
-      address,
-      host,
-      at,
-      delta,
-    })),
+    persistent: remembered,
+    desktop: config.ICLARE_DESKTOP === "1",
+    accounts: [...accounts].map(
+      ([id, { kind, address, host, at, delta, full, remember, until }]) => ({
+        id,
+        kind,
+        address,
+        host,
+        full,
+        remember,
+        until,
+        at,
+        delta,
+      }),
+    ),
   });
   async function handle(req) {
     const u = new URL(req.url);
@@ -64,11 +94,21 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
     }
     if (
       req.headers.get("x-iclare") !== "1" ||
-      req.headers.get("sec-fetch-site") !== "same-origin"
+      (req.headers.has("sec-fetch-site") &&
+        req.headers.get("sec-fetch-site") !== "same-origin")
     )
       return result({ error: "origin" }, 403);
     if (req.method === "GET" && u.pathname === "/api/mail/status")
       return result(state());
+    if (req.method === "GET" && u.pathname === "/api/mail/inbox") {
+      const windows = {};
+      for (const [id, a] of accounts) {
+        if (a.kind === "smtp") continue;
+        const snap = cache.load(id);
+        if (snap) windows[id] = snap;
+      }
+      return result({ ...state(), windows });
+    }
     if (
       req.method !== "POST" ||
       req.headers.get("origin") !== origin ||
@@ -76,18 +116,78 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
       req.headers.get("x-iclare-approve") !== "once" ||
       !(
         Number(req.headers.get("content-length")) > 0 &&
-        Number(req.headers.get("content-length")) <= 8192
+        Number(req.headers.get("content-length")) <=
+          (u.pathname === "/api/mail/prepare" ? 160000 : 8192)
       )
     )
       return result({ error: "invalid" }, 400);
     const b = await req.json();
-    if (u.pathname === "/api/mail/authorize")
-      return result({ url: auth.start(b.kind) });
+    if (u.pathname === "/api/mail/authorize") {
+      const url = auth.start(b.kind, b.full === true);
+      if (config.ICLARE_DESKTOP === "1") {
+        const [file, ...args] =
+          process.platform === "win32"
+            ? ["rundll32.exe", "url.dll,FileProtocolHandler", url]
+            : [process.platform === "darwin" ? "open" : "xdg-open", url];
+        await promisify(execFile)(file, args, { timeout: 10000 });
+        return result({ opened: true });
+      }
+      return result({ url });
+    }
     if (u.pathname === "/api/mail/disconnect") {
       if (!accounts.has(b.id) || locks.has(b.id)) throw Error("expired");
       cache.drop(b.id);
+      cache.forget(b.id);
+      outbox.forget(b.id);
       accounts.delete(b.id);
       return result(state());
+    }
+    const route = u.pathname;
+    if (
+      [
+        "/api/mail/open",
+        "/api/mail/file",
+        "/api/mail/prepare",
+        "/api/mail/deliver",
+      ].includes(route)
+    ) {
+      const a = accounts.get(b.id);
+      if (!a) throw Error("expired");
+      if (locks.has(b.id)) throw Error("busy");
+      locks.add(b.id);
+      try {
+        if (a.kind === "smtp") {
+          if (route === "/api/mail/prepare")
+            return result(outbox.prepare(b.id, a, b));
+          if (route === "/api/mail/deliver")
+            return result(await outbox.deliver(b.id, a, b, socket));
+          throw Error("invalid");
+        }
+        if (route !== "/api/mail/open" && route !== "/api/mail/file")
+          throw Error("invalid");
+        const snap = cache.load(b.id);
+        if (
+          !snap ||
+          snap.epoch !== b.epoch ||
+          !snap.rows.some((r) => r.id === b.message) ||
+          (a.kind === "pop" && b.retrieve !== true)
+        )
+          throw Error("changed");
+        const op = { epoch: snap.epoch, message: b.message };
+        if (route === "/api/mail/file") {
+          if (typeof b.part !== "string" || !b.part || b.part.length > 1500)
+            throw Error("invalid");
+          op.part = b.part;
+        }
+        const data = a.token
+          ? await webContent(a, op, send)
+          : await socket(a, null, op);
+        if (accounts.get(b.id) !== a || a.until <= Date.now())
+          throw Error("expired");
+        return result(data);
+      } finally {
+        locks.delete(b.id);
+      }
     }
     if (u.pathname !== "/api/mail/sync") throw Error("invalid");
     let account;
@@ -109,7 +209,16 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
         /[\u0000-\u001f\u007f]/.test(password + address)
       )
         throw Error("invalid");
-      account = { kind, host, address, password, until: Date.now() + 900000 };
+      const remember = b.remember === true;
+      if (remember && !remembered) throw Error("config");
+      account = {
+        kind,
+        host,
+        address: mailbox(address),
+        password,
+        remember,
+        until: Date.now() + (remember ? 7 * 86400000 : 900000),
+      };
     }
     const id = identity(account);
     if (locks.has(id)) throw Error("busy");
@@ -127,7 +236,14 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
           : cache.commit(id, previous, data);
       account.at = snap.at;
       account.delta = snap.delta;
-      if (account.kind !== "smtp") accounts.set(id, account);
+      if (account.kind !== "smtp" || b.enable === true || b.id) {
+        if (!b.id) {
+          outbox.forget(id);
+          if (account.remember) cache.remember(id, account);
+          else cache.forget(id);
+        }
+        accounts.set(id, account);
+      }
       return result({
         ...state(),
         selected: id,
@@ -151,6 +267,10 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
       } catch (e) {
         const code = [
           "busy",
+          "size",
+          "changed",
+          "scope",
+          "uncertain",
           "expired",
           "limited",
           "invalid",

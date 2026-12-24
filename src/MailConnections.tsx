@@ -19,7 +19,10 @@ const methods = {
   pop: "TLS · 995",
   smtp: "TLS · 465",
 };
-type Account = {
+export type Account = {
+  full?: boolean;
+  remember?: boolean;
+  until?: number;
   kind: Kind;
   address: string;
   host?: string;
@@ -27,14 +30,15 @@ type Account = {
   at?: number;
   delta?: number;
 };
-type Header = {
+export type Header = {
   id: string;
   subject: string;
   from: string;
   unread?: boolean;
   date: number | null;
 };
-type Status = {
+export type Status = {
+  desktop?: boolean;
   hosts: string[];
   oauth: Kind[];
   accounts: Account[];
@@ -46,7 +50,7 @@ type Sync = Status & {
   at: number;
   delta: number;
 };
-async function request<T>(route: string, body?: unknown): Promise<T> {
+export async function request<T>(route: string, body?: unknown): Promise<T> {
   const response = await fetch("/api/mail/" + route, {
     credentials: "same-origin",
     cache: "no-store",
@@ -67,9 +71,11 @@ async function request<T>(route: string, body?: unknown): Promise<T> {
 export function MailConnections({
   tr,
   manage,
+  openInbox,
 }: {
   tr: Tr;
   manage: () => void;
+  openInbox: () => void;
 }) {
   const { profile } = useAi();
   const local = !!profile?.localRuntime;
@@ -84,6 +90,10 @@ export function MailConnections({
   const [note, notify] = useState("");
   const [list, display] = useState<Header[]>();
   const [example, demo] = useState(false);
+  const [remember, save] = useState(false),
+    [full, read] = useState(false),
+    [enable, allow] = useState(false),
+    [hint, suggest] = useState("");
   const account = state?.accounts.find((a) => a.id === active);
   const web = kind === "gmail" || kind === "microsoft";
   const smtp = kind === "smtp";
@@ -129,6 +139,9 @@ export function MailConnections({
   }, [local, active]);
   function reset(next: Kind, id = "") {
     choose(next);
+    save(false);
+    read(false);
+    allow(false);
     pick(id);
     notify("");
     warn("");
@@ -154,20 +167,27 @@ export function MailConnections({
     notify("");
     wait(true);
     const popup =
-      type === "authorize" ? window.open("about:blank", "_blank") : null;
+      type === "authorize" && !state?.desktop
+        ? window.open("about:blank", "_blank")
+        : null;
     try {
       if (type === "authorize") {
-        if (!popup) throw Error("popup");
-        popup.opener = null;
-        const { url } = await request<{ url: string }>("authorize", { kind });
-        if (
-          ![
-            "https://accounts.google.com",
-            "https://login.microsoftonline.com",
-          ].includes(new URL(url).origin)
-        )
-          throw Error();
-        popup.location.replace(url);
+        if (!popup && !state?.desktop) throw Error("popup");
+        if (popup) {
+          popup.opener = null;
+          const { url } = await request<{ url: string }>("authorize", {
+            kind,
+            full,
+          });
+          if (
+            ![
+              "https://accounts.google.com",
+              "https://login.microsoftonline.com",
+            ].includes(new URL(url).origin)
+          )
+            throw Error();
+          popup.location.replace(url);
+        } else await request("authorize", { kind, full });
         notify(
           tr(
             "Complete sign-in, then return here and select the account.",
@@ -180,16 +200,25 @@ export function MailConnections({
       } else {
         const payload = account
           ? { id: account.id }
-          : { kind, host: server, address: address.trim(), password };
+          : {
+              kind,
+              host: server,
+              address: address.trim(),
+              password,
+              remember,
+              enable: smtp && enable,
+            };
         secret("");
         const res = await request<Sync>("sync", payload);
         set({
+          desktop: res.desktop,
           oauth: res.oauth,
           hosts: res.hosts,
           accounts: res.accounts,
           persistent: res.persistent,
         });
         if (smtp) {
+          if (enable) pick(res.selected);
           notify(
             tr(
               "SMTP verified. No message sent.",
@@ -270,7 +299,7 @@ export function MailConnections({
     ),
   };
   return (
-    <section className="glass card mailConnect">
+    <section id="mailSetup" className="glass card mailConnect">
       <div className="line">
         <h2>
           <Icon name="mail-cog" />
@@ -281,6 +310,55 @@ export function MailConnections({
           {tr("Manage demo accounts", "Administrar cuentas de prueba")}
         </button>
       </div>
+      {local && !account && (
+        <form
+          className="mailWizard"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const address = hint.trim(),
+              domain = address.split("@")[1]?.toLowerCase();
+            const suggested = ["gmail.com", "googlemail.com"].includes(domain)
+              ? "gmail"
+              : [
+                    "outlook.com",
+                    "live.com",
+                    "hotmail.com",
+                    "outlook.es",
+                  ].includes(domain)
+                ? "microsoft"
+                : "imap";
+            reset(suggested);
+            user(address);
+            select(
+              state?.hosts.find(
+                (h) => h === "imap." + domain || h === "mail." + domain,
+              ) || "",
+            );
+            notify(
+              tr(
+                "Suggested provider. Check the server or choose another option.",
+                "Proveedor sugerido. Revisa el servidor o elige otra opción.",
+              ),
+            );
+          }}
+        >
+          <label>
+            {tr("Add an account", "Añadir cuenta")}
+            <input
+              type="email"
+              value={hint}
+              required
+              disabled={busy}
+              placeholder="alex@example.com"
+              onChange={(e) => suggest(e.target.value)}
+            />
+          </label>
+          <button className="outline" disabled={busy}>
+            <Icon name="search" />
+            {tr("Detect provider", "Detectar proveedor")}
+          </button>
+        </form>
+      )}
       {state?.accounts.length ? (
         <div className="linkedMail">
           {state.accounts.map((a) => (
@@ -330,7 +408,12 @@ export function MailConnections({
                   : tr("Read-only inbox", "Bandeja de solo lectura")}
             </strong>
             <p>
-              {description[kind]}{" "}
+              {web && (account ? account.full : full)
+                ? tr(
+                    "Read-only access to messages and attachments.",
+                    "Acceso de lectura a mensajes y adjuntos.",
+                  )
+                : description[kind]}{" "}
               {!smtp &&
                 tr(
                   "Up to 20 recent headers, without bodies or attachments.",
@@ -348,21 +431,33 @@ export function MailConnections({
         {account ? (
           <>
             <p>
-              {tr("Last sync", "Última sincronización")} ·{" "}
-              {account.at ? datetime(account.at) : tr("Never", "Nunca")} ·{" "}
+              {smtp
+                ? tr("Sending enabled", "Envío habilitado")
+                : tr("Last sync", "Última sincronización")}{" "}
+              · {account.at ? datetime(account.at) : tr("Never", "Nunca")} ·{" "}
+              {account.until &&
+                tr("Expires ", "Caduca ") + datetime(account.until) + " · "}
               {state?.persistent
                 ? tr("Encrypted cache · 24 h", "Caché cifrada · 24 h")
                 : tr("Memory only", "Solo en memoria")}
             </p>
             <div className="mailControls">
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() => action("sync")}
-              >
-                <Icon name="refresh" />
-                {tr("Sync headers", "Sincronizar encabezados")}
-              </button>
+              {!smtp && (
+                <button className="primary" onClick={openInbox}>
+                  <Icon name="inbox" />
+                  {tr("Open unified inbox", "Abrir bandeja unificada")}
+                </button>
+              )}
+              {!smtp && (
+                <button
+                  className="outline"
+                  disabled={busy}
+                  onClick={() => action("sync")}
+                >
+                  <Icon name="refresh" />
+                  {tr("Sync headers", "Sincronizar encabezados")}
+                </button>
+              )}
               <button disabled={busy} onClick={() => action("disconnect")}>
                 <Icon name="trash" />
                 {tr("Disconnect", "Desconectar")}
@@ -371,14 +466,28 @@ export function MailConnections({
           </>
         ) : local && ready ? (
           web ? (
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() => action("authorize")}
-            >
-              <Icon name="login" />
-              {tr("Sign in with ", "Continuar con ") + titles[kind]}
-            </button>
+            <>
+              <label className="mailOpt">
+                <input
+                  type="checkbox"
+                  checked={full}
+                  onChange={(e) => read(e.target.checked)}
+                  disabled={busy}
+                />
+                {tr(
+                  "Allow opening messages and attachments on demand",
+                  "Permitir abrir mensajes y adjuntos bajo demanda",
+                )}
+              </label>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => action("authorize")}
+              >
+                <Icon name="login" />
+                {tr("Sign in with ", "Continuar con ") + titles[kind]}
+              </button>
+            </>
           ) : (
             <form
               onSubmit={(e) => {
@@ -425,18 +534,55 @@ export function MailConnections({
                   />
                 </label>
               </div>
-              <p>
-                {smtp
-                  ? tr("One-time verification.", "Verificación única.")
-                  : tr(
-                      "Credentials stay in the local process for 15 minutes.",
-                      "Las credenciales quedan en el proceso local durante 15 minutos.",
+              <div>
+                {smtp && (
+                  <label className="mailOpt">
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={enable}
+                      onChange={(e) => {
+                        allow(e.target.checked);
+                        save(false);
+                      }}
+                    />
+                    {tr(
+                      "Enable sending after review",
+                      "Habilitar envío con revisión",
                     )}
-              </p>
+                  </label>
+                )}
+                {state.persistent && (!smtp || enable) && (
+                  <label className="mailOpt">
+                    <input
+                      type="checkbox"
+                      disabled={busy}
+                      checked={remember}
+                      onChange={(e) => save(e.target.checked)}
+                    />
+                    {tr(
+                      "Remember encrypted credentials on this device for 7 days",
+                      "Recordar credenciales cifradas en este equipo durante 7 días",
+                    )}
+                  </label>
+                )}
+                {!remember && (
+                  <p>
+                    {smtp && !enable
+                      ? tr("One-time verification.", "Verificación única.")
+                      : tr(
+                          "Credentials stay in the local process for 15 minutes.",
+                          "Las credenciales quedan en el proceso local durante 15 minutos.",
+                        )}
+                  </p>
+                )}
+              </div>
               <button className="primary" disabled={busy}>
                 <Icon name={smtp ? "shield-check" : "refresh"} />
                 {smtp
-                  ? tr("Verify SMTP", "Verificar SMTP")
+                  ? enable
+                    ? tr("Connect SMTP", "Conectar SMTP")
+                    : tr("Verify SMTP", "Verificar SMTP")
                   : tr(
                       "Connect and read headers",
                       "Conectar y leer encabezados",

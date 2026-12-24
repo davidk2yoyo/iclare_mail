@@ -28,6 +28,7 @@ export const labels: Record<string, [string, string]> = {
   ],
   quotaError: ["Demo quota exceeded", "Cuota de prueba excedida"],
   rules: ["Automations", "Automatizaciones"],
+  live: ["Unified mail", "Correo unificado"],
   connections: ["Integrations", "Integraciones"],
   studio: ["Automation Studio", "Estudio de automatización"],
   sender: ["From", "De"],

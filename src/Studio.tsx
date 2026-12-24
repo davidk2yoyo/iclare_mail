@@ -268,11 +268,13 @@ export function Connections({
   tr,
   t,
   accounts,
+  openInbox,
   ai,
 }: {
   tr: Props["tr"];
   t: Props["t"];
   accounts: () => void;
+  openInbox: () => void;
   ai: (id?: ProviderId) => void;
 }) {
   const { profile } = useAi();
@@ -355,7 +357,7 @@ export function Connections({
             </a>
           </div>
         </section>
-        <MailConnections tr={tr} manage={accounts} />
+        <MailConnections openInbox={openInbox} tr={tr} manage={accounts} />
         <section className="glass card">
           <h2>
             <Icon name="address-book" />

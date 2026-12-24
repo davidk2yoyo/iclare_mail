@@ -9,3 +9,7 @@ tauri-build = "=2.8.1"
 
 [dependencies]
 tauri = "=2.13.1"
+
+# Internal preview launchers favor compilation speed.
+[profile.release]
+opt-level = 1

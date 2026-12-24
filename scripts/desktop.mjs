@@ -13,15 +13,41 @@ const runtime = out + "runtime/";
 const crates = JSON.parse(readFileSync("src-tauri/metadata.json")).packages;
 const inventory = [];
 for (const { name, version, license, manifest_path } of crates) {
-  if (
-    !license ||
-    !/(?:^|\s|\()(MIT|Apache-2\.0|BSD-[23]-Clause|ISC|Unicode-3\.0|Zlib|0BSD|BSL-1\.0)(?:$|\s|\))/.test(
-      license,
-    ) ||
-    license.includes(" AND ")
-  )
-    throw Error(name + " review " + license);
   const directory = dirname(manifest_path);
+  const reviewedMpl = [
+    "cssparser@0.38.0",
+    "cssparser-macros@0.7.1",
+    "dtoa-short@0.3.5",
+    "option-ext@0.2.0",
+    "selectors@0.41.0",
+  ];
+  if (license === "MPL-2.0" && reviewedMpl.includes(name + "@" + version)) {
+    cpSync(directory, out + "mpl-source/" + name + "-" + version, {
+      recursive: true,
+    });
+  } else if (
+    !license ||
+    !license
+      .replace(/[()]/g, "")
+      .split(" AND ")
+      .every((group) =>
+        group
+          .split(/ OR |\//)
+          .some((term) =>
+            [
+              "MIT",
+              "Apache-2.0",
+              "Apache-2.0 WITH LLVM-exception",
+              "BSD-3-Clause",
+              "ISC",
+              "Unicode-3.0",
+              "Zlib",
+            ].includes(term.trim()),
+          ),
+      )
+  ) {
+    throw Error(name + " review " + license);
+  }
   inventory.push({ name, version, license });
   if (name !== "iclare-mail") {
     const { readdirSync } = await import("node:fs");
@@ -55,6 +81,7 @@ for (const file of [
   "NOTICE",
   "THIRD_PARTY_LICENSES.md",
   "CONEXIONES.md",
+  "LICENSE_POLICY.md",
 ]) {
   mkdirSync(dirname(runtime + file), { recursive: true });
   copyFileSync(file, runtime + file);

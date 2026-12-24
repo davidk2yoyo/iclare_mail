@@ -1,0 +1,227 @@
+// Remote content never reaches a browser HTML parser. Keep text and emphasis only.
+import { Parser } from "htmlparser2";
+import PostalMime from "postal-mime";
+const max = 8 * 1024 * 1024;
+async function bytes(stream, cap = max) {
+  const chunks = [];
+  let size = 0;
+  for await (const b of stream) {
+    size += b.length;
+    if (size > cap) throw Error("size");
+    chunks.push(b);
+  }
+  return Buffer.concat(chunks);
+}
+export function safeBody(value, html = false) {
+  if (typeof value !== "string" || Buffer.byteLength(value) > 1024 * 1024)
+    throw Error("size");
+  if (!html) return [{ text: value }];
+  const runs = [];
+  let hidden = 0,
+    bold = 0;
+  const block =
+    /^(p|li|div|tr|blockquote|h[1-6]|br|hr|table|section|article|pre)$/;
+  const omit =
+    /^(style|script|head|iframe|object|svg|noscript|template|form|audio|video)$/;
+  function add(text) {
+    if (hidden || !text) return;
+    const prev = runs.at(-1);
+    if (text === "\n" && (!prev || prev.text.endsWith("\n"))) return;
+    if (prev && prev.bold === bold > 0) prev.text += text;
+    else runs.push({ text, bold: bold > 0 });
+    if (runs.length > 10000) throw Error("size");
+  }
+  const parser = new Parser({
+    onopentag(name) {
+      if (omit.test(name)) hidden++;
+      if (block.test(name)) add("\n");
+      if (/^(b|strong|h[1-6])$/.test(name)) bold++;
+      if (name === "li") add("• ");
+    },
+    ontext(s) {
+      add(s.replace(/\s+/g, " "));
+    },
+    onclosetag(name) {
+      if (omit.test(name)) hidden--;
+      if (/^(b|strong|h[1-6])$/.test(name)) bold--;
+      if (block.test(name)) add("\n");
+      if (name === "td") add("  ");
+    },
+  });
+  parser.end(value);
+  return runs;
+}
+function file(id, name, size) {
+  return {
+    id: String(id),
+    name: String(name || "attachment")
+      .replace(/[\x00-\x1f\x7f<>:"/\\|?*\u202a-\u202e\u2066-\u2069]/g, "_")
+      .replace(/^\.+/, "_")
+      .slice(0, 150),
+    size: Number(size) || 0,
+  };
+}
+function content(f, buf) {
+  if (buf.length > max) throw Error("size");
+  return { name: f.name, data: buf.toString("base64") };
+}
+const email = (s) =>
+  String(s ?? "").match(/[a-z0-9_.+%-]+@[a-z0-9.-]+\.[a-z]{2,63}/i)?.[0] ?? "";
+function body(reply, value, html, files) {
+  return { reply: email(reply), runs: safeBody(value, html), files };
+}
+export async function imapContent(client, { message, epoch, part }) {
+  const box = await client.mailboxOpen("INBOX", { readOnly: true });
+  if (
+    !box.readOnly ||
+    String(box.uidValidity) !== epoch ||
+    !/^\d+$/.test(message)
+  )
+    throw Error("changed");
+  const m = await client.fetchOne(
+    message,
+    { uid: true, envelope: true, bodyStructure: true },
+    { uid: true },
+  );
+  if (String(m.uid) !== message) throw Error("changed");
+  const files = [],
+    texts = [];
+  function visit(p) {
+    const name = p.dispositionParameters?.filename || p.parameters?.name;
+    if (p.childNodes?.length && !name && p.disposition !== "attachment")
+      return p.childNodes.forEach(visit);
+    if (
+      !name &&
+      p.disposition !== "attachment" &&
+      /^text\/(html|plain)$/.test(p.type)
+    )
+      texts.push(p);
+    else files.push(file(p.part || "1", name, p.size));
+  }
+  visit(m.bodyStructure);
+  const f = files.find((x) => x.id === part);
+  if (part && !f) throw Error("invalid");
+  const text = texts.find((p) => p.type === "text/html") || texts[0];
+  const reply =
+    m.envelope.replyTo?.[0]?.address || m.envelope.from?.[0]?.address;
+  if (!part && !text) return body(reply, "", false, files);
+  const limit = part ? max : 1024 * 1024;
+  const selected = f?.id || text.part || "1";
+  if (!/^\d+(\.\d+)*$/.test(selected)) throw Error("invalid");
+  const { content: stream } = await client.download(message, selected, {
+    uid: true,
+    maxBytes: limit + 1,
+  });
+  const buf = await bytes(stream, limit);
+  return f
+    ? content(f, buf)
+    : body(reply, buf.toString(), text.type === "text/html", files);
+}
+export async function popContent(client, { message, part }) {
+  const total = Number(String(await client.STAT()).split(" ")[0]);
+  if (!Number.isSafeInteger(total)) throw Error("invalid");
+  for (let i = total; i > Math.max(0, total - 20); i--) {
+    const [n, id] = await client.UIDL(i);
+    if (id !== message || Number(n) !== i) continue;
+    const [index, length] = await client.LIST(i);
+    if (Number(index) !== i || !(Number(length) > 0 && Number(length) <= max))
+      throw Error("size");
+    const m = await PostalMime.parse(await bytes(await client.RETR(i)));
+    const files = m.attachments.map((a, j) =>
+      file(j, a.filename, a.content.byteLength),
+    );
+    if (part) {
+      const f = files.find((x) => x.id === part);
+      if (!f) throw Error("invalid");
+      return content(f, Buffer.from(m.attachments[Number(part)].content));
+    }
+    return body(
+      m.replyTo?.[0]?.address || m.from?.address,
+      m.html || m.text || "",
+      !!m.html,
+      files,
+    );
+  }
+  throw Error("changed");
+}
+export async function webContent(a, { message, part }, send) {
+  if (!a.full) throw Error("scope");
+  const google = a.kind === "gmail";
+  if (!message || message === "." || message === "..") throw Error("invalid");
+  const url =
+    (google
+      ? "https://gmail.googleapis.com/gmail/v1/users/me"
+      : "https://graph.microsoft.com/v1.0/me") +
+    "/messages/" +
+    encodeURIComponent(message);
+  async function read(path, raw = false) {
+    const res = await send(url + path, {
+      headers: { Authorization: "Bearer " + a.token },
+      redirect: "error",
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!res.ok) throw Error(res.status === 401 ? "expired" : "provider");
+    const buf = await bytes(res.body, raw ? max : 12 * 1024 * 1024);
+    return raw ? buf : JSON.parse(buf.toString());
+  }
+  if (!google) {
+    const m = await read("?$select=id,body,from,replyTo,hasAttachments");
+    if (m.id !== message) throw Error("changed");
+    const items = m.hasAttachments
+      ? (await read("/attachments?$select=id,name,size,contentType&$top=100"))
+          .value
+      : [];
+    const files = items
+      .filter((x) => x["@odata.type"] === "#microsoft.graph.fileAttachment")
+      .map((x) => file(x.id, x.name, x.size));
+    if (part) {
+      const f = files.find((x) => x.id === part);
+      if (!f || part === "." || part === ".." || f.size > max)
+        throw Error("invalid");
+      return content(
+        f,
+        await read(
+          "/attachments/" + encodeURIComponent(part) + "/$value",
+          true,
+        ),
+      );
+    }
+    return body(
+      (m.replyTo?.[0] || m.from)?.emailAddress?.address,
+      m.body.content,
+      m.body.contentType.toLowerCase() === "html",
+      files,
+    );
+  }
+  const m = await read("?format=full");
+  if (m.id !== message) throw Error("changed");
+  const texts = [],
+    items = [];
+  function visit(p) {
+    if (p.parts?.length && !p.filename) return p.parts.forEach(visit);
+    if (!p.filename && /^text\/(html|plain)$/.test(p.mimeType)) texts.push(p);
+    else items.push(p);
+  }
+  visit(m.payload);
+  const files = items.map((p, i) => file(i, p.filename, p.body?.size));
+  async function load(p) {
+    const key = p.body.attachmentId;
+    if (key && !/^[A-Za-z0-9_-]+$/.test(key)) throw Error("invalid");
+    const source = key ? await read("/attachments/" + key) : p.body;
+    return Buffer.from(source.data || "", "base64url");
+  }
+  if (part) {
+    const f = files.find((x) => x.id === part);
+    if (!f || f.size > max) throw Error("invalid");
+    return content(f, await load(items[Number(part)]));
+  }
+  const h = (name) =>
+    m.payload.headers?.find((x) => x.name.toLowerCase() === name)?.value;
+  const text = texts.find((x) => x.mimeType === "text/html") || texts[0];
+  return body(
+    h("reply-to") || h("from"),
+    text ? (await load(text)).toString() : "",
+    text?.mimeType === "text/html",
+    files,
+  );
+}

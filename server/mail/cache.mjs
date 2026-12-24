@@ -24,8 +24,34 @@ export function checkpoints(path, secret) {
   );
   const purge = () =>
     db.prepare("DELETE FROM inbox_window_v1 WHERE expires<=?").run(Date.now());
+  function save(id, snapshot, expires) {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    cipher.setAAD(Buffer.from(id));
+    const data = Buffer.concat([
+      cipher.update(JSON.stringify(snapshot)),
+      cipher.final(),
+    ]);
+    db.prepare(
+      "INSERT OR REPLACE INTO inbox_window_v1 (id,payload,expires) VALUES (?,?,?)",
+    ).run(id, Buffer.concat([iv, cipher.getAuthTag(), data]), expires);
+  }
   purge();
   return {
+    remember(id, a) {
+      if (!path || !a.password || !a.remember) throw Error("config");
+      save("session:" + id, a, a.until);
+    },
+    forget(id) {
+      this.drop("session:" + id);
+    },
+    sessions() {
+      purge();
+      return db
+        .prepare("SELECT id FROM inbox_window_v1 WHERE id LIKE 'session:%'")
+        .all()
+        .map(({ id }) => [id.slice(8), this.load(id)]);
+    },
     close: () => db.close(),
     drop: (id) => db.prepare("DELETE FROM inbox_window_v1 WHERE id=?").run(id),
     load(id) {
@@ -56,20 +82,7 @@ export function checkpoints(path, secret) {
       );
       const delta = next.rows.filter((r) => !known.has(r.id)).length;
       const snapshot = { ...next, delta, at: Date.now() };
-      const iv = randomBytes(12);
-      const cipher = createCipheriv("aes-256-gcm", key, iv);
-      cipher.setAAD(Buffer.from(id));
-      const data = Buffer.concat([
-        cipher.update(JSON.stringify(snapshot)),
-        cipher.final(),
-      ]);
-      db.prepare(
-        "INSERT OR REPLACE INTO inbox_window_v1 (id,payload,expires) VALUES (?,?,?)",
-      ).run(
-        id,
-        Buffer.concat([iv, cipher.getAuthTag(), data]),
-        Date.now() + 86400000,
-      );
+      save(id, snapshot, Date.now() + 86400000);
       return snapshot;
     },
   };
