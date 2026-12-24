@@ -45,3 +45,9 @@ Exclude development tools and benchmarks from portable desktop runtimes, record 
 ## Windows x64 installer
 
 Ship a single per-user setup executable in the Windows Actions ZIP with Spanish and English setup, a private Node 24 runtime and WebView2 bootstrap support. Scan setup and installed files, verify hashes and test startup without developer tools on PATH before upload.
+
+## Informational website
+
+Added a standalone Spanish and English product site, an interactive simulated inbox and links to Innovaly, iClare 360 and iClare Health. Mail client behavior is unchanged.
+
+Website 1.1 replaces feature descriptions with three simulated workflows and uses transparent product marks. Dictation and tone examples remain local fixtures.
