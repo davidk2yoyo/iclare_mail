@@ -12,10 +12,22 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     errors = [];
   const { env } = gateway();
   env.localRuntime = true;
+  const deliveries = [];
   const app = mailGateway(
     { ICLARE_MAIL_HOSTS: "mail.example.test" },
     undefined,
-    async (a) => {
+    async (a, previous, operation) => {
+      if (operation?.draft) {
+        deliveries.push(operation.draft);
+        return { accepted: operation.draft.to, rejected: [] };
+      }
+      if (operation?.part) return { name: "agenda.txt", data: "YWdlbmRh" };
+      if (operation)
+        return {
+          reply: "sam@example.test",
+          runs: [{ text: "Sample message" }],
+          files: [{ id: "1", name: "agenda.txt", size: 6 }],
+        };
       calls.push(a.kind);
       return {
         epoch: "12",
@@ -107,6 +119,52 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await by("Verificar SMTP").click();
     await page.getByText(/SMTP verificado/).waitFor();
     assert.deepEqual(calls, ["imap", "imap", "smtp"]);
+    await page.getByLabel("Habilitar envío con revisión").check();
+    await form.locator("[type=password]").fill("fake-test-only");
+    await by("Conectar SMTP").click();
+    await page.getByText(/Envío habilitado/).waitFor();
+    await page.locator(".mailTabs").getByText("IMAP").click();
+    await page.locator(".mailWizard input").fill("a@example.test");
+    await by("Detectar proveedor").click();
+    assert.equal(
+      await form.locator("[type=email]").inputValue(),
+      "a@example.test",
+    );
+    await form.locator("[type=password]").fill("fake-test-only");
+    await by("Conectar y leer encabezados").click();
+    await by("Abrir bandeja unificada").click();
+    await page.locator(".liveScope").getByText("a@example.test").click();
+    await page.locator(".livePrefs input[type=color]").fill("#336699");
+    await page.locator(".liveRow").first().click();
+    await page.getByText("Sample message").waitFor();
+    assert.equal(await page.locator(".liveReader img").count(), 0);
+    const downloaded = page.waitForEvent("download");
+    await page.locator("button.liveFile").click();
+    assert.equal((await downloaded).suggestedFilename(), "agenda.txt");
+    await by("Responder").click();
+    const editor = page.locator(".liveEditor");
+    assert.equal(
+      await editor.locator("input").first().inputValue(),
+      "sam@example.test",
+    );
+    await editor.locator("textarea").fill("Review me");
+    await by("Revisar").click();
+    await by("Editar").click();
+    await editor.locator("textarea").fill("Approved fictional reply");
+    await by("Revisar").click();
+    await by("Confirmar y enviar").waitFor();
+    assert.equal(deliveries.length, 0);
+    await by("Confirmar y enviar").click();
+    await page.getByText("Mensaje aceptado por SMTP").waitFor();
+    assert.equal(deliveries.length, 1);
+    assert.equal(deliveries[0].text, "Approved fictional reply");
+    await by("Reenviar").click();
+    assert.match(
+      await editor.locator("textarea").inputValue(),
+      /Sample message/,
+    );
+    assert.equal(await editor.locator("input").first().inputValue(), "");
+    await page.keyboard.press("Escape");
     assert.deepEqual(errors, []);
   } finally {
     app.close();

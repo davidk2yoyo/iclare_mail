@@ -39,3 +39,17 @@ These are implemented adapters. CI substitutes only the external transport for g
 - [Nebius Token Factory](https://docs.tokenfactory.nebius.com/quickstart) accepts slash-qualified catalog model IDs, a bearer key and OpenAI-compatible chat completions at api.tokenfactory.nebius.com/v1/chat/completions. Model availability varies by account.
 - Local GET /api/mail/status returns sanitized session metadata. POST /api/mail/authorize starts OAuth. GET /api/mail/callback accepts a single-use state and code. POST /api/mail/sync uses a configured host plus app credential, or an opaque session reference. POST /api/mail/disconnect clears one session and checkpoint. SMTP verification never calls sendMail.
 - [Gmail](https://developers.google.com/workspace/gmail/api/guides/sync) and [Microsoft Graph](https://learn.microsoft.com/en-us/graph/api/message-delta?view=graph-rest-1.0) distinguish the initial window from full delta tracking. Current adapters only implement a rolling window. HTTP 429 is surfaced for a later manual retry. An expired session needs a new login.
+
+## Local version 8 routes
+
+All paths below are relative to /api/mail. Responses are no-store. POST requires JSON, the loopback Origin, x-iclare and x-iclare-approve. These endpoints are absent on the hosted Worker.
+
+| Route | Contract |
+|---|---|
+| POST authorize | Optional full flag requests gmail.readonly or delegated Mail.Read with User.Read instead of metadata-only permissions. No send scope. |
+| POST sync | Optional remember for password-based sessions on an encrypted installation. SMTP requires enable to keep a verified session. |
+| GET inbox | Session descriptors and last bounded windows keyed by account. No passwords, tokens or content returned. |
+| POST open | Account id, epoch and message. POP requires retrieve true. Returns reply address, safe runs and file descriptors. |
+| POST file | Same binding plus part. Returns a safe filename and base64 file data. Only Graph file attachments in the first 100 entries are supported. |
+| POST prepare | Active SMTP id, comma-delimited addresses, subject and text. Up to 25 unique plain addresses and 32,000 text characters. Returns normalized draft, from, ticket and expiry. |
+| POST deliver | Only id and ticket. Consumed once, within 120 seconds. Returns accepted and rejected addresses or an uncertain status. No automated resend. |

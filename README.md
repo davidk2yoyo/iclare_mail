@@ -2,7 +2,7 @@
 
 **The Agentic Email Platform** · INNOVALY BUSINESS
 
-Fictional mailbox prototype with optional, billable AI calls. A separate local read-only pilot can connect to approved test accounts. Sending remains simulated. Use a single browser tab and fictional examples. AI starts in local demo mode.
+Fictional mailbox prototype with optional, billable AI calls. A separate local pilot can read approved test accounts and send real mail through explicitly enabled SMTP. The web demo simulates delivery. Use a single browser tab and fictional examples. AI starts in local demo mode.
 
 ## Accounts and personalization
 
@@ -66,8 +66,16 @@ For the complete app, run `npm run local` after `npm ci`. Open http://127.0.0.1:
 Use Node 24, npm and zip on a trusted single-user machine. Run `npm ci`. Set the following environment variables for the desired connection, then run `npm run local` and open **Integrations** at http://127.0.0.1:4198. Restart after changing environment values. No mail provider is configured by default.
 
 - **Ollama local** needs an installed model and the native API on 127.0.0.1 port 11434. Start Ollama with OLLAMA_NO_CLOUD=1 for offline use. Choose the exact ID from `ollama list` in AI settings, select Ollama local as default writer, save and test. Model licensing and downloads are separate. Ollama Cloud and Nebius use personal keys and work on the hosted Site.
-- **IMAP, POP3, SMTP** require ICLARE_MAIL_HOSTS set to a comma-separated allowlist of verified provider hostnames. Select a host and use an app-specific password on the loopback page. IMAP uses implicit TLS on 993, POP3 on 995 and SMTP on 465. SMTP only verifies the connection. Use a dedicated test account. POP3 requires UIDL and TOP.
-- **Gmail** requires ICLARE_GOOGLE_ID and ICLARE_GOOGLE_SECRET for a registered Google desktop client with Gmail API enabled. **Microsoft 365** requires ICLARE_MICROSOFT_ID for a registered public desktop client. Configure the loopback redirect `http://127.0.0.1:4198/api/mail/callback`. Choose Sign in, then return and select the account. Google uses gmail.metadata. Microsoft uses delegated User.Read and Mail.ReadBasic. No refresh tokens are requested.
-- **Sync headers** reads a bounded INBOX window of up to 20 recent entries. It displays them inside Integrations only. Disconnect clears the local session and its cached window. Revoke at the provider separately. See [security](SECURITY.md) for the optional encrypted cache.
+- **IMAP, POP3, SMTP** require ICLARE_MAIL_HOSTS set to a comma-separated allowlist of verified provider hostnames. Select a host and use an app-specific password on the loopback page. IMAP uses implicit TLS on 993, POP3 on 995 and SMTP on 465. Verification alone never sends. Enable submission separately to review and send plain text. Use a dedicated test account. POP3 requires UIDL and TOP.
+- **Gmail** requires ICLARE_GOOGLE_ID and ICLARE_GOOGLE_SECRET for a registered Google desktop client with Gmail API enabled. **Microsoft 365** requires ICLARE_MICROSOFT_ID for a registered public desktop client. Configure the loopback redirect `http://127.0.0.1:4198/api/mail/callback`. Choose Sign in, then return and select the account. Google uses gmail.metadata. Microsoft uses delegated User.Read and Mail.ReadBasic. Choosing message access instead requests gmail.readonly or Mail.Read plus User.Read. No refresh tokens are requested.
+- **Sync headers** reads a bounded INBOX window of up to 20 recent entries. Open Unified mail to combine accounts, filter by sender or subject, choose a color or enable foreground checks every two minutes per account. Leaving the view stops polling. Disconnect clears the local session and its cached window. Revoke at the provider separately. See [security](SECURITY.md) for the optional encrypted cache.
 
 The hosted Site has a fictional preview and setup guide. It never opens email sockets, stores mailbox passwords or reaches into your machine. The shared demo inbox, sending and agents stay simulated.
+
+## Unified mail · version 8
+
+Open **Unified mail → Set up accounts**. Detection looks at the typed domain locally. Review the proposed provider or switch protocols manually. Select an approved server before entering credentials. On a configured account choose **Open unified inbox**. A message click retrieves content, with remote resources blocked. POP3 must retrieve the full message, including its parts, after consent. Some small Gmail parts arrive inline. Review downloaded files as untrusted before opening.
+
+For sending, connect a separate SMTP identity and explicitly enable sending. Verify To, Cc, Bcc and content in the second step. The confirmation sends the exact reviewed plain text once. Check uncertain or partial outcomes directly with the provider. There is no automatic retry, Sent copy, outgoing attachment or cloud-agent access to connected mail.
+
+Desktop CI produces internal, unsigned portable archives for Windows, macOS and Linux. Extract the complete desktop-out directory, install Node 24 on PATH and the system webview (WebView2 on Windows or WebKitGTK 4.1 on Linux), then launch iclare-mail from a terminal with the desired variables. Do not start a second server on 4198. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for locked native build steps. These packages require platform testing before distribution.

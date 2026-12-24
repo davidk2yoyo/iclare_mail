@@ -40,3 +40,7 @@ Search and filtering use familiar keyboard and tab patterns. Rich query builders
 ## Read-only mail connections
 
 [Bonsai](https://mobbin.com/screens/e7a8c6c9-efdd-474c-a749-c0fd9695acfb?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed the account, connection state and last-sync details. [folk](https://mobbin.com/screens/c59f10db-7033-40a8-a2e2-5d2e3c7c17d4?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed the empty setup state. iClare distinguishes a local setup from an example and separates SMTP verification from mailbox reading.
+
+## Unified mail
+
+Revisited the two Superhuman Mail screens above via Mobbin. The compact list keeps sender and time visible during selection. Address text accompanies the color dot to avoid relying on color alone. The narrow layout switches between list and reader. The review dialog shows every recipient, including blind copies, and separates editing from final submission. Hosted previews label fictional data and use a distinct simulated confirmation.

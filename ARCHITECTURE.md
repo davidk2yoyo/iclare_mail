@@ -47,7 +47,7 @@ The unified view is a projection. No copies are made when switching. Search, pro
 
 This application-level scoping protects against accidental edits in a demo. It is not authentication. All profiles in the browser belong to one local demo user. Different browsers and Site viewers do not sync. Backgrounds, logos, signatures and rules persist in the same IndexedDB snapshot. Logos are locally decoded from PNG/JPEG/WebP (2 MiB input limit, 16 MP decoded limit), scaled into a 192 px square and re-encoded as PNG. No remote URL, raw markup, or OAuth token is accepted. A production upload pipeline must preflight decoded resource limits, enforce server policy and scan any shared asset.
 
-The composer keeps recipient text, optional cc and bcc strings and plain text in local drafts. Reply creates a new object without inheriting copies or private notes. No envelope transport exists. A future provider adapter must separate Bcc envelope recipients from public message headers, validate addresses and request explicit send approval.
+The composer keeps recipient text, optional cc and bcc strings and plain text in local drafts. Reply creates a new object without inheriting copies or private notes. The demo has no envelope transport. A future rich provider adapter must separate Bcc envelope recipients from public message headers, validate addresses and request explicit send approval.
 
 ## Phase 2.5 implementation
 
@@ -71,6 +71,12 @@ Build with `npm run build:worker`. The package in site-build contains a standalo
 
 ## Phase 3 local transports
 
-The hosted Worker exposes AI endpoints only. Direct sockets and local model access require a separate installation. server/local.mjs is the composition root for the loopback-only Node pilot. OAuth, protocol readers, cache and HTTP policy live in server/mail. There is no arbitrary proxy or arbitrary executable model action. The client renders provider strings as text in a separate view. Message bodies, attachments, notes, mailbox mutations and agent access are outside this contract.
+The hosted Worker exposes AI endpoints only. Direct sockets and local model access require a separate installation. server/local.mjs is the composition root for the loopback-only Node pilot. OAuth, protocol readers, cache and HTTP policy live in server/mail. There is no arbitrary proxy or arbitrary executable model action. The client renders provider strings as text in a separate view. Only the selected message or attachment can be requested by the local reader. Notes, folder mutations and agent access are outside this contract.
 
 The cache key scopes the provider, server and account to the fixed INBOX window. IMAP compares UIDVALIDITY, obtains recent UIDs and flags, and requests envelopes only for unknown UIDs. POP3 uses STAT plus individual UIDL calls and TOP 0 only for new identifiers. Gmail lists up to 20 INBOX IDs and requests missing metadata only. Graph projects up to 20 headers and read flags on each sync. A complete successful window replaces the old snapshot atomically. Repeated entries are counted only once, missing entries fall out of the window, and a failed read leaves the last cache intact. This bounded refresh may miss arrivals outside the window. Future historyId, delta links and per-folder checkpoints are still required for continuous synchronization.
+
+### Version 8 · local-first reader
+
+Unified mail joins the latest windows by account, epoch and provider ID, ordered by date. The browser requests cached state at entry and every 30 seconds while visible. Optional per-account two-minute polling calls the existing sync service only while the view is visible. It stops on navigation or sync failure. This intentionally avoids a background mailbox clone. A fetch generation prevents late responses replacing the next message. Only an opaque account color preference persists in the browser. No provider content enters the demo index, AI or undo records.
+
+The provider reader translates mail to text runs, a suggested reply address and file descriptors. POP3 retrieval is all-or-nothing. Gmail may supply small embedded MIME parts. The desktop shell reuses the same local process and security boundary as the browser pilot. It requires Node 24 to avoid embedding a second copy of the runtime in each package. Tauri starts and supervises the loopback service. There is no separate native mailbox implementation.

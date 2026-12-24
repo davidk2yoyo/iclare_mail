@@ -23,3 +23,9 @@ With Node 24 and zip installed, run `npm ci`, `npm run licenses`, `npm audit --a
 ## Phase 3 checks
 
 The suite now includes 38 Node tests. OpenSSL is required for an ephemeral TLS fixture. Tests cover Nebius and Ollama request shapes, remote alias rejection, IMAP reset, POP3 TLS, Google and Microsoft PKCE, SQLite expiry, restart and account boundaries. Playwright exercises keyless local selection, a mock account session, two syncs, text rendering, disconnect and SMTP verification. Run `node scripts/mail-shots.mjs` against a clean local instance without real accounts for responsive captures. Paid API access, inference on a physical Ollama installation, registered OAuth clients and provider-specific live behavior require separate authorized acceptance testing.
+
+## Version 8
+
+47 Node tests include immutable SMTP review, replay, uncertain delivery, scope, account and epoch isolation, restart, protected HTML, MIME part access, POP3 consent and remote file selection. The Playwright mail suite substitutes a fictional transport at the local gateway and checks setup, filtering, account color, attachment download, an edited reply, exactly one approved submission and forwarding. This does not verify real provider acceptance.
+
+For screenshots, serve dist on loopback port 4202 and run `node scripts/live-shots.mjs`. Run `node scripts/wizard-shots.mjs` with 4198 free to use a separate process with only example hosts. Desktop CI builds a locked Rust executable per OS, generates a dependency inventory and checks the staged Node runtime's landing page, empty account state and shutdown. Manual desktop acceptance must include OS sign-in, file download, focus, provider errors, safe exit and accessibility on each supported platform.

@@ -25,3 +25,7 @@ Added a private per-visitor vault, four writing adapters, OpenAI audio transcrip
 ## Phase 3 · first read-only window
 
 Added Ollama Cloud, optional local Ollama and Nebius Token Factory. Integrations now includes local OAuth for Gmail and Microsoft 365, TLS readers for IMAP and POP3, SMTP verification, encrypted rolling headers and a separate hosted preview. No mail delivery or background sync.
+
+## Version 8 · Phase 3
+
+Added a provider suggestion wizard, separate unified mail with foreground refresh and account colors, on-demand protected reading and files, opt-in encrypted password sessions, two-step SMTP submission and portable Tauri launchers. The private web preview uses fictional accounts and simulated submission. Provider credentials, AI consent and connected mail remain separate.
