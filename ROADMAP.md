@@ -14,3 +14,7 @@ Device assistance now has a browser API adapter and an explicit deterministic fa
 ## Desktop 0.10.0
 
 First-run setup is available. Next validate the native UI on Pop!_OS and Windows, package runtime dependencies, sign installers and simplify the prerequisites for connecting existing mailboxes. Account provisioning and automated provider registration remain out of scope.
+
+Product site follow-up includes final brand approval, the selected hosting domain and public source and download links once actual releases are authorized.
+
+Website follow-up — replace the Health preview symbol with the approved source from iClare Salud once available.

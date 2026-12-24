@@ -93,3 +93,7 @@ Choose **Unified mail → Inbox agent**. Select one account, choose Read only or
 Try **Watch subject Atlas**, review and activate. Close the panel, refresh mail and reopen Follow-ups. The demo adds a fictional Atlas update on refresh. In the local app the rule observes subsequent header syncs for that account. It creates at most five tasks within the 15-minute grant. Pause, resume, stop or revoke any time. Download an optional generic calendar reminder. Session rules end on restart.
 
 A configured provider can interpret your instruction after a one-request review. Only your command is sent for planning. The result is an editable suggestion. For a message you open manually, Summarize and Suggest reply are separate writing tools. Check the selected engine, destination and text before authorizing. Dictation and Write with AI also work in the unified composer. AI output never bypasses the SMTP review. No live mailbox or paid model access was used for automated testing.
+
+## Product website
+
+The bilingual [website](website/README.md) has a fictional, in-memory demo and no mail backend. Publish only website/public. The private application and its API are independent.
