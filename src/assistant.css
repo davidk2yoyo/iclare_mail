@@ -1,0 +1,273 @@
+.composer .formatTools .aiTrigger {
+  margin-left: auto;
+  font-size: 13px;
+  line-height: 1.25;
+  font-weight: 600;
+  gap: 6px;
+  min-height: 33px;
+  color: var(--accent);
+  background: linear-gradient(
+    110deg,
+    var(--hover),
+    color-mix(in srgb, #34d4ef 10%, var(--solid))
+  );
+}
+.aiTrigger[aria-expanded="true"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.formatTools .aiTrigger + .icon {
+  color: var(--accent);
+  margin-left: 4px;
+}
+.aiCard {
+  flex: none;
+  border-radius: 16px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(
+        color-mix(in srgb, var(--hover) 40%, var(--solid)),
+        var(--solid)
+      )
+      padding-box,
+    linear-gradient(110deg, #6e8bff90, #21cae590) border-box;
+  padding: 10px 14px 12px;
+  margin: 5px 0 14px;
+  box-shadow: 0 4px 16px #134b9e0a;
+}
+.aiHeading,
+.aiChips,
+.ideaRow,
+.aiActions,
+.voiceActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.aiHeading {
+  min-height: 32px;
+  margin-bottom: 6px;
+}
+.aiHeading b,
+.voicePanel h2 {
+  margin-right: auto;
+}
+.aiHeading > svg,
+.voicePanel .line > svg,
+.aiChips svg {
+  color: var(--accent);
+  width: 17px;
+  height: 17px;
+}
+.aiHeading .icon {
+  height: 28px;
+  width: 28px;
+}
+.aiHeading small,
+.aiChips small {
+  font-weight: 500;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.aiHeading select,
+.aiChips select {
+  font-size: 12px;
+  max-width: 40%;
+  padding: 5px;
+  border: 1px solid var(--line);
+  background: var(--solid);
+}
+.ideaRow {
+  background: var(--solid);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px 9px;
+  gap: 4px;
+}
+.ideaRow:focus-within {
+  border-color: var(--accent);
+}
+.composer .ideaRow > textarea,
+.composer .aiPreview,
+dialog.voicePanel textarea {
+  margin: 0;
+  resize: vertical;
+  font-size: 15px;
+  padding: 7px;
+  line-height: 1.45;
+  min-width: 0;
+  background: var(--solid);
+  color: var(--text);
+}
+.composer .ideaRow > textarea {
+  flex: 1;
+  outline: none;
+  border: none;
+  resize: none;
+}
+.composer .aiPreview {
+  display: block;
+  margin: 0 0 9px;
+  padding: 10px 12px;
+}
+.ideaRow > .primary {
+  color: white;
+}
+.aiCard p,
+.voicePanel p {
+  font-size: 13px;
+  margin: 9px 0 0;
+  color: var(--mid);
+  line-height: 1.5;
+}
+.aiCard p[role="status"] {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.aiChips,
+.aiActions,
+.voiceActions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.aiCard .aiChips {
+  margin-top: 9px;
+}
+.aiChips button:not(.icon),
+.aiActions button:not(.icon) {
+  padding: 7px 10px;
+  font-size: 13px;
+  gap: 5px;
+  min-height: 32px;
+}
+.aiChips button:not(.icon) {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--solid);
+}
+.aiChips button:enabled:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.aiActions button.primary,
+.voiceActions button.primary,
+.readAssist .aiChips small,
+.readAssist select {
+  margin-left: auto;
+}
+.readAssist {
+  margin: 20px 0 8px;
+}
+.readAssist .aiCard {
+  margin: 12px 0;
+  font-size: 15px;
+}
+.readAssist .readerText {
+  font-size: 15px;
+  white-space: pre-wrap;
+  color: var(--text);
+  margin: 6px 0;
+}
+.readAssist .link {
+  margin-top: 12px;
+  padding-left: 0;
+}
+dialog.voicePanel {
+  width: min(435px, 94vw);
+  font-size: 14px;
+  max-height: 93dvh;
+  overflow: auto;
+}
+dialog.voicePanel .line {
+  margin-bottom: 10px;
+}
+dialog.voicePanel textarea {
+  background: var(--nav);
+  width: 100%;
+  padding: 12px;
+  margin: 12px 0;
+  min-height: 86px;
+}
+.voicePanel .voiceActions button:not(.icon) {
+  width: auto;
+  min-height: 38px;
+  gap: 6px;
+  font-size: 13px;
+  padding: 8px;
+}
+.voiceActions button:first-child:not(.primary) {
+  background: var(--hover);
+  color: var(--accent);
+}
+.voiceActions button.stopVoice:first-child {
+  color: #de405b;
+}
+.voicePanel .icon,
+.aiHeading .icon {
+  margin: 0;
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 530px) {
+  .aiTrigger span {
+    display: none;
+  }
+  .composer .formatTools .aiTrigger {
+    padding-inline: 9px;
+  }
+  .formatTools {
+    gap: 0;
+  }
+  .aiCard {
+    padding: 9px 10px;
+  }
+  .aiHeading {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .aiHeading small,
+  .aiChips small {
+    font-size: 11px;
+  }
+  .aiCard .aiChips,
+  .aiActions {
+    gap: 4px;
+  }
+  .aiChips button:not(.icon),
+  .aiActions button:not(.icon) {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .readAssist .aiChips small {
+    margin-left: 0;
+  }
+  .composer .ideaRow > textarea {
+    padding: 3px;
+    font-size: 14px;
+  }
+  dialog.voicePanel > div {
+    padding: 15px;
+  }
+  .formatTools > .icon {
+    width: 32px;
+  }
+  .formatTools i {
+    margin: 0 4px;
+  }
+  .controls > .model {
+    display: none;
+  }
+  .controls > button:nth-child(4) {
+    margin-left: auto;
+  }
+  .controls > button:nth-child(2) {
+    min-width: 0;
+    overflow: hidden;
+  }
+}

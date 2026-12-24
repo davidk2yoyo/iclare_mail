@@ -1,0 +1,237 @@
+import assert from "node:assert/strict";
+import { mailGateway } from "../server/mail/gateway.mjs";
+import { aiRequest } from "../server/api.ts";
+import { gateway } from "../tests/helpers/gateway.mjs";
+
+export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
+  const page = await browser.newPage({
+    viewport: { width: 1366, height: 920 },
+  });
+  page.setDefaultTimeout(9000);
+  const prompts = [];
+  const calls = [],
+    errors = [];
+  const { env } = gateway();
+  env.localRuntime = true;
+  const deliveries = [];
+  const app = mailGateway(
+    { ICLARE_MAIL_HOSTS: "mail.example.test" },
+    undefined,
+    async (a, previous, operation) => {
+      if (operation?.draft) {
+        deliveries.push(operation.draft);
+        return { accepted: operation.draft.to, rejected: [] };
+      }
+      if (operation?.part) return { name: "agenda.txt", data: "YWdlbmRh" };
+      if (operation)
+        return {
+          reply: "sam@example.test",
+          runs: [{ text: "Sample message" }],
+          files: [{ id: "1", name: "agenda.txt", size: 6 }],
+        };
+      calls.push(a.kind);
+      return {
+        epoch: "12",
+        rows:
+          a.kind === "smtp"
+            ? []
+            : [
+                {
+                  id: "13",
+                  from: "Sam",
+                  subject: "Test <img onerror=bad>",
+                  date: 1,
+                  unread: true,
+                },
+              ],
+      };
+    },
+  );
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/api/**", async (route) => {
+    const r = route.request(),
+      h = new Headers(await r.allHeaders());
+    const body = r.postDataBuffer();
+    const mail = r.url().includes("/api/mail/");
+    if (mail) {
+      // Adapt the Vite test origin to the Node loopback origin.
+      if (r.method() === "POST") h.set("origin", "http://127.0.0.1:4198");
+      h.set("sec-fetch-site", "same-origin");
+      if (body) h.set("content-length", String(body.length));
+    }
+    const req = new Request(
+      mail ? r.url().replace(":4197", ":4198") : r.url(),
+      { method: r.method(), headers: h, body: body ?? undefined },
+    );
+    const res = mail
+      ? await app.request(req)
+      : await aiRequest(req, env, "demo", async (url, options) => {
+          if (url.endsWith("/show"))
+            return Response.json({ details: { family: "llama" } });
+          const input = JSON.parse(options.body).messages[0].content;
+          prompts.push(input);
+          return Response.json({
+            message: {
+              content: input.includes("Translate the request into")
+                ? JSON.stringify({ command: "Dar seguimiento a todos" })
+                : "ok",
+            },
+          });
+        });
+    await route.fulfill({
+      status: res.status,
+      contentType: "application/json",
+      body: await res.text(),
+    });
+  });
+  const nav = (name) =>
+    page.locator("nav").getByText(name, { exact: true }).click();
+  const by = (name) => page.getByRole("button", { name, exact: true });
+  try {
+    await page.addInitScript(() => (localStorage.lang = "es"));
+    await page.goto(base);
+    await by("Empezar").click();
+    await by("Continuar").click();
+    await page.getByText("Conectar mi correo").click();
+    await page.locator(".mailTabs").getByText("IMAP").click();
+    const setup = page.locator(".mailFields");
+    await setup.locator("[type=email]").fill("pilot@example.test");
+    await setup.locator("[type=password]").fill("test-setup-fake");
+    assert.equal(calls.length, 0);
+    await by("Conectar y leer encabezados").click();
+    await page.locator(".mailHeaders").waitFor();
+    await by("Continuar").click();
+    await page.reload();
+    await page.locator(".welcomeRow").getByText("pilot@example.test").waitFor();
+    assert.doesNotMatch(
+      await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
+      /test-setup-fake|pilot@example/,
+    );
+    await by("Continuar").click();
+    await by("Continuar").click();
+    await by("Continuar").click();
+    await by("Abrir bandeja unificada").click();
+    await page.locator(".liveRow").first().waitFor();
+    assert.deepEqual(calls, ["imap"]);
+    await by("Configurar cuentas").click();
+    await page.locator(".linkedMail button").first().click();
+    page.once("dialog", (d) => d.accept());
+    await by("Desconectar").click();
+    await setup.waitFor();
+    calls.length = 0;
+    await nav("Integraciones");
+    await page.locator(".integrationBrands").getByText("Ollama local").click();
+    await page
+      .locator(".choiceGrid select")
+      .first()
+      .selectOption("ollamaLocal");
+    assert.equal(await page.locator("#apiKey").count(), 0);
+    await by("Guardar cambios").click();
+    await by("Probar modelo").click();
+    await by("Ejecutar prueba").click();
+    await page.getByText("El modelo respondió correctamente.").waitFor();
+    await nav("Integraciones");
+    await page.locator(".mailTabs").getByText("IMAP").click();
+    const form = page.locator(".mailFields");
+    await form.locator("[type=email]").fill("a@example.test");
+    await form.locator("[type=password]").fill("fake-test-only");
+    assert.equal(calls.length, 0);
+    await by("Conectar y leer encabezados").click();
+    await page
+      .locator(".mailHeaders")
+      .getByText("Test <img onerror=bad>")
+      .waitFor();
+    assert.equal(await page.locator(".mailHeaders img").count(), 0);
+    await by("Sincronizar encabezados").click();
+    await page.getByText(/Nuevos en esta vista · 0/).waitFor();
+    assert.equal(calls.length, 2);
+    page.once("dialog", (d) => d.accept());
+    await by("Desconectar").click();
+    await form.waitFor();
+    assert.equal(await page.locator(".linkedMail").count(), 0);
+    await page.locator(".mailTabs").getByText("SMTP").click();
+    await form.locator("[type=email]").fill("a@example.test");
+    await form.locator("[type=password]").fill("fake-test-only");
+    await by("Verificar SMTP").click();
+    await page.getByText(/SMTP verificado/).waitFor();
+    assert.deepEqual(calls, ["imap", "imap", "smtp"]);
+    await page.getByLabel("Habilitar envío con revisión").check();
+    await form.locator("[type=password]").fill("fake-test-only");
+    await by("Conectar SMTP").click();
+    await page.getByText(/Envío habilitado/).waitFor();
+    await page.locator(".mailTabs").getByText("IMAP").click();
+    await page.locator(".mailWizard input").fill("a@example.test");
+    await by("Detectar proveedor").click();
+    assert.equal(
+      await form.locator("[type=email]").inputValue(),
+      "a@example.test",
+    );
+    await form.locator("[type=password]").fill("fake-test-only");
+    await by("Conectar y leer encabezados").click();
+    await by("Abrir bandeja unificada").click();
+    await page.locator(".liveScope").getByText("a@example.test").click();
+    await page.locator(".livePrefs input[type=color]").fill("#336699");
+    await by("Agente de correo").click();
+    await page.locator(".grantChoice>button").nth(1).click();
+    await by("Permitir acceso").click();
+    const agentInput = page.getByLabel("Instrucción del agente", {
+      exact: true,
+    });
+    await agentInput.fill("Recuérdame atender cada mensaje");
+    await by("Interpretar con IA").click();
+    await by("Autorizar una vez").waitFor();
+    assert.equal(prompts.length, 1);
+    await by("Autorizar una vez").click();
+    await page.getByText(/Orden sugerida/).waitFor();
+    assert.equal(prompts.length, 2);
+    assert.doesNotMatch(
+      prompts.at(-1),
+      /Sam|Sample message|example.test|onerror/,
+    );
+    assert.equal(await agentInput.inputValue(), "Dar seguimiento a todos");
+    assert.equal(await page.locator(".agentReview").count(), 0);
+    await by("Vista previa").click();
+    await by("Aprobar (1)").click();
+    await page.locator(".agentBatch").waitFor();
+    assert.equal(await page.locator(".agentBatch img").count(), 0);
+    await by("Deshacer lote (1)").click();
+    await page.getByText("Seguimientos deshechos").waitFor();
+    await by("Revocar").click();
+    await page.locator(".grantChoice").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator(".liveRow").first().click();
+    await page.getByText("Sample message").waitFor();
+    assert.equal(await page.locator(".liveReader img").count(), 0);
+    const downloaded = page.waitForEvent("download");
+    await page.locator("button.liveFile").click();
+    assert.equal((await downloaded).suggestedFilename(), "agenda.txt");
+    await by("Responder").click();
+    const editor = page.locator(".liveEditor");
+    assert.equal(
+      await editor.locator("input").first().inputValue(),
+      "sam@example.test",
+    );
+    await editor.locator("textarea").fill("Review me");
+    await by("Revisar").click();
+    await by("Editar").click();
+    await editor.locator("textarea").fill("Approved fictional reply");
+    await by("Revisar").click();
+    await by("Confirmar y enviar").waitFor();
+    assert.equal(deliveries.length, 0);
+    await by("Confirmar y enviar").click();
+    await page.getByText("Mensaje aceptado por SMTP").waitFor();
+    assert.equal(deliveries.length, 1);
+    assert.equal(deliveries[0].text, "Approved fictional reply");
+    await by("Reenviar").click();
+    assert.match(
+      await editor.locator("textarea").inputValue(),
+      /Sample message/,
+    );
+    assert.equal(await editor.locator("input").first().inputValue(), "");
+    await page.keyboard.press("Escape");
+    assert.deepEqual(errors, []);
+  } finally {
+    app.close();
+    await page.close();
+  }
+}

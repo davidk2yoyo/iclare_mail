@@ -1,0 +1,408 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Readable } from "node:stream";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomBytes } from "node:crypto";
+import { mailGateway } from "../server/mail/gateway.mjs";
+import {
+  imapContent,
+  popContent,
+  safeBody,
+  webContent,
+} from "../server/mail/content.mjs";
+import { oauth } from "../server/mail/oauth.mjs";
+
+const host = "mail.example.test",
+  address = "user@example.test",
+  password = "fictional-mail-password",
+  origin = "http://127.0.0.1:4198";
+const imap = { kind: "imap", host, address, password };
+const smtp = { ...imap, kind: "smtp", enable: true };
+const draft = {
+  to: "one@example.test",
+  cc: "two@example.test",
+  bcc: "three@example.test",
+  subject: "Fiction",
+  text: "Test only",
+};
+function client(t, settings = {}, transport) {
+  const calls = [];
+  const gateway = mailGateway(
+    { ICLARE_MAIL_HOSTS: host, ...settings },
+    undefined,
+    async (a, prev, op) => {
+      calls.push({ kind: a.kind, op });
+      if (op?.draft)
+        return transport
+          ? transport(op)
+          : { accepted: op.draft.to, rejected: [] };
+      if (op) return { runs: [{ text: "Hello" }], files: [] };
+      return {
+        epoch: "12",
+        rows: [
+          {
+            id: a.address === address ? "20" : "10",
+            subject: "Subject",
+            from: "Fictitious",
+          },
+        ],
+      };
+    },
+  );
+  let closed = false;
+  const close = () => {
+    if (!closed) gateway.close();
+    closed = true;
+  };
+  t.after(close);
+  async function run(route, data) {
+    const text = JSON.stringify(data);
+    const req = new Request(origin + "/api/mail/" + route, {
+      method: text ? "POST" : "GET",
+      body: text,
+      headers: {
+        "x-iclare": "1",
+        "sec-fetch-site": "same-origin",
+        origin,
+        "x-iclare-approve": "once",
+        "content-type": "application/json",
+        "content-length": String(Buffer.byteLength(text || "")),
+      },
+    });
+    return (await gateway.request(req)).json();
+  }
+  return { calls, run, close };
+}
+test("Combined inbox separates account windows, validates epoch and blocks implicit POP retrieval", async (t) => {
+  const { calls, run } = client(t);
+  const { selected: id } = await run("sync", imap);
+  const { selected: other } = await run("sync", {
+    ...imap,
+    address: "else@example.test",
+  });
+  const { windows } = await run("inbox");
+  assert.equal(windows[id].rows[0].id, "20");
+  assert.equal(windows[other].rows[0].id, "10");
+  const args = { id, epoch: "12", message: "20" };
+  assert.equal((await run("open", { ...args, id: other })).error, "changed");
+  assert.equal(
+    (await run("file", { ...args, epoch: "11", part: "1" })).error,
+    "changed",
+  );
+  assert.equal(calls.length, 2);
+  assert.equal((await run("open", args)).runs[0].text, "Hello");
+  const pop = await run("sync", { ...imap, kind: "pop" });
+  assert.equal(
+    (await run("open", { ...args, id: pop.selected })).error,
+    "changed",
+  );
+  assert.ok(
+    (await run("open", { ...args, id: pop.selected, retrieve: true })).runs,
+  );
+});
+test("Verification is distinct from SMTP opt-in. Ticket binds an exact session and immutable envelope, once", async (t) => {
+  const { run, calls } = client(t);
+  assert.equal(
+    (await run("sync", { ...smtp, enable: false })).accounts.length,
+    0,
+  );
+  const { selected: id } = await run("sync", smtp);
+  const { selected: other } = await run("sync", {
+    ...smtp,
+    address: "other@example.test",
+  });
+  for (const change of [
+    { cc: draft.bcc },
+    { subject: "Hello\r\nBcc: more@example.test" },
+    { to: "a@example.test\n" },
+    { bcc: "*" },
+  ]) {
+    assert.equal(
+      (await run("prepare", { id, ...draft, ...change })).error,
+      "invalid",
+    );
+  }
+  const preview = await run("prepare", { id, ...draft });
+  assert.equal(preview.from, address);
+  assert.deepEqual(preview.draft.bcc, [draft.bcc]);
+  const { ticket } = preview;
+  assert.equal((await run("deliver", { id: other, ticket })).error, "expired");
+  assert.equal(
+    (await run("deliver", { id, ticket, to: "changed@example.test" })).error,
+    "expired",
+  );
+  assert.equal(calls.length, 3);
+  assert.deepEqual((await run("deliver", { id, ticket })).accepted, [draft.to]);
+  assert.equal((await run("deliver", { id, ticket })).error, "expired");
+  assert.deepEqual(calls[3].op.draft, preview.draft);
+  assert.equal(calls.length, 4);
+  const old = await run("prepare", { id, ...draft });
+  await run("sync", smtp);
+  assert.equal(
+    (await run("deliver", { id, ticket: old.ticket })).error,
+    "expired",
+  );
+});
+test("No retry after uncertain delivery, expiry or replacement of review", async (t) => {
+  const { run, calls } = client(t, {}, () => {
+    throw Error("connection");
+  });
+  const { selected: id } = await run("sync", smtp);
+  const p = () => run("prepare", { id, ...draft });
+  const attempt = async ({ ticket }) =>
+    (await run("deliver", { id, ticket })).error;
+  const old = await p(),
+    live = await p();
+  assert.equal(await attempt(old), "expired");
+  assert.equal(await attempt(live), "uncertain");
+  assert.equal(await attempt(live), "expired");
+  const expired = await p();
+  t.mock.method(Date, "now", () => expired.until + 1);
+  assert.equal(await attempt(expired), "expired");
+  assert.equal(calls.length, 2);
+});
+test("Only explicit encrypted sessions recover after restart. Disconnect forgets both records", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "v8-test-"));
+  const path = join(dir, "mail.sqlite"),
+    config = {
+      ICLARE_CACHE_PATH: path,
+      ICLARE_CACHE_KEY: randomBytes(32).toString("base64"),
+    };
+  try {
+    assert.equal(
+      (await client(t).run("sync", { ...imap, remember: true })).error,
+      "config",
+    );
+    const first = client(t, config);
+    const { selected: id } = await first.run("sync", {
+      ...imap,
+      remember: true,
+    });
+    await first.run("sync", smtp);
+    first.close();
+    assert.ok(!readFileSync(path).includes(password));
+    const next = client(t, config);
+    const restored = await next.run("inbox");
+    assert.equal(restored.accounts.length, 1);
+    assert.equal(restored.windows[id].epoch, "12");
+    assert.ok(!JSON.stringify(restored).includes(password));
+    await next.run("disconnect", { id });
+    next.close();
+    const last = client(t, config);
+    assert.equal((await last.run("status")).accounts.length, 0);
+    last.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("Inert message renderer preserves emphasis and ignores trackers and executable content", () => {
+  const runs = safeBody(
+    '<style>bad</style><p onclick="bad">Hello <b>A &amp; B</b><img src="https://bad.test"></p><svg>bad</svg><script>bad</script><form>bad</form>',
+    true,
+  );
+  assert.equal(runs.map((r) => r.text).join(""), "Hello A & B\n");
+  assert.ok(runs.find((r) => r.bold && r.text === "A & B"));
+  assert.throws(() => safeBody("a".repeat(1048577)));
+});
+test("IMAP opens read-only, fetches an individual MIME part, rejects a stale mailbox", async () => {
+  const fetches = [];
+  const conn = {
+    mailboxOpen: async () => ({ readOnly: true, uidValidity: 7 }),
+    fetchOne: async () => ({
+      uid: 3,
+      envelope: { from: [{ address }] },
+      bodyStructure: {
+        childNodes: [
+          { type: "text/html", part: "1" },
+          {
+            type: "image/png",
+            part: "2",
+            disposition: "attachment",
+            dispositionParameters: { filename: "../file.png" },
+          },
+        ],
+      },
+    }),
+    download: async (id, part, options) => {
+      assert.ok(options.uid);
+      fetches.push(part);
+      return {
+        content: Readable.from([
+          Buffer.from(part === "1" ? "<b>Hi</b>" : "blob"),
+        ]),
+      };
+    },
+  };
+  const op = { message: "3", epoch: "7" };
+  assert.equal((await imapContent(conn, op)).runs[0].text, "Hi");
+  assert.deepEqual(fetches, ["1"]);
+  await assert.rejects(imapContent(conn, { ...op, epoch: "8" }));
+  await assert.rejects(imapContent(conn, { ...op, part: "3" }));
+  const result = await imapContent(conn, { ...op, part: "2" });
+  assert.ok(!result.name.includes("/"));
+  assert.equal(Buffer.from(result.data, "base64").toString(), "blob");
+  assert.deepEqual(fetches, ["1", "2"]);
+});
+test("POP verifies UIDL and LIST size before RETR and parses MIME", async () => {
+  let gets = 0;
+  const pop = {
+    STAT: async () => "1 130",
+    UIDL: async () => ["1", "one"],
+    LIST: async () => ["1", "130"],
+    RETR: async () => {
+      gets++;
+      return Readable.from([
+        Buffer.from(
+          "From: Test <" + address + ">\r\nContent-Type: text/plain\r\n\r\nHi",
+        ),
+      ]);
+    },
+  };
+  const m = await popContent(pop, { message: "one" });
+  assert.equal(m.reply, address);
+  assert.equal(m.runs[0].text.trim(), "Hi");
+  pop.LIST = async () => ["1", "9000000"];
+  await assert.rejects(popContent(pop, { message: "one" }));
+  assert.equal(gets, 1);
+});
+for (const kind of ["gmail", "microsoft"])
+  test(
+    kind +
+      " requires explicit body scope and retrieves external bytes only on request",
+    async () => {
+      const google = kind === "gmail";
+      const auth = oauth({
+        ICLARE_GOOGLE_ID: "test",
+        ICLARE_GOOGLE_SECRET: "test",
+        ICLARE_MICROSOFT_ID: "test",
+      });
+      assert.match(
+        new URL(auth.start(kind, true)).searchParams.get("scope"),
+        google ? /gmail.readonly/ : /Mail.Read$/,
+      );
+      let downloads = 0;
+      const mock = async (url) => {
+        if (url.includes("/attachments/")) {
+          downloads++;
+          return google
+            ? Response.json({ data: "dGVzdA" })
+            : new Response("test");
+        }
+        if (url.includes("/attachments?"))
+          return Response.json({
+            value: [
+              {
+                "@odata.type": "#microsoft.graph.fileAttachment",
+                name: "Doc",
+                id: "file",
+                size: 4,
+              },
+            ],
+          });
+        if (google)
+          return Response.json({
+            id: "a",
+            payload: {
+              headers: [
+                {
+                  name: "From",
+                  value: '"else@example.test" <' + address + ">",
+                },
+              ],
+              parts: [
+                { mimeType: "text/plain", body: { data: "SGk" } },
+                { filename: "Doc", body: { attachmentId: "file", size: 4 } },
+              ],
+            },
+          });
+        return Response.json({
+          id: "a",
+          hasAttachments: true,
+          from: { emailAddress: { address } },
+          body: { content: "Hi", contentType: "Text" },
+        });
+      };
+      const op = { message: "a" },
+        account = { kind, token: "test", full: true };
+      await assert.rejects(webContent({ ...account, full: false }, op, mock));
+      const m = await webContent(account, op, mock);
+      assert.equal(m.reply, address);
+      assert.equal(m.runs[0].text, "Hi");
+      assert.equal(downloads, 0);
+      const f = await webContent(account, { ...op, part: m.files[0].id }, mock);
+      assert.equal(Buffer.from(f.data, "base64").toString(), "test");
+      assert.equal(downloads, 1);
+    },
+  );
+
+test("Agent route uses cached headers only, enforces account-bound single-use approvals and disconnect cleanup", async (t) => {
+  const { calls, run } = client(t);
+  const account = async (args) => (await run("sync", args)).selected;
+  const id = await account(imap),
+    other = await account({ ...imap, address: "b@example.test" }),
+    sender = await account(smtp);
+  const act = (id, op, data = {}) =>
+    run("agent", { id, action: { op, ...data } });
+  assert.equal(
+    (await act(sender, "grant", { level: "read" })).error,
+    "expired",
+  );
+  await act(id, "grant", { level: "copilot" });
+  await act(other, "grant", { level: "copilot" });
+  const plan = (await act(id, "plan", { command: "Dar seguimiento a todos" }))
+    .plan;
+  assert.equal(plan.items[0].id, "20");
+  const confirm = { ticket: plan.ticket, ids: ["20"] };
+  assert.equal((await act(other, "approve", confirm)).error, "stale");
+  assert.equal((await act(id, "approve", confirm)).tasks.length, 1);
+  assert.equal((await act(id, "approve", confirm)).error, "stale");
+  assert.equal((await act(other, "state")).tasks.length, 0);
+  assert.equal(calls.length, 3);
+  await run("disconnect", { id });
+  assert.equal((await act(id, "state")).error, "expired");
+  await account(imap);
+  const state = await act(id, "state");
+  assert.equal(state.tasks.length, 0);
+  assert.equal(state.level, undefined);
+});
+test("Agent data survives encrypted local restart without reviving permissions, pending tickets or rules", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "agent-test-"));
+  const config = {
+    ICLARE_CACHE_PATH: join(dir, "demo.sqlite"),
+    ICLARE_CACHE_KEY: randomBytes(32).toString("base64"),
+  };
+  try {
+    const first = client(t, config);
+    const id = (await first.run("sync", { ...imap, remember: true })).selected;
+    const act = (action) => first.run("agent", { id, action });
+    await act({ op: "grant", level: "copilot" });
+    const { plan } = await act({ op: "plan", command: "Follow up on all" });
+    const { tasks } = await act({
+      op: "approve",
+      ticket: plan.ticket,
+      ids: ["20"],
+    });
+    const w = await act({ op: "plan", command: "Watch subject PrivateTerm" });
+    await act({ op: "approve", ticket: w.plan.ticket, ids: [] });
+    first.close();
+    const raw = readFileSync(config.ICLARE_CACHE_PATH);
+    for (const value of [
+      "PrivateTerm",
+      "Fictitious",
+      tasks[0].event,
+      plan.ticket,
+    ])
+      assert.ok(!raw.includes(value));
+    const restarted = client(t, config);
+    const state = await restarted.run("agent", { id, action: { op: "state" } });
+    assert.deepEqual(state.tasks, tasks);
+    assert.equal(state.level, undefined);
+    assert.equal(state.rule, undefined);
+    assert.equal(state.plan, undefined);
+    restarted.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

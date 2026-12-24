@@ -1,0 +1,512 @@
+.identity {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--badge) 76%, #101b45);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--badge) 79%, #263880),
+    color-mix(in srgb, var(--badge) 60%, #091e43)
+  );
+  color: white;
+  box-shadow:
+    inset 0 1px 2px #ffffff50,
+    0 2px 6px #17266a13;
+}
+.identity.has-logo {
+  background: #fff;
+  padding: 2px;
+}
+.identity img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+  min-height: 0;
+  min-width: 0;
+}
+.accountSwitch {
+  background: var(--solid);
+  padding: 5px 9px 5px 5px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  min-width: 0;
+}
+.accountSwitch span:nth-child(2) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 180px;
+}
+.accountSwitch .identity,
+.mailAddress .identity {
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  font-size: 10px;
+}
+.accountSwitch svg,
+.mailAddress svg {
+  width: 15px;
+  height: 15px;
+}
+.accountDot {
+  display: inline-block;
+  vertical-align: middle;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 7px;
+  box-shadow: 0 0 0 1px #7689ac40;
+}
+.item .dot.work {
+  background: var(--accent);
+  margin-left: 0;
+}
+.item:has(.accountDot) .dot.work {
+  display: none;
+}
+.item:has(.accountDot):not(:has(.dot.work)) b {
+  font-weight: 450;
+  color: var(--mid);
+}
+.accountLine,
+.sampleAccount,
+.upload,
+.narrow,
+.narrow label,
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.accountLine {
+  padding: 5px 7px 5px 0;
+  margin: 4px 0;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+}
+.accountLine.chosen {
+  background: var(--hover);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.accountLine button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.accountLine small {
+  background: var(--bg);
+}
+.accounts .link {
+  padding: 14px 7px !important;
+}
+.accounts p,
+.personalize p {
+  font-size: 12px;
+  margin: 4px 0;
+}
+.sampleAccount {
+  padding: 17px;
+  border-radius: 15px;
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--sample) 27%, var(--solid)),
+    color-mix(in srgb, var(--sample) 11%, var(--solid))
+  );
+}
+.sampleAccount .identity {
+  width: 52px;
+  height: 52px;
+  border-radius: 17px;
+  font-size: 17px;
+}
+.personalize .actions {
+  margin: 12px 0;
+}
+.personalize .actions:first-of-type {
+  justify-content: start;
+}
+.personalize .upload {
+  position: relative;
+  padding: 8px;
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  cursor: pointer;
+}
+.upload:focus-within {
+  outline: 2px solid var(--accent);
+}
+.personalize label:not(.upload) {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  padding: 0;
+  font-size: 13px;
+}
+.personalize textarea {
+  resize: vertical;
+}
+.personalize .swatches {
+  margin: 12px 0 15px;
+  flex-wrap: wrap;
+}
+.personalize .swatches button:not(.icon) {
+  padding: 0;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  justify-content: center;
+  color: white;
+}
+.swatches button[aria-pressed="true"] {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.swatches input[type="color"] {
+  width: 34px;
+  height: 32px;
+  padding: 2px;
+  border-radius: 8px;
+  margin: 0;
+}
+.customOrb {
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 19px;
+}
+.hero h1 {
+  overflow-wrap: anywhere;
+}
+.app.tinted {
+  --bg: color-mix(in srgb, var(--tint) 12%, #fff);
+  --nav: color-mix(in srgb, var(--tint) 6%, #fff);
+  --hover: color-mix(in srgb, var(--tint) 14%, #fff);
+  --accent: color-mix(in srgb, var(--tint) 49%, #07193b);
+}
+.app.dark.tinted {
+  --bg: color-mix(in srgb, var(--tint) 17%, #081324);
+  --nav: color-mix(in srgb, var(--tint) 8%, #0e192c);
+  --hover: color-mix(in srgb, var(--tint) 20%, #0c1b31);
+  --accent: color-mix(in srgb, var(--tint) 38%, #fff);
+}
+.tinted .dashboard {
+  background: radial-gradient(
+    ellipse 70% 50% at 50% 24%,
+    color-mix(in srgb, var(--tint) 23%, transparent),
+    transparent
+  );
+}
+.tinted .dashboard:before {
+  background: linear-gradient(
+    0deg,
+    transparent,
+    color-mix(in srgb, var(--tint) 16%, transparent),
+    transparent
+  );
+}
+.tinted .waves stop {
+  stop-color: var(--tint);
+}
+.tinted .workspace {
+  background: var(--bg);
+}
+.tinted article {
+  background: var(--glass);
+}
+.tinted .ask {
+  border-color: color-mix(in srgb, var(--tint) 45%, var(--solid));
+}
+.mailAddress {
+  padding: 4px 6px;
+  margin-bottom: 9px;
+  font-size: 13px;
+  max-width: 100%;
+  color: var(--mid);
+  text-align: left;
+}
+.thread {
+  margin-top: 20px;
+  color: var(--mid);
+  font-size: 13px;
+}
+.thread summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+.thread > div:not(.localFiles, .signatureBlock) {
+  padding: 13px 14px;
+  margin-top: 8px;
+  background: var(--nav);
+  border-radius: 10px;
+}
+.narrow {
+  padding: 8px 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.narrow input[type="search"] {
+  width: 100%;
+}
+.accent {
+  color: var(--accent);
+}
+.studio > h1,
+.studio > p,
+.studioGrid {
+  max-width: 950px;
+  margin: 0 auto 12px;
+}
+.studio > h1 {
+  font-size: 32px;
+}
+.studioGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 25px;
+  align-items: start;
+}
+.history.studio section {
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+}
+.studio label {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+.studio select,
+.studio input {
+  width: 100%;
+}
+.studio .actions {
+  margin-top: 13px;
+  justify-content: end;
+  flex-wrap: wrap;
+}
+.studio .entry {
+  overflow-wrap: anywhere;
+}
+.studio .card > svg {
+  margin-left: 46%;
+  color: var(--accent);
+}
+.studio .row time {
+  margin-left: auto;
+}
+.studio .row {
+  cursor: default;
+}
+.studio .link {
+  margin: 9px 0;
+}
+@media (max-width: 1200px) {
+  .search {
+    width: auto;
+  }
+  .search span {
+    display: none;
+  }
+  header {
+    gap: 6px;
+  }
+  .accountSwitch span:nth-child(2) {
+    max-width: 125px;
+  }
+}
+@media (max-width: 1060px) {
+  .studioGrid {
+    grid-template-columns: 1fr;
+  }
+  .filters button {
+    padding: 7px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 740px) {
+  .accountSwitch span:nth-child(2) {
+    display: none;
+  }
+  .accountSwitch {
+    flex: none;
+    gap: 2px;
+    padding: 3px;
+  }
+  .accountSwitch .identity {
+    width: 22px;
+    height: 22px;
+  }
+  header strong {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  header .search {
+    padding: 4px;
+  }
+  .swatches {
+    gap: 7px;
+  }
+  .swatches time {
+    display: none;
+  }
+  .personalize .upload {
+    padding: 4px;
+  }
+  .personalize time {
+    font-size: 10px;
+  }
+  .studio > h1 {
+    font-size: 26px;
+  }
+  .studio .actions {
+    justify-content: start;
+  }
+  .accountLine {
+    gap: 2px;
+  }
+  .accountLine button:first-child {
+    padding-inline: 6px;
+  }
+  .accountLine .identity {
+    width: 30px;
+    height: 30px;
+  }
+  .accountLine .grow span {
+    font-size: 11px;
+  }
+  .mailAddress {
+    font-size: 12px;
+  }
+  .card .row .grow span {
+    font-size: 12px;
+  }
+  .hero h1 {
+    font-size: 29px;
+  }
+}
+@media (max-width: 380px) {
+  header .demo {
+    font-size: 0;
+    gap: 0;
+  }
+}
+.rulePrompt {
+  background: var(--hover);
+  border-radius: 12px;
+  padding: 5px;
+  margin-bottom: 16px;
+}
+.rulePrompt input {
+  font-size: 13px;
+  background: var(--solid);
+}
+.rulePrompt button {
+  color: var(--accent);
+}
+@media (max-width: 480px) {
+  .studioGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio select {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .studio label {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .studio .actions button {
+    font-size: 12px;
+  }
+}
+.filters .icon {
+  flex: 0 0 30px;
+}
+.filters button:not(.icon) {
+  padding-inline: 5px;
+  white-space: nowrap;
+}
+.filters {
+  padding-inline: 6px;
+  gap: 2px;
+}
+@container (max-width:330px) {
+  .filters {
+    font-size: 12px;
+  }
+}
+.messages {
+  container-type: inline-size;
+}
+.organize label,
+.organize h3,
+.organize form,
+.tagList {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.organize h3 {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.organize select {
+  margin-left: auto;
+}
+.organize form {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.organize form input:not([type="checkbox"]) {
+  margin: 0;
+  flex: 1;
+  min-width: 120px;
+}
+.organize form button:not(.icon) {
+  width: auto;
+}
+.organize p {
+  overflow-wrap: anywhere;
+}
+.collectionName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tagList {
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+.tagList button {
+  font-size: 12px;
+  padding: 5px 9px;
+  color: var(--accent);
+  background: var(--hover);
+}
+.tagList svg {
+  width: 14px;
+}
+@media (max-width: 600px) {
+  article .tools {
+    gap: 1px;
+    flex-wrap: wrap;
+    padding-inline: 0;
+  }
+}

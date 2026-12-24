@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:544532e9-a6f6-4e8f-984c-2c148b770242",
+  "serialNumber": "urn:uuid:43902686-273a-4fb4-afff-f7d2dd1eb890",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-23T16:49:58.077Z",
+    "timestamp": "2026-12-24T05:01:49.207Z",
     "lifecycles": [
       {
         "phase": "pre-build"
@@ -151,6 +151,95 @@
       ]
     },
     {
+      "bom-ref": "@iconify-json/tabler@1.2.54",
+      "type": "library",
+      "name": "@iconify-json/tabler",
+      "version": "1.2.54",
+      "scope": "optional",
+      "purl": "pkg:npm/%40iconify-json/tabler@1.2.54",
+      "properties": [
+        {
+          "name": "cdx:npm:package:development",
+          "value": "true"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@iconify-json/tabler/-/tabler-1.2.54.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3aa4f70080bcfd6621e04baa4630e59556b8dddd4545fa28e6fe518d8202100e416a3b813007fe48f2d4f155ce1a646b155325ce7faf016ba87b42a50ce42730"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@iconify/react@6.0.5",
+      "type": "library",
+      "name": "@iconify/react",
+      "version": "6.0.5",
+      "scope": "required",
+      "purl": "pkg:npm/%40iconify/react@6.0.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@iconify/react/-/react-6.0.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d0d568027ad5e5dfb2c74b83672b08edc269f3fed622d24ecf44d46649caa2c80d355b0617e58b0a1856ae8b31c822966bc2df5ababb7972594944fde4b28a30"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@iconify/types@2.0.0",
+      "type": "library",
+      "name": "@iconify/types",
+      "version": "2.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/%40iconify/types@2.0.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@iconify/types/-/types-2.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "fb096ebc2ad1857ae1c8e9910c9deaf26bb1f4990acb9489feff28976b6ee05563c98bed13391cff7a4ad79113e912a0e1be30e01993935fa0b025217f6d5892"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
       "bom-ref": "@oxc-project/types@0.163.0",
       "type": "library",
       "name": "@oxc-project/types",
@@ -173,6 +262,34 @@
         {
           "alg": "SHA-512",
           "content": "aa1ae75ff09a01ee619837f345e5a96627c9ee127b85f4780a1b03177e791a3ca8400263076c17cb9685bc9aa9342bb5b047af50ee3944497b260b45d57fb2f3"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@pinojs/redact@0.4.0",
+      "type": "library",
+      "name": "@pinojs/redact",
+      "version": "0.4.0",
+      "scope": "required",
+      "purl": "pkg:npm/%40pinojs/redact@0.4.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@pinojs/redact/-/redact-0.4.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "93610d9e606e804febcd07c471d58770263efc533754bcc7f5c604b1b76ca2aaefcc029185465e44d84066f07c3a2b502754c179ddf2a96b5d8f34bac09281c2"
         }
       ],
       "licenses": [
@@ -1499,6 +1616,60 @@
       ]
     },
     {
+      "bom-ref": "@zone-eu/mailsplit@5.4.33",
+      "type": "library",
+      "name": "@zone-eu/mailsplit",
+      "version": "5.4.33",
+      "scope": "required",
+      "purl": "pkg:npm/%40zone-eu/mailsplit@5.4.33",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@zone-eu/mailsplit/-/mailsplit-5.4.33.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "286e39ae53c9df9b32c8a97b9a708428891d88a139fb37394fae338f50d8e7338f3bfddc08f9fec1653c93cc68a4026807f9fa07bc3f087e26e939ad277ae03d"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "(MIT OR EUPL-1.1+)"
+        }
+      ]
+    },
+    {
+      "bom-ref": "atomic-sleep@1.0.0",
+      "type": "library",
+      "name": "atomic-sleep",
+      "version": "1.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/atomic-sleep@1.0.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/atomic-sleep/-/atomic-sleep-1.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "90d3a30ea021ee9c745d6348fb841bce8891fe74e41c058db9ddaebe726ab83d7fc796bb11064c253d00733a8ad109faee863f4d34352db50a6a3669a7723db5"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
       "bom-ref": "csstype@3.2.4",
       "type": "library",
       "name": "csstype",
@@ -1560,6 +1731,202 @@
       ]
     },
     {
+      "bom-ref": "dom-serializer@3.2.0",
+      "type": "library",
+      "name": "dom-serializer",
+      "version": "3.2.0",
+      "scope": "required",
+      "purl": "pkg:npm/dom-serializer@3.2.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/dom-serializer/-/dom-serializer-3.2.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a92c32db00480c011c12502b748be8d9321aadf589bb22abb663453d0e3797700378476f5f14dc9a314a6fe5f0fb5af2a250133102c2b1e7159f2a539c57872a"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "entities@9.0.0",
+      "type": "library",
+      "name": "entities",
+      "version": "9.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/entities@9.0.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/entities/-/entities-9.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a0914d0c98379133f0003d5c367dbe5a652ae30168a34f67a5cdd875fd43ec40f8b264625abb0a9da2f1ca4ad35a0c8611cbac73cecfe5dc650257a897d92992"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "domelementtype@3.0.0",
+      "type": "library",
+      "name": "domelementtype",
+      "version": "3.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/domelementtype@3.0.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/domelementtype/-/domelementtype-3.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ba609089dde329b0e6563c7c8c6696eee532926e031147b2576d613f134ca369d5f79e438544e1c2ac8e203b6b79ea4fdf5865f385fb1b953d65fb16bc80773e"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "domhandler@6.0.1",
+      "type": "library",
+      "name": "domhandler",
+      "version": "6.0.1",
+      "scope": "required",
+      "purl": "pkg:npm/domhandler@6.0.1",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/domhandler/-/domhandler-6.0.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "818cefb4cef666dc503b44f4e3c91de875926db18234e5307277d0d3572a209e17d8860a1451d9e662afad01137055f1b1139b66e94368a9b2fff47b4cfb6c06"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "domutils@4.1.2",
+      "type": "library",
+      "name": "domutils",
+      "version": "4.1.2",
+      "scope": "required",
+      "purl": "pkg:npm/domutils@4.1.2",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/domutils/-/domutils-4.1.2.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a1282b2a1f4a686cb102c2524e1424b268001310b51fea67b3a8e247adca62c8663883bde8be66b7bed1c1c8ec553f52c911ff0328cb395a8e44ae3d1d0f9702"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "encoding-japanese@2.5.0",
+      "type": "library",
+      "name": "encoding-japanese",
+      "version": "2.5.0",
+      "scope": "required",
+      "purl": "pkg:npm/encoding-japanese@2.5.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/encoding-japanese/-/encoding-japanese-2.5.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e532a168c593505efbecd435e8eac090916e11dd6e3a7101c3c38379715373f63d72c65943afe38884b9af8685bb37e8c2ef602c6ac4e75cea2361f474bc259a"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "entities@8.1.0",
+      "type": "library",
+      "name": "entities",
+      "version": "8.1.0",
+      "scope": "required",
+      "purl": "pkg:npm/entities@8.1.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/entities/-/entities-8.1.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9312fb9ac21f7d2ba1f5a68500c0fbaf1008b9344c00731e06d8075b6c94756c3bdf664d87831e86417681d8efb5d9a29246883fd6c50c324e3e5b2f9bb6afac"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-2-Clause"
+          }
+        }
+      ]
+    },
+    {
       "bom-ref": "fdir@6.5.0",
       "type": "library",
       "name": "fdir",
@@ -1615,6 +1982,202 @@
         {
           "alg": "SHA-512",
           "content": "e71a037d7f9f2fb7da0139da82658fa5b16dc21fd1efb5a630caaa1c64bae42defbc1d181eb805f81d58999df8e35b4c8f99fade4d36d765cda09c339617df43"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "htmlparser2@12.0.0",
+      "type": "library",
+      "name": "htmlparser2",
+      "version": "12.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/htmlparser2@12.0.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/htmlparser2/-/htmlparser2-12.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4f3eeed62f79fe0db1da3cfcd7ec741415610616396914ef0f7b575dd15a963b8d7730cb27c506351ad3723d9c810bc0837896fe1efb173d799cb5b42f40ab67"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "iconv-lite@0.7.3",
+      "type": "library",
+      "name": "iconv-lite",
+      "version": "0.7.3",
+      "scope": "required",
+      "purl": "pkg:npm/iconv-lite@0.7.3",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/iconv-lite/-/iconv-lite-0.7.3.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "20a5e9bc8ce39c2f574c051b54170c7c64b410f6885ed5babfecebf91469fa1a942c4a68d28c196b1eb0c91c0f3896d66f38d8b29430bac4ec7d5af489f878b9"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "imapflow@2.15.2",
+      "type": "library",
+      "name": "imapflow",
+      "version": "2.15.2",
+      "scope": "required",
+      "purl": "pkg:npm/imapflow@2.15.2",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/imapflow/-/imapflow-2.15.2.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "187047f86a17a696c7eaf9dc76cf532917dff7903140a7f023d3990157b94106a11ff58bf955d86f88e97ed0ee2e361e64fd27bfce45268a4f631b7fccc81502"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "ip-address@10.7.8",
+      "type": "library",
+      "name": "ip-address",
+      "version": "10.7.8",
+      "scope": "required",
+      "purl": "pkg:npm/ip-address@10.7.8",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/ip-address/-/ip-address-10.7.8.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "fbc1672823288dca37f196883de5c7dedb86bcfba019ebbdaa7df4e3bff2b2df26ef07dde01f47e2b5d38bdac3de1453210a98123f0401e6b43290474749ba2e"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "libbase64@1.4.1",
+      "type": "library",
+      "name": "libbase64",
+      "version": "1.4.1",
+      "scope": "required",
+      "purl": "pkg:npm/libbase64@1.4.1",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/libbase64/-/libbase64-1.4.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3728771fdd01de046dadcc487b9e80cb2efadf92748e687a01bc5b42041a7bcc2b48f40c1f9c05a890a188c4c1d77c8a1b9d762f762ca5b0390f3ba68454c84c"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "libmime@5.6.5",
+      "type": "library",
+      "name": "libmime",
+      "version": "5.6.5",
+      "scope": "required",
+      "purl": "pkg:npm/libmime@5.6.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/libmime/-/libmime-5.6.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "da66ca625c143f6996cacee4504d0c04735d3a774e7befbc4c8766197b6dfe131859281b8c7912217c82e230a955273fb00a31dc64b15a7d5d4a6ca242298b34"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "libqp@3.0.2",
+      "type": "library",
+      "name": "libqp",
+      "version": "3.0.2",
+      "scope": "required",
+      "purl": "pkg:npm/libqp@3.0.2",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/libqp/-/libqp-3.0.2.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "db8a0be6f08ca4577a9462db0f7bcfae67001061527033d7f5e01163c4d7b1154149d7bddf13f6886efef29839339e988aef54cb5e2109537513eca3e4b32dc9"
         }
       ],
       "licenses": [
@@ -2116,6 +2679,118 @@
       ]
     },
     {
+      "bom-ref": "node-pop3@0.15.5",
+      "type": "library",
+      "name": "node-pop3",
+      "version": "0.15.5",
+      "scope": "required",
+      "purl": "pkg:npm/node-pop3@0.15.5",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/node-pop3/-/node-pop3-0.15.5.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f8fe536af9c48a2fc85ffac58347a63e8507df19cb3fb6cfc205ba280f8d7ccdb5c1cd6a22b69e4f57c2abccbf89f295ca6ffe1e9e8d8c6b866d36e86cc72456"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "nodemailer@11.1.0",
+      "type": "library",
+      "name": "nodemailer",
+      "version": "11.1.0",
+      "scope": "required",
+      "purl": "pkg:npm/nodemailer@11.1.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/nodemailer/-/nodemailer-11.1.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "060ebd6753dbfa4e9f6287a8c89b0d2e64567e55beb083690eaf3e01de500f210e4f7daa93f3691fa7a50c8aa4adc11eecf1cbae544df91259a7acf49c314dd3"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT-0"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "on-exit-leak-free@2.1.2",
+      "type": "library",
+      "name": "on-exit-leak-free",
+      "version": "2.1.2",
+      "scope": "required",
+      "purl": "pkg:npm/on-exit-leak-free@2.1.2",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/on-exit-leak-free/-/on-exit-leak-free-2.1.2.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d1e24963a8572c67f5b9d1f07cd7ed06a1fe83bdc4538079d389d978aa73d6c61129a7c0821c31109ba70763bbac36642f83c67ec3159d35d9d848e26dba9cb0"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "orderedmap@2.1.1",
+      "type": "library",
+      "name": "orderedmap",
+      "version": "2.1.1",
+      "scope": "required",
+      "purl": "pkg:npm/orderedmap@2.1.1",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/orderedmap/-/orderedmap-2.1.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4ef016c62d270ded63febb4c7167088fde3e15f7ba9fbce1a30df7878d122b19ac9a8cece9dcff7be11a8f299fa0570777bb31367f321ccf3cdfdba2c4c395ea"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
       "bom-ref": "picocolors@1.1.1",
       "type": "library",
       "name": "picocolors",
@@ -2171,6 +2846,90 @@
         {
           "alg": "SHA-512",
           "content": "a9c26ef3c436216a89b030f9dbd24a31dc069bf76f2275b81ef427470887f49b62849bf318eb1c0ed1c4df1d6904a794393cac43c91598b9c9da426eef285c18"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "pino@10.3.1",
+      "type": "library",
+      "name": "pino",
+      "version": "10.3.1",
+      "scope": "required",
+      "purl": "pkg:npm/pino@10.3.1",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/pino/-/pino-10.3.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "af7e321ff1a54292996d4d41bc516a3a3848491a3530dc75b5662c62f9a3e8a2111d23cc4f6fb21ce11bd521ba34cbd1a07445d1ad3b9023a8c7ff726a4975be"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "pino-abstract-transport@3.0.0",
+      "type": "library",
+      "name": "pino-abstract-transport",
+      "version": "3.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/pino-abstract-transport@3.0.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/pino-abstract-transport/-/pino-abstract-transport-3.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c257d473353e9fb1f2fc76b98fd6bf819372ed67b9f9c5e9f182fe5fe3c6f12d0a5f1c3b9ff257037738e98d334339c827cdd44498b0cbb2e1e7a58ba2436ec6"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "pino-std-serializers@7.1.0",
+      "type": "library",
+      "name": "pino-std-serializers",
+      "version": "7.1.0",
+      "scope": "required",
+      "purl": "pkg:npm/pino-std-serializers@7.1.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/pino-std-serializers/-/pino-std-serializers-7.1.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "06774f1faeff271184c518225f5757d30d45bd9724e566b869a97dd7df12ad18598c7dc6c4a4142880676094dd8f61c3377510012d3a1e57dc49b423d8e1e66b"
         }
       ],
       "licenses": [
@@ -2248,6 +3007,34 @@
       ]
     },
     {
+      "bom-ref": "postal-mime@4.3.0",
+      "type": "library",
+      "name": "postal-mime",
+      "version": "4.3.0",
+      "scope": "required",
+      "purl": "pkg:npm/postal-mime@4.3.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/postal-mime/-/postal-mime-4.3.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "45614502e2a80b4553f28d77c4813065250ef7ac45dff1f4220d6b67d8495ff4555380535a285362b491ef319b647cc87c424fbad15bea275e0bb9fec37a00f8"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT-0"
+          }
+        }
+      ]
+    },
+    {
       "bom-ref": "postcss@8.5.35",
       "type": "library",
       "name": "postcss",
@@ -2303,6 +3090,258 @@
         {
           "alg": "SHA-512",
           "content": "0539c8965b8a0da35e8697aac662dd9c65b3a90ca6929f40edb934a0f70a05e5da4c6ade55ad0a73f5a6bbf4f56da28d09bc6f0cf05509a44fe191827cbd7a40"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "process-warning@5.1.1",
+      "type": "library",
+      "name": "process-warning",
+      "version": "5.1.1",
+      "scope": "required",
+      "purl": "pkg:npm/process-warning@5.1.1",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/process-warning/-/process-warning-5.1.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "a0290d563e0e2a728472871505c0df888ba0375fdc13aae07d3de70adcdea993c0f3eac8c4c690d315f322418ff068f6a9468fd5447bba1275543f25502a730a"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "prosemirror-commands@1.7.3",
+      "type": "library",
+      "name": "prosemirror-commands",
+      "version": "1.7.3",
+      "scope": "required",
+      "purl": "pkg:npm/prosemirror-commands@1.7.3",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-commands/-/prosemirror-commands-1.7.3.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d2a6ac2492f96fca9ad76a1f8a1f0536c1071c6343f370b12874d8aa7932041d23657c9ea190a7927256fd38d2b3d4efde5e5a1d64e709a3de608f0176908825"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "prosemirror-history@1.5.3",
+      "type": "library",
+      "name": "prosemirror-history",
+      "version": "1.5.3",
+      "scope": "required",
+      "purl": "pkg:npm/prosemirror-history@1.5.3",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-history/-/prosemirror-history-1.5.3.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "795c72c9d3310cb0ee77591fb8b8efe9380d7aed20b23a124990bcf2046565ecd46e599f84e8cf3c12365dedbaeb5f44c253bfd2f75e7b28a8ec34135e3f06ac"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "prosemirror-keymap@1.2.3",
+      "type": "library",
+      "name": "prosemirror-keymap",
+      "version": "1.2.3",
+      "scope": "required",
+      "purl": "pkg:npm/prosemirror-keymap@1.2.3",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-keymap/-/prosemirror-keymap-1.2.3.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e07b9c465a622ddd483d041736a7a8f35046b6463c022e6c98784a5bd8e33ca45cdb0408c64b20ec7975b5323621f4f607f2e05fa6df62f5f1129265eda2982b"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "prosemirror-model@1.26.0",
+      "type": "library",
+      "name": "prosemirror-model",
+      "version": "1.26.0",
+      "scope": "required",
+      "purl": "pkg:npm/prosemirror-model@1.26.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-model/-/prosemirror-model-1.26.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "9c26ea6598fceb64b39f2e97a710c744e6c1c4436d1805f9f7cb746ce79c4890341f39e8790ddf0d1240599d8763377275ec679d8809055064f61f6a2cf0b3d5"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "prosemirror-state@1.4.4",
+      "type": "library",
+      "name": "prosemirror-state",
+      "version": "1.4.4",
+      "scope": "required",
+      "purl": "pkg:npm/prosemirror-state@1.4.4",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-state/-/prosemirror-state-1.4.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ea38981c7d822066c27e7c5d1db5d9d7683248563f7f3fee959137df71ba6cfa8867817e4d7a3d89f891f3a9c01e95a77e836339bde8e444a2ec9f14cf58d71f"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "prosemirror-transform@1.13.1",
+      "type": "library",
+      "name": "prosemirror-transform",
+      "version": "1.13.1",
+      "scope": "required",
+      "purl": "pkg:npm/prosemirror-transform@1.13.1",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-transform/-/prosemirror-transform-1.13.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e75668e9eed9759c3a5508754d2dc73078046d45a61039bc6d7b32b65f191081b2db27df8471ddeb3b41e913f8dca5cc0be8d6097b9916a389babb72d80f1e17"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "prosemirror-view@1.45.0",
+      "type": "library",
+      "name": "prosemirror-view",
+      "version": "1.45.0",
+      "scope": "required",
+      "purl": "pkg:npm/prosemirror-view@1.45.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prosemirror-view/-/prosemirror-view-1.45.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "42333dc48225b3b93fefa84a4ec5e8c1d530f988892d685291c8eb0c8270e8442b7bff33a45d4d8b7891051a8fe7a9c8d107a664d940102b9c76ab667a0950d4"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "quick-format-unescaped@4.0.4",
+      "type": "library",
+      "name": "quick-format-unescaped",
+      "version": "4.0.4",
+      "scope": "required",
+      "purl": "pkg:npm/quick-format-unescaped@4.0.4",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/quick-format-unescaped/-/quick-format-unescaped-4.0.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "b580b5435860c91b87825a15fd85ecdb0d79ba73d587ca9fbbfa824df85361a99ac3b7f286e98a6b6c86a5d4a8f3bbd8df6ac87258fee1f59841750cb3d107be"
         }
       ],
       "licenses": [
@@ -2370,6 +3409,34 @@
       ]
     },
     {
+      "bom-ref": "real-require@0.2.0",
+      "type": "library",
+      "name": "real-require",
+      "version": "0.2.0",
+      "scope": "required",
+      "purl": "pkg:npm/real-require@0.2.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/real-require/-/real-require-0.2.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e7b7ebac633f3824cba8b3808749a1540f5504c1ddfbd53b65bd931cc19d054a1954eb466c9ce3c6c6060c9dc0f4061808fe219facb54d56da39fcd6b66e4616"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
       "bom-ref": "rolldown@1.5.1",
       "type": "library",
       "name": "rolldown",
@@ -2392,6 +3459,90 @@
         {
           "alg": "SHA-512",
           "content": "296cadd137d82a685d9c6424d7e7d74f6296ac7e9bc1d04bde16d4938a2bda103934ede955a292638f74e42c339ed662d695c8a7db5c28d6b3be2aa59b4240c1"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "rope-sequence@1.3.4",
+      "type": "library",
+      "name": "rope-sequence",
+      "version": "1.3.4",
+      "scope": "required",
+      "purl": "pkg:npm/rope-sequence@1.3.4",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/rope-sequence/-/rope-sequence-1.3.4.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "513e440ded9cbb613fe8ee22814af93d216cdb79efbee9227161f1e869ce3e51c08a261bccdb824500ae89474725072a29a94b2a5ad82678d8d32486b173505d"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "safe-stable-stringify@2.5.0",
+      "type": "library",
+      "name": "safe-stable-stringify",
+      "version": "2.5.0",
+      "scope": "required",
+      "purl": "pkg:npm/safe-stable-stringify@2.5.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/safe-stable-stringify/-/safe-stable-stringify-2.5.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6f7ae9a532a6f53f8fb1508110e511e3a19623b7dd3acd3454a675fbd7351160da0ccbe341cead530b85c88a6b806813716a151d22ab53c1f7d591c0d9ed111c"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "safer-buffer@2.1.2",
+      "type": "library",
+      "name": "safer-buffer",
+      "version": "2.1.2",
+      "scope": "required",
+      "purl": "pkg:npm/safer-buffer@2.1.2",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/safer-buffer/-/safer-buffer-2.1.2.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "619a372bcd920fb462ca2d04d4440fa232f3ee4a5ea6749023d2323db1c78355d75debdbe5d248eeda72376003c467106c71bbbdcc911e4d1c6f0a9c42b894b6"
         }
       ],
       "licenses": [
@@ -2431,6 +3582,90 @@
       ]
     },
     {
+      "bom-ref": "smart-buffer@4.2.0",
+      "type": "library",
+      "name": "smart-buffer",
+      "version": "4.2.0",
+      "scope": "required",
+      "purl": "pkg:npm/smart-buffer@4.2.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/smart-buffer/-/smart-buffer-4.2.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f7884ad0787cacfa90976c577371ec681a0e5ca576d0c4e83e4717bf06c84962c4b3eeb8b01ab9905827da42431dbd4faf2f72acfd1dc6b088f5145c8bb4572a"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "socks@2.8.11",
+      "type": "library",
+      "name": "socks",
+      "version": "2.8.11",
+      "scope": "required",
+      "purl": "pkg:npm/socks@2.8.11",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/socks/-/socks-2.8.11.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d87fee43bf9234fd212b5e91a2b4da934996ac5a2aa38027015192525d9d4f4ee86e059d5adf60ae697e5439752e496050e3d633801ba34bbce82be9f2f16363"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "sonic-boom@4.2.1",
+      "type": "library",
+      "name": "sonic-boom",
+      "version": "4.2.1",
+      "scope": "required",
+      "purl": "pkg:npm/sonic-boom@4.2.1",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/sonic-boom/-/sonic-boom-4.2.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c3a031b6e6d76b6c135c052c64c316111aec21101dacad1273e154cad5af60084124bcae238965acc202d43b65352748f7d108f3a299ba6d8c32adc4019945f5"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
       "bom-ref": "source-map-js@1.3.0",
       "type": "library",
       "name": "source-map-js",
@@ -2459,6 +3694,90 @@
         {
           "license": {
             "id": "BSD-3-Clause"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "split2@4.2.0",
+      "type": "library",
+      "name": "split2",
+      "version": "4.2.0",
+      "scope": "required",
+      "purl": "pkg:npm/split2@4.2.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/split2/-/split2-4.2.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "51c8dc24e5a49eb36417a3cb5fcdea70733a28781528d915eb663c6b9b980d5bfdc9d19057000730aa877498ded554d6a658c6d1662908386b09d00e607e135a"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "thread-stream@4.2.1",
+      "type": "library",
+      "name": "thread-stream",
+      "version": "4.2.1",
+      "scope": "required",
+      "purl": "pkg:npm/thread-stream@4.2.1",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/thread-stream/-/thread-stream-4.2.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "4ad83a79d2570bfebfc6a1b0497c05a24ad4842849d7c6a6123a4a1fcf56ad0434a1514317ea5451c4e98b05a1154ac4f3d55fd7a1413a5c216b0fa57ac73131"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "real-require@1.0.0",
+      "type": "library",
+      "name": "real-require",
+      "version": "1.0.0",
+      "scope": "required",
+      "purl": "pkg:npm/real-require@1.0.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/real-require/-/real-require-1.0.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "3f89db41841f78f271452998faffca20dc55b9c9b8345de9decee926f78c4eda26e76151e181a5b5440b07c89d0d7c030d65be798ad60c56eecd49e3a161c5ee"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
           }
         }
       ]
@@ -2561,6 +3880,34 @@
           }
         }
       ]
+    },
+    {
+      "bom-ref": "w3c-keyname@2.2.8",
+      "type": "library",
+      "name": "w3c-keyname",
+      "version": "2.2.8",
+      "scope": "required",
+      "purl": "pkg:npm/w3c-keyname@2.2.8",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/w3c-keyname/-/w3c-keyname-2.2.8.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "769a2306136c08d37b4fcd939bb936e80e86f4c2f7364843b27c3d9ff7a8c52465541078084b4843f29308b2361707f76ad6925d1858164422dd29671703ef3d"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
     }
   ],
   "dependencies": [
@@ -2568,11 +3915,25 @@
       "ref": "iclare_mail@0.1.0",
       "dependsOn": [
         "@fontsource-variable/inter@5.3.2",
+        "@iconify/react@6.0.5",
+        "htmlparser2@12.0.0",
+        "imapflow@2.15.2",
+        "libmime@5.6.5",
         "lucide-react@1.96.0",
+        "node-pop3@0.15.5",
+        "nodemailer@11.1.0",
+        "postal-mime@4.3.0",
+        "prosemirror-commands@1.7.3",
+        "prosemirror-history@1.5.3",
+        "prosemirror-keymap@1.2.3",
+        "prosemirror-model@1.26.0",
+        "prosemirror-state@1.4.4",
+        "prosemirror-view@1.45.0",
         "react@19.3.1",
         "react-dom@19.3.1",
         "@electric-sql/pglite@0.6.4",
         "@electric-sql/pglite-pgvector@0.2.0",
+        "@iconify-json/tabler@1.2.54",
         "@types/react@19.3.4",
         "@types/react-dom@19.3.0",
         "playwright@1.66.1",
@@ -2596,7 +3957,28 @@
       "dependsOn": []
     },
     {
+      "ref": "@iconify-json/tabler@1.2.54",
+      "dependsOn": [
+        "@iconify/types@2.0.0"
+      ]
+    },
+    {
+      "ref": "@iconify/react@6.0.5",
+      "dependsOn": [
+        "react@19.3.1",
+        "@iconify/types@2.0.0"
+      ]
+    },
+    {
+      "ref": "@iconify/types@2.0.0",
+      "dependsOn": []
+    },
+    {
       "ref": "@oxc-project/types@0.163.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "@pinojs/redact@0.4.0",
       "dependsOn": []
     },
     {
@@ -2766,11 +4148,61 @@
       "dependsOn": []
     },
     {
+      "ref": "@zone-eu/mailsplit@5.4.33",
+      "dependsOn": [
+        "libbase64@1.4.1",
+        "libmime@5.6.5",
+        "libqp@3.0.2"
+      ]
+    },
+    {
+      "ref": "atomic-sleep@1.0.0",
+      "dependsOn": []
+    },
+    {
       "ref": "csstype@3.2.4",
       "dependsOn": []
     },
     {
       "ref": "detect-libc@2.1.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "dom-serializer@3.2.0",
+      "dependsOn": [
+        "domelementtype@3.0.0",
+        "domhandler@6.0.1",
+        "entities@9.0.0"
+      ]
+    },
+    {
+      "ref": "entities@9.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "domelementtype@3.0.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "domhandler@6.0.1",
+      "dependsOn": [
+        "domelementtype@3.0.0"
+      ]
+    },
+    {
+      "ref": "domutils@4.1.2",
+      "dependsOn": [
+        "dom-serializer@3.2.0",
+        "domelementtype@3.0.0",
+        "domhandler@6.0.1"
+      ]
+    },
+    {
+      "ref": "encoding-japanese@2.5.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "entities@8.1.0",
       "dependsOn": []
     },
     {
@@ -2781,6 +4213,55 @@
     },
     {
       "ref": "fsevents@2.3.3",
+      "dependsOn": []
+    },
+    {
+      "ref": "htmlparser2@12.0.0",
+      "dependsOn": [
+        "domelementtype@3.0.0",
+        "domhandler@6.0.1",
+        "domutils@4.1.2",
+        "entities@8.1.0"
+      ]
+    },
+    {
+      "ref": "iconv-lite@0.7.3",
+      "dependsOn": [
+        "safer-buffer@2.1.2"
+      ]
+    },
+    {
+      "ref": "imapflow@2.15.2",
+      "dependsOn": [
+        "@zone-eu/mailsplit@5.4.33",
+        "encoding-japanese@2.5.0",
+        "iconv-lite@0.7.3",
+        "libbase64@1.4.1",
+        "libmime@5.6.5",
+        "libqp@3.0.2",
+        "pino@10.3.1",
+        "socks@2.8.11"
+      ]
+    },
+    {
+      "ref": "ip-address@10.7.8",
+      "dependsOn": []
+    },
+    {
+      "ref": "libbase64@1.4.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "libmime@5.6.5",
+      "dependsOn": [
+        "encoding-japanese@2.5.0",
+        "iconv-lite@0.7.3",
+        "libbase64@1.4.1",
+        "libqp@3.0.2"
+      ]
+    },
+    {
+      "ref": "libqp@3.0.2",
       "dependsOn": []
     },
     {
@@ -2860,11 +4341,53 @@
       "dependsOn": []
     },
     {
+      "ref": "node-pop3@0.15.5",
+      "dependsOn": []
+    },
+    {
+      "ref": "nodemailer@11.1.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "on-exit-leak-free@2.1.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "orderedmap@2.1.1",
+      "dependsOn": []
+    },
+    {
       "ref": "picocolors@1.1.1",
       "dependsOn": []
     },
     {
       "ref": "picomatch@4.0.7",
+      "dependsOn": []
+    },
+    {
+      "ref": "pino@10.3.1",
+      "dependsOn": [
+        "@pinojs/redact@0.4.0",
+        "atomic-sleep@1.0.0",
+        "on-exit-leak-free@2.1.2",
+        "pino-abstract-transport@3.0.0",
+        "pino-std-serializers@7.1.0",
+        "process-warning@5.1.1",
+        "quick-format-unescaped@4.0.4",
+        "real-require@0.2.0",
+        "safe-stable-stringify@2.5.0",
+        "sonic-boom@4.2.1",
+        "thread-stream@4.2.1"
+      ]
+    },
+    {
+      "ref": "pino-abstract-transport@3.0.0",
+      "dependsOn": [
+        "split2@4.2.0"
+      ]
+    },
+    {
+      "ref": "pino-std-serializers@7.1.0",
       "dependsOn": []
     },
     {
@@ -2875,6 +4398,10 @@
     },
     {
       "ref": "playwright-core@1.66.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "postal-mime@4.3.0",
       "dependsOn": []
     },
     {
@@ -2890,6 +4417,66 @@
       "dependsOn": []
     },
     {
+      "ref": "process-warning@5.1.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "prosemirror-commands@1.7.3",
+      "dependsOn": [
+        "prosemirror-model@1.26.0",
+        "prosemirror-state@1.4.4",
+        "prosemirror-transform@1.13.1"
+      ]
+    },
+    {
+      "ref": "prosemirror-history@1.5.3",
+      "dependsOn": [
+        "prosemirror-state@1.4.4",
+        "prosemirror-transform@1.13.1",
+        "prosemirror-view@1.45.0",
+        "rope-sequence@1.3.4"
+      ]
+    },
+    {
+      "ref": "prosemirror-keymap@1.2.3",
+      "dependsOn": [
+        "prosemirror-state@1.4.4",
+        "w3c-keyname@2.2.8"
+      ]
+    },
+    {
+      "ref": "prosemirror-model@1.26.0",
+      "dependsOn": [
+        "orderedmap@2.1.1"
+      ]
+    },
+    {
+      "ref": "prosemirror-state@1.4.4",
+      "dependsOn": [
+        "prosemirror-model@1.26.0",
+        "prosemirror-transform@1.13.1",
+        "prosemirror-view@1.45.0"
+      ]
+    },
+    {
+      "ref": "prosemirror-transform@1.13.1",
+      "dependsOn": [
+        "prosemirror-model@1.26.0"
+      ]
+    },
+    {
+      "ref": "prosemirror-view@1.45.0",
+      "dependsOn": [
+        "prosemirror-model@1.26.0",
+        "prosemirror-state@1.4.4",
+        "prosemirror-transform@1.13.1"
+      ]
+    },
+    {
+      "ref": "quick-format-unescaped@4.0.4",
+      "dependsOn": []
+    },
+    {
       "ref": "react@19.3.1",
       "dependsOn": []
     },
@@ -2899,6 +4486,10 @@
         "react@19.3.1",
         "scheduler@0.28.0"
       ]
+    },
+    {
+      "ref": "real-require@0.2.0",
+      "dependsOn": []
     },
     {
       "ref": "rolldown@1.5.1",
@@ -2924,11 +4515,54 @@
       ]
     },
     {
+      "ref": "rope-sequence@1.3.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "safe-stable-stringify@2.5.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "safer-buffer@2.1.2",
+      "dependsOn": []
+    },
+    {
       "ref": "scheduler@0.28.0",
       "dependsOn": []
     },
     {
+      "ref": "smart-buffer@4.2.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "socks@2.8.11",
+      "dependsOn": [
+        "ip-address@10.7.8",
+        "smart-buffer@4.2.0"
+      ]
+    },
+    {
+      "ref": "sonic-boom@4.2.1",
+      "dependsOn": [
+        "atomic-sleep@1.0.0"
+      ]
+    },
+    {
       "ref": "source-map-js@1.3.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "split2@4.2.0",
+      "dependsOn": []
+    },
+    {
+      "ref": "thread-stream@4.2.1",
+      "dependsOn": [
+        "real-require@1.0.0"
+      ]
+    },
+    {
+      "ref": "real-require@1.0.0",
       "dependsOn": []
     },
     {
@@ -2975,6 +4609,10 @@
         "fsevents@2.3.3",
         "napi-windows-process-start-time@0.1.0"
       ]
+    },
+    {
+      "ref": "w3c-keyname@2.2.8",
+      "dependsOn": []
     }
   ]
 }

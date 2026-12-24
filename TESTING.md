@@ -7,3 +7,37 @@ Install Chromium via npx playwright install chromium and run npm run browser. Fo
 For visual inspection start npm run dev -- --port 3000 then run node scripts/screens.mjs with CHROME set to an installed Chromium path. Inspect screens/desktop.png, dark.png, tablet.png, mobile.png, review.png and inbox.png. Only the PNG app icons from this script are tracked. The dev and production builds are client-only. Vite may warn about Lucide's use-client directives. No server component boundary depends on them.
 
 GitHub Actions uses the stable Chrome installation on the Ubuntu runner via CHROME to avoid a separate browser download.
+
+The expanded suite includes eight tests total. Four account tests cover legacy migration, scoped history, target binding, branding isolation, unique addresses and command parsing. The browser test also checks a Spanish multi-account workflow across draft creation, profile artwork, color persistence, rule review and a newly added demo account. Run node scripts/accounts-shots.mjs with the site on localhost:3000 to capture account screens using a clean profile and the bundled demo logo.
+
+The composer flow exercises required fields, Cc/Bcc storage, sender and signature changes, expansion, template selection, Escape, discard cancellation, focus return, keyboard save, reopen and widths from 320 to 1366 px. Run node scripts/composer-shots.mjs with the local production preview on port 3000 to capture the Spanish sales mailbox in both themes.
+
+Phase 2.5 adds five mail flow tests and three loopback protocol checks for 16 Node tests in total. The runner needs access to ephemeral loopback ports. No mail server or real credentials are required. Playwright also checks account cursors, styled text, logo signatures, image insertion and removal, attachment persistence, sending review, private note exclusion, conversation links and reversible folder/tag assignment. Run node scripts/flow-shots.mjs against localhost on port 3000 for the related desktop, tablet and phone captures.
+
+The AI slice brings the total to 19 Node tests. Three cover demo suggestions, prompt field isolation and cancelled sessions. Playwright uses deterministic browser API doubles to exercise local-only recognition, transcript review, denial and cancellation, device text assistance, literal rendering, undo, command insertion and narrow widths. No real microphone is used. Run node scripts/ai-shots.mjs against localhost on port 3000 to inspect actual browser capability detection and fallback. In the development Chromium profile, the local language model reported unavailable, Spanish speech reported downloadable and an English pack installation did not complete successfully. Validate real transcription and inference on supported hardware before rollout.
+
+## Personal AI tests
+
+With Node 24 and zip installed, run `npm ci`, `npm run licenses`, `npm audit --audit-level=high`, `npm run build:worker`, `npm test` and `CHROME=/usr/bin/chromium npm run browser`. The 29 Node tests include ten gateway checks for private profiles, consent, caps, redaction, revocation, request shaping and voice uploads. Playwright uses SQLite and a fake upstream transport, a synthetic microphone device and an upload fixture. It checks model setup, reload, approval, private note exclusion, recording, discard, transcription, editing, replacement and key deletion. No live billing or mailbox access. Set AI_SHOTS=1 to save review and voice captures. With `npm run local` running, execute `node scripts/center-shots.mjs` for the responsive views. Do not use live credentials for automation.
+
+## Phase 3 checks
+
+The suite now includes 38 Node tests. OpenSSL is required for an ephemeral TLS fixture. Tests cover Nebius and Ollama request shapes, remote alias rejection, IMAP reset, POP3 TLS, Google and Microsoft PKCE, SQLite expiry, restart and account boundaries. Playwright exercises keyless local selection, a mock account session, two syncs, text rendering, disconnect and SMTP verification. Run `node scripts/mail-shots.mjs` against a clean local instance without real accounts for responsive captures. Paid API access, inference on a physical Ollama installation, registered OAuth clients and provider-specific live behavior require separate authorized acceptance testing.
+
+## Version 8
+
+47 Node tests include immutable SMTP review, replay, uncertain delivery, scope, account and epoch isolation, restart, protected HTML, MIME part access, POP3 consent and remote file selection. The Playwright mail suite substitutes a fictional transport at the local gateway and checks setup, filtering, account color, attachment download, an edited reply, exactly one approved submission and forwarding. This does not verify real provider acceptance.
+
+For screenshots, serve dist on loopback port 4202 and run `node scripts/live-shots.mjs`. Run `node scripts/wizard-shots.mjs` with 4198 free to use a separate process with only example hosts. Desktop CI builds a locked Rust executable per OS, generates a dependency inventory and checks the staged Node runtime's landing page, empty account state and shutdown. Manual desktop acceptance must include OS sign-in, file download, focus, provider errors, safe exit and accessibility on each supported platform.
+
+With the same dist preview on port 4202, run `node scripts/live-polling.mjs` for a controlled-clock browser check. Two fictional accounts share the same provider UID. Only the account with explicit consent should poll, disabling its checkbox stops new requests, and switching back to all accounts preserves the update.
+
+## Version 9
+
+The 56 Node tests cover command and model validation, access isolation, expiry, duplicate and stale targets, cancellation, rule limits, undo and encrypted journal recovery. The browser suite runs a synthetic Ollama model behind the real local gateway. It verifies consent before model calls, omission of mail context, editable suggestions, approval, undo and revocation. With dist served on loopback port 4202, run node scripts/agent-shots.mjs to exercise both themes at 390, 820, 1280 and 1410 pixels. It also checks calendar download, automation, reply editing, assisted drafting and simulated submission.
+
+Run node scripts/provider-contracts.mjs with curl for an optional public metadata check. It requests only official Google and Microsoft OIDC descriptors, Gmail discovery and Graph metadata, without credentials. It cannot verify tenant permissions, access to a particular mailbox, SMTP acceptance, Whisper audio quality or real model behavior. Those need explicitly authorized test accounts and spending limits.
+
+## First launch
+
+Run npm run build:worker and npm run browser. Playwright covers interrupted setup, media and theme persistence, list privacy, offline AI controls, skipping and replay, missing sessions, and an IMAP handshake with a fictional gateway through to the unified inbox. Run node scripts/onboarding-shots.mjs against a clean local test server at 127.0.0.1:4198 for light and dark captures at four widths. Do not run the screenshot script against a profile with private accounts.

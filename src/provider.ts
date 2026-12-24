@@ -1,3 +1,5 @@
+import { identities, extraMail, type Identity } from "./accounts.ts";
+import type { Rule } from "./rules.ts";
 import type { Mail, Box } from "./core.ts";
 const sample = [
   [
@@ -93,6 +95,7 @@ export class MockProvider implements Provider {
         const i = cursor + j;
         return {
           id: String(i),
+          account: "personal",
           from,
           subject,
           body,
@@ -125,6 +128,11 @@ export function seed(): Box {
   return { mail: provider.changes().items, log: [] };
 }
 export type Local = {
+  collections?: import("./collections.ts").Collection[];
+  cursors?: Record<string, number>;
+  accounts: Identity[];
+  active: string;
+  rules: Rule[];
   box: Box;
   notes: Record<string, string[]>;
   mode: number;
@@ -132,7 +140,19 @@ export type Local = {
   quota: number;
 };
 export function initial(): Local {
-  return { box: seed(), notes: {}, mode: 0, days: 30, quota: 5 };
+  return {
+    accounts: identities,
+    active: "all",
+    rules: [],
+    box: {
+      ...seed(),
+      mail: [...seed().mail, ...extraMail()].sort((a, b) => b.date - a.date),
+    },
+    notes: {},
+    mode: 0,
+    days: 30,
+    quota: 5,
+  };
 }
 export function openStore(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

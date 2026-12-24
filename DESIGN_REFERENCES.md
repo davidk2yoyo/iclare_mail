@@ -20,3 +20,35 @@ Mobbin web research, viewed as previews only. No proprietary screens, artwork or
 | [Superhuman Docs](https://mobbin.com/screens/9b2afe85-a016-4caa-8f10-ba9d3db97973?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) | Keep source context available beside proposed actions. The main prompt stays central. |
 
 Search and filtering use familiar keyboard and tab patterns. Rich query builders, notification routing and workflow configuration need separate usability studies.
+
+## Mail identity
+
+[folk sender settings](https://mobbin.com/screens/3ba5d713-df76-401e-9b5b-21cbb90d4427?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) groups sender names and addresses with a separate add action. iClare combines that hierarchy with a top-bar switcher, unread counts, an explicit unified scope and a palette beside each address. Identity and access are separate. A mailbox color is only a cue. Confirmations include the address as text.
+
+## New message dialog
+
+[Attio](https://mobbin.com/screens/c9e01f1e-f936-4f81-bb41-3fbbdce1e7cd?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) shows a centered composer, aligned addressing rows, optional copies and a bottom action strip. [Superhuman Mail](https://mobbin.com/screens/28015fb0-2df9-4c7f-a6de-534bb84067c6?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) leaves the writing area unboxed and groups actions beneath it. We retained our own envelope, account identity, palette, local templates and explicit draft saving. Formatting and attachments sit next to the message, with a separate review step for simulated sending. The window opens wider and expands without leaving the mailbox.
+
+## Writing assistance
+
+[Pipedrive](https://mobbin.com/screens/b5baec3a-d198-46fd-8b21-1d0b123334dd?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) separates a generated suggestion from the message and includes tone and length controls. [Rox](https://mobbin.com/screens/749b3cd2-579f-420d-9ea6-71a3135b42c5?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) keeps a draft visible beside suggestions. iClare places an editable suggestion above the current draft. The second microphone targets instructions while the toolbar microphone appends to the body. A transcript review separates speech recognition from command execution.
+
+## Personal AI settings
+
+[Braintrust](https://mobbin.com/screens/df7dc902-f414-4799-80e0-6c0b833d0fe0?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed the distinction between a recognizable provider and its configuration status. [Cohere](https://mobbin.com/screens/57fe2433-aebd-4d9d-bcbd-fe4063272b8d?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed masked credential entry. iClare uses an empty replacement field after saving, separate writing and voice choices, and an explicit review step before external processing.
+
+## Read-only mail connections
+
+[Bonsai](https://mobbin.com/screens/e7a8c6c9-efdd-474c-a749-c0fd9695acfb?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed the account, connection state and last-sync details. [folk](https://mobbin.com/screens/c59f10db-7033-40a8-a2e2-5d2e3c7c17d4?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed the empty setup state. iClare distinguishes a local setup from an example and separates SMTP verification from mailbox reading.
+
+## Unified mail
+
+Revisited the two Superhuman Mail screens above via Mobbin. The compact list keeps sender and time visible during selection. Address text accompanies the color dot to avoid relying on color alone. The narrow layout switches between list and reader. The review dialog shows every recipient, including blind copies, and separates editing from final submission. Hosted previews label fictional data and use a distinct simulated confirmation.
+
+## Inbox agent
+
+The [ClickUp introduction](https://mobbin.com/screens/5fed6928-bb29-4df3-aceb-ad6dd5d8a15c?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed a single, focused permission choice before the first command. [Retool agent settings](https://mobbin.com/screens/be30863d-a37c-433a-8a92-a5ff717f72c6?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed the persistent account and capability context. iClare separates task batches and activity into tabs to keep the same controls available on mobile.
+
+## First launch
+
+Reviewed [Superhuman Mail onboarding on Mobbin](https://mobbin.com/flows/9831251a-d6a9-4517-a763-f2098f5edd4b?tab=screens). A visible progress indicator and separate AI decision reduce the amount to consider at each step. iClare adds a direct demo entry, bilingual navigation, local theme previews and a final settings review. All illustrations use the existing iClare assets and local icons.

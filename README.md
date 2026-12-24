@@ -2,11 +2,23 @@
 
 **The Agentic Email Platform** · INNOVALY BUSINESS
 
-Fictional, browser-only prototype. No sign-in, API keys, real sending, external models or production services. Use a single tab and fictional inputs.
+Fictional mailbox prototype with optional, billable AI calls. A separate local pilot can read approved test accounts and send real mail through explicitly enabled SMTP. The web demo simulates delivery. Use a single browser tab and fictional examples. AI starts in local demo mode.
+
+## First launch · desktop 0.10.0 and web
+
+Choose **Get started** for the seven-step setup or **Explore demo** to enter the Command Center immediately. In Spanish, use **Empezar → Continuar → Usar cuentas de prueba** to walk through the fictional mailbox path. Closing the window preserves the current step. Finishing or skipping stops automatic welcome on this browser profile. Open **Settings → Welcome tour** (**Ajustes → Asistente de bienvenida**) to run it again. Users upgrading from the previous build see it once. Existing demo data is preserved.
+
+Theme, demo colors, logo and inbox selection apply as you change or save them. The privacy switch hides list subjects and snippets only. Open messages, search and the dashboard can still show content. Demo account signatures and logos are separate from connected mail. The real path needs the local service and an existing provider account. See [connection prerequisites](CONEXIONES.md). Save changes in AI settings before continuing. Local API keys expire on server restart.
+
+## Accounts and personalization
+
+Use the account selector in the header or the sidebar footer. The three sample inboxes work individually or together. Select the palette next to any identity to set its background, local logo, display name and signature. All accounts has its own independent color and logo. Add demo account creates a fictional inbox, with no provider connection. Use test addresses. The logo and other preferences are local to this browser.
+
+Choose a sender in Compose, insert a template or signature and save the draft. In the Studio North mailbox expand the first conversation to view prior messages. Use the filter button for text or attachments. In Automations, try “Star follow-ups”, then Build, Preview and Approve. Rules run on demand only. Integrations includes a fictional contact directory.
 
 ## Start
 
-Use Node 24 with npm. Run `npm ci`, then `npm run dev` and open the printed localhost address. Run `npm run build` for static output in dist. See [testing](TESTING.md) for verification.
+Use Node 24, npm and the zip CLI. Run `npm ci`, then `npm run dev` and open the printed localhost address. Run `npm run build` for static output in dist. See [testing](TESTING.md) for verification.
 
 1. Type **Archive all newsletters** in Command Center and press Enter.
 2. Deselect one of the three messages. Approve the remaining two.
@@ -19,3 +31,65 @@ Mail, actions, notes and drafts persist in IndexedDB. Theme and language use loc
 ## Guide
 
 [Product](PRODUCT_VISION.md) · [Architecture and costs](ARCHITECTURE.md) · [Security and recovery](SECURITY.md) · [Agent tools](AGENT_TOOLS.md) · [Integrations](INTEGRATION_CONTRACTS.md) · [Design](DESIGN_SYSTEM.md) · [References](DESIGN_REFERENCES.md) · [Reuse study](REPOSITORY_EVALUATION.md) · [License policy](LICENSE_POLICY.md) · [Inventory](DEPENDENCIES.md) · [Notices](THIRD_PARTY_LICENSES.md) · [SBOM](sbom.json) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md).
+
+## Writing a message
+
+Use Compose, choose the sender in the unified view and add recipients and a subject. Cc and Bcc expand on demand. Pick a template to insert it above the signature. The expand icon gives extra room. Save draft or Ctrl/⌘ S stores the message in this browser. Closing with unsaved edits asks before discarding them.
+
+## Try the mail flow with fictional inputs
+
+1. Pick Studio North and open Inbox. The refresh icon fetches one new fictional message per selected mailbox per click, up to three per mailbox. Each cursor persists with its messages.
+2. Choose Reply. Try Ctrl/⌘ B, I or U, insert the signature and attach a sample text file. Personalize the account first to include a logo. In a new message the address fields suggest fictional contacts from the selected sender's mailbox.
+3. Choose **Simulate send**. Review sender, recipients, optional copies, content and attachments. Edit or explicitly confirm. The message appears in Sent, the conversation and Activity. No transport runs. Private notes are separate.
+4. Open an inbox message and use **Organize message** to create a folder or label. Save, then visit Activity to undo the assignment. The empty collection remains available in its account.
+
+Use only fictional attachments. The local limit is six files and 1 MiB combined per message, within the overall snapshot quota. Supported formats are TXT, PDF, PNG, JPEG and WebP. Embedded images appear below the text. Demo data and exports are unencrypted. Live header connections stay separate under Integrations in the Node app. Protocol interoperability tests are separate Node processes on loopback.
+
+## Assisted writing and dictation
+
+Open Sales → Partnership proposal. Try Summarize, Suggest reply and Edit reply. In Compose, choose **Write with AI**. Describe the message, use the arrow, edit the suggestion and insert it. Try Shorten, Formal, Friendly, Polish and Subject. Replacing the full draft body removes inline text styling. Ctrl/⌘ Z restores the previous body. The signature and files stay separate.
+
+**Local demo** is the default. It uses sample responses and rules. Where a compatible browser exposes the built-in LanguageModel API, the engine selector offers **On-device AI** with translation to the interface language. Choosing it and requesting an action may download browser model data. Results depend on OS, hardware, language, browser version, origin permissions and available storage. These local paths work without API access.
+
+The microphone appears in Command Center, the composer and the writing instructions. Pick a language and install a language pack if your browser offers it. Start dictation requests microphone access. Stop and review the editable transcript before inserting. Command Center still needs an explicit command submission. For on-device dictation the browser must support local speech recognition over a secure context or localhost. If unsupported, type or use the OS keyboard at your discretion. Check its privacy settings separately.
+
+## AI settings with your own API key
+
+For the complete app, run `npm run local` after `npm ci`. Open http://127.0.0.1:4198 on your own trusted machine. This single-user development server forgets AI settings and keys at restart. Never expose or forward that port. Static builds and `npm run dev` keep local features but disable key entry. The private hosted Worker uses a separate encrypted profile per signed-in visitor, shared across that visitor's demo mailboxes.
+
+1. Open **AI settings**. Select OpenAI, Claude, Gemini, OpenRouter, Ollama Cloud or Nebius Token Factory. Follow **Get a key** to your provider and create a limited, dedicated API key. Set a provider-side budget. API charges are separate from [ChatGPT](https://help.openai.com/en/articles/9039756-billing-settings-in-chatgpt-vs-platform) and [Claude](https://support.claude.com/en/articles/9876003-i-have-a-paid-claude-subscription-pro-usage-why-do-i-have-to-pay-for-api-usage-on-console) subscriptions.
+2. Enter the key only in the password field. Choose or type the provider's model ID. Availability varies by account. Choose **Default writer** and optionally add style preferences. For cloud voice, add an OpenAI key and select GPT Transcribe or Whisper under **Dictation**, even if another provider handles writing. [OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text/) lists February 26, 2027 as the shutdown date for whisper-1.
+3. **Save changes** stores the profile. **Test model** sends a short billable writing probe after confirmation. Review any resulting provider error before retrying. A successful writing test does not prove transcription access.
+4. Open **Write with AI** in Compose or **Summarize** in the reader. Review the excerpt and model before authorizing. For dictation, record up to two minutes or pick a supported audio file up to 8 MiB, check the language, preview and approve. Edit before inserting. Closing the panel cannot reverse provider charges.
+5. **Remove** deletes that provider key from the current vault and resets dependent selections. Revoke the key at the provider too. Mail export and reset exclude the AI profile.
+
+**Integraciones → Descargar complemento** includes [setup in Spanish and English](plugins/README.md) for a text-only skill for compatible ChatGPT desktop and Claude Code clients. It never connects to a mailbox. Local plugin availability depends on the client and admin settings.
+
+## Phase 3 local mail pilot
+
+[Guía en español de Ollama, Nebius y correo](CONEXIONES.md)
+
+Use Node 24, npm and zip on a trusted single-user machine. Run `npm ci`. Set the following environment variables for the desired connection, then run `npm run local` and open **Integrations** at http://127.0.0.1:4198. Restart after changing environment values. No mail provider is configured by default.
+
+- **Ollama local** needs an installed model and the native API on 127.0.0.1 port 11434. Start Ollama with OLLAMA_NO_CLOUD=1 for offline use. Choose the exact ID from `ollama list` in AI settings, select Ollama local as default writer, save and test. Model licensing and downloads are separate. Ollama Cloud and Nebius use personal keys and work on the hosted Site.
+- **IMAP, POP3, SMTP** require ICLARE_MAIL_HOSTS set to a comma-separated allowlist of verified provider hostnames. Select a host and use an app-specific password on the loopback page. IMAP uses implicit TLS on 993, POP3 on 995 and SMTP on 465. Verification alone never sends. Enable submission separately to review and send plain text. Use a dedicated test account. POP3 requires UIDL and TOP.
+- **Gmail** requires ICLARE_GOOGLE_ID and ICLARE_GOOGLE_SECRET for a registered Google desktop client with Gmail API enabled. **Microsoft 365** requires ICLARE_MICROSOFT_ID for a registered public desktop client. Configure the loopback redirect `http://127.0.0.1:4198/api/mail/callback`. Choose Sign in, then return and select the account. Google uses gmail.metadata. Microsoft uses delegated User.Read and Mail.ReadBasic. Choosing message access instead requests gmail.readonly or Mail.Read plus User.Read. No refresh tokens are requested.
+- **Sync headers** reads a bounded INBOX window of up to 20 recent entries. Open Unified mail to combine accounts, filter by sender or subject, choose a color or enable foreground checks every two minutes per account. Leaving the view stops polling. Disconnect clears the local session and its cached window. Revoke at the provider separately. See [security](SECURITY.md) for the optional encrypted cache.
+
+The hosted Site has a fictional preview and setup guide. It never opens email sockets, stores mailbox passwords or reaches into your machine. The shared demo inbox, sending and agents stay simulated.
+
+## Unified mail · version 8
+
+Open **Unified mail → Set up accounts**. Detection looks at the typed domain locally. Review the proposed provider or switch protocols manually. Select an approved server before entering credentials. On a configured account choose **Open unified inbox**. A message click retrieves content, with remote resources blocked. POP3 must retrieve the full message, including its parts, after consent. Some small Gmail parts arrive inline. Review downloaded files as untrusted before opening.
+
+For sending, connect a separate SMTP identity and explicitly enable sending. Verify To, Cc, Bcc and content in the second step. The confirmation sends the exact reviewed plain text once. Check uncertain or partial outcomes directly with the provider. There is no automatic retry, Sent copy, outgoing attachment or cloud-agent access to connected mail.
+
+Desktop CI produces internal, unsigned portable archives for Windows, macOS and Linux. Extract the complete desktop-out directory, install Node 24 on PATH and the system webview (WebView2 on Windows or WebKitGTK 4.1 on Linux), then launch iclare-mail from a terminal with the desired variables. Do not start a second server on 4198. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for locked native build steps. These packages require platform testing before distribution.
+
+## Inbox agent · version 9
+
+Choose **Unified mail → Inbox agent**. Select one account, choose Read only or Copilot, then grant access. A model key is optional. For the fictional preview choose Copilot on the first account, enter **Follow up on unread**, preview, deselect one result and approve. Check Follow-ups and Activity. Undo is per batch.
+
+Try **Watch subject Atlas**, review and activate. Close the panel, refresh mail and reopen Follow-ups. The demo adds a fictional Atlas update on refresh. In the local app the rule observes subsequent header syncs for that account. It creates at most five tasks within the 15-minute grant. Pause, resume, stop or revoke any time. Download an optional generic calendar reminder. Session rules end on restart.
+
+A configured provider can interpret your instruction after a one-request review. Only your command is sent for planning. The result is an editable suggestion. For a message you open manually, Summarize and Suggest reply are separate writing tools. Check the selected engine, destination and text before authorizing. Dictation and Write with AI also work in the unified composer. AI output never bypasses the SMTP review. No live mailbox or paid model access was used for automated testing.

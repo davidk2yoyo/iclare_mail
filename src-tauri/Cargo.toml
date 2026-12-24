@@ -1,0 +1,15 @@
+[package]
+name = "iclare-mail"
+version = "0.10.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[build-dependencies]
+tauri-build = "=2.8.1"
+
+[dependencies]
+tauri = "=2.13.1"
+
+# Internal preview launchers favor compilation speed.
+[profile.release]
+opt-level = 1

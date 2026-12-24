@@ -1,3 +1,39 @@
 # 0.1.0 · Prototype
 
 First fictional agent workflow, bilingual responsive shell, mailbox, notes, drafts, local history and export, provisional branding, storage migrations and tests, reuse evaluation, security plan, notices and verification workflow. No production integrations.
+
+## Phase 2 · account workspaces
+
+Unified and individual mailboxes, local profile creation, color and logo settings, signatures, editable draft templates, per-account search and approval scope, attachment filters, sample thread history, reusable approval-gated rules, and a mock contact lookup. Existing browser state migrates on first load.
+
+## Phase 2 · composer
+
+Replaced stacked tinted fields with a dedicated writing surface, account badge, compact address rows, optional Cc/Bcc, expandable dialog, template previews and a bottom action bar. Added unsaved-change confirmation and Ctrl/⌘ S. All drafts remain local.
+
+## Phase 2.5 · Local correspondence
+
+Added rich drafts, file and image selection, branded signatures, contact suggestions, simulated send review, linked replies, account folders and labels, incremental demo arrivals and activity receipts. Added isolated IMAP, POP3 and SMTP interoperability tests. Live mail remains disabled.
+
+## Phase 2.5 · Voice and writing
+
+Added local-only browser dictation with transcript review, optional device text generation, a bilingual demo writer, summaries and editable reply suggestions. The default requires no downloads. No Whisper runtime, cloud inference or external mail connection is configured.
+
+## Phase 2 · personal AI settings
+
+Added a private per-visitor vault, four writing adapters, OpenAI audio transcription, editable reviews, usage caps, a downloadable text-only plugin, and offline Iconify navigation, actions and integration marks. Mail remains fictional. Upstream billing tests and plugin installation are pending.
+
+## Phase 3 · first read-only window
+
+Added Ollama Cloud, optional local Ollama and Nebius Token Factory. Integrations now includes local OAuth for Gmail and Microsoft 365, TLS readers for IMAP and POP3, SMTP verification, encrypted rolling headers and a separate hosted preview. No mail delivery or background sync.
+
+## Version 8 · Phase 3
+
+Added a provider suggestion wizard, separate unified mail with foreground refresh and account colors, on-demand protected reading and files, opt-in encrypted password sessions, two-step SMTP submission and portable Tauri launchers. The private web preview uses fictional accounts and simulated submission. Provider credentials, AI consent and connected mail remain separate.
+
+## Version 9 · supervised inbox agent
+
+Added bilingual account-bound tools, revocable grants, optional model-assisted command suggestions, selected follow-up approvals, one-use undo, a bounded subject rule, a minimized activity journal and generic calendar reminder export. Unified mail now offers scoped summaries, reply suggestions, dictation and assisted writing. The hosted mailbox remains fictional. No production credential or mailbox migration is required.
+
+## 0.10.0 · First launch
+
+Added a resumable bilingual welcome, demo and connected paths, profile customization, optional AI setup, inbox list privacy and a settings entry to repeat the tour. Desktop archives remain unsigned and require Node 24.

@@ -1,0 +1,96 @@
+import { DatabaseSync } from "node:sqlite";
+import {
+  createHash,
+  createCipheriv,
+  createDecipheriv,
+  randomBytes,
+} from "node:crypto";
+import { limit } from "./readers.mjs";
+export function identity(a) {
+  return createHash("sha256")
+    .update(JSON.stringify([a.kind, a.host ?? "", a.address]))
+    .digest("hex");
+}
+// The optional on-disk cache needs an operator-managed key independent of the AI vault.
+export function checkpoints(path, secret) {
+  const key = secret ? Buffer.from(secret, "base64") : randomBytes(32);
+  if (key.length !== 32 || Boolean(path) !== Boolean(secret))
+    throw Error(
+      "Set both ICLARE_CACHE_PATH and ICLARE_CACHE_KEY (base64, 32 bytes)",
+    );
+  const db = new DatabaseSync(path || ":memory:");
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS inbox_window_v1 (id TEXT PRIMARY KEY, payload BLOB NOT NULL, expires INTEGER NOT NULL)",
+  );
+  const purge = () =>
+    db.prepare("DELETE FROM inbox_window_v1 WHERE expires<=?").run(Date.now());
+  function save(id, snapshot, expires) {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    cipher.setAAD(Buffer.from(id));
+    const data = Buffer.concat([
+      cipher.update(JSON.stringify(snapshot)),
+      cipher.final(),
+    ]);
+    db.prepare(
+      "INSERT OR REPLACE INTO inbox_window_v1 (id,payload,expires) VALUES (?,?,?)",
+    ).run(id, Buffer.concat([iv, cipher.getAuthTag(), data]), expires);
+  }
+  purge();
+  return {
+    journal(id) {
+      const name = "agent:" + id;
+      return {
+        read: () => this.load(name),
+        write: (value) => save(name, value, Date.now() + 86400000),
+      };
+    },
+    remember(id, a) {
+      if (!path || !a.password || !a.remember) throw Error("config");
+      save("session:" + id, a, a.until);
+    },
+    forget(id) {
+      this.drop("session:" + id);
+    },
+    sessions() {
+      purge();
+      return db
+        .prepare("SELECT id FROM inbox_window_v1 WHERE id LIKE 'session:%'")
+        .all()
+        .map(({ id }) => [id.slice(8), this.load(id)]);
+    },
+    close: () => db.close(),
+    drop: (id) => db.prepare("DELETE FROM inbox_window_v1 WHERE id=?").run(id),
+    load(id) {
+      purge();
+      const row = db
+        .prepare("SELECT payload FROM inbox_window_v1 WHERE id=?")
+        .get(id);
+      if (!row) return;
+      const data = Buffer.from(row.payload);
+      const cipher = createDecipheriv("aes-256-gcm", key, data.subarray(0, 12));
+      cipher.setAAD(Buffer.from(id));
+      cipher.setAuthTag(data.subarray(12, 28));
+      return JSON.parse(
+        Buffer.concat([
+          cipher.update(data.subarray(28)),
+          cipher.final(),
+        ]).toString(),
+      );
+    },
+    commit(id, before, next) {
+      if (
+        next.rows.length > limit ||
+        new Set(next.rows.map((r) => r.id)).size !== next.rows.length
+      )
+        throw Error("window");
+      const known = new Set(
+        before?.epoch === next.epoch ? before.rows.map((r) => r.id) : [],
+      );
+      const delta = next.rows.filter((r) => !known.has(r.id)).length;
+      const snapshot = { ...next, delta, at: Date.now() };
+      save(id, snapshot, Date.now() + 86400000);
+      return snapshot;
+    },
+  };
+}

@@ -1,0 +1,621 @@
+import { inboxAgent } from "./inbox-agent";
+import { MailAgent } from "./MailAgent";
+import { ReadingAssistant } from "./WritingAssistant";
+import { useState, useEffect, useRef } from "react";
+import type { Tr } from "./AiSession";
+import { SymbolIcon as Icon } from "./Icons";
+import { Avatar } from "./ui";
+import { request, type Account, type Header } from "./MailConnections";
+import { LiveComposer, type Draft } from "./LiveComposer";
+import { sample } from "./live-sample";
+import "./live.css";
+type WindowData = { at: number; epoch: string; rows: Header[] };
+type Inbox = { accounts: Account[]; windows: Record<string, WindowData> };
+type Row = Header & { a: Account; epoch: string };
+type Content = {
+  reply: string;
+  runs: { text: string; bold?: boolean }[];
+  files: { name: string; id: string; size: number }[];
+};
+const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
+export const palette = ["#3478ed", "#0caa93", "#9258db", "#e8813f"];
+function reason(e: unknown, tr: Tr) {
+  switch (e instanceof Error ? e.message : "") {
+    case "scope":
+      return tr(
+        "Reconnect with permission to read messages.",
+        "Vuelve a conectar la cuenta con permiso para leer mensajes.",
+      );
+    case "size":
+      return tr(
+        "Exceeds the local size limit.",
+        "Supera el límite de tamaño local.",
+      );
+    case "expired":
+      return tr(
+        "Session expired. Reconnect the account.",
+        "Sesión caducada. Vuelve a conectar la cuenta.",
+      );
+    case "changed":
+      return tr(
+        "The mailbox changed. Sync and try again.",
+        "La bandeja cambió. Sincroniza e inténtalo otra vez.",
+      );
+    default:
+      return tr(
+        "Could not complete the request. Check the connection.",
+        "No se pudo completar la solicitud. Revisa la conexión.",
+      );
+  }
+}
+export function LiveMail({
+  privateList,
+  startAgent,
+  local,
+  tr,
+  setup,
+}: {
+  privateList: boolean;
+  startAgent: boolean;
+  local: boolean;
+  tr: Tr;
+  setup: () => void;
+}) {
+  const [now, clock] = useState(Date.now),
+    [saved, set] = useState<Inbox>(),
+    [scope, filter] = useState(""),
+    [query, search] = useState(""),
+    [active, pick] = useState(""),
+    [body, show] = useState<Content>(),
+    [issue, warn] = useState(""),
+    [message, note] = useState(""),
+    [loading, wait] = useState(false),
+    [syncing, spin] = useState(false),
+    [auto, enable] = useState<string[]>([]),
+    [draft, write] = useState<Draft>(),
+    [tone, tint] = useState<Record<string, string>>({});
+  const [assistant, agent] = useState(startAgent);
+  const demos = useRef(new Map<string, ReturnType<typeof inboxAgent>>());
+  const demo = (id: string) => {
+    if (!demos.current.has(id)) demos.current.set(id, inboxAgent());
+    return demos.current.get(id)!;
+  };
+  const [sequence, advance] = useState(0);
+  const lock = useRef(false),
+    generation = useRef(0);
+  const preview = sample(tr, now, sequence);
+  useEffect(() => {
+    if (!local)
+      for (const [id, window] of Object.entries(preview.windows)) {
+        if (demos.current.has(id)) demo(id).onSync(window);
+      }
+  }, [sequence]);
+  const box = local ? saved : preview;
+  const accounts = box?.accounts.filter((a) => a.kind !== "smtp") ?? [];
+  const senders = box?.accounts.filter((a) => a.kind === "smtp") ?? [];
+  const rows = accounts
+    .flatMap((a) => {
+      const w = box?.windows[a.id];
+      return w ? w.rows.map((m) => ({ ...m, a, epoch: w.epoch })) : [];
+    })
+    .sort((a, b) => (b.date ?? 0) - (a.date ?? 0));
+  const visible = rows.filter(
+    (m) =>
+      (!scope || scope === m.a.id) &&
+      [m.subject, m.from, m.a.address]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const selected = visible.find((m) => key(m) === active);
+  const account = accounts.find((a) => a.id === scope);
+  const color = (a: Account) =>
+    tone[a.id] ||
+    localStorage.getItem("mail.color." + a.id) ||
+    palette[accounts.indexOf(a) % palette.length];
+  const date = (n: number | null, long = false) =>
+    n
+      ? new Date(n).toLocaleString(tr("en-US", "es-ES"), {
+          timeStyle: "short",
+          dateStyle: long ? "medium" : undefined,
+        })
+      : "—";
+  function clear() {
+    generation.current++;
+    pick("");
+    show(undefined);
+    warn("");
+    note("");
+    wait(false);
+  }
+  async function refresh(ids: string[] = []) {
+    if (lock.current) return;
+    if (!local) {
+      clock(Date.now());
+      advance((n) => n + 1);
+      note(tr("Demo refreshed", "Demo actualizada"));
+      return;
+    }
+    lock.current = true;
+    spin(true);
+    const errors: string[] = [];
+    try {
+      for (const id of ids) {
+        try {
+          await request("sync", { id });
+        } catch (e) {
+          errors.push(reason(e, tr));
+          enable((prev) => prev.filter((x) => x !== id));
+        }
+      }
+      const updated = await request<Inbox>("inbox");
+      set(updated);
+      if (ids.length)
+        note(errors.length ? errors.join(" ") : tr("Up to date", "Al día"));
+    } catch (e) {
+      set(undefined);
+      note(reason(e, tr));
+    } finally {
+      lock.current = false;
+      spin(false);
+    }
+  }
+  useEffect(() => {
+    if (local) void refresh();
+    const timer = window.setInterval(() => {
+      if (local && !document.hidden) void refresh();
+    }, 30000);
+    return () => {
+      clearInterval(timer);
+      generation.current++;
+    };
+  }, [local]);
+  useEffect(() => {
+    if (!auto.length) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh(auto);
+    }, 120000);
+    return () => clearInterval(timer);
+  }, [auto]);
+  useEffect(() => {
+    if (active && !selected) clear();
+    if (scope && !account) filter("");
+  }, [!!selected, !!account, scope, active]);
+  async function load(row: Row, part?: string) {
+    const pop = row.a.kind === "pop";
+    if (
+      pop &&
+      !confirm(
+        tr(
+          "POP3 retrieves the entire message with attachments (up to 8 MiB) for each request. Continue?",
+          "POP3 descarga el mensaje completo con adjuntos (hasta 8 MiB) en cada solicitud. ¿Continuar?",
+        ),
+      )
+    )
+      return;
+    const seq = ++generation.current;
+    if (!part) {
+      pick(key(row));
+      show(undefined);
+    }
+    warn("");
+    note("");
+    wait(true);
+    try {
+      const args = {
+        id: row.a.id,
+        message: row.id,
+        epoch: row.epoch,
+        part,
+        retrieve: pop,
+      };
+      if (!part) {
+        const data = local
+          ? await request<Content>("open", args)
+          : preview.rows.find((r) => r.id === row.id);
+        if (seq === generation.current) show(data);
+      } else {
+        const file = local
+          ? await request<{ name: string; data: string }>("file", args)
+          : undefined;
+        if (seq !== generation.current) return;
+        const blob = file
+          ? new Blob(
+              [Uint8Array.from(atob(file.data), (x) => x.charCodeAt(0))],
+              { type: "application/octet-stream" },
+            )
+          : new Blob([body!.runs.at(-1)!.text]);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = file?.name ?? body!.files[0].name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      }
+    } catch (e) {
+      if (seq === generation.current) warn(reason(e, tr));
+    } finally {
+      if (seq === generation.current) wait(false);
+    }
+  }
+  function compose(mode?: "reply" | "forward", suggested = "") {
+    if (!senders.length) {
+      note(
+        tr(
+          "Enable SMTP in account setup to send mail.",
+          "Habilita SMTP en Configurar cuentas para enviar correo.",
+        ),
+      );
+      return;
+    }
+    const origin = mode ? selected?.a : account;
+    const sender =
+      senders.find((s) => s.address === origin?.address) ??
+      (!origin && senders.length === 1 ? senders[0] : undefined);
+    write({
+      id: sender?.id ?? "",
+      to: mode === "reply" ? (body?.reply ?? "") : "",
+      cc: "",
+      bcc: "",
+      subject: mode
+        ? (mode === "reply" ? "Re: " : "Fwd: ") + selected!.subject
+        : "",
+      text:
+        mode === "forward"
+          ? "\n\n— " +
+            selected!.from +
+            " —\n" +
+            body!.runs.map((x) => x.text).join("")
+          : suggested,
+    });
+  }
+  const all = tr("All accounts", "Todas las cuentas");
+  const targets = (account ? [account] : accounts).map((a) => a.id);
+  const last = Math.max(0, ...targets.map((id) => box?.windows[id]?.at || 0));
+  return (
+    <div className={"liveMail" + (selected ? " liveReading" : "")}>
+      <div className="liveBar">
+        <div className="liveScope">
+          <button
+            aria-pressed={!scope}
+            onClick={() => {
+              filter("");
+              clear();
+            }}
+          >
+            <Icon name="inbox" />
+            {all}
+            <b>{rows.length}</b>
+          </button>
+          {accounts.map((a) => (
+            <button
+              key={a.id}
+              title={a.host || a.kind}
+              aria-pressed={scope === a.id}
+              onClick={() => {
+                filter(a.id);
+                clear();
+              }}
+            >
+              <i style={{ background: color(a) }} />
+              {a.address}
+            </button>
+          ))}
+        </div>
+        <div className="liveTools">
+          <small>
+            <Icon name={local ? "device-desktop" : "eye"} />
+            {local
+              ? tr("Local", "Local")
+              : tr("Fictional data", "Datos ficticios")}
+          </small>
+          <button
+            className="agentLaunch"
+            disabled={!accounts.length}
+            onClick={() => agent(true)}
+          >
+            <Icon name="sparkles" />
+            {tr("Inbox agent", "Agente de correo")}
+          </button>
+          <button
+            aria-label={tr("Sync mail", "Sincronizar correo")}
+            title={tr("Sync headers", "Sincronizar encabezados")}
+            disabled={syncing || !targets.length}
+            onClick={() => refresh(targets)}
+          >
+            <Icon name="refresh" />
+          </button>
+          <button className="primary" id="liveWrite" onClick={() => compose()}>
+            <Icon name="file-pencil" />
+            {tr("Compose", "Redactar")}
+          </button>
+        </div>
+      </div>
+      {message && (
+        <div className="liveNotice" role="status">
+          {message}
+          <button onClick={() => note("")} aria-label={tr("Dismiss", "Cerrar")}>
+            <Icon name="x" />
+          </button>
+        </div>
+      )}
+      {!accounts.length ? (
+        <div className="liveEmpty glass">
+          <img width="74" src="/brand/inbox.svg" alt="" />
+          <h2>
+            {syncing
+              ? tr("Checking sessions…", "Buscando sesiones…")
+              : tr("Bring your inboxes together", "Reúne tus bandejas")}
+          </h2>
+          <p>
+            {tr(
+              "Connect an account to see up to 20 recent messages. Content loads when you open a message.",
+              "Conecta una cuenta para ver hasta 20 mensajes recientes. El contenido se carga al abrir cada mensaje.",
+            )}
+          </p>
+          <button className="primary" onClick={setup}>
+            <Icon name="circle-plus" />
+            {tr("Add account", "Añadir cuenta")}
+          </button>
+        </div>
+      ) : (
+        <div className="livePanes glass">
+          <div className="liveIndex">
+            <label className="liveFind">
+              <Icon name="search" />
+              <input
+                type="search"
+                placeholder={tr(
+                  "Search sender or subject",
+                  "Buscar remitente o asunto",
+                )}
+                aria-label={tr("Search mail", "Buscar correo")}
+                value={query}
+                onChange={(e) => {
+                  search(e.target.value);
+                  clear();
+                }}
+              />
+            </label>
+            {account && (
+              <div className="livePrefs">
+                <label>
+                  <input
+                    type="color"
+                    value={color(account)}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      localStorage.setItem("mail.color." + account.id, value);
+                      tint({ ...tone, [account.id]: value });
+                    }}
+                  />
+                  {tr("Color", "Color")}
+                </label>
+                {local && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={auto.includes(scope)}
+                      onChange={(e) =>
+                        enable(
+                          e.target.checked
+                            ? [...auto, scope]
+                            : auto.filter((x) => x !== scope),
+                        )
+                      }
+                    />
+                    {tr(
+                      "Sync every 2 min while visible",
+                      "Cada 2 min en esta vista",
+                    )}
+                  </label>
+                )}
+              </div>
+            )}
+            <div className="liveRows">
+              {visible.map((r) => (
+                <button
+                  className="liveRow"
+                  key={key(r)}
+                  aria-pressed={key(r) === active}
+                  onClick={() => load(r)}
+                >
+                  <Avatar name={r.from || "?"} />
+                  <span>
+                    <b>{r.from || "—"}</b>
+                    <span>
+                      {privateList
+                        ? tr("Subject hidden", "Asunto oculto")
+                        : r.subject || tr("No subject", "Sin asunto")}
+                    </span>
+                    <small>
+                      <i style={{ background: color(r.a) }} />
+                      {r.a.address}
+                    </small>
+                  </span>
+                  <time title={date(r.date, true)}>
+                    {date(r.date)}
+                    {r.unread && <i aria-label={tr("Unread", "No leído")} />}
+                  </time>
+                </button>
+              ))}
+              {!visible.length && (
+                <p>
+                  {query
+                    ? tr("No matches", "Sin resultados")
+                    : tr(
+                        "No headers yet. Sync to check.",
+                        "Sin encabezados. Sincroniza para comprobar.",
+                      )}
+                </p>
+              )}
+            </div>
+            <div className="liveFoot">
+              <small>
+                <Icon name="clock" />
+                {last
+                  ? tr("Last sync", "Última sincronización") +
+                    " · " +
+                    date(last)
+                  : tr("No recent sync", "Sin sincronizar")}
+              </small>
+              <button
+                onClick={setup}
+                aria-label={tr("Add account", "Añadir cuenta")}
+              >
+                <Icon name="circle-plus" />
+              </button>
+            </div>
+          </div>
+          <section className="liveReader" key={active}>
+            {!selected ? (
+              <div className="liveEmpty">
+                <img width="68" src="/brand/envelope.svg" alt="" />
+                <h2>{tr("Select a message", "Elige un mensaje")}</h2>
+                <p>
+                  {tr(
+                    "Open a message to read it here. Remote images stay blocked.",
+                    "Abre un mensaje para leerlo aquí. Las imágenes remotas se bloquean.",
+                  )}
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="liveMeta">
+                  <button className="liveBack" onClick={clear}>
+                    <Icon name="chevron-right" />
+                    {tr("Back", "Volver")}
+                  </button>
+                  <small>
+                    <i style={{ background: color(selected.a) }} />
+                    {selected.a.address}
+                  </small>
+                  <small
+                    title={tr(
+                      "Remote images blocked",
+                      "Imágenes remotas bloqueadas",
+                    )}
+                  >
+                    <Icon name="shield-check" />
+                    {tr("Protected view", "Vista protegida")}
+                  </small>
+                </div>
+                <h2 dir="auto">
+                  {selected.subject || tr("No subject", "Sin asunto")}
+                </h2>
+                <div className="liveSender">
+                  <Avatar name={selected.from || "?"} />
+                  <div>
+                    <b dir="auto">{selected.from}</b>
+                    {body?.reply && (
+                      <small>
+                        {tr("Reply to ", "Responder a ")}
+                        {body.reply}
+                      </small>
+                    )}
+                  </div>
+                  <time>{date(selected.date, true)}</time>
+                </div>
+                {loading && <p role="status">{tr("Loading…", "Cargando…")}</p>}
+                {issue && <p role="alert">{issue}</p>}
+                {body && (
+                  <>
+                    <div className="liveBody" dir="auto">
+                      {body.runs.map((r, i) =>
+                        r.bold ? <strong key={i}>{r.text}</strong> : r.text,
+                      )}
+                    </div>
+                    {body.files.map((f) => (
+                      <button
+                        className="liveFile"
+                        disabled={loading}
+                        key={f.id}
+                        onClick={() => load(selected, f.id)}
+                      >
+                        <Icon name="file-text" />
+                        <span>
+                          {f.name}
+                          <small>
+                            {(f.size / 1024).toLocaleString(tr("en", "es"), {
+                              maximumFractionDigits: 1,
+                            })}{" "}
+                            KB
+                          </small>
+                        </span>
+                        <Icon name="download" />
+                      </button>
+                    ))}
+                    <ReadingAssistant
+                      key={active}
+                      tr={tr}
+                      message={{
+                        from: selected.from,
+                        body: body.runs.map((r) => r.text).join(""),
+                      }}
+                      reply={(text) => compose("reply", text)}
+                    />
+                    <div className="liveActions">
+                      <button
+                        className="primary"
+                        onClick={() => compose("reply")}
+                      >
+                        <Icon name="mail-forward" />
+                        {tr("Reply", "Responder")}
+                      </button>
+                      <button
+                        className="outline"
+                        onClick={() => compose("forward")}
+                      >
+                        <Icon name="arrow-right" />
+                        {tr("Forward", "Reenviar")}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      )}
+      {assistant && !!accounts.length && (
+        <MailAgent
+          local={local}
+          tr={tr}
+          demo={demo}
+          initial={scope || selected?.a.id || ""}
+          scopes={accounts.map((a) => ({
+            a,
+            rows: box?.windows[a.id]?.rows ?? [],
+            epoch: box?.windows[a.id]?.epoch ?? "",
+          }))}
+          close={() => agent(false)}
+          open={(id, message, epoch) => {
+            const row = rows.find(
+              (r) => r.a.id === id && r.id === message && r.epoch === epoch,
+            );
+            agent(false);
+            if (!row) {
+              note(tr("Message no longer available", "Mensaje no disponible"));
+              return;
+            }
+            clear();
+            filter(id);
+            search("");
+            void load(row);
+          }}
+        />
+      )}
+      {draft && (
+        <LiveComposer
+          initial={draft}
+          local={local}
+          accounts={senders}
+          tr={tr}
+          close={(s) => {
+            write(undefined);
+            if (s) note(s);
+          }}
+        />
+      )}
+    </div>
+  );
+}

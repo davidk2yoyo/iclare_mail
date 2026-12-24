@@ -15,5 +15,5 @@ jobs:
       - run: npm ci
       - run: npm run licenses && git diff --exit-code
       - run: npm audit --audit-level=high
-      - run: npm run build && npm test
+      - run: npm run build:worker && npm test
       - run: CHROME="$(command -v google-chrome)" npm run browser

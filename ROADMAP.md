@@ -2,9 +2,15 @@
 
 0. Foundation research and license screening recorded. Obtain official standalone logos. Complete dependency and security due diligence on any candidate before reuse.
 1. Shell, themes, iClare UI primitives and provisional icons delivered. Add screenshot baselines, automated contrast checks and keyboard/screen-reader review.
-2. First mock slice delivered. Next split the view controller into features and add a persistent fake provider with delta replay, conflicts, cursor invalidation and multi-account tests. Then add threads, saved searches, virtualization, snooze, rich drafts, collaboration, automation previews, Agent Hub, integration settings and notifications.
-3. With approval, stage OAuth mail adapters, encrypted credentials, real PostgreSQL migration and restore drills, SQLite host and consent enforcement. Verify Supabase plan, legal region, budget, retention and RPO.
-4. Add model adapters, runtime schema validation, protected tools and signed approvals with server audit. No live inference before consent and spending controls.
-5. Build supervised, revocable workflows with schedules, retry control, cancellation and execution history.
-6. Add authorized MCP, calendar and CRM adapters when documentation and permissions exist.
+2. First mock slice, multi-account selection, personalization, basic threads, draft templates, local rule editor and contact lookup delivered. Phase 2.5 adds typed rich drafts, local attachments and signatures, account contact suggestions, linked replies, simulated sending and receipts, custom folders and tags, and persistent incremental demo arrivals. Remaining work includes remote edit conflicts, saved searches, virtualization, snooze, collaboration, Agent Hub, advanced account setup and notification preferences.
+3. The first local read-only window now supports IMAP, POP3, Gmail and Microsoft 365. Version 8 adds opt-in SMTP after review, bounded body and file reads, foreground synchronization, encrypted app-password sessions and portable Tauri launchers. Next validate against authorized test tenants, then implement provider-native history and delta tokens, additional folders, retry backoff, native keychain storage, submission reconciliation and signed installers. Keep live data separate from AI pending additional consent controls. Plan PostgreSQL migration and restore drills. Verify Supabase plan, legal region, budget, retention and RPO.
+4. Personal API providers and bounded writing and transcription are implemented. Version 9 adds per-account authorization, an optional model interpreter and reviewed local follow-ups. Next validate with approved test accounts and keys. Add durable signed approval receipts before cloud operation.
+5. Version 9 includes a session-scoped subject rule with manual approval, pause, resume, stop, expiry and history. Durable scheduling, retry control and cross-device workers remain open.
+6. Calendar export creates a local .ics reminder. Remote calendar writes, connected MCP and CRM access require official contracts and authorization.
 7. Complete security review, load, accessibility, localization, packaging, incident response and release gates. No production access or deployment included.
+
+Device assistance now has a browser API adapter and an explicit deterministic fallback. Next validate speech packs and model inference across supported machines. Evaluate a portable offline Whisper adapter and an authenticated, read-only remote MCP pilot. Confirm supported hosts, explicit tenant scopes, OAuth and revocation before exposing any inbox tools.
+
+## Desktop 0.10.0
+
+First-run setup is available. Next validate the native UI on Pop!_OS and Windows, package runtime dependencies, sign installers and simplify the prerequisites for connecting existing mailboxes. Account provisioning and automated provider registration remain out of scope.

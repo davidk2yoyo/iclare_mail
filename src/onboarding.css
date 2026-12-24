@@ -1,0 +1,584 @@
+.app.welcome {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  background:
+    radial-gradient(ellipse 50% 70% at 91% 52%, #58e0ff38, transparent),
+    radial-gradient(ellipse 49% 65% at 3% 52%, #6e93ff3d, transparent),
+    linear-gradient(170deg, #f4f8ff, #fff 51%, #edf6ff);
+}
+.app.welcome.dark {
+  background:
+    radial-gradient(ellipse 47% 70% at 91% 49%, #008ab945, transparent),
+    radial-gradient(ellipse 49% 67% at 4% 48%, #2b53d444, transparent),
+    linear-gradient(160deg, #0b1631, #081124 60%, #0a1934);
+}
+.welcomeBar,
+.welcomeBrand,
+.welcomeLang,
+.welcomeFoot,
+.welcomeHeading,
+.stepProgress,
+.setupActions,
+.setupSwatches,
+.themeChoices button > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.welcomeBar {
+  padding: 24px clamp(18px, 3vw, 54px);
+  gap: 12px;
+}
+.welcomeBrand {
+  font-size: 21px;
+  font-weight: 730;
+  letter-spacing: -0.055em;
+  gap: 0;
+  margin-right: auto;
+}
+.welcomeBrand span {
+  color: var(--accent);
+}
+.welcomeBrand img {
+  width: 39px;
+  margin-right: 9px;
+}
+.welcomeLang,
+.welcomeBar button {
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  height: 40px;
+}
+.welcomeBar button {
+  width: 40px;
+  padding: 0;
+}
+.welcomeLang {
+  position: relative;
+}
+.welcomeLang svg {
+  position: absolute;
+  left: 14px;
+  pointer-events: none;
+  color: var(--mid);
+}
+.welcomeLang svg:last-child {
+  left: auto;
+  right: 12px;
+  width: 15px;
+}
+.welcomeLang select {
+  appearance: none;
+  background: none;
+  cursor: pointer;
+  font-weight: 550;
+  border: 0;
+  border-radius: inherit;
+  padding: 9px 33px 9px 40px;
+}
+.welcomeScroll {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+  padding-block: 8px;
+}
+.welcomeIntro {
+  text-align: center;
+  margin: auto;
+  width: 100%;
+  padding: 8px 0 24px;
+}
+.welcomeArt {
+  width: 100%;
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(175px, 31vh, 310px);
+  margin-bottom: 16px;
+}
+.welcomeArt .waves {
+  top: -48%;
+  width: 100%;
+  height: 210%;
+  opacity: 0.85;
+  mask-image: linear-gradient(
+    90deg,
+    #000 0%,
+    #0008 23%,
+    transparent 44%,
+    transparent 56%,
+    #0009 79%,
+    #000
+  );
+}
+.orbitTrack {
+  width: min(530px, 88%, 62vh);
+  aspect-ratio: 2.25;
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(closest-side, #3dbdff3b, transparent);
+}
+.orbitTrack:before,
+.orbitTrack:after {
+  content: "";
+  position: absolute;
+  inset: 8% 2%;
+  border: 1px solid #679eff59;
+  border-radius: 100%;
+  transform: rotate(-12deg);
+}
+.orbitTrack:after {
+  inset: -1% 11%;
+  border-color: #55c6ee47;
+  transform: rotate(18deg);
+}
+.orbitTrack img {
+  width: 34%;
+  z-index: 1;
+  filter: drop-shadow(0 14px 23px #0270fb40);
+}
+.orbitTile {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 11%;
+  aspect-ratio: 1;
+  border-radius: 31%;
+  box-shadow:
+    inset 0 1px 4px #ffffff7a,
+    0 9px 24px #286df022,
+    0 0 0 1px #99bcff57;
+  backdrop-filter: blur(10px);
+  background: var(--glass);
+  color: var(--accent);
+  z-index: 1;
+}
+.orbitTile svg {
+  width: 55%;
+  height: 55%;
+}
+.orbitTile:nth-child(1) {
+  top: 11%;
+  left: 12%;
+  transform: rotate(-12deg);
+  color: #875af1;
+}
+.orbitTile:nth-child(2) {
+  bottom: 8%;
+  right: 15%;
+  transform: rotate(9deg);
+  color: #00aca0;
+}
+.orbitTile:nth-child(3) {
+  top: 1%;
+  right: 9%;
+  width: 9%;
+  transform: rotate(10deg);
+}
+.orbitTile:nth-child(4) {
+  bottom: 10%;
+  left: 6%;
+  width: 9%;
+  transform: rotate(-8deg);
+  color: #0ca8df;
+}
+.welcome h1:focus {
+  outline: none;
+}
+.welcomeIntro h1 {
+  font-size: clamp(36px, 4.2vw, 64px);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.058em;
+  padding-inline: 16px;
+  text-wrap: balance;
+}
+.welcomeIntro h1 span {
+  white-space: nowrap;
+  background: linear-gradient(110deg, #2352f4, #158cff 70%, #00afca);
+  color: transparent;
+  background-clip: text;
+}
+.dark .welcomeIntro h1 span {
+  background-image: linear-gradient(110deg, #6898ff, #37e5fb);
+}
+.welcomeIntro p {
+  font-size: clamp(16px, 1.55vw, 22px);
+  letter-spacing: -0.03em;
+  margin: 17px 14px 36px;
+}
+.welcomeIntro button {
+  margin: 0 auto;
+}
+.welcomeIntro .primary,
+.setupActions .primary {
+  font-weight: 600;
+  font-size: 15px;
+  border-radius: 14px;
+  gap: 18px;
+  min-height: 46px;
+}
+.welcomeIntro .primary {
+  font-size: 17px;
+  min-width: 224px;
+  min-height: 56px;
+  box-shadow:
+    inset 0 1px 2px #fff6,
+    0 7px 22px #125aff36;
+}
+.welcomeIntro .demoLink,
+.welcome .demoLink {
+  margin: 14px auto 0;
+  color: var(--accent);
+  font-weight: 550;
+}
+.welcomeFoot {
+  min-height: 72px;
+  justify-content: center;
+  color: var(--mid);
+  font-size: 13px;
+  padding: 12px 22px;
+  text-align: center;
+}
+.welcomeFoot button {
+  font-size: 14px;
+}
+.welcomePanel {
+  flex: none;
+  width: min(570px, 94%);
+  margin: auto;
+  padding: 32px 36px 26px;
+  box-shadow:
+    0 16px 60px #133e9012,
+    0 0 0 1px #719dee29;
+  border-radius: 26px;
+}
+.welcomePanel.wideSetup {
+  width: min(1000px, 95%);
+}
+.stepProgress {
+  gap: 6px;
+  color: var(--mid);
+  font-size: 13px;
+  font-weight: 550;
+  margin-bottom: 28px;
+}
+.stepProgress span {
+  margin-right: 10px;
+}
+.stepProgress i {
+  height: 5px;
+  flex: 1;
+  background: var(--line);
+  border-radius: 6px;
+}
+.stepProgress .filled {
+  background: linear-gradient(100deg, #346fff, #17adfc);
+}
+.welcomeHeading {
+  margin-bottom: 9px;
+}
+.welcomeHeading h1 {
+  font-size: clamp(24px, 2.4vw, 30px);
+  font-weight: 660;
+  letter-spacing: -0.05em;
+  line-height: 1.16;
+}
+.welcomeHeading svg {
+  color: var(--accent);
+  width: 28px;
+  height: 28px;
+}
+.welcomeBody > p:first-of-type {
+  margin-bottom: 24px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.welcomeRow {
+  width: 100%;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  border: 1px solid var(--line);
+  padding: 14px 16px;
+  background: var(--solid);
+  border-radius: 15px;
+  text-align: left;
+  font-weight: 590;
+  font-size: 15px;
+  margin: 10px 0;
+  cursor: pointer;
+}
+div.welcomeRow {
+  cursor: default;
+}
+.welcomeRow > span:not(.identity, .aiBrand) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.welcomeRow small {
+  display: block;
+  font-size: 13px;
+  padding: 0;
+  background: transparent;
+  color: var(--mid);
+  font-weight: 440;
+  line-height: 1.42;
+  margin-top: 4px;
+  white-space: normal;
+}
+.welcomeRow > svg {
+  color: var(--accent);
+  width: 21px;
+  height: 21px;
+}
+.welcomeRow[aria-pressed="true"],
+.themeChoices button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--hover);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.themeChoices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.themeChoices button {
+  flex-direction: column;
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: var(--solid);
+  border-radius: 16px;
+}
+.themeChoices button > span:last-child {
+  width: 100%;
+  gap: 7px;
+  padding: 3px 6px;
+  font-weight: 570;
+}
+.themeChoices button[aria-pressed="true"] svg:last-child {
+  margin-left: auto;
+  color: var(--accent);
+}
+.miniMail {
+  height: 105px;
+  width: 100%;
+  border-radius: 10px;
+  display: flex;
+  background: #f5f7fc;
+  color: #d8e3f1;
+  overflow: hidden;
+  border: 1px solid #899ecc33;
+}
+.miniMail.nightMail {
+  background: #0e1932;
+  color: #334465;
+}
+.miniMail span {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  flex: 1;
+  padding: 0 7%;
+}
+.miniMail span:first-child {
+  flex: 0 0 34%;
+  background: color-mix(in srgb, var(--choice) 18%, transparent);
+}
+.miniMail img {
+  width: 21px;
+}
+.miniMail i {
+  height: 6px;
+  border-radius: 6px;
+  background: currentColor;
+}
+.miniMail span:first-child i:first-of-type {
+  background: var(--choice);
+}
+.miniMail i:last-child {
+  width: 63%;
+}
+.setupLabel {
+  font-weight: 580;
+  margin: 23px 0 14px;
+}
+.setupSwatches {
+  gap: 16px;
+  margin-bottom: 23px;
+  flex-wrap: wrap;
+}
+.setupSwatches button {
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: white;
+}
+.setupSwatches button[aria-pressed="true"] {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+.setupActions {
+  justify-content: space-between;
+  margin-top: 25px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.setupActions button:first-child {
+  color: var(--mid);
+  padding: 9px 5px;
+}
+.welcome .setupHint {
+  font-size: 13px;
+  margin-top: 20px;
+}
+.welcome .aiCenter.studio,
+.welcome .mailConnect {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  backdrop-filter: none;
+  overflow: visible;
+}
+.welcome .aiCenter > h1,
+.welcome .aiCenter > p,
+.welcome .mailConnect > .line {
+  display: none;
+}
+.welcome .centerGrid {
+  margin: 0;
+}
+.welcome .mailConnect .mailDetail {
+  margin: 0;
+}
+.welcome .mailConnect .mailFields label {
+  min-width: 0;
+}
+.welcome .mailConnect input:not([type="checkbox"]) {
+  width: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .welcomeBody,
+  .welcomeIntro {
+    animation: arrive 0.32s ease-out;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+  }
+}
+@media (max-width: 740px) {
+  .welcomeBar {
+    padding: 16px;
+    gap: 8px;
+  }
+  .welcomeBrand {
+    font-size: 18px;
+  }
+  .welcomeBrand img {
+    width: 30px;
+    margin-right: 5px;
+  }
+  .welcomeLang svg:first-child {
+    display: none;
+  }
+  .welcomeLang select {
+    padding-left: 12px;
+    font-size: 13px;
+  }
+  .welcomeFoot {
+    min-height: 52px;
+    font-size: 12px;
+  }
+  .welcomePanel,
+  .welcomePanel.wideSetup {
+    padding: 21px 16px;
+    width: 94%;
+    border-radius: 19px;
+  }
+  .welcomePanel .welcomeRow {
+    font-size: 14px;
+    padding: 12px;
+    gap: 9px;
+  }
+  .welcomeIntro h1 span {
+    display: block;
+  }
+  .welcomeArt {
+    height: clamp(144px, 43vw, 220px);
+  }
+  .welcomeArt .waves {
+    opacity: 0.48;
+  }
+  .welcomeIntro p {
+    margin: 16px 8px 30px;
+  }
+  .miniMail {
+    height: 85px;
+  }
+  .themeChoices {
+    gap: 10px;
+  }
+  .setupSwatches {
+    gap: 12px;
+  }
+  .setupActions {
+    gap: 6px;
+  }
+  .setupActions .primary {
+    font-size: 14px;
+    gap: 6px;
+    padding: 10px;
+  }
+  .stepProgress {
+    margin-bottom: 21px;
+  }
+  .welcome .aiCenter .providerRail section:first-child {
+    grid-template-columns: repeat(auto-fit, minmax(min(142px, 100%), 1fr));
+  }
+  .welcome .aiCenter .centerGrid section {
+    width: 100%;
+    padding: 12px;
+  }
+  .welcome .mailTabs {
+    grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  }
+  .welcome .mailConnect .mailDetail {
+    padding: 9px;
+  }
+  .welcome .mailConnect .mailControls {
+    gap: 4px;
+  }
+  .welcome .mailConnect button {
+    white-space: normal;
+  }
+}
+@media (max-width: 360px) {
+  .welcomeBar {
+    padding: 13px 9px;
+  }
+  .welcomeRow select {
+    padding: 8px;
+  }
+  .themeChoices button > span:last-child {
+    gap: 4px;
+    padding-inline: 0;
+  }
+  .setupSwatches {
+    gap: 10px;
+  }
+  .welcomeIntro p {
+    font-size: 14px;
+  }
+}

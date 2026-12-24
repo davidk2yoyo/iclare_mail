@@ -1,18 +1,44 @@
-export type Folder = "inbox" | "archive" | "trash" | "sent" | "drafts";
-export type Mail = {
+export type Folder =
+  `folder:${string}` | "inbox" | "archive" | "trash" | "sent" | "drafts";
+export type Run = {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+};
+export type LocalFile = {
+  id: string;
+  name: string;
+  size: number;
+  url: string;
+  inline: boolean;
+};
+export type Content = {
+  body: string;
+  lines?: Run[][];
+  signature?: { text: string; logo: string };
+  files?: LocalFile[];
+  replyTo?: string;
+};
+export type Mail = Content & {
+  cc?: string;
+  bcc?: string;
+  account: string;
+  history?: { name: string; text: string }[];
   id: string;
   from: string;
   subject: string;
-  body: string;
   date: number;
   folder: Folder;
   star: boolean;
   unread: boolean;
+  tags?: string[];
   label: string;
   version: number;
 };
-export type Action = Folder | "read" | "unread" | "star" | "unstar";
-export type Target = Pick<Mail, "id" | "version">;
+export type Action =
+  "organize" | Folder | "read" | "unread" | "star" | "unstar";
+export type Target = Pick<Mail, "id" | "version" | "account">;
 export type Plan = {
   id: string;
   action: Action;
@@ -21,7 +47,7 @@ export type Plan = {
 };
 export type Event = Plan & {
   at: number;
-  before: Mail[];
+  before: (Target & Pick<Mail, "folder" | "star" | "unread" | "tags">)[];
   undone?: boolean;
   undoOf?: string;
 };
@@ -40,11 +66,27 @@ export function propose(action: Operation, mail: Mail[], agent: string): Plan {
   return {
     id: crypto.randomUUID(),
     action,
-    targets: mail.map(({ id, version }) => ({ id, version })),
+    targets: mail.map(({ id, version, account }) => ({ id, version, account })),
     agent,
   };
 }
-export function execute(state: Box, plan: Plan, ids: string[]): Box {
+export function snapshot({
+  account,
+  id,
+  version,
+  folder,
+  unread,
+  star,
+  tags,
+}: Mail) {
+  return { account, id, version, folder, unread, star, tags };
+}
+export function execute(
+  state: Box,
+  plan: Plan,
+  ids: string[],
+  scope = "all",
+): Box {
   if (state.log.some((e) => e.id === plan.id)) return state;
   if (
     !Object.hasOwn(tools, plan.action) ||
@@ -56,9 +98,17 @@ export function execute(state: Box, plan: Plan, ids: string[]): Box {
   const [field, value] = tools[plan.action as Operation];
   const before = ids.map((id) => {
     const m = state.mail.find((m) => m.id === id);
-    if (!m || !plan.targets.some((t) => t.id === id && t.version === m.version))
+    if (
+      !m ||
+      (scope !== "all" && m.account !== scope) ||
+      !plan.targets.some(
+        (t) =>
+          t.account === m.account && t.id === id && t.version === m.version,
+      )
+    )
       throw Error("stale");
-    return m;
+    // Undo restores metadata. Keep large files out of the audit trail.
+    return snapshot(m);
   });
   return {
     mail: state.mail.map((m) =>
@@ -81,17 +131,27 @@ export function reversible(state: Box, e: Event) {
     !e.undoOf &&
     e.before.length > 0 &&
     e.before.every((b) =>
-      state.mail.some((m) => m.id === b.id && m.version === b.version + 1),
+      state.mail.some(
+        (m) =>
+          m.id === b.id &&
+          m.account === b.account &&
+          m.version === b.version + 1,
+      ),
     )
   );
 }
-export function undo(state: Box, id: string): Box {
+export function undo(state: Box, id: string, scope = "all"): Box {
   const e = state.log.find((x) => x.id === id);
-  if (!e || !reversible(state, e)) throw Error("stale");
+  if (
+    !e ||
+    (scope !== "all" && e.targets.some((t) => t.account !== scope)) ||
+    !reversible(state, e)
+  )
+    throw Error("stale");
   return {
     mail: state.mail.map((m) => {
       const old = e.before.find((b) => b.id === m.id);
-      return old ? { ...old, version: m.version + 1 } : m;
+      return old ? { ...m, ...old, version: m.version + 1 } : m;
     }),
     log: [
       {

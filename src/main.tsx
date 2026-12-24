@@ -1,3 +1,17 @@
+import { Onboarding, setupKey, readSetup } from "./Onboarding";
+import { LiveMail } from "./LiveMail";
+import { AccountsPanel, Badge } from "./AccountsPanel";
+import { syncDemo } from "./delta";
+import { Organize } from "./Organize";
+import { RefreshCw, Folder, FolderInput, Tag } from "lucide-react";
+import { MessageBody } from "./MessageBody";
+import { contactsFor, storeMessage, conversation, type Draft } from "./outbox";
+import { lazy, Suspense } from "react";
+const DraftEditor = lazy(() => import("./DraftEditor"));
+import { Studio, Connections } from "./Studio";
+import { view, addIdentity, upgrade } from "./accounts";
+import { Palette, AtSign, SlidersHorizontal } from "lucide-react";
+
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -5,8 +19,6 @@ import {
   SquarePen,
   Inbox,
   Star,
-  Send,
-  FileText,
   Archive,
   Trash2,
   Bot,
@@ -32,9 +44,11 @@ import {
   Reply,
   Clock3,
   X,
-  Layers,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { AiCenter } from "./AiCenter";
+import { SymbolIcon, type Glyph } from "./Icons";
+import { AiSession, useAi } from "./AiSession";
+import { isProvider, names } from "./ai-contract";
 import {
   interpret,
   prompts,
@@ -49,16 +63,25 @@ import type { Local } from "./provider.ts";
 import { Avatar, IconButton as Btn, Modal, Waves } from "./ui";
 import { labels } from "./i18n";
 import "./style.css";
-const nav: [string, LucideIcon][] = [
-  ["home", Sparkles],
-  ["inbox", Inbox],
-  ["star", Star],
-  ["drafts", FileText],
-  ["sent", Send],
-  ["archive", Archive],
-  ["trash", Trash2],
-  ["agents", Bot],
-  ["activity", Activity],
+import "./account.css";
+import "./composer.css";
+import "./assistant.css";
+import { Dictation } from "./Dictation";
+import { ReadingAssistant } from "./WritingAssistant";
+const nav: [string, Glyph][] = [
+  ["home", "atom"],
+  ["live", "mail-check"],
+  ["inbox", "inbox"],
+  ["star", "star"],
+  ["drafts", "file-pencil"],
+  ["sent", "send"],
+  ["archive", "archive"],
+  ["trash", "trash"],
+  ["agents", "robot"],
+  ["rules", "automation"],
+  ["ai", "brain-ai"],
+  ["connections", "plug"],
+  ["activity", "activity"],
 ];
 const categories = ["work", "finance", "follow", "news"];
 const agents = ["assistant", "bills", "reminder"];
@@ -72,8 +95,20 @@ const download = (file: Blob, name: string) => {
 };
 function App({ db, data }: { db?: IDBDatabase; data: Local }) {
   const [local, setLocal] = useState(data),
-    [lang, setLang] = useState(Number(localStorage.lang === "es")),
+    [lang, setLang] = useState(
+      Number(
+        localStorage.lang
+          ? localStorage.lang === "es"
+          : navigator.language.startsWith("es"),
+      ),
+    ),
     [dark, theme] = useState(localStorage.theme === "dark");
+  const [setup, setSetup] = useState(readSetup);
+  const [privateList, hideList] = useState(localStorage.privateList === "yes");
+  function changePrivacy(value: boolean) {
+    localStorage.privateList = value ? "yes" : "no";
+    hideList(value);
+  }
   const [page, setPage] = useState("home"),
     [modal, show] = useState(""),
     [drawer, toggle] = useState(false),
@@ -89,13 +124,54 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
   const [plan, preview] = useState<Plan>(),
     [chosen, choose] = useState<string[]>([]),
     [note, write] = useState("");
-  const [draft, edit] = useState({ from: "", subject: "", body: "", id: "" });
+  const [narrow, restrict] = useState(""),
+    [withFile, attachments] = useState(false),
+    [advanced, expand] = useState(false);
+  const [draft, edit] = useState<Draft>({
+    account: "personal",
+    from: "",
+    subject: "",
+    body: "",
+    id: "",
+  });
   const [toast, notify] = useState(""),
     [offline, fail] = useState(!db),
     [width, resize] = useState(380);
   const input = useRef<HTMLTextAreaElement>(null);
-  const { box, notes } = local,
-    { mail, log } = box;
+  const { box, notes, accounts, active } = local;
+  const { mail, log } = view(box, active);
+  const identity = (id: string) => accounts.find((a) => a.id === id)!;
+  const account = identity(active);
+  const senders = accounts.filter(
+    (a) => a.id !== "all" && (active === "all" || a.id === active),
+  );
+  const all = active === "all";
+  const collections = (local.collections ?? []).filter(
+    (c) => all || c.account === active,
+  );
+  const custom = collections.find((c) => c.id === page);
+  const marker = (m: Message) =>
+    all ? (
+      <span
+        className="accountDot"
+        title={identity(m.account).address}
+        aria-label={identity(m.account).address}
+        style={{ background: identity(m.account).color }}
+      />
+    ) : null;
+  function resetFilters() {
+    restrict("");
+    attachments(false);
+    expand(false);
+  }
+  function switchAccount(id: string) {
+    if (!setData({ ...local, active: id })) return;
+    go(custom ? "inbox" : page);
+    preview(undefined);
+    choose([]);
+    notify("");
+  }
+
   const tr = (en: string, es: string) => (lang ? es : en),
     t = (k: string) => labels[k]?.[lang] ?? k;
   const act = (k: string) => (labels[k + "Action"] ? t(k + "Action") : t(k));
@@ -109,17 +185,27 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     unread = inbox.filter((m) => m.unread).length,
     priority = inbox.filter((m) => m.star);
   const match = (m: Message) =>
-    [m.subject, m.from, m.body]
+    [m.subject, m.from, m.body, identity(m.account).address]
       .join(" ")
       .toLowerCase()
       .includes(query.trim().toLowerCase());
   const rows = mail
+    .filter(
+      (m) =>
+        (!withFile || m.id === "3" || m.files?.length) &&
+        [m.from, m.subject, m.body, identity(m.account).address]
+          .join(" ")
+          .toLowerCase()
+          .includes(narrow.trim().toLowerCase()),
+    )
     .filter((m) =>
-      categories.includes(page)
-        ? m.label === page && m.folder !== "trash"
-        : page === "star"
-          ? m.star && m.folder !== "trash"
-          : page === m.folder,
+      page.startsWith("tag:")
+        ? m.tags?.includes(page) && m.folder !== "trash"
+        : categories.includes(page)
+          ? m.label === page && m.folder !== "trash"
+          : page === "star"
+            ? m.star && m.folder !== "trash"
+            : page === m.folder,
     )
     .filter(
       (m) => filter === "all" || (filter === "unread" ? m.unread : m.star),
@@ -130,7 +216,14 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
   }, [selected?.id]);
   const isHome = page === "home",
     isAgent = page === "agents",
-    isMail = !isHome && !isAgent && page !== "activity";
+    isMail =
+      !isHome &&
+      !isAgent &&
+      !["activity", "ai", "connections", "rules", "live"].includes(page);
+  useEffect(() => {
+    if (page === "connections" && current === "mailSetup")
+      document.getElementById("mailSetup")?.scrollIntoView({ block: "start" });
+  }, [page, current]);
   const agentName = t(agents[agent]);
   const suggestions =
     agent === 1 ? [1, 5, 0] : agent === 2 ? [2, 3, 4] : [3, 0, 2];
@@ -155,6 +248,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
   };
   function go(k: string, id = "") {
     close();
+    resetFilters();
     setPage(k);
     toggle(false);
     check([]);
@@ -176,15 +270,17 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     show("search");
     toggle(false);
   }
-  function compose(m?: Message) {
+  function compose(m?: Message, suggestion = "") {
     edit(
       m?.folder === "drafts"
         ? m
         : {
             id: "",
+            account: m?.account ?? senders[0].id,
             from: m?.from ?? "",
-            body: "",
-            subject: m ? "Re: " + m.subject : "",
+            replyTo: m?.replyTo ?? m?.id,
+            body: suggestion,
+            subject: m ? "Re: " + m.subject.replace(/^re: */i, "") : "",
           },
     );
     show("compose");
@@ -198,7 +294,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
   function commit(p: Plan, ids: string[]) {
     try {
       if (
-        setData({ ...local, box: execute(box, p, ids) }, () =>
+        setData({ ...local, box: execute(box, p, ids, active) }, () =>
           notify(t("done") + " · " + ids.length),
         )
       ) {
@@ -231,24 +327,38 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     if (result?.action && result.rows.length)
       review(result.action, result.rows, agents[agent]);
   }
-  function save() {
-    const m = {
-      ...draft,
-      id: draft.id || crypto.randomUUID(),
-      date: Date.now(),
-      label: "",
-      star: false,
-      unread: false,
-      folder: "drafts" as const,
-      version: (mail.find((m) => m.id === draft.id)?.version ?? 0) + 1,
-    };
+  function save(m: Message) {
+    const next = storeMessage(
+      box,
+      m,
+      senders.map((a) => a.id),
+    );
     if (
-      setData({
-        ...local,
-        box: { ...box, mail: [m, ...mail.filter((x) => x.id !== m.id)] },
-      })
+      !setData({ ...local, box: next }, () =>
+        notify(
+          m.folder === "sent"
+            ? tr("Simulated send · Local only", "Envío simulado · Solo local")
+            : tr("Draft saved", "Borrador guardado"),
+        ),
+      )
     )
-      open(m);
+      return false;
+    open(m);
+    return true;
+  }
+  function syncInbox() {
+    const value = syncDemo(local);
+    const count = value.box.mail.length - box.mail.length;
+    if (!count && value === local) {
+      notify(tr("Demo inbox up to date", "Bandeja de prueba al día"));
+      return;
+    }
+    if (
+      setData(value, () =>
+        notify(tr("Demo · New messages: ", "Demo · Mensajes nuevos: ") + count),
+      )
+    )
+      go("inbox");
   }
   function changeTheme() {
     localStorage.theme = dark ? "light" : "dark";
@@ -259,6 +369,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     localStorage.lang = locale;
   }, [lang]);
   useEffect(() => {
+    if (setup) return;
     function key(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -272,20 +383,20 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [modal]);
+  }, [modal, setup]);
   useEffect(() => {
     if (toast) {
       const h = setTimeout(() => notify(""), 3400);
       return () => clearTimeout(h);
     }
   }, [toast]);
-  const listItem = ([key, I]: [string, LucideIcon]) => (
+  const listItem = ([key, glyph]: [string, Glyph]) => (
     <button
       key={key}
       className={page === key ? "active" : ""}
       onClick={() => go(key)}
     >
-      <I />
+      <SymbolIcon name={glyph} />
       {t(key)}
       {["inbox", "drafts"].includes(key) && (
         <small>
@@ -302,7 +413,10 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
         <button className="row" key={m.id} onClick={() => open(m)}>
           <Avatar name={m.from} />
           <span className="grow">
-            <b>{m.from}</b>
+            <b>
+              {marker(m)}
+              {m.from}
+            </b>
             <span>{m.subject}</span>
           </span>
           <time>{time(m.date)}</time>
@@ -352,15 +466,43 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
       : hour < 18
         ? tr("Good afternoon", "Buenas tardes")
         : tr("Good evening", "Buenas noches");
-  const models = tr("Local demo", "Demo local");
+  const { profile } = useAi();
+  const models =
+    profile && isProvider(profile.writer)
+      ? names[profile.writer]
+      : tr("AI settings", "Configurar IA");
+  if (setup)
+    return (
+      <Onboarding
+        initial={setup}
+        data={local}
+        save={setData}
+        tr={tr}
+        t={t}
+        lang={lang}
+        setLang={setLang}
+        dark={dark}
+        changeTheme={changeTheme}
+        privateList={privateList}
+        changePrivacy={changePrivacy}
+        offline={offline}
+        finish={(destination) => {
+          localStorage.setItem(setupKey, "done");
+          setSetup(null);
+          go(destination);
+        }}
+      />
+    );
   return (
     <div
       className={
         "app " +
+        (account.color !== "#3175fa" ? "tinted " : "") +
         (dark ? "dark " : "") +
         (small ? "mini " : "") +
         (drawer ? "drawer" : "")
       }
+      style={{ "--tint": account.color } as React.CSSProperties}
       onClick={() => setMenu("")}
     >
       {drawer && (
@@ -375,14 +517,22 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
           <img src="/brand/mark.svg" alt="" />
           iClare<span>Mail</span>
         </button>
-        <button className="primary compose" onClick={() => compose()}>
+        <button
+          className="primary compose"
+          onClick={() => {
+            if (page === "live") {
+              toggle(false);
+              document.getElementById("liveWrite")?.click();
+            } else compose();
+          }}
+        >
           <SquarePen />
           {t("compose")}
         </button>
         <nav>
-          {nav.slice(0, 7).map(listItem)}
+          {nav.slice(0, 8).map(listItem)}
           <h3>{tr("Workspace", "Espacio")}</h3>
-          {nav.slice(7).map(listItem)}
+          {nav.slice(8).map(listItem)}
           <h3>{tr("Labels", "Etiquetas")}</h3>
           {categories.map((k) => (
             <button
@@ -394,17 +544,37 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
               {t(k)}
             </button>
           ))}
+          {collections.map((c) => (
+            <button
+              key={c.id}
+              className={page === c.id ? "active" : ""}
+              onClick={() => go(c.id)}
+              title={identity(c.account).address}
+            >
+              {c.id.startsWith("tag:") ? <Tag /> : <Folder />}
+              <span className="collectionName">{c.name}</span>
+              {all && (
+                <i
+                  className="accountDot"
+                  style={{ background: identity(c.account).color }}
+                  aria-label={identity(c.account).address}
+                />
+              )}
+            </button>
+          ))}
         </nav>
         <footer>
           <button onClick={() => show("settings")}>
             <Settings />
             {t("settings")}
           </button>
-          <button className="profile" onClick={() => show("settings")}>
-            <Avatar name="Alex Morgan" />
+          <button className="profile" onClick={() => show("accounts")}>
+            <Badge identity={account} />
             <span className="grow">
-              <b>Alex Morgan</b>
-              <span>alex@example.test</span>
+              <b>{all ? t("unified") : account.name}</b>
+              <span>
+                {account.address || accounts.length - 1 + " " + t("mailboxes")}
+              </span>
             </span>
             <Ellipsis />
           </button>
@@ -420,16 +590,41 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
           >
             <PanelLeft />
           </Btn>
-          <strong>{t(page)}</strong>
-          <button className="search" onClick={palette}>
-            <Search />
-            <span>{tr("Search or run a command", "Buscar o ejecutar")}</span>
-            <kbd>⌘ K</kbd>
-          </button>
-          <button className="demo" onClick={() => show("demo")}>
-            <i />
-            {t("demo")}
-          </button>
+          <strong>{custom?.name ?? t(page)}</strong>
+          {page === "live" ? (
+            <button
+              aria-label={tr("Set up accounts", "Configurar cuentas")}
+              className="liveSetup"
+              onClick={() => go("connections", "mailSetup")}
+            >
+              <SymbolIcon name="mail-cog" />
+              <span>{tr("Set up accounts", "Configurar cuentas")}</span>
+            </button>
+          ) : (
+            <>
+              <button
+                className="accountSwitch"
+                aria-label={t("accounts")}
+                title={account.address || t("unified")}
+                onClick={() => show("accounts")}
+              >
+                <Badge identity={account} />
+                <span>{account.address || t("unified")}</span>
+                <ChevronDown />
+              </button>
+              <button className="search" onClick={palette}>
+                <Search />
+                <span>
+                  {tr("Search or run a command", "Buscar o ejecutar")}
+                </span>
+                <kbd>⌘ K</kbd>
+              </button>
+              <button className="demo" onClick={() => show("demo")}>
+                <i />
+                {t("demo")}
+              </button>
+            </>
+          )}
           <Btn label={t("appearance")} onClick={changeTheme}>
             {dark ? <Sun /> : <Moon />}
           </Btn>
@@ -451,10 +646,10 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
             <div className="wrap">
               <div className="hero">
                 <img
-                  className="orb"
+                  className={isHome && account.logo ? "orb customOrb" : "orb"}
                   src={
                     isHome
-                      ? "/brand/orbit.svg"
+                      ? account.logo || "/brand/orbit.svg"
                       : "/brand/" + icons[agent] + ".svg"
                   }
                   alt=""
@@ -462,7 +657,12 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                 <h1>
                   {isHome ? (
                     <>
-                      {greeting}, <em>Alex</em>
+                      {greeting},{" "}
+                      <em>
+                        {all
+                          ? identity("personal").name.split(" ")[0]
+                          : account.name}
+                      </em>
                     </>
                   ) : (
                     agentName
@@ -473,15 +673,23 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                     <>
                       {tr("You have ", "Tienes ")}
                       <b>
-                        {unread} {tr("unread emails", "correos sin leer")}
+                        {unread}{" "}
+                        {unread === 1
+                          ? tr("unread email", "correo sin leer")
+                          : tr("unread emails", "correos sin leer")}
                       </b>
                       {tr(" and ", " y ")}
                       <b>
                         {priority.length}{" "}
-                        {tr(
-                          "priority conversations",
-                          "conversaciones prioritarias",
-                        )}
+                        {priority.length === 1
+                          ? tr(
+                              "priority conversation",
+                              "conversación prioritaria",
+                            )
+                          : tr(
+                              "priority conversations",
+                              "conversaciones prioritarias",
+                            )}
                       </b>
                       .
                     </>
@@ -492,6 +700,19 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                     )
                   )}
                 </p>
+                {isAgent && (
+                  <button
+                    className="liveAgentLink"
+                    onClick={() => go("live", "agent")}
+                  >
+                    <SymbolIcon name="sparkles" />
+                    {tr(
+                      "Open unified inbox agent",
+                      "Abrir agente de correo unificado",
+                    )}
+                    <SymbolIcon name="arrow-right" />
+                  </button>
+                )}
               </div>
               <div className="ask">
                 <textarea
@@ -526,10 +747,24 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                     {agentName}
                     <ChevronDown />
                   </button>
-                  <button className="model" onClick={() => show("demo")}>
-                    <Layers />
+                  <button
+                    className="model"
+                    aria-label={t("ai")}
+                    onClick={() => go("ai")}
+                  >
+                    <SymbolIcon name="brain-ai" />
                     {models}
                   </button>
+                  <Dictation
+                    tr={tr}
+                    label={tr("Dictate command", "Dictar comando")}
+                    insert={(words) => {
+                      type(
+                        [prompt, words].filter(Boolean).join(" ").slice(0, 300),
+                      );
+                      input.current?.focus();
+                    }}
+                  />
                   <button
                     aria-label={tr("Run command", "Ejecutar comando")}
                     className="primary submit"
@@ -597,6 +832,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                           onClick={() => open(m)}
                         >
                           <b>
+                            {marker(m)}
                             {m.from} · {m.subject}
                           </b>
                           <span>{m.body.split(". ")[0]}.</span>
@@ -665,7 +901,65 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                     {f === "unread" ? tr("Unread", "Sin leer") : t(f)}
                   </button>
                 ))}
+                {page === "inbox" && (
+                  <Btn
+                    label={tr(
+                      "Sync demo inbox",
+                      "Sincronizar bandeja de prueba",
+                    )}
+                    onClick={syncInbox}
+                  >
+                    <RefreshCw />
+                  </Btn>
+                )}
+                <Btn
+                  label={tr("Filter mail", "Filtrar correo")}
+                  onClick={() => expand(!advanced)}
+                >
+                  <SlidersHorizontal
+                    className={narrow || withFile ? "accent" : ""}
+                  />
+                </Btn>
               </div>
+              {(advanced || narrow || withFile) && (
+                <div className="narrow">
+                  <input
+                    type="search"
+                    aria-label={tr("Filter messages", "Filtrar mensajes")}
+                    placeholder={tr(
+                      "Sender, subject, account…",
+                      "Remitente, asunto, cuenta…",
+                    )}
+                    value={narrow}
+                    onChange={(e) => {
+                      restrict(e.target.value);
+                      check([]);
+                      select("");
+                    }}
+                  />
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={withFile}
+                      onChange={(e) => {
+                        attachments(e.target.checked);
+                        check([]);
+                        select("");
+                      }}
+                    />
+                    {tr("With attachments", "Con adjuntos")}
+                  </label>
+                  <Btn
+                    label={t("close")}
+                    onClick={() => {
+                      resetFilters();
+                      check([]);
+                    }}
+                  >
+                    <X />
+                  </Btn>
+                </div>
+              )}
               {checked.length > 0 && (
                 <div className="tools">
                   <span>{checked.length}</span>
@@ -704,7 +998,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                 >
                   <input
                     type="checkbox"
-                    aria-label={m.subject}
+                    aria-label={privateList ? m.from : m.subject}
                     checked={checked.includes(m.id)}
                     onChange={(e) =>
                       check(
@@ -722,13 +1016,18 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                   >
                     <span className="line">
                       <b>
+                        {marker(m)}
                         {m.unread && <i className="dot work" />}
                         {m.from}
                       </b>
                       <time>{time(m.date)}</time>
                     </span>
-                    <strong>{m.subject}</strong>
-                    <span>{m.body}</span>
+                    <strong>
+                      {privateList
+                        ? tr("Subject hidden", "Asunto oculto")
+                        : m.subject}
+                    </strong>
+                    {!privateList && <span>{m.body}</span>}
                   </button>
                   <Btn
                     label={m.star ? t("unstar") : act("star")}
@@ -805,11 +1104,16 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                       <Archive />
                     </Btn>
                   ) : (
-                    <button onClick={() => quick("inbox", selected)}>
-                      <Inbox />
-                      {act("inbox")}
-                    </button>
+                    !["drafts", "sent"].includes(selected.folder) && (
+                      <button onClick={() => quick("inbox", selected)}>
+                        <Inbox />
+                        {act("inbox")}
+                      </button>
+                    )
                   )}
+                  <Btn label={t("organize")} onClick={() => show("organize")}>
+                    <FolderInput />
+                  </Btn>
                   {selected.folder !== "trash" && (
                     <Btn
                       label={act("trash")}
@@ -828,6 +1132,29 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                   </Btn>
                 </div>
                 <h2>{selected.subject}</h2>
+                {!!selected.tags?.length && (
+                  <div className="tagList">
+                    {collections
+                      .filter((c) => selected.tags?.includes(c.id))
+                      .map((c) => (
+                        <button
+                          key={c.id}
+                          onClick={() => go(c.id, selected.id)}
+                        >
+                          <Tag />
+                          {c.name}
+                        </button>
+                      ))}
+                  </div>
+                )}
+                <button
+                  className="mailAddress"
+                  onClick={() => show("accounts")}
+                >
+                  <Badge identity={identity(selected.account)} />
+                  {identity(selected.account).address}
+                  <ChevronDown />
+                </button>
                 <div className="row">
                   <Avatar name={selected.from} />
                   <div className="grow">
@@ -841,7 +1168,56 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                   </div>
                   <time>{new Date(selected.date).toLocaleString(locale)}</time>
                 </div>
-                <p className="body">{selected.body}</p>
+                {(selected.folder === "drafts" ||
+                  selected.folder === "sent") && (
+                  <>
+                    {selected.cc && <p>Cc · {selected.cc}</p>}
+                    {selected.bcc && (
+                      <p>
+                        {tr("Bcc", "Cco")} · {selected.bcc}
+                      </p>
+                    )}
+                  </>
+                )}
+                {selected.body.trim() &&
+                  !["drafts", "sent", "trash"].includes(selected.folder) && (
+                    <ReadingAssistant
+                      key={selected.id}
+                      message={selected}
+                      tr={tr}
+                      reply={(text) => compose(selected, text)}
+                    />
+                  )}
+                {selected.history && (
+                  <details className="thread">
+                    <summary>
+                      {tr("Previous messages", "Mensajes anteriores")} (
+                      {selected.history.length})
+                    </summary>
+                    {selected.history.map((h, i) => (
+                      <div key={i}>
+                        <b>{h.name}</b>
+                        <p>{h.text}</p>
+                      </div>
+                    ))}
+                  </details>
+                )}
+                {conversation(mail, selected).map((m) => (
+                  <details className="thread" key={m.id}>
+                    <summary>
+                      {m.folder === "sent" ? t("you") : m.from} ·{" "}
+                      {new Date(m.date).toLocaleString(locale)}
+                    </summary>
+                    {m.history?.map((h, i) => (
+                      <div key={i}>
+                        <b>{h.name}</b>
+                        <p>{h.text}</p>
+                      </div>
+                    ))}
+                    <MessageBody value={m} tr={tr} />
+                  </details>
+                ))}
+                <MessageBody value={selected} tr={tr} />
                 {selected.id === "3" && (
                   <button
                     onClick={async () =>
@@ -898,6 +1274,41 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
             )}
           </div>
         )}
+        {page === "rules" && (
+          <Studio
+            key={active}
+            data={local}
+            store={setData}
+            t={t}
+            tr={tr}
+            run={(rule, items) => review(rule.action, items, "workflow")}
+          />
+        )}
+        {page === "ai" && (
+          <AiCenter
+            initial={isProvider(current) ? current : undefined}
+            tr={tr}
+          />
+        )}
+        {page === "live" && (
+          <LiveMail
+            privateList={privateList}
+            startAgent={current === "agent"}
+            key={String(profile?.localRuntime)}
+            local={!!profile?.localRuntime}
+            tr={tr}
+            setup={() => go("connections", "mailSetup")}
+          />
+        )}
+        {page === "connections" && (
+          <Connections
+            openInbox={() => go("live")}
+            ai={(id) => go("ai", id)}
+            t={t}
+            tr={tr}
+            accounts={() => show("accounts")}
+          />
+        )}
         {page === "activity" && (
           <div className="history">
             <section className="glass card">
@@ -921,7 +1332,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                       <button
                         className="link"
                         onClick={() =>
-                          setData({ ...local, box: undo(box, e.id) })
+                          setData({ ...local, box: undo(box, e.id, active) })
                         }
                       >
                         <Undo2 />
@@ -934,6 +1345,8 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                     {e.targets
                       .map(
                         (target) =>
+                          identity(target.account).address +
+                          " · " +
                           mail.find((m) => m.id === target.id)?.subject,
                       )
                       .join(" · ")}
@@ -945,8 +1358,67 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
           </div>
         )}
       </main>
-      {modal && (
+      {modal === "compose" && (
+        <Suspense
+          fallback={
+            <div className="toast" role="status">
+              {t("compose")}…
+            </div>
+          }
+        >
+          <DraftEditor
+            close={close}
+            draft={draft}
+            contacts={contactsFor(mail, draft.account)}
+            reply={
+              mail.find(
+                (m) => m.account === draft.account && m.id === draft.replyTo,
+              )?.body
+            }
+            edit={edit}
+            accounts={senders}
+            save={save}
+            t={t}
+            tr={tr}
+          />
+        </Suspense>
+      )}
+      {modal && modal !== "compose" && (
         <Modal key={modal} title={t(modal)} close={close} exit={t("close")}>
+          {modal === "organize" && selected && (
+            <Organize
+              message={selected}
+              local={local}
+              t={t}
+              tr={tr}
+              save={(value) => {
+                if (setData(value, () => notify(t("organizeAction")))) {
+                  const m = value.box.mail.find((m) => m.id === selected.id)!;
+                  open(m);
+                }
+              }}
+            />
+          )}
+          {(modal === "accounts" || modal === "customize") && (
+            <AccountsPanel
+              data={local}
+              t={t}
+              select={switchAccount}
+              customize={modal === "customize"}
+              save={(a) => {
+                const next = { ...addIdentity(local, a), active: a.id };
+                if (!setData(next)) return false;
+                if (next.active !== active)
+                  go(
+                    !custom && accounts.some((item) => item.id === a.id)
+                      ? page
+                      : "inbox",
+                  );
+                else close();
+                return true;
+              }}
+            />
+          )}
           {modal === "search" && (
             <>
               <input
@@ -993,8 +1465,8 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
             <>
               <p>
                 {tr(
-                  "Fictional mail, local rules and simulated agents. Nothing is sent. Use + for supported commands.",
-                  "Correos ficticios, reglas locales y agentes simulados. No se envía nada. Usa + para ver comandos.",
+                  "Fictional mail, local rules and simulated agents. No email is sent. External AI requires confirmation.",
+                  "Correos ficticios, reglas locales y agentes simulados. No se envían correos. La IA externa requiere confirmación.",
                 )}
               </p>
               <button onClick={() => show("settings")}>
@@ -1033,8 +1505,12 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                       }
                     />
                     <span className="grow">
-                      <b>{m.from}</b>
+                      <b>
+                        {marker(m)}
+                        {m.from}
+                      </b>
                       {m.subject}
+                      <span>{identity(m.account).address}</span>
                     </span>
                   </label>
                 );
@@ -1052,42 +1528,45 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
               </div>
             </>
           )}
-          {modal === "compose" && (
-            <>
-              <input
-                placeholder={t("to")}
-                aria-label={t("to")}
-                value={draft.from}
-                onChange={(e) => edit({ ...draft, from: e.target.value })}
-              />
-              <input
-                placeholder={t("subject")}
-                aria-label={t("subject")}
-                value={draft.subject}
-                onChange={(e) => edit({ ...draft, subject: e.target.value })}
-              />
-              <textarea
-                aria-label={t("compose")}
-                rows={8}
-                value={draft.body}
-                onChange={(e) => edit({ ...draft, body: e.target.value })}
-              />
-              <div className="line">
-                <time>{tr("Local draft only", "Solo borrador local")}</time>
-                <button
-                  disabled={!draft.subject.trim() || !draft.from.trim()}
-                  className="primary"
-                  onClick={save}
-                >
-                  {t("save")}
-                </button>
-              </div>
-            </>
-          )}
           {modal === "settings" && (
             <>
+              <button
+                onClick={() => {
+                  close();
+                  toggle(false);
+                  setSetup({ step: 0, live: false });
+                }}
+              >
+                <SymbolIcon name="sparkles" />
+                {tr("Welcome tour", "Asistente de bienvenida")}
+              </button>
               <label>
-                {t("language")}
+                {tr(
+                  "Hide subjects and previews in mail lists",
+                  "Ocultar asuntos y vistas previas en las listas de correo",
+                )}
+                <input
+                  type="checkbox"
+                  checked={privateList}
+                  onChange={(e) => changePrivacy(e.target.checked)}
+                />
+              </label>
+              <button onClick={() => go("ai")}>
+                <SymbolIcon name="brain-ai" />
+                {t("ai")}
+              </button>
+              <button onClick={() => show("accounts")}>
+                <AtSign />
+                {t("accounts")}
+              </button>
+              <button onClick={() => show("customize")}>
+                <Palette />
+                {t("customize")} · {all ? t("unified") : account.name}
+              </button>
+              <label>
+                <span>
+                  <SymbolIcon name="language" size={16} /> {t("language")}
+                </span>
                 <select value={lang} onChange={(e) => setLang(+e.target.value)}>
                   <option value="0">English</option>
                   <option value="1">Español</option>
@@ -1099,6 +1578,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                 {dark ? tr("Dark", "Oscuro") : tr("Light", "Claro")}
               </button>
               <h3>
+                <SymbolIcon name="database" size={16} />{" "}
                 {tr("Storage simulation", "Simulación de almacenamiento")}
               </h3>
               <label>
@@ -1150,8 +1630,8 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
               </label>
               <p>
                 {tr(
-                  "Mode and retention are previews. Demo data stays in this browser. Cloud agents, external AI and semantic indexing are disabled.",
-                  "Modo y retención de prueba. Datos solo en el navegador. Sin agentes en nube, IA externa ni indexación semántica.",
+                  "Mode and retention are previews. Mail stays in this browser unless you approve AI requests. AI settings are separate.",
+                  "Modo y retención de prueba. El correo queda en el navegador salvo que autorices solicitudes de IA. Sus ajustes se guardan por separado.",
                 )}
               </p>
               <button
@@ -1165,11 +1645,17 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                 }
               >
                 <Download />
-                {tr("Export demo", "Exportar demo")}
+                {tr(
+                  "Export all demo accounts",
+                  "Exportar todas las cuentas de prueba",
+                )}
               </button>
               <button onClick={() => show("restore")}>
                 <Trash2 />
-                {tr("Delete demo data", "Borrar datos de prueba")}
+                {tr(
+                  "Reset all demo accounts",
+                  "Restablecer todas las cuentas de prueba",
+                )}
               </button>
             </>
           )}
@@ -1177,8 +1663,8 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
             <>
               <p>
                 {tr(
-                  "Erase all local mail changes, notes and activity and reload the sample inbox? This cannot be undone.",
-                  "¿Borrar cambios, notas y actividad y restaurar la demo? Es irreversible.",
+                  "Erase all demo accounts, logos, rules, local mail changes, notes and activity and reload the sample inbox? This cannot be undone.",
+                  "¿Eliminar todas las cuentas de prueba, logos, reglas, cambios, notas y actividad y restaurar la demo? Es irreversible.",
                 )}
               </p>
               <button
@@ -1217,6 +1703,10 @@ async function start() {
   try {
     db = await openStore();
     data = await cache(db);
+    if (data && !data.accounts) {
+      data = upgrade(data);
+      await cache(db, data);
+    }
     if (!data) {
       data = initial();
       await cache(db, data);
@@ -1225,7 +1715,9 @@ async function start() {
     db = undefined;
   }
   createRoot(document.getElementById("root")!).render(
-    <App db={db} data={data ?? initial()} />,
+    <AiSession>
+      <App db={db} data={data ?? initial()} />
+    </AiSession>,
   );
 }
 start();

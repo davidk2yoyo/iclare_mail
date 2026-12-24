@@ -1,6 +1,6 @@
 # Architecture and storage decision
 
-Start with a single React/TypeScript package and explicit provider, command, UI and persistence boundaries. Extract shared packages once a desktop host or authenticated API exists. Production topology below is a proposal. This build keeps every mailbox operation in the browser.
+Start with a single React/TypeScript package and explicit provider, command, UI and persistence boundaries. Extract shared packages once a desktop host or authenticated API exists. Production topology below is a proposal. The demo mailbox stays in the browser. The optional Phase 3 local reader runs in Node.
 
 ## Authority and modes
 
@@ -38,3 +38,55 @@ Supabase is a reasonable first hosted pilot for managed PostgreSQL, pgvector, ba
 Illustrative assumptions in decimal GB, not a provider quote. For 1,000 accounts × 2,000 headers × 1.5 kB, allow 3 GB raw and 6 GB with a 2× row/index allowance. If 100 accounts opt in for 500 vectors each, 50,000 × 384 × 4 bytes adds 76.8 MB before row and index overhead. Budget another 1 GB for app records. At an assumed $0.15/GB-month for 7.08 GB plus $0.03/GB-month for one equivalent backup, variable storage is about $1.27/month before minimums. A separately authorized 20 GB of objects at $0.025/GB-month adds $0.50. Default objects cost zero. Add base compute, WAL, replicas, requests, downloads, bandwidth, provider quotas and separately metered inference. Do not infer a total bill from storage alone.
 
 In production reserve bytes transactionally, reconcile table/index/object sizes daily and report per tenant. Alert at 80%, stop optional indexing at 90% and reject new cached content at quota. Keep deletion, export and checkpoint repair available. Enforce configured maximum age at read and purge expired headers, vectors, caches and objects on a schedule. SQL currently checks counter bounds only. No production metering job exists.
+
+## Phase 2 · browser account model
+
+The demo stores identities, a current view, local rules and one snapshot together. Existing first-generation snapshots migrate original messages, notes, drafts and activity into personal, preserving immutable message IDs. New fictional accounts use distinct message IDs. The prototype requires globally unique internal message IDs. Add a provider mapping keyed by tenant, account and external ID before connecting providers.
+
+The unified view is a projection. No copies are made when switching. Search, prompts and filters consume that projection. Approval checks the exact account, message ID and version against the underlying store. Cross-account events appear only in All accounts, where undo can compensate the whole selection. Rules always point to one account and need a manual review. A new draft selects a sender, a reply defaults to the source account, and a stored draft retains its owner. Notes stay separate. Reset and export cover all profiles.
+
+This application-level scoping protects against accidental edits in a demo. It is not authentication. All profiles in the browser belong to one local demo user. Different browsers and Site viewers do not sync. Backgrounds, logos, signatures and rules persist in the same IndexedDB snapshot. Logos are locally decoded from PNG/JPEG/WebP (2 MiB input limit, 16 MP decoded limit), scaled into a 192 px square and re-encoded as PNG. No remote URL, raw markup, or OAuth token is accepted. A production upload pipeline must preflight decoded resource limits, enforce server policy and scan any shared asset.
+
+The composer keeps recipient text, optional cc and bcc strings and plain text in local drafts. Reply creates a new object without inheriting copies or private notes. The demo has no envelope transport. A future rich provider adapter must separate Bcc envelope recipients from public message headers, validate addresses and request explicit send approval.
+
+## Phase 2.5 implementation
+
+The editor loads on first compose. ProseMirror owns selection, keyboard handling and edit history. A restricted document schema maps paragraphs to typed text runs with three marks and a plain body for search. The reader and confirmation dialog share MessageBody. Signatures are account snapshots and use a local PNG badge. Images and files selected explicitly by the user are browser-only data URLs. A 1 MiB selection takes roughly 1.33 MiB before JSON overhead. Files count toward quota, including in Sent. Production should separate blobs and use on-demand reads. New undo entries record only identity, revision, folder, tags, star and read state.
+
+The outbox stores one reviewed message by account and local ID. A saved draft changes folder in place. A reply links to a root ID in the same account. The historical field named from represents the destination for local outgoing rows. A real provider mapping must separate From, To, Cc, Bcc and Reply-To, and track immutable provider identifiers. Local folders are exclusive and user tags are additive, independent of the fixture category. Collection membership checks use account, ID and version.
+
+The mock inbox appends deterministic pages from src/delta.ts to the existing fixture set. A single IndexedDB transaction writes the next snapshot and cursor. Each scope advances independently. Replays preserve edits and never overwrite known IDs. Gaps reject and an invalid offset restarts bounded replay. The demo has no provider tombstones, remote edits, background worker, multi-tab locking or delivery reconciliation.
+
+## Optional device inference
+
+src/assistant.ts defines the text tasks, deterministic demo functions and the asynchronous browser model adapter. Each invocation uses a fresh session and an abort signal. Closing the panel or navigating away aborts pending work. Only text can return to the editor. No session can access mailbox mutation APIs. The built-in Prompt API avoids packaging or hosting model weights and leaves the default path usable without them. Browser support is uneven. The alternative of a local Whisper runtime remains under evaluation for desktop, with an explicit model installation and separate CPU, memory, license and language tests.
+
+src/Dictation.tsx probes for local speech availability before enabling recognition. The browser manages language packs. The UI requires user action to install and start, keeps transcripts in component memory, and stops listening when hidden or closed. The editor, writing prompt and command bar have separate insertion callbacks. Neither microphone nor model approval authorizes a message operation.
+
+## Personal AI gateway decision
+
+Use one same-origin TypeScript gateway alongside the Vite client. A small database interface keeps the AI vault portable. The private Sites deployment uses a Worker and D1 for an encrypted settings record per visitor. D1 is auxiliary. The proposed PostgreSQL mail model and local demo mail cache remain independent. Credentials, usage counters and style preferences do not enter mail state. Browser and device paths work without the gateway.
+
+Build with `npm run build:worker`. The package in site-build contains a standalone server/index.js with embedded assets and the schema migration under drizzle. Deploy behind authenticated Sites dispatch with the existing project ID, the DB binding for D1 and the secret in [SECURITY.md](SECURITY.md). Never use the local harness in shared hosting. The gateway strictly limits targets to HTTPS provider endpoints. Each operation receives the minimum context for the task and returns text only. There are no model tools or background inference jobs.
+
+## Phase 3 local transports
+
+The hosted Worker exposes AI endpoints only. Direct sockets and local model access require a separate installation. server/local.mjs is the composition root for the loopback-only Node pilot. OAuth, protocol readers, cache and HTTP policy live in server/mail. There is no arbitrary proxy or arbitrary executable model action. The client renders provider strings as text in a separate view. Only the selected message or attachment can be requested by the local reader. Notes and provider folder mutations are outside this contract. See the version 9 agent boundary below.
+
+The cache key scopes the provider, server and account to the fixed INBOX window. IMAP compares UIDVALIDITY, obtains recent UIDs and flags, and requests envelopes only for unknown UIDs. POP3 uses STAT plus individual UIDL calls and TOP 0 only for new identifiers. Gmail lists up to 20 INBOX IDs and requests missing metadata only. Graph projects up to 20 headers and read flags on each sync. A complete successful window replaces the old snapshot atomically. Repeated entries are counted only once, missing entries fall out of the window, and a failed read leaves the last cache intact. This bounded refresh may miss arrivals outside the window. Future historyId, delta links and per-folder checkpoints are still required for continuous synchronization.
+
+### Version 8 · local-first reader
+
+Unified mail joins the latest windows by account, epoch and provider ID, ordered by date. The browser requests cached state at entry and every 30 seconds while visible. Optional per-account two-minute polling calls the existing sync service only while the view is visible. It stops on navigation or sync failure. This intentionally avoids a background mailbox clone. A fetch generation prevents late responses replacing the next message. Only an opaque account color preference persists in the browser. No provider content enters the demo index or undo records. AI processing is separate and subject to the version 9 controls below.
+
+The provider reader translates mail to text runs, a suggested reply address and file descriptors. POP3 retrieval is all-or-nothing. Gmail may supply small embedded MIME parts. The desktop shell reuses the same local process and security boundary as the browser pilot. It requires Node 24 to avoid embedding a second copy of the runtime in each package. Tauri starts and supervises the loopback service. There is no separate native mailbox implementation.
+
+### Version 9 · agent and automation
+
+A shared TypeScript module supplies the constrained bilingual command grammar, registry, plan validation, follow-up batches and subject automation. The hosted demo has its own in-memory engine per sample account while Unified mail is mounted. The local gateway owns one engine per connected account and supplies only its cached snapshot. Browser state never authorizes an action against the provider. Starting, stopping or undoing tasks needs no upstream traffic. After a successful bounded sync the server offers the new snapshot to an active rule. Epoch change revokes the rule. This observes newly seen IDs in a rolling window and cannot guarantee delivery of every arrival. A failed sync does not create tasks.
+
+The optional model translation step uses the existing provider abstraction and a strict output shape. It never receives a list of messages to select targets. The user checks the translated command, then previews matches locally. Per-message AI summaries and editable response suggestions use the separate reading assistant. SMTP, speech recognition, browser APIs and external calendars have no implicit tool access through the agent.
+
+## First-run state
+
+The wizard replaces the shell until exit, suppressing global mailbox shortcuts and avoiding background inbox mounts. The origin-local marker iclare.welcome.v1 stores a step (0–6) and demo/live choice, or done. Missing or invalid markers show welcome without resetting data. A live selection is only a route hint. The local status endpoint must still report a receiving account. The wizard delegates connection, identity validation and AI changes to their existing panels. Credentials, message contents and unsubmitted form fields are excluded from progress. List privacy is a display preference, not access control.
