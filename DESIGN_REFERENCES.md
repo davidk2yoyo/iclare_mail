@@ -44,3 +44,7 @@ Search and filtering use familiar keyboard and tab patterns. Rich query builders
 ## Unified mail
 
 Revisited the two Superhuman Mail screens above via Mobbin. The compact list keeps sender and time visible during selection. Address text accompanies the color dot to avoid relying on color alone. The narrow layout switches between list and reader. The review dialog shows every recipient, including blind copies, and separates editing from final submission. Hosted previews label fictional data and use a distinct simulated confirmation.
+
+## Inbox agent
+
+The [ClickUp introduction](https://mobbin.com/screens/5fed6928-bb29-4df3-aceb-ad6dd5d8a15c?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed a single, focused permission choice before the first command. [Retool agent settings](https://mobbin.com/screens/be30863d-a37c-433a-8a92-a5ff717f72c6?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed the persistent account and capability context. iClare separates task batches and activity into tabs to keep the same controls available on mobile.

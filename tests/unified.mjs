@@ -336,3 +336,73 @@ for (const kind of ["gmail", "microsoft"])
       assert.equal(downloads, 1);
     },
   );
+
+test("Agent route uses cached headers only, enforces account-bound single-use approvals and disconnect cleanup", async (t) => {
+  const { calls, run } = client(t);
+  const account = async (args) => (await run("sync", args)).selected;
+  const id = await account(imap),
+    other = await account({ ...imap, address: "b@example.test" }),
+    sender = await account(smtp);
+  const act = (id, op, data = {}) =>
+    run("agent", { id, action: { op, ...data } });
+  assert.equal(
+    (await act(sender, "grant", { level: "read" })).error,
+    "expired",
+  );
+  await act(id, "grant", { level: "copilot" });
+  await act(other, "grant", { level: "copilot" });
+  const plan = (await act(id, "plan", { command: "Dar seguimiento a todos" }))
+    .plan;
+  assert.equal(plan.items[0].id, "20");
+  const confirm = { ticket: plan.ticket, ids: ["20"] };
+  assert.equal((await act(other, "approve", confirm)).error, "stale");
+  assert.equal((await act(id, "approve", confirm)).tasks.length, 1);
+  assert.equal((await act(id, "approve", confirm)).error, "stale");
+  assert.equal((await act(other, "state")).tasks.length, 0);
+  assert.equal(calls.length, 3);
+  await run("disconnect", { id });
+  assert.equal((await act(id, "state")).error, "expired");
+  await account(imap);
+  const state = await act(id, "state");
+  assert.equal(state.tasks.length, 0);
+  assert.equal(state.level, undefined);
+});
+test("Agent data survives encrypted local restart without reviving permissions, pending tickets or rules", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "agent-test-"));
+  const config = {
+    ICLARE_CACHE_PATH: join(dir, "demo.sqlite"),
+    ICLARE_CACHE_KEY: randomBytes(32).toString("base64"),
+  };
+  try {
+    const first = client(t, config);
+    const id = (await first.run("sync", { ...imap, remember: true })).selected;
+    const act = (action) => first.run("agent", { id, action });
+    await act({ op: "grant", level: "copilot" });
+    const { plan } = await act({ op: "plan", command: "Follow up on all" });
+    const { tasks } = await act({
+      op: "approve",
+      ticket: plan.ticket,
+      ids: ["20"],
+    });
+    const w = await act({ op: "plan", command: "Watch subject PrivateTerm" });
+    await act({ op: "approve", ticket: w.plan.ticket, ids: [] });
+    first.close();
+    const raw = readFileSync(config.ICLARE_CACHE_PATH);
+    for (const value of [
+      "PrivateTerm",
+      "Fictitious",
+      tasks[0].event,
+      plan.ticket,
+    ])
+      assert.ok(!raw.includes(value));
+    const restarted = client(t, config);
+    const state = await restarted.run("agent", { id, action: { op: "state" } });
+    assert.deepEqual(state.tasks, tasks);
+    assert.equal(state.level, undefined);
+    assert.equal(state.rule, undefined);
+    assert.equal(state.plan, undefined);
+    restarted.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

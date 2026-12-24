@@ -31,3 +31,9 @@ The suite now includes 38 Node tests. OpenSSL is required for an ephemeral TLS f
 For screenshots, serve dist on loopback port 4202 and run `node scripts/live-shots.mjs`. Run `node scripts/wizard-shots.mjs` with 4198 free to use a separate process with only example hosts. Desktop CI builds a locked Rust executable per OS, generates a dependency inventory and checks the staged Node runtime's landing page, empty account state and shutdown. Manual desktop acceptance must include OS sign-in, file download, focus, provider errors, safe exit and accessibility on each supported platform.
 
 With the same dist preview on port 4202, run `node scripts/live-polling.mjs` for a controlled-clock browser check. Two fictional accounts share the same provider UID. Only the account with explicit consent should poll, disabling its checkbox stops new requests, and switching back to all accounts preserves the update.
+
+## Version 9
+
+The 56 Node tests cover command and model validation, access isolation, expiry, duplicate and stale targets, cancellation, rule limits, undo and encrypted journal recovery. The browser suite runs a synthetic Ollama model behind the real local gateway. It verifies consent before model calls, omission of mail context, editable suggestions, approval, undo and revocation. With dist served on loopback port 4202, run node scripts/agent-shots.mjs to exercise both themes at 390, 820, 1280 and 1410 pixels. It also checks calendar download, automation, reply editing, assisted drafting and simulated submission.
+
+Run node scripts/provider-contracts.mjs with curl for an optional public metadata check. It requests only official Google and Microsoft OIDC descriptors, Gmail discovery and Graph metadata, without credentials. It cannot verify tenant permissions, access to a particular mailbox, SMTP acceptance, Whisper audio quality or real model behavior. Those need explicitly authorized test accounts and spending limits.

@@ -79,3 +79,11 @@ Open **Unified mail → Set up accounts**. Detection looks at the typed domain l
 For sending, connect a separate SMTP identity and explicitly enable sending. Verify To, Cc, Bcc and content in the second step. The confirmation sends the exact reviewed plain text once. Check uncertain or partial outcomes directly with the provider. There is no automatic retry, Sent copy, outgoing attachment or cloud-agent access to connected mail.
 
 Desktop CI produces internal, unsigned portable archives for Windows, macOS and Linux. Extract the complete desktop-out directory, install Node 24 on PATH and the system webview (WebView2 on Windows or WebKitGTK 4.1 on Linux), then launch iclare-mail from a terminal with the desired variables. Do not start a second server on 4198. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for locked native build steps. These packages require platform testing before distribution.
+
+## Inbox agent · version 9
+
+Choose **Unified mail → Inbox agent**. Select one account, choose Read only or Copilot, then grant access. A model key is optional. For the fictional preview choose Copilot on the first account, enter **Follow up on unread**, preview, deselect one result and approve. Check Follow-ups and Activity. Undo is per batch.
+
+Try **Watch subject Atlas**, review and activate. Close the panel, refresh mail and reopen Follow-ups. The demo adds a fictional Atlas update on refresh. In the local app the rule observes subsequent header syncs for that account. It creates at most five tasks within the 15-minute grant. Pause, resume, stop or revoke any time. Download an optional generic calendar reminder. Session rules end on restart.
+
+A configured provider can interpret your instruction after a one-request review. Only your command is sent for planning. The result is an editable suggestion. For a message you open manually, Summarize and Suggest reply are separate writing tools. Check the selected engine, destination and text before authorizing. Dictation and Write with AI also work in the unified composer. AI output never bypasses the SMTP review. No live mailbox or paid model access was used for automated testing.

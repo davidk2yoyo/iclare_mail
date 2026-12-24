@@ -29,3 +29,7 @@ Added Ollama Cloud, optional local Ollama and Nebius Token Factory. Integrations
 ## Version 8 · Phase 3
 
 Added a provider suggestion wizard, separate unified mail with foreground refresh and account colors, on-demand protected reading and files, opt-in encrypted password sessions, two-step SMTP submission and portable Tauri launchers. The private web preview uses fictional accounts and simulated submission. Provider credentials, AI consent and connected mail remain separate.
+
+## Version 9 · supervised inbox agent
+
+Added bilingual account-bound tools, revocable grants, optional model-assisted command suggestions, selected follow-up approvals, one-use undo, a bounded subject rule, a minimized activity journal and generic calendar reminder export. Unified mail now offers scoped summaries, reply suggestions, dictation and assisted writing. The hosted mailbox remains fictional. No production credential or mailbox migration is required.

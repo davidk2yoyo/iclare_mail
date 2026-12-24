@@ -8,6 +8,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     viewport: { width: 1366, height: 920 },
   });
   page.setDefaultTimeout(9000);
+  const prompts = [];
   const calls = [],
     errors = [];
   const { env } = gateway();
@@ -64,13 +65,19 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     );
     const res = mail
       ? await app.request(req)
-      : await aiRequest(req, env, "demo", async (url) =>
-          Response.json(
-            url.endsWith("/show")
-              ? { details: { family: "llama" } }
-              : { message: { content: "ok" } },
-          ),
-        );
+      : await aiRequest(req, env, "demo", async (url, options) => {
+          if (url.endsWith("/show"))
+            return Response.json({ details: { family: "llama" } });
+          const input = JSON.parse(options.body).messages[0].content;
+          prompts.push(input);
+          return Response.json({
+            message: {
+              content: input.includes("Translate the request into")
+                ? JSON.stringify({ command: "Dar seguimiento a todos" })
+                : "ok",
+            },
+          });
+        });
     await route.fulfill({
       status: res.status,
       contentType: "application/json",
@@ -135,6 +142,34 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await by("Abrir bandeja unificada").click();
     await page.locator(".liveScope").getByText("a@example.test").click();
     await page.locator(".livePrefs input[type=color]").fill("#336699");
+    await by("Agente de correo").click();
+    await page.locator(".grantChoice>button").nth(1).click();
+    await by("Permitir acceso").click();
+    const agentInput = page.getByLabel("Instrucción del agente", {
+      exact: true,
+    });
+    await agentInput.fill("Recuérdame atender cada mensaje");
+    await by("Interpretar con IA").click();
+    await by("Autorizar una vez").waitFor();
+    assert.equal(prompts.length, 1);
+    await by("Autorizar una vez").click();
+    await page.getByText(/Orden sugerida/).waitFor();
+    assert.equal(prompts.length, 2);
+    assert.doesNotMatch(
+      prompts.at(-1),
+      /Sam|Sample message|example.test|onerror/,
+    );
+    assert.equal(await agentInput.inputValue(), "Dar seguimiento a todos");
+    assert.equal(await page.locator(".agentReview").count(), 0);
+    await by("Vista previa").click();
+    await by("Aprobar (1)").click();
+    await page.locator(".agentBatch").waitFor();
+    assert.equal(await page.locator(".agentBatch img").count(), 0);
+    await by("Deshacer lote (1)").click();
+    await page.getByText("Seguimientos deshechos").waitFor();
+    await by("Revocar").click();
+    await page.locator(".grantChoice").waitFor();
+    await page.keyboard.press("Escape");
     await page.locator(".liveRow").first().click();
     await page.getByText("Sample message").waitFor();
     assert.equal(await page.locator(".liveReader img").count(), 0);

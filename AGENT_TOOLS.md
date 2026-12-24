@@ -1,5 +1,7 @@
 # Agent contract
 
+## Original fictional mailbox
+
 A user-entered command matches a finite English or Spanish grammar in src/core.ts. Unknown requests ask for a supported command. No generated HTML, code, SQL or model instructions. Matching uses fictional inbox fields. “Summaries” extract the first sentence. Agent presets change shortcuts and attribution, with identical local permissions.
 
 | Tool family | Inputs and output | Authority and risk | Replay and failure |
@@ -16,3 +18,16 @@ Next tools include thread lookup, classification, folders, labels, comments, ass
 The action target now includes the account. A scoped view rejects changes and undo outside that account. Automation Studio builds a local draft from a small English/Spanish grammar or editable fields. It filters one inbox by label and optional sender text. Only archive, star and mark-read rules exist. Save, pause, resume and remove modify browser preferences. Preview uses the same scoped approval and audit path as direct actions. No scheduler or autonomous calls run.
 
 Organize and simulated send are currently manual UI actions. No agent or rule can invoke them. The send review displays one immutable choice of recipients, account, body, signature and files. Navigating back to edit discards the pending choice. Each successful confirmation creates one local receipt with no send undo. Folder and tag assignments are reversible within the affected account while the message version matches.
+
+## Unified mail · version 9
+
+The TypeScript registry and reducer in src/inbox-agent.ts run inside the single-user Node service for connected mail and inside the tab for the fictional preview. The service chooses the live account and snapshot. The planner has no transport for body reads, attachments, mail mutation, external messaging, SQL or code. The user can still open a result in the regular reader. That action follows the reader's independent consent path.
+
+| Tool | Input and output | Permission and effect | Validation and lifetime |
+|---|---|---|---|
+| search | Bilingual command to a list of header projections | Read or Copilot. Local read only. | One account and mailbox epoch. Sender, subject, today, all or unread. Reject unsupported flags. |
+| follow | Approved message IDs to one batch of follow-ups | Copilot. Local, reversible tasks. | One active ticket per account for two minutes. Require exact header equality, unique subset and current grant. Reject the batch on a stale target. |
+| watch | Reviewed subject substring to one session rule | Copilot plus explicit rule activation. Creates local tasks only. | Excludes the existing window. Stops at five tasks, grant expiry, epoch change, disconnect or stop. Paused syncs skip new IDs. |
+| undo | Batch event ID to updated tasks | Copilot. Local removal only. | Same session account. Replaying an undone batch fails. Exported calendar events are independent. |
+
+A grant is scoped to one account for at most 15 minutes. Revocation clears the pending capability and automation. The local journal retains the latest 100 events and up to 100 outstanding tasks. Tasks outside the latest window remain removable. Approving a changed scope requires a fresh review. Unsupported, mixed or unsafe requests fail closed. The optional model suggestion is a single JSON command string parsed with the same grammar. It only fills the editable input. Execution always requires another user action.

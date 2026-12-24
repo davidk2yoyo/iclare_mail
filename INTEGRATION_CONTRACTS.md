@@ -53,3 +53,9 @@ All paths below are relative to /api/mail. Responses are no-store. POST requires
 | POST file | Same binding plus part. Returns a safe filename and base64 file data. Only Graph file attachments in the first 100 entries are supported. |
 | POST prepare | Active SMTP id, comma-delimited addresses, subject and text. Up to 25 unique plain addresses and 32,000 text characters. Returns normalized draft, from, ticket and expiry. |
 | POST deliver | Only id and ticket. Consumed once, within 120 seconds. Returns accepted and rejected addresses or an uncertain status. No automated resend. |
+
+### Version 9 contracts
+
+- POST /api/mail/agent accepts an account id and a discriminated action. See AgentCall and AgentView in src/inbox-agent.ts. Server state supplies headers, account, expiry and current mailbox epoch. The web preview never calls this endpoint.
+- POST /api/ai/write with task plan uses the configured provider and quota. Interpret the response as a single JSON command object. Reject additional fields, unsupported verbs and malformed results before display. No automatic execution or model retry.
+- Calendar export is a local iCalendar VEVENT for tomorrow at 09:00 in the current device time zone, serialized as UTC, with a 15-minute duration and generic summary. It does not invite anyone or connect to a calendar provider.
