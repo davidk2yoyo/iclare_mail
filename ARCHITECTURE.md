@@ -93,4 +93,6 @@ The wizard replaces the shell until exit, suppressing global mailbox shortcuts a
 
 ## Desktop distribution
 
-The worker embeds the web assets. The desktop runtime packages only the local server, its shared modules and the npm dependency trees for mail protocols and parsing. npm resolves the installed graph offline. Staging admits library code, data, entry points and notices and records package locations, versions and registry integrity values. Windows CI scans the complete staging tree and uploads its contents directly as a single ZIP.
+The worker embeds the web assets. The desktop runtime packages only the local server, its shared modules and the npm dependency trees for mail protocols and parsing. npm resolves the installed graph offline. Staging admits library code, data, entry points and notices and records package locations, versions and registry integrity values. Windows CI scans the complete staging tree before bundling.
+
+Windows setup uses the Tauri NSIS bundler. The app starts runtime/node.exe by absolute path alongside the local server. The install is per-user and the packaged Node stays private to the application. Linux and macOS continue to use Node on PATH.

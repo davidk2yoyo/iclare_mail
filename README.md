@@ -84,7 +84,9 @@ Open **Unified mail → Set up accounts**. Detection looks at the typed domain l
 
 For sending, connect a separate SMTP identity and explicitly enable sending. Verify To, Cc, Bcc and content in the second step. The confirmation sends the exact reviewed plain text once. Check uncertain or partial outcomes directly with the provider. There is no automatic retry, Sent copy, outgoing attachment or cloud-agent access to connected mail.
 
-Desktop CI produces internal, unsigned portable archives for Windows, macOS and Linux. Extract the complete desktop-out directory, install Node 24 on PATH and the system webview (WebView2 on Windows or WebKitGTK 4.1 on Linux), then launch iclare-mail from a terminal with the desired variables. Do not start a second server on 4198. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for locked native build steps. These packages require platform testing before distribution.
+For Windows x64, download **iClare-Mail-Windows-x64** from the approved Desktop Actions run. Extract the ZIP and double-click **iClare-Mail-Setup.exe**. Setup installs for the current user, includes its own Node runtime and can download WebView2 if missing. Open **iClare Mail** from Start. This internal preview is unsigned. Stop if Windows blocks it. [Instrucciones en español](CONEXIONES.md#escritorio-experimental).
+
+macOS and Linux use portable archives. Extract the entire desktop-out directory, install Node 24 on PATH and the system webview (WebKitGTK 4.1 on Linux), then launch iclare-mail. Keep port 4198 free. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for native build steps.
 
 ## Inbox agent · version 9
 

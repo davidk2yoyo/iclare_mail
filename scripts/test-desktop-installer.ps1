@@ -18,12 +18,20 @@ if ($install.ExitCode -ne 0) { throw "Setup failed: $($install.ExitCode)" }
 $exe = Join-Path $dir 'iclare-mail.exe'
 $runtime = Join-Path $dir 'runtime'
 $uninstall = Join-Path $dir 'uninstall.exe'
+$stage = (Resolve-Path desktop-out).Path
 foreach ($file in Get-ChildItem desktop-out -File -Recurse) {
-    $relative = $file.FullName.Substring((Resolve-Path desktop-out).Path.Length + 1)
+    $relative = $file.FullName.Substring($stage.Length + 1)
     $installed = Join-Path $dir $relative
-    if ((Get-FileHash -LiteralPath $installed).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+    if ((Get-FileHash -LiteralPath $installed).Hash -eq (Get-FileHash -LiteralPath $file.FullName).Hash) {
+        continue
+    }
+    if ($relative -ne 'iclare-mail.exe') {
         throw "Installed file mismatch: $relative"
     }
+    # Tauri sets a fixed NSIS marker while bundling and restores the build
+    # binary afterwards. Accept only that exact byte substitution.
+    node scripts/check-desktop-marker.mjs $file.FullName $installed
+    if ($LASTEXITCODE -ne 0) { throw 'Unexpected changes in installed executable' }
 }
 ./scripts/scan-desktop.ps1 -Path $dir
 node scripts/check-desktop.mjs $runtime

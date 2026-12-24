@@ -65,7 +65,18 @@ En el sitio privado, **Correo unificado** contiene dos cuentas ficticias. La con
 
 ## Escritorio experimental
 
-En GitHub Actions abre la ejecución de Desktop correspondiente, descarga el artefacto de tu sistema, extrae el ZIP y conserva todos los archivos juntos. En Windows, iclare-mail.exe y runtime deben quedar en la misma carpeta. En Linux y macOS, extrae también iclare-mail.tar.gz y conserva desktop-out completo. Usa Node 24 en PATH, el puerto 4198 libre y el motor web del sistema (WebView2 en Windows, WebKitGTK 4.1 en Linux). Ejecuta iclare-mail o iclare-mail.exe desde un terminal con las variables anteriores. No arranques npm run local a la vez. El ejecutable abre su propio servidor local. Los paquetes son de prueba, sin firma ni instalador. No desactives controles de seguridad del equipo para abrirlos. Si tu sistema requiere firma, usa la opción web local desde el código.
+### Windows 10 y 11 de 64 bits (x64)
+
+1. En GitHub Actions abre **Desktop** y elige la compilación aprobada para la prueba. Descarga **iClare-Mail-Windows-x64**.
+2. En **Descargas**, haz clic derecho en el ZIP y elige **Extraer todo**.
+3. Abre **iClare-Mail-Setup.exe** con doble clic, elige **Español** y sigue el asistente. El instalador incluye su propia copia de Node. Puede requerir Internet para descargar WebView2 de Microsoft si falta en el equipo.
+4. Abre **iClare Mail** desde Inicio y elige **Explorar demo**. Para quitar la aplicación, ve a **Configuración → Aplicaciones → Aplicaciones instaladas**.
+
+Esta compilación interna aún carece de firma digital del editor. Si Windows la bloquea, detén la prueba y conserva el mensaje de seguridad. Mantén libre el puerto 4198 y cierra cualquier servidor local de la aplicación antes de abrirla.
+
+### Linux y macOS
+
+Extrae el ZIP y luego iclare-mail.tar.gz. Conserva desktop-out completo. Estas ediciones portátiles requieren Node 24 en PATH y el motor web del sistema (WebKitGTK 4.1 en Linux). Abre iclare-mail desde un terminal con las variables indicadas arriba.
 
 ## Agente de correo · versión 9
 

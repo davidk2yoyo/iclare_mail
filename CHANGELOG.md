@@ -41,3 +41,7 @@ Added a resumable bilingual welcome, demo and connected paths, profile customiza
 ## Windows packaging security review
 
 Exclude development tools and benchmarks from portable desktop runtimes, record the staged Node inventory and block Windows uploads when the Defender scan fails. Extract the Windows ZIP once. SQLite test cleanup now closes its handle before deleting temporary files on Windows.
+
+## Windows x64 installer
+
+Ship a single per-user setup executable in the Windows Actions ZIP with Spanish and English setup, a private Node 24 runtime and WebView2 bootstrap support. Scan setup and installed files, verify hashes and test startup without developer tools on PATH before upload.

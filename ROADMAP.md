@@ -13,4 +13,4 @@ Device assistance now has a browser API adapter and an explicit deterministic fa
 
 ## Desktop 0.10.0
 
-First-run setup is available. Next validate the native UI on Pop!_OS and Windows, package runtime dependencies, sign installers and simplify the prerequisites for connecting existing mailboxes. Account provisioning and automated provider registration remain out of scope.
+Windows x64 has a per-user installer with a private Node runtime. Signing, reputation checks, interactive native acceptance, and simplifying provider setup remain open. The macOS and Linux previews still require external Node. Account provisioning and automated provider registration remain out of scope.
