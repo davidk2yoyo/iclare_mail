@@ -90,3 +90,7 @@ The optional model translation step uses the existing provider abstraction and a
 ## First-run state
 
 The wizard replaces the shell until exit, suppressing global mailbox shortcuts and avoiding background inbox mounts. The origin-local marker iclare.welcome.v1 stores a step (0–6) and demo/live choice, or done. Missing or invalid markers show welcome without resetting data. A live selection is only a route hint. The local status endpoint must still report a receiving account. The wizard delegates connection, identity validation and AI changes to their existing panels. Credentials, message contents and unsubmitted form fields are excluded from progress. List privacy is a display preference, not access control.
+
+## Public product site
+
+website/build.mjs emits two static HTML documents sharing a local stylesheet, script, images and fonts. The marketing demo never imports client code, mounts private endpoints or writes to browser storage. Host only the website/public tree on a separate origin. The standalone gh-pages history permits independent publication without mirroring the private app repository.

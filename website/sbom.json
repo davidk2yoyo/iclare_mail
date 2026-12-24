@@ -1,0 +1,56 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "iClare Mail website",
+      "version": "1.0.0"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "group": "@fontsource-variable",
+      "name": "inter",
+      "version": "5.3.2",
+      "purl": "pkg:npm/%40fontsource-variable/inter@5.3.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "group": "@fontsource",
+      "name": "instrument-serif",
+      "version": "5.3.1",
+      "purl": "pkg:npm/%40fontsource/instrument-serif@5.3.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "group": "@iconify-json",
+      "name": "tabler",
+      "version": "1.2.54",
+      "purl": "pkg:npm/%40iconify-json/tabler@1.2.54",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    }
+  ]
+}
