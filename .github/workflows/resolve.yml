@@ -1,0 +1,14 @@
+name: Resolve
+on: push
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cd src-tauri
+          cargo metadata --format-version 1 > metadata.json
+          node -e 'console.log([...new Set(require("./metadata.json").packages.map(x=>x.license))])'
+          gzip -c Cargo.lock | base64 | sed 's/^/LOCK8 /'
