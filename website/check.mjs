@@ -69,6 +69,48 @@ try {
         ),
       0,
     );
+    assert.equal(await p.locator(".providers img").count(), 8);
+    const brands = await p
+      .locator(".products a")
+      .evaluateAll((links) =>
+        links.map((link) => [
+          link.querySelector("img").alt ||
+            link.querySelector("h3").textContent.trim(),
+          link.href,
+        ]),
+      );
+    assert.deepEqual(brands, [
+      ["Innovaly", "https://innovaly.solutions/"],
+      ["iClare 360", "https://www.iclare360.com/"],
+      ["iClare Health", "https://innovaly.solutions/productos/iclare-health"],
+    ]);
+    assert.ok(
+      await p
+        .locator("use")
+        .evaluateAll((nodes) =>
+          nodes.every((node) =>
+            document.getElementById(node.getAttribute("href").slice(1)),
+          ),
+        ),
+    );
+    await click("[data-agent=today]");
+    await p.locator(".tasks").waitFor({ state: "visible" });
+    await click("#exit");
+    await click("[data-agent=archive]");
+    assert.equal(await p.locator(".plan input:checked").count(), 2);
+    await click("[data-action=cancel]");
+    await click("#exit");
+    await click("[data-agent=voice]");
+    const editor = p.locator("#draft textarea");
+    assert.match(await editor.inputValue(), /jueves/);
+    await click(".tone");
+    assert.match(await editor.inputValue(), /Estimada/);
+    await editor.fill("Una respuesta personal");
+    assert.equal(await p.locator(".tone").count(), 0);
+    await click("#draft [type=submit]");
+    assert.match(await p.locator(".msg").innerText(), /Una respuesta personal/);
+    await click("#exit");
+    await p.reload();
     await click("[data-tour]");
     await click("[data-action=next]");
     await p.locator(".plan input").first().uncheck();
@@ -101,11 +143,16 @@ try {
     await click(".lang");
     await p.waitForURL("**/en.html");
     assert.match(await p.locator("h1").innerText(), /Your email/);
-    await click(".calls [data-open]");
+    await click("[data-agent=voice]");
+    await click(".tone");
+    assert.match(
+      await p.locator("#draft textarea").inputValue(),
+      /Dear Valentina/,
+    );
     await click("#exit");
     assert.deepEqual(errors, []);
     console.log(
-      "Bilingual site, viewport, local assets, modal, safe draft, search, filter and approval/undo OK",
+      "Bilingual site, brands, agents, simulated dictation, viewport, local assets, modal, safe draft, search, filter and approval/undo OK",
       width,
     );
     await p.close();

@@ -1,8 +1,9 @@
 // Compile two static documents. The public directory never includes the mail client.
 import { icons } from "@iconify-json/tabler";
+import fluent from "./fluent.json" with { type: "json" };
 import { writeFileSync } from "node:fs";
 const names = new Set(
-  "inbox star send file-pencil archive search x chevron-left chevron-right check pencil sparkles arrow-right arrow-up-right arrow-back-up trash arrow-back mail-opened mail copy device-floppy notes clock arrow-up filter adjustments-horizontal".split(
+  "inbox star archive x chevron-right pencil sparkles arrow-back-up device-floppy color-mail color-star color-document-edit color-document-folder color-calendar color-clock color-news color-mic".split(
     " ",
   ),
 );
@@ -15,6 +16,10 @@ function sprite() {
     ...names,
   ]
     .map((name) => {
+      if (name.startsWith("color-")) {
+        const { size, body } = fluent[name.slice(6)];
+        return `<symbol id="i-${name}" viewBox="0 0 ${size} ${size}">${body}</symbol>`;
+      }
       if (!icons.icons[name]) throw new Error(name);
       return `<symbol id="i-${name}" viewBox="0 0 24 24">${icons.icons[name].body}</symbol>`;
     })
@@ -25,128 +30,105 @@ for (const lang of ["es", "en"]) {
   const t = (a, b) => (en ? b : a);
   const logo = `<a class="wordmark" href="#top" aria-label="iClare Mail"><img src="assets/mark.svg" alt="" width="42" height="42">iClare<span>Mail</span></a>`;
   const links = [
-    ["features", t("Funciones", "Features")],
+    ["features", t("Agentes de IA", "AI agents")],
     ["for-you", t("Para quién", "Who it’s for")],
     ["ecosystem", t("Ecosistema", "Ecosystem")],
     ["faq", t("Preguntas", "FAQ")],
   ];
   const trial = t("Probar gratis", "Try for free");
   const heading = t("Tu correo,", "Your email,");
-  const twist = t("a tu manera.", "your way.");
+  const twist = t("tus agentes.", "your agents.");
   const intro = t(
-    "Todas tus cuentas en un solo lugar. Tus agentes de IA te ayudan a organizar, resumir y responder tus correos.",
-    "All your accounts in one place. AI agents help you organize, summarize and reply to your emails.",
+    "Reúne tus cuentas y pídele a la IA que ordene tu correo, resuma lo importante o prepare una respuesta.",
+    "Bring your accounts together. Ask AI to sort your mail, sum up what matters or draft a reply.",
   );
   const audiences = [
     [
-      "user",
+      "color-person",
       t("Personas", "Individuals"),
-      t("Separa el trabajo de lo personal", "Keep work and life separate"),
+      t("Cada cuenta en su sitio", "Keep your accounts straight"),
       t(
-        "Dale a cada cuenta su color, logo y firma. Revisa todos tus mensajes juntos o concéntrate en una sola bandeja.",
-        "Give each account its own color, logo and signature. See everything at once or focus on a single inbox.",
+        "Cambia de bandeja sin perder tu firma, tu logo ni tus colores.",
+        "Switch inboxes and keep each account’s signature, logo and colors.",
       ),
     ],
     [
-      "building",
+      "color-building",
       t("Empresas", "Businesses"),
-      t("Que ningún cliente se quede esperando", "Keep customers in the loop"),
+      t("¿Qué cliente espera respuesta?", "Which client needs a reply?"),
       t(
-        "Encuentra las conversaciones que necesitan respuesta y prepara borradores para revisarlos antes de enviar.",
-        "Spot conversations that need a reply and prepare drafts for review before sending.",
+        "Encuentra los pendientes y revisa el borrador de tu agente.",
+        "Spot open requests and review your agent’s draft.",
       ),
     ],
     [
-      "users-group",
+      "color-people-community",
       t("Comunidades", "Communities"),
-      t("Más tiempo para tu comunidad", "Make time for your community"),
+      t("Primero, tu comunidad", "Members come first"),
       t(
-        "Agrupa los boletines, destaca los mensajes de tus miembros y prepara respuestas para tu próximo encuentro.",
-        "Group newsletters, star messages from members and prepare replies for your next gathering.",
+        "Aparta los boletines para leer primero a tus miembros.",
+        "Set newsletters aside to read your members’ messages first.",
       ),
     ],
   ];
   const faq = [
     [
-      t("¿De verdad es gratis?", "Is it really free?"),
+      t("¿Es gratis?", "Is it free?"),
       t(
-        "Sí. iClare Mail es un proyecto de software libre, gratuito para personas, comunidades y empresas. Funciona sin una suscripción de IA. Si eliges un modelo externo, tu proveedor puede cobrarte por el uso de su API.",
-        "Yes. iClare Mail is a free software project for individuals, communities and businesses. It works without an AI subscription. If you choose an external model, your provider may charge for API usage.",
+        "Sí, para todos. La IA es opcional. Si conectas un modelo de pago, tu proveedor factura el consumo.",
+        "Yes, for everyone. AI is optional. If you connect a paid model, the provider bills you for usage.",
       ),
     ],
     [
-      t("¿Qué puedo probar hoy?", "What can I try today?"),
+      t("¿Qué puedo probar?", "What can I try?"),
       t(
-        "Esta demo interactiva usa mensajes ficticios y respuestas simuladas. Puedes buscar, destacar, archivar y preparar borradores en esta pestaña. Al recargar se restablece todo. La aplicación de escritorio sigue en pruebas privadas.",
-        "This interactive demo uses fictional messages and simulated replies. Search, star, archive and create drafts in this tab. Reload to reset. The desktop app is still in private testing.",
+        "La demo simula agentes y dictado con mensajes ficticios. No graba ni envía nada. Recarga para empezar de nuevo. La app de escritorio está en pruebas privadas.",
+        "The demo simulates agents and dictation with fictional mail. Nothing is recorded or sent. Reload to reset. The desktop app is in private testing.",
       ),
     ],
     [
+      t("¿Puedo seguir usando mi correo?", "Can I keep my address?"),
       t(
-        "¿Puedo conservar mi dirección de correo?",
-        "Can I keep my email address?",
-      ),
-      t(
-        "Sí. La versión de escritorio en pruebas admite Gmail y Microsoft 365 mediante OAuth, y servidores compatibles con IMAP, POP3 y SMTP. La configuración depende de cada proveedor. La demo web nunca pide credenciales.",
-        "Yes. The desktop pilot supports Gmail and Microsoft 365 through OAuth as well as compatible IMAP, POP3 and SMTP servers. Setup depends on your provider. This web demo never asks for credentials.",
+        "Sí. La app de escritorio admite Gmail, Microsoft 365 y servidores IMAP, POP3 y SMTP compatibles.",
+        "Yes. The desktop app supports Gmail, Microsoft 365 and compatible IMAP, POP3 and SMTP servers.",
       ),
     ],
     [
-      t("¿Quién tiene acceso a mis mensajes?", "Who can access my messages?"),
+      t("¿Quién elige la IA?", "Who chooses the AI?"),
       t(
-        "En la aplicación, tú eliges qué cuentas conectar y qué puede consultar un agente. Tu proveedor conserva tus correos. Los adjuntos se descargan a petición y las solicitudes a modelos externos requieren tu autorización.",
-        "In the app, you choose which accounts to connect and what an agent can read. Your messages stay with your provider. Attachments load on demand and external AI requests require your approval.",
+        "Tú. Usa Ollama en tu equipo o tu propia clave de API. Para dictar con Whisper necesitas una clave de OpenAI. Tú autorizas qué datos se comparten.",
+        "You do. Run Ollama locally or bring your own API key. Whisper dictation needs an OpenAI key. You decide what to share.",
       ),
     ],
     [
+      t("¿Qué licencia tiene?", "What’s the license?"),
       t(
-        "¿Qué significa software libre en iClare Mail?",
-        "What does free software mean for iClare Mail?",
-      ),
-      t(
-        "El código original de Mail usa la licencia Apache 2.0, que permite estudiarlo, modificarlo y redistribuirlo bajo sus condiciones. El repositorio de la aplicación todavía es privado. La licencia no se extiende a iClare 360 ni a iClare Health.",
-        "Mail’s original code uses the Apache 2.0 license, which allows study, modification and redistribution under its terms. The app repository is still private. The license does not apply to iClare 360 or iClare Health.",
-      ) +
-        ` <a href="Apache-2.0.txt">${t("Leer la licencia", "Read license")}</a>`,
-    ],
-    [
-      t(
-        "¿Necesito tener iClare 360 o iClare Health?",
-        "Do I need iClare 360 or iClare Health?",
-      ),
-      t(
-        "Puedes usar Mail por separado. Estamos trabajando en las conexiones con el ecosistema iClare. La demo no comparte datos con estas herramientas.",
-        "Mail works independently. Connections to the iClare ecosystem are in development. This demo does not share data with those tools.",
-      ),
+        "El código original de Mail usa Apache 2.0. El repositorio sigue privado. La licencia no cubre iClare 360 ni Health.",
+        "Mail’s original code uses Apache 2.0. The repository is still private. The license excludes iClare 360 and Health.",
+      ) + ` <a href="Apache-2.0.txt">${t("Leer licencia", "Read license")}</a>`,
     ],
   ];
   const products = [
     [
-      "iClare",
-      "orbit.svg",
+      "Innovaly",
+      "innovaly.png",
       "https://innovaly.solutions/",
       t(
-        "Conoce la familia de herramientas de Innovaly para conectar personas, procesos y negocios.",
-        "Explore Innovaly’s family of tools for people, processes and businesses.",
+        "Consultoría y desarrollo de software",
+        "Consulting and software development",
       ),
     ],
     [
       "iClare 360",
       "360.webp",
       "https://www.iclare360.com/",
-      t(
-        "Gestiona clientes, ventas, cotizaciones y proyectos de tu empresa en un mismo lugar.",
-        "Manage customers, sales, quotes and projects in one place.",
-      ),
+      t("Clientes, ventas y proyectos", "Customers, sales and projects"),
     ],
     [
       "iClare Health",
-      null,
+      "health-preview.svg",
       "https://innovaly.solutions/productos/iclare-health",
-      t(
-        "Coordina citas, pacientes y seguimiento clínico en tu centro médico o consultorio.",
-        "Coordinate scheduling, patient records and follow-ups for your clinic or practice.",
-      ),
+      t("Citas y seguimiento clínico", "Appointments and clinical care"),
     ],
   ];
   const nav = links
@@ -191,11 +173,11 @@ for (const lang of ["es", "en"]) {
  <section class="hero">
   <div class="flight left" aria-hidden="true"><svg viewBox="0 0 400 180"><path d="M-8 154C110 184 215 57 151 66S151 210 337 34"/></svg><img src="assets/plane.svg" alt=""></div>
   <div class="flight right" aria-hidden="true"><svg viewBox="0 0 400 180"><path d="M404 141C221 113 231 22 268 42S248 193 73 65"/></svg><img src="assets/plane.svg" alt=""></div>
-  <div class="overline">${icon("brand-open-source")}${t("Gratis · Licencia Apache 2.0", "Free · Apache 2.0 license")}</div>
+  <div class="overline">${icon("color-shield-checkmark")}${t("Gratis · Licencia Apache 2.0", "Free · Apache 2.0 license")}</div>
   <h1>${heading} <em>${twist}</em></h1>
   <p>${intro}</p>
   <div class="calls">
-    <button class="button blue" data-open>${t("Probar iClare Mail", "Try iClare Mail")} ${icon("arrow-right")}</button>
+    <button class="button blue" data-open>${t("Probar la demo", "Try the demo")} ${icon("arrow-right")}</button>
     <button class="button glass" data-tour>${icon("player-play-filled")}${t("Ver cómo funciona", "See how it works")}</button>
   </div>
  </section>
@@ -205,7 +187,7 @@ for (const lang of ["es", "en"]) {
       <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
       <button class="fold" aria-label="${t("Carpetas", "Folders")}" aria-controls="folders" aria-expanded="false">${icon("layout-sidebar")}</button>
       <label class="find">${icon("search")}<input type="search" id="query" placeholder="${t("Buscar en el correo", "Search mail")}" aria-label="${t("Buscar en el correo", "Search mail")}"><kbd>⌘ K</kbd></label>
-      <button class="ask" aria-pressed="true" aria-controls="copilot">${icon("sparkles")} ${t("iClare IA", "iClare AI")}</button>
+      <button class="ask" aria-pressed="true" aria-controls="copilot">${icon("color-bot-sparkle")} ${t("iClare IA", "iClare AI")}</button>
       <button id="expand" aria-label="${t("Ampliar demo", "Expand demo")}" data-open>${icon("maximize")}</button>
       <button id="exit" aria-label="${close}">${icon("x")}</button>
     </div>
@@ -219,77 +201,79 @@ for (const lang of ["es", "en"]) {
  </div>
  <div class="caption">${icon("lock")}${t("Demo interactiva con datos ficticios. Sin registro.", "Interactive demo with fictional data. No sign-up.")}</div>
  <section class="features wrap block" id="features">
-  <div class="eyebrow">${t("Funciones", "Features")}</div>
-  <h2>${t("Tu bandeja. Tus agentes.", "Your inbox. Your agents.")} <em>${t("Tus reglas.", "Your rules.")}</em></h2>
+  <div class="eyebrow">${t("Agentes de IA · Demo", "AI agents · Demo")}</div>
+  <h2>${t("¿Qué quieres", "What do you need")} <em>${t("hacer hoy?", "today?")}</em></h2>
   <div class="benefits">
   ${[
     [
-      "mail-check",
-      t("Unifica tus cuentas", "Unify your inboxes"),
-      t(
-        "Pasa de Gmail a Outlook o a tu correo de empresa sin cambiar de aplicación.",
-        "Switch between Gmail, Outlook and your work email in one app.",
-      ),
+      "today",
+      "color-text-bullet-list-square-sparkle",
+      t("Resumen diario", "Daily briefing"),
+      t("¿Qué necesita mi atención?", "What needs my attention?"),
     ],
     [
-      "microphone",
-      t("Dicta o escribe", "Speak or type"),
-      t(
-        "Convierte una idea en un borrador. Elige el modelo de IA y ajusta el tono antes de responder.",
-        "Turn an idea into a draft. Choose an AI model and fine-tune your tone before replying.",
-      ),
+      "archive",
+      "color-mail-multiple",
+      t("Organización", "Inbox cleanup"),
+      t("Archiva los boletines", "Archive my newsletters"),
     ],
     [
-      "shield-check",
-      t("Aprueba cada cambio", "Review changes"),
-      t(
-        "Pide al agente que agrupe mensajes. Revisa su propuesta y decide qué archivar.",
-        "Ask the agent to group messages. Review its proposal and choose what to archive.",
-      ),
+      "voice",
+      "color-mic",
+      t("Dictado con Whisper", "Whisper dictation"),
+      t("Confirma el jueves a las diez", "Confirm Thursday at ten"),
     ],
   ]
     .map(
-      ([ic, a, b]) =>
-        `<article><div class="featureIcon">${icon(ic)}</div><h3>${a}</h3><p>${b}</p></article>`,
+      ([id, ic, a, b]) =>
+        `<button data-agent="${id}">${icon(ic)}<span><small>${a}</small><strong>${b}</strong></span>${icon("arrow-up-right")}</button>`,
     )
     .join("")}
   </div>
-  <div class="providers"><span>${t("Compatible con", "Works with")}</span>${[
-    ["brand-gmail", "Gmail"],
-    ["brand-windows", "Microsoft 365"],
-    ["brand-openai", "OpenAI"],
-    ["brand-claude", "Claude"],
-    ["brand-google-gemini", "Gemini"],
-    ["cloud-lock", "Ollama"],
-  ]
-    .map(([ic, label]) => `<b>${icon(ic)}${label}</b>`)
-    .join("")}</div>
+  <div class="providerLine">
+   <h3>${t("Tus cuentas y modelos en la app de escritorio", "Your accounts and models in the desktop app")}</h3>
+   <ul class="providers">${[
+     ["gmail", "Gmail"],
+     ["microsoft", "Microsoft 365"],
+     ["openai", "OpenAI"],
+     ["claude", "Claude"],
+     ["gemini", "Gemini"],
+     ["ollama", "Ollama"],
+     ["openrouter", "OpenRouter"],
+     ["nebius", "Nebius"],
+   ]
+     .map(
+       ([id, label]) =>
+         `<li><img src="assets/${id}.svg" alt="" width="44" height="44" class="${id}">${label}</li>`,
+     )
+     .join("")}</ul>
+  </div>
  </section>
  <section id="for-you" class="audience wrap block">
   <div class="eyebrow">${t("Para quién", "Who it’s for")}</div>
-  <h2>${t("Una bandeja para", "One inbox for")} <em>${t("cada día.", "every day.")}</em></h2>
+  <h2>${t("Un correo para", "Email for")} <em>${t("todos.", "everyone.")}</em></h2>
   <div class="switcher" role="group" aria-label="${t("Elige tu perfil", "Choose your profile")}">
   ${audiences.map(([ic, label], i) => `<button aria-pressed="${i === 0}" data-view="${i}">${icon(ic)}${label}</button>`).join("")}</div>
   ${audiences
     .map(
       ([, label, a, b], i) => `<article class="story" ${i ? "hidden" : ""}>
     <div class="storyCopy"><h3>${a}</h3><p>${b}</p><button class="textLink" data-open>${t("Explorar la demo", "Explore the demo")} ${icon("arrow-right")}</button></div>
-    <div class="scene scene${i}" aria-hidden="true">${icon(["inbox", "sparkles", "users-group"][i])}
+    <div class="scene scene${i}" aria-hidden="true">${icon(["color-mail-multiple", "color-briefcase", "color-people-team"][i])}
     ${[
       [
-        ["user", t("Personal", "Personal")],
-        ["building", t("Trabajo", "Work")],
-        ["users", t("Familia", "Family")],
+        ["color-person", t("Personal", "Personal")],
+        ["color-building", t("Trabajo", "Work")],
+        ["color-people-home", t("Familia", "Family")],
       ],
       [
-        ["check", t("Propuesta enviada", "Proposal sent")],
-        ["clock", t("Seguimiento pendiente", "Follow-up due")],
-        ["file-pencil", t("Borrador listo", "Draft ready")],
+        ["color-checkmark-circle", t("Propuesta enviada", "Proposal sent")],
+        ["color-clock", t("Seguimiento pendiente", "Follow-up due")],
+        ["color-document-edit", t("Borrador listo", "Draft ready")],
       ],
       [
-        ["star", t("Miembros", "Members")],
-        ["calendar", t("Próximo encuentro", "Next event")],
-        ["mail", t("Boletines", "Newsletters")],
+        ["color-star", t("Miembros", "Members")],
+        ["color-calendar", t("Próximo encuentro", "Next event")],
+        ["color-news", t("Boletines", "Newsletters")],
       ],
     ][i]
       .map(([ic, label]) => `<span>${icon(ic)} ${label}</span>`)
@@ -301,9 +285,21 @@ for (const lang of ["es", "en"]) {
  <section id="ecosystem" class="ecosystem block">
   <div class="wrap">
    <div class="eyebrow">${t("Ecosistema", "Ecosystem")}</div>
-   <h2>${t("Descubre el universo", "Explore the world of")} <em>iClare.</em></h2>
-   <p>${t("Mail funciona por sí solo. Estamos preparando sus conexiones con el resto de la familia iClare.", "Mail works on its own. We’re building connections with the rest of the iClare family.")}</p>
-   <div class="products">${products.map(([name, img, href, desc]) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${img ? `<img src="assets/${img}" alt="" width="76" height="76">` : `<span class="health">${icon("heart-rate-monitor")}</span>`}<h3>${name} ${icon("arrow-up-right")}</h3><p>${desc}</p></a>`).join("")}</div>
+   <h2>${t("Conoce a", "Meet")} <em>Innovaly.</em></h2>
+   <p>${t("Integraciones con Mail en desarrollo.", "Mail integrations in development.")}</p>
+   <div class="products">${products
+     .map(
+       ([
+         name,
+         img,
+         href,
+         desc,
+       ]) => `<a href="${href}" target="_blank" rel="noopener noreferrer">
+     <h3>${name === "Innovaly" ? `<img class="innovaly" src="assets/${img}" alt="${name}" width="561" height="145">` : `<img src="assets/${img}" alt="" width="54" height="54">${name}`}${icon("arrow-up-right")}</h3>
+     <p>${desc}</p>
+   </a>`,
+     )
+     .join("")}</div>
   </div>
  </section>
  <section class="questions wrap block" id="faq">

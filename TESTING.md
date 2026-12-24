@@ -43,3 +43,5 @@ Run node scripts/provider-contracts.mjs with curl for an optional public metadat
 Run npm run build:worker and npm run browser. Playwright covers interrupted setup, media and theme persistence, list privacy, offline AI controls, skipping and replay, missing sessions, and an IMAP handshake with a fictional gateway through to the unified inbox. Run node scripts/onboarding-shots.mjs against a clean local test server at 127.0.0.1:4198 for light and dark captures at four widths. Do not run the screenshot script against a profile with private accounts.
 
 The separate website check uses CHROME=/path/to/chromium node website/check.mjs after node website/build.mjs. It verifies a nested deployment path, local asset loading, both languages, draft escaping, search, filters, partial approval and undo on desktop and mobile.
+
+The website check covers provider assets and brand destinations, daily briefing, selective archiving and undo, and a fictional dictation with an editable tone change. Confirm editing hides the preset so it cannot replace user text.

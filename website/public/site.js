@@ -121,7 +121,12 @@
     drafts: t("Borradores", "Drafts"),
     archive: t("Archivados", "Archive"),
   };
-  const glyphs = ["inbox", "star", "file-pencil", "archive"];
+  const glyphs = [
+    "color-mail",
+    "color-star",
+    "color-document-edit",
+    "color-document-folder",
+  ];
   let folder = "inbox",
     filter = "all",
     current = null,
@@ -214,13 +219,13 @@
   }
   function renderPanel() {
     const todo = members("inbox").filter((m) => m.task);
-    panel.innerHTML = `<div class="aiTitle">${icon("sparkles")}${t("Resumen de hoy", "Today’s briefing")}${action("hide", "x", t("Cerrar resumen", "Close briefing"))}</div>
+    panel.innerHTML = `<div class="aiTitle">${icon("color-bot-sparkle")}${t("Resumen de hoy", "Today’s briefing")}${action("hide", "x", t("Cerrar resumen", "Close briefing"))}</div>
  <div class="aiBody"><div class="brief"><b>${t("Buenos días, Alex", "Good morning, Alex")}</b>
  <p>${t("Tienes", "You have")} <strong>${todo.length} ${todo.length === 1 ? t("correo prioritario", "priority email") : t("correos prioritarios", "priority emails")}</strong> ${t("y", "and")} ${members("inbox").length - todo.length} ${t("más en tu bandeja.", "others in your inbox.")}</p></div>
  ${
    agent === "archive"
      ? archivePreview()
-     : `<div class="tasks">${todo.map((m) => `<button data-id="${m.id}"><i></i><span>${m.task}</span>${icon("chevron-right")}</button>`).join("")}</div>
+     : `<div class="tasks">${todo.map((m) => `<button data-id="${m.id}">${icon(["color-calendar", "color-document-edit", "color-clock"][m.id])}<span>${m.task}</span>${icon("chevron-right")}</button>`).join("")}</div>
  <button class="organize" data-action="organize">${icon("archive")}${t("Organizar mi bandeja", "Organize my inbox")}</button>`
  }
  <small>${t("IA simulada · Datos ficticios", "Simulated AI · Fictional data")}</small></div>`;
@@ -258,13 +263,18 @@
  <article class="reading"><h3>${escape(m.subject)}</h3><div>${face(m)}${escape(m.name)}</div><p>${escape(m.body)}</p>
  <button data-action="reply" class="compose">${icon("sparkles")}${t("Preparar respuesta", "Draft reply")}</button></article>`;
   }
-  function write(m) {
+  function write(m, dictation = false) {
     const existing = m?.folder === "drafts";
-    const body = existing
-      ? m.body
-      : m
-        ? `${t("Hola", "Hi")} ${m.name.split(" ")[0]},\n\n${m.reply || t("Gracias por la información. La revisaré con el equipo.", "Thanks for the update. I’ll review it with the team.")}\n\nAlex`
-        : "";
+    const body = dictation
+      ? t(
+          "Hola Valentina,\n\n¡Nos vemos el jueves a las 10!\n\nAlex",
+          "Hi Valentina,\n\nSee you Thursday at 10 am!\n\nAlex",
+        )
+      : existing
+        ? m.body
+        : m
+          ? `${t("Hola", "Hi")} ${m.name.split(" ")[0]},\n\n${m.reply || t("Gracias por la información. La revisaré con el equipo.", "Thanks for the update. I’ll review it with the team.")}\n\nAlex`
+          : "";
     box.innerHTML = `<div class="boxTitle">${action("back", "arrow-back-up", t("Volver", "Back"))}<b>${t("Borrador de prueba", "Demo draft")}</b></div>
  <form id="draft"><input required maxlength="70" placeholder="${t("Para", "To")}" aria-label="${t("Para", "To")}" value="${escape(m?.name || "")}">
  <input required maxlength="110" placeholder="${t("Asunto", "Subject")}" aria-label="${t("Asunto", "Subject")}" value="${m ? (existing ? "" : "Re: ") + escape(m.subject) : ""}">
@@ -272,6 +282,32 @@
  <small>${t("Solo para esta demo. No se envían mensajes.", "Demo only. Nothing will be sent.")}</small>
  <button type="submit" class="compose">${icon("device-floppy")}${t("Guardar borrador", "Save draft")}</button></form>`;
     const form = $("#draft");
+    if (dictation) {
+      const note = document.createElement("div");
+      note.className = "voiceExample";
+      note.innerHTML = `${icon("color-mic")}<div><b>${t("Dictado simulado · Sin micrófono", "Simulated dictation · No microphone")}</b><p>${t("«Confirma el jueves a las diez»", "“Confirm Thursday at ten”")}</p></div>`;
+      const textarea = form.querySelector("textarea");
+      const tone = document.createElement("button");
+      tone.type = "button";
+      tone.className = "textLink tone";
+      const formal = t("Usar tono formal", "Make formal");
+      const original = t("Volver al original", "Restore original");
+      let isFormal = false;
+      tone.innerHTML = icon("sparkles") + formal;
+      tone.onclick = () => {
+        isFormal = !isFormal;
+        textarea.value = isFormal
+          ? t(
+              "Estimada Valentina:\n\nLe confirmo nuestra reunión del jueves a las 10:00.\n\nUn cordial saludo,\nAlex",
+              "Dear Valentina,\n\nI’m writing to confirm our meeting on Thursday at 10:00 am.\n\nKind regards,\nAlex",
+            )
+          : body;
+        tone.innerHTML = icon("sparkles") + (isFormal ? original : formal);
+      };
+      textarea.addEventListener("input", () => tone.remove(), { once: true });
+      textarea.before(note);
+      textarea.after(tone);
+    }
     form.onsubmit = (e) => {
       e.preventDefault();
       const [name, subject, body] = [...form.elements].map((el) =>
@@ -431,6 +467,24 @@
   document
     .querySelectorAll("[data-open],[data-tour]")
     .forEach((b) => (b.onclick = () => launch(b.hasAttribute("data-tour"))));
+  document.querySelectorAll("[data-agent]").forEach((button) => {
+    button.onclick = () => {
+      launch(false);
+      openList();
+      if (button.dataset.agent === "voice") {
+        assistant(false);
+        write(
+          list.find((message) => message.id === 0),
+          true,
+        );
+        box.scrollTop = 0;
+        return;
+      }
+      if (button.dataset.agent === "archive") actions.organize();
+      assistant(true);
+      panel.scrollTop = 0;
+    };
+  });
   $("#exit").onclick = () => dialog.close();
   dialog.addEventListener("click", (e) => {
     if (e.target === dialog) dialog.close();

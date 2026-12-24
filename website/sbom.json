@@ -6,7 +6,7 @@
     "component": {
       "type": "application",
       "name": "iClare Mail website",
-      "version": "1.0.0"
+      "version": "1.1.0"
     }
   },
   "components": [
@@ -44,6 +44,48 @@
       "name": "tabler",
       "version": "1.2.54",
       "purl": "pkg:npm/%40iconify-json/tabler@1.2.54",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "group": "@iconify-json",
+      "name": "fluent-color",
+      "version": "1.2.21",
+      "purl": "pkg:npm/%40iconify-json/fluent-color@1.2.21",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "group": "@iconify-json",
+      "name": "logos",
+      "version": "1.2.21",
+      "purl": "pkg:npm/%40iconify-json/logos@1.2.21",
+      "licenses": [
+        {
+          "license": {
+            "id": "CC0-1.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "group": "@lobehub",
+      "name": "icons-static-svg",
+      "version": "1.107.0",
+      "purl": "pkg:npm/%40lobehub/icons-static-svg@1.107.0",
       "licenses": [
         {
           "license": {

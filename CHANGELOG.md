@@ -40,4 +40,6 @@ Added a resumable bilingual welcome, demo and connected paths, profile customiza
 
 ## Informational website
 
-Added a standalone Spanish and English product site, an interactive simulated inbox and links to iClare, iClare 360 and iClare Health. Mail client behavior is unchanged.
+Added a standalone Spanish and English product site, an interactive simulated inbox and links to Innovaly, iClare 360 and iClare Health. Mail client behavior is unchanged.
+
+Website 1.1 replaces feature descriptions with three simulated workflows and uses transparent product marks. Dictation and tone examples remain local fixtures.

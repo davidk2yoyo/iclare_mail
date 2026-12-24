@@ -90,7 +90,6 @@ button,
 .caption,
 .topActions,
 nav,
-.featureIcon,
 .appbar,
 .find,
 .lights,
@@ -100,16 +99,13 @@ nav,
 .demoTop,
 .demoTop b,
 footer,
-footer > a,
-.providers,
-.providers b {
+footer > a {
   display: inline-flex;
   align-items: center;
   gap: 9px;
 }
 button,
-.button,
-.featureIcon {
+.button {
   justify-content: center;
 }
 button:active {
@@ -127,7 +123,10 @@ button:active {
   vertical-align: middle;
 }
 .sprite {
-  display: none;
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }
 [hidden] {
   display: none !important;
@@ -757,22 +756,40 @@ em {
   gap: 10px;
   padding: 11px 5px;
 }
-.tasks button i {
-  width: 8px;
-  height: 8px;
-  background: #3872fd;
-  border-radius: 50%;
-  flex: none;
+.tasks button .icon:first-child {
+  width: 21px;
+  height: 21px;
 }
-.tasks button:nth-child(2) i {
-  background: #9561f5;
-}
-.tasks button:nth-child(3) i {
-  background: #19b89e;
-}
-.tasks button svg {
+.tasks button .icon:last-child {
   margin-left: auto;
   color: var(--grey);
+}
+.voiceExample {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--ink);
+  padding: 4px 0;
+}
+.voiceExample b {
+  font-weight: 550;
+  font-size: 12px;
+  color: var(--grey);
+}
+.voiceExample .icon {
+  width: 34px;
+  height: 34px;
+}
+#draft .tone {
+  margin: 0;
+  justify-self: start;
+  font-size: 14px;
+}
+#draft input,
+#draft textarea {
+  min-width: 0;
+  width: 100%;
 }
 .organize {
   width: 100%;
@@ -837,7 +854,7 @@ em {
   border-radius: 8px;
 }
 #draft textarea {
-  height: 130px;
+  height: 145px;
   resize: vertical;
 }
 #draft small {
@@ -926,7 +943,7 @@ em {
 }
 .block {
   text-align: center;
-  padding-block: 120px;
+  padding-block: 88px;
 }
 h2 {
   font-size: clamp(45px, 4.55vw, 70px);
@@ -945,25 +962,55 @@ h2 {
   text-align: left;
   margin: 64px auto;
 }
-.benefits article {
-  padding-inline: 12px;
+.benefits {
+  gap: 22px;
+  margin: 44px auto 62px;
 }
-.featureIcon {
+.benefits button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: 23px 25px 27px;
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 22px #10376608;
+  text-align: left;
+  gap: 20px;
+  height: 100%;
+  align-items: start;
+}
+.benefits button:hover,
+.benefits button:focus-visible {
+  transform: translateY(-3px);
+  border-color: var(--blue);
+  box-shadow: 0 12px 34px #1652b514;
+}
+.benefits .icon:first-child {
+  width: 64px;
+  height: 64px;
+}
+.benefits .icon:last-child {
+  width: 24px;
+  height: 24px;
   color: var(--blue);
-  background: linear-gradient(145deg, #276efa1a, #52c7ff26);
-  width: 56px;
-  height: 56px;
-  font-size: 22px;
-  border-radius: 17px;
-  margin-bottom: 24px;
 }
-.benefits article:nth-child(2) .featureIcon {
-  background: #a277ff1c;
-  color: #9454ff;
+.benefits span {
+  grid-row: 2;
+  grid-column: 1/-1;
+  align-self: end;
 }
-.benefits article:nth-child(3) .featureIcon {
-  background: #2fd1b71e;
-  color: #00a993;
+.benefits small {
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--grey);
+}
+.benefits strong {
+  display: block;
+  font-weight: 610;
+  font-size: clamp(19px, 1.7vw, 24px);
+  line-height: 1.22;
+  letter-spacing: -0.04em;
+  margin-top: 6px;
+  text-wrap: balance;
 }
 .block h3 {
   letter-spacing: -0.045em;
@@ -975,30 +1022,48 @@ h2 {
   margin-top: 15px;
   line-height: 1.65;
 }
-.providers {
-  width: 100%;
-  padding: 28px 0;
-  justify-content: space-evenly;
-  gap: 30px;
-  flex-wrap: wrap;
+.providerLine {
+  padding: 36px 0 16px;
+  border-top: 1px solid var(--line);
+}
+.providerLine h3 {
+  font-size: 16px;
   color: var(--grey);
-  border-block: 1px solid var(--line);
-  font-size: 15px;
+  font-weight: 530;
+  letter-spacing: -0.02em;
 }
-.providers b {
+.providers {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  list-style: none;
+  margin: 34px auto 0;
+  padding: 0;
+  gap: 28px 6px;
+}
+.providers li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+  font-size: 16px;
   font-weight: 570;
-  letter-spacing: -0.035em;
-  font-size: 18px;
+  letter-spacing: -0.03em;
 }
-.providers b:nth-child(2) svg {
-  color: #df5147;
+.providers img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
 }
-.providers b:nth-child(3) svg,
-.providers b:nth-child(6) svg {
-  color: #4585ff;
+.providers .microsoft {
+  width: 37px;
 }
-.providers b:nth-child(5) svg {
-  color: #ef8559;
+.providers .openrouter {
+  filter: drop-shadow(0 1px 1px #4e840c4d);
+}
+@media (prefers-color-scheme: dark) {
+  .providers :is(.openai, .ollama, .nebius) {
+    filter: invert(1);
+  }
 }
 .audience {
   padding-top: 10px;
@@ -1067,16 +1132,10 @@ h2 {
   color: #048571;
 }
 .scene > .icon {
-  padding: 28px;
-  border: 1px solid white;
-  box-shadow:
-    inset 0 2px 5px white,
-    0 18px 36px #3677c437;
-  border-radius: 33px;
+  width: 152px;
+  height: 152px;
+  filter: drop-shadow(0 18px 18px #164a9430);
   transform: rotate(-8deg);
-  width: 120px;
-  height: 120px;
-  background: linear-gradient(#fffd, #ffffff7d);
 }
 .scene span {
   display: flex;
@@ -1137,27 +1196,27 @@ h2 {
   background: #ffffff15;
 }
 .products h3 {
-  margin-top: 22px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
+  font-size: clamp(21px, 2vw, 28px);
+  height: 58px;
+  white-space: nowrap;
 }
 .products h3 svg {
-  width: 24px;
+  width: 22px;
+  margin-left: auto;
 }
-.health {
-  display: inline-grid;
-  vertical-align: top;
-  place-items: center;
-  width: 76px;
-  height: 76px;
-  box-shadow:
-    inset 0 3px 6px #fff9,
-    0 4px 16px #15cee446;
-  border: 1px solid #9bf6fc;
-  border-radius: 25px;
-  background: linear-gradient(135deg, #4df3d4, #0788ae);
-  font-size: 37px;
+.products h3 img {
+  width: clamp(42px, 4vw, 54px);
+  height: auto;
+}
+.products h3 .innovaly {
+  width: min(76%, 193px);
+  height: auto;
+}
+.products p {
+  margin-inline: 0;
 }
 .questions {
   display: grid;
@@ -1252,7 +1311,7 @@ footer > span {
     width: 23%;
   }
   .providers {
-    gap: 18px;
+    grid-template-columns: repeat(4, 1fr);
   }
   .products a {
     padding: 23px;
@@ -1340,7 +1399,14 @@ footer > span {
     padding: 20px;
   }
   .products h3 {
-    font-size: 21px;
+    font-size: clamp(16px, 2.1vw, 21px);
+    gap: 7px;
+  }
+  .products h3 img:not(.innovaly) {
+    width: 35px;
+  }
+  .products h3 svg {
+    width: 17px;
   }
   .products p {
     font-size: 15px;
@@ -1459,33 +1525,50 @@ footer > span {
     grid-template-columns: 1fr;
   }
   .benefits {
-    gap: 29px;
-    margin: 40px auto;
+    gap: 14px;
+    margin: 30px auto 40px;
   }
-  .benefits article {
-    display: grid;
-    grid-template-columns: auto 1fr;
+  .benefits button {
+    grid-template-columns: auto 1fr auto;
     align-items: center;
-    column-gap: 15px;
-    padding: 0;
+    gap: 12px;
+    padding: 18px 14px;
+    border-radius: 18px;
   }
-  .benefits .featureIcon {
-    grid-row: span 2;
-    align-self: start;
-    width: 46px;
-    height: 46px;
-    font-size: 19px;
-    border-radius: 14px;
+  .benefits span {
+    grid-area: auto;
+    align-self: center;
   }
-  .benefits p {
-    margin-top: 7px;
+  .benefits small {
+    font-size: 13px;
   }
-  .providers b,
-  .providers span {
-    font-size: 14px;
+  .benefits strong {
+    font-size: 18px;
+    margin-top: 3px;
   }
-  .providers span {
-    width: 100%;
+  .benefits .icon:first-child {
+    width: 44px;
+    height: 44px;
+  }
+  .benefits .icon:last-child {
+    width: 18px;
+    height: 18px;
+  }
+  .providers li {
+    font-size: clamp(11px, 3vw, 15px);
+    gap: 8px;
+  }
+  .providers img {
+    width: 33px;
+    height: 33px;
+  }
+  .providers .microsoft {
+    width: 29px;
+  }
+  .providerLine h3 {
+    font-size: 15px;
+    line-height: 1.4;
+    text-wrap: balance;
   }
   .switcher button {
     font-size: 13px;
@@ -1498,9 +1581,8 @@ footer > span {
     height: 285px;
   }
   .scene > .icon {
-    width: 92px;
-    height: 92px;
-    padding: 21px;
+    width: 112px;
+    height: 112px;
   }
   .scene span:nth-of-type(2) {
     top: 24%;
@@ -1512,15 +1594,18 @@ footer > span {
     padding: 27px;
   }
   .products h3 {
-    margin-top: 14px;
-    font-size: 25px;
+    font-size: clamp(19px, 5.7vw, 25px);
+    height: 48px;
+    gap: 10px;
   }
-  .products img,
-  .health {
-    width: 58px;
-    height: 58px;
-    border-radius: 20px;
-    font-size: 28px;
+  .products h3 img:not(.innovaly) {
+    width: 43px;
+  }
+  .products h3 svg {
+    width: 21px;
+  }
+  .products h3 .innovaly {
+    width: min(76%, 175px);
   }
   .demoTop {
     font-size: 12px;
@@ -1667,8 +1752,15 @@ footer > span {
     padding: 10px 4px;
     flex: 1;
   }
-  .switcher svg {
-    display: none;
+  .switcher button {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .switcher {
+    border-radius: 18px;
+  }
+  .switcher button {
+    border-radius: 15px;
   }
   .block {
     padding-block: 72px;
