@@ -100,50 +100,18 @@ try {
     await click(".get");
     assert.equal(new URL(p.url()).hash, "#downloads");
     assert.equal(await p.locator(".systems a.package").count(), 3);
-    const download = p.waitForEvent("download");
-    await click(".offline a");
-    assert.equal((await download).suggestedFilename(), "iClare-Mail-Demo.html");
-    await click("[data-agent=today]");
-    await p.locator(".tasks").waitFor({ state: "visible" });
-    await click("#exit");
-    await click("[data-agent=archive]");
-    assert.equal(await p.locator(".plan input:checked").count(), 2);
-    await click("[data-action=cancel]");
-    await click("#exit");
-    await click("[data-agent=voice]");
-    const editor = p.locator("#draft textarea");
-    assert.match(await editor.inputValue(), /jueves/);
-    await click(".tone");
-    assert.match(await editor.inputValue(), /Estimada/);
-    await editor.fill("Una respuesta personal");
-    assert.equal(await p.locator(".tone").count(), 0);
-    await click("#draft [type=submit]");
-    assert.match(await p.locator(".msg").innerText(), /Una respuesta personal/);
-    await click("#exit");
-    await p.reload();
-    await click("[data-tour]");
-    await click("[data-action=next]");
-    await p.locator(".plan input").first().uncheck();
-    await click("[data-action=approve]");
-    assert.equal(await p.locator(".msg").count(), 5);
-    await click("[data-action=undo]");
-    assert.equal(await p.locator(".msg").count(), 6);
-    await click("[data-action=next]");
-    await p.locator("#draft textarea").fill('<img src=x onerror="alert()">');
-    await click("#draft button");
-    assert.equal(await p.locator(".msg img").count(), 0);
-    assert.match(await p.locator(".msg").innerText(), /<img/);
-    await p.keyboard.press("Escape");
-    await click(".calls [data-open]");
-    await p.locator("#query").fill("Valentina");
-    assert.equal(await p.locator(".msg").count(), 1);
-    await click(".openMail");
-    await click("[data-action=reply]");
-    await click("[data-action=back]");
-    await p.locator("#query").fill("");
-    await p.selectOption(".filterBtn select", "priority");
-    assert.equal(await p.locator(".msg").count(), 3);
-    await click("#exit");
+    assert.equal(
+      await p.locator("dialog,[data-open],[data-tour],[download]").count(),
+      0,
+    );
+    assert.doesNotMatch(await p.content(), /demo|#preview/i);
+    assert.ok(
+      await p
+        .locator('a[href^="#"]')
+        .evaluateAll((links) =>
+          links.every((link) => document.getElementById(link.hash.slice(1))),
+        ),
+    );
     if (width === 390) await click("#menu");
     await click('nav a[href="#for-you"]');
     await click('[data-view="1"]');
@@ -153,16 +121,12 @@ try {
     await click(".lang");
     await p.waitForURL("**/en.html");
     assert.match(await p.locator("h1").innerText(), /Your email/);
-    await click("[data-agent=voice]");
-    await click(".tone");
-    assert.match(
-      await p.locator("#draft textarea").inputValue(),
-      /Dear Valentina/,
-    );
-    await click("#exit");
+    assert.doesNotMatch(await p.content(), /demo|#preview/i);
+    await click(".calls a[href='#updates']");
+    assert.equal(new URL(p.url()).hash, "#updates");
     assert.deepEqual(errors, []);
     console.log(
-      "Bilingual site, brands, agents, simulated dictation, viewport, local assets, modal, safe draft, search, filter and approval/undo OK",
+      "Bilingual site, brands, navigation, downloads and local assets OK",
       width,
     );
     await p.close();
