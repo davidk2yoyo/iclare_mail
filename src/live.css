@@ -440,3 +440,35 @@
     padding: 10px 12px;
   }
 }
+.liveEditor > form {
+  display: block;
+}
+.liveMail small {
+  padding: 0;
+  background: none;
+  margin-left: 0;
+}
+.liveMeta small:last-child {
+  background: var(--bg);
+  padding: 4px 8px;
+  border-radius: 20px;
+}
+.liveSetup {
+  color: var(--mid);
+}
+.liveEditor .liveFields b {
+  font-weight: 550;
+}
+@media (min-width: 951px) {
+  #liveWrite {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .liveSender time {
+    margin-left: 0;
+  }
+  .liveSender div {
+    max-width: calc(100% - 50px);
+  }
+}

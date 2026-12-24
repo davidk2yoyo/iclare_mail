@@ -65,8 +65,12 @@ function content(f, buf) {
   if (buf.length > max) throw Error("size");
   return { name: f.name, data: buf.toString("base64") };
 }
-const email = (s) =>
-  String(s ?? "").match(/[a-z0-9_.+%-]+@[a-z0-9.-]+\.[a-z]{2,63}/i)?.[0] ?? "";
+// Only suggest a single unambiguous address. Never pick an address out of a display name.
+function email(value) {
+  const raw = String(value ?? "").trim();
+  const one = raw.match(/^[^<>]*<([^<>]+)>$/)?.[1] ?? raw;
+  return /^[a-z0-9_.+%-]+@[a-z0-9.-]+\.[a-z]{2,63}$/i.test(one) ? one : "";
+}
 function body(reply, value, html, files) {
   return { reply: email(reply), runs: safeBody(value, html), files };
 }

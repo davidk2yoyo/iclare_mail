@@ -557,6 +557,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
           <strong>{custom?.name ?? t(page)}</strong>
           {page === "live" ? (
             <button
+              aria-label={tr("Set up accounts", "Configurar cuentas")}
               className="liveSetup"
               onClick={() => go("connections", "mailSetup")}
             >

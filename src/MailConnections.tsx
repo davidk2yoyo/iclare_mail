@@ -99,7 +99,7 @@ export function MailConnections({
   const smtp = kind === "smtp";
   const ready =
     state && (web ? state.oauth.includes(kind) : state.hosts.length > 0);
-  const server = host || state?.hosts[0] || "";
+  const server = host || (state?.hosts.length === 1 ? state.hosts[0] : "");
   const datetime = (at: number) =>
     new Date(at).toLocaleString(tr("en-US", "es-ES"), {
       dateStyle: "short",
@@ -413,7 +413,12 @@ export function MailConnections({
                     "Read-only access to messages and attachments.",
                     "Acceso de lectura a mensajes y adjuntos.",
                   )
-                : description[kind]}{" "}
+                : account && smtp
+                  ? tr(
+                      "Every message requires confirmation.",
+                      "Cada mensaje requiere confirmación.",
+                    )
+                  : description[kind]}{" "}
               {!smtp &&
                 tr(
                   "Up to 20 recent headers, without bodies or attachments.",
@@ -437,13 +442,16 @@ export function MailConnections({
               · {account.at ? datetime(account.at) : tr("Never", "Nunca")} ·{" "}
               {account.until &&
                 tr("Expires ", "Caduca ") + datetime(account.until) + " · "}
-              {state?.persistent
-                ? tr("Encrypted cache · 24 h", "Caché cifrada · 24 h")
-                : tr("Memory only", "Solo en memoria")}
+              {account.remember
+                ? tr("Encrypted session", "Sesión cifrada")
+                : tr("In-memory session", "Sesión en memoria")}
+              {!smtp &&
+                state?.persistent &&
+                tr(" · Encrypted cache · 24 h", " · Caché cifrada · 24 h")}
             </p>
             <div className="mailControls">
               {!smtp && (
-                <button className="primary" onClick={openInbox}>
+                <button className="primary" disabled={busy} onClick={openInbox}>
                   <Icon name="inbox" />
                   {tr("Open unified inbox", "Abrir bandeja unificada")}
                 </button>
@@ -500,12 +508,18 @@ export function MailConnections({
                   {tr("Approved server", "Servidor autorizado")}
                   <select
                     value={server}
+                    required
                     disabled={busy}
                     onChange={(e) => {
                       select(e.target.value);
                       secret("");
                     }}
                   >
+                    {state.hosts.length > 1 && (
+                      <option value="">
+                        {tr("Choose server", "Elige servidor")}
+                      </option>
+                    )}
                     {state.hosts.map((h) => (
                       <option key={h}>{h}</option>
                     ))}

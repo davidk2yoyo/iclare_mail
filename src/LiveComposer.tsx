@@ -166,7 +166,7 @@ export function LiveComposer({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void submit();
+          if (!preview) void submit();
         }}
       >
         <div className="liveHead">
@@ -267,7 +267,8 @@ export function LiveComposer({
           )}
           {!blocked && (
             <button
-              type="submit"
+              type={preview ? "button" : "submit"}
+              onClick={preview ? () => void submit() : undefined}
               key={String(!!preview)}
               className="primary"
               disabled={busy}

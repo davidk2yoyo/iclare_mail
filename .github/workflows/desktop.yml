@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [phase2/accounts]
-    paths: ["src-tauri/**", "scripts/desktop.mjs", "server/local.mjs", ".github/workflows/desktop.yml"]
+    paths: ["src-tauri/**", "scripts/desktop.mjs", "scripts/check-desktop.mjs", "server/local.mjs", ".github/workflows/desktop.yml"]
 permissions:
   contents: read
 jobs:

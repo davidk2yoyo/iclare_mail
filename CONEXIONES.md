@@ -15,7 +15,7 @@ npm ci
 npm run local
 ```
 
-Abre http://127.0.0.1:4198 en el mismo equipo. El servidor es de un solo usuario. No lo expongas en red ni compartas el puerto. Para aplicar cambios de configuración, detén el servidor y vuelve a ejecutar el comando con las variables correspondientes. Las claves y sesiones locales caducan al detener el servidor.
+Abre http://127.0.0.1:4198 en el mismo equipo. El servidor es de un solo usuario. No lo expongas en red ni compartas el puerto. Para aplicar cambios de configuración, detén el servidor y vuelve a ejecutar el comando con las variables correspondientes. Las claves de IA locales caducan al detener el servidor. La conservación de las sesiones de correo es opcional.
 
 ### Ollama en tu equipo
 
@@ -33,7 +33,7 @@ ICLARE_MAIL_HOSTS=imap.example.test,pop.example.test,smtp.example.test npm run l
 
 En PowerShell usa `$env:ICLARE_MAIL_HOSTS = "imap.example.test,pop.example.test,smtp.example.test"` y después `npm run local`.
 
-En **Integraciones**, elige el protocolo y servidor, introduce la dirección y una contraseña de aplicación revocable si el proveedor la permite. Evita la contraseña normal del buzón. Solo se admite TLS implícito con certificado válido. Usa IMAP en 993 o POP3 en 995 con UIDL y TOP. SMTP en 465 solo verifica la conexión y autenticación. No hay envío. Si el proveedor exige OAuth, utiliza la opción correspondiente.
+En **Integraciones**, elige el protocolo y servidor, introduce la dirección y una contraseña de aplicación revocable si el proveedor la permite. Evita la contraseña normal del buzón. Solo se admite TLS implícito con certificado válido. Usa IMAP en 993 o POP3 en 995 con UIDL y TOP. SMTP en 465 verifica la conexión por defecto. Para enviar, activa **Habilitar envío con revisión** y pulsa **Conectar SMTP**. Si el proveedor exige OAuth, utiliza la opción correspondiente.
 
 ### Gmail y Microsoft 365
 
@@ -48,7 +48,21 @@ Carga los valores mediante un gestor de secretos local. No los incluyas en el re
 
 ## Qué se conserva
 
-- La lista de conexiones admite varias cuentas. Cada sincronización es manual y muestra hasta 20 encabezados recientes, separados de la bandeja ficticia y de los asistentes. No se importan cuerpos ni adjuntos. Los cambios en el proveedor pueden modificar qué mensajes aparecen.
+- La lista de conexiones admite varias cuentas. Cada cuenta muestra hasta 20 encabezados recientes separados de la bandeja ficticia y de los asistentes. El contenido se obtiene bajo demanda y no se guarda en la caché. Los cambios en el proveedor pueden modificar qué mensajes aparecen.
 - Por defecto la caché dura la sesión. Para conservarla tras reiniciar, configura juntas ICLARE_CACHE_PATH con una ruta privada fuera del proyecto e ICLARE_CACHE_KEY con 32 bytes aleatorios en base64 mantenidos en un gestor de secretos. Se cifra cada ventana con AES-GCM. Los registros vencen a las 24 horas y se purgan al abrir o consultar la caché. Conserva la clave o elimina de forma segura la caché antes de reemplazarla.
-- Desconectar borra la sesión y el registro de caché activo. Revoca también el permiso o la contraseña de aplicación en el proveedor. Las credenciales de IMAP y POP3 solo están en memoria durante la sesión de 15 minutos. La verificación SMTP no conserva la contraseña.
+- Desconectar borra la sesión y el registro de caché activo. Revoca también el permiso o la contraseña de aplicación en el proveedor. Las sesiones de IMAP, POP3 y SMTP duran 15 minutos por defecto. Con la caché cifrada habilitada, la casilla de recordar permite conservar una contraseña de aplicación cifrada hasta 7 días. La mera verificación SMTP no guarda la contraseña.
 - Este piloto no sustituye una copia de seguridad ni una bandeja completa. Usa cuentas de prueba autorizadas. Si hay un error de cuota, espera antes de reintentar. No se hacen reintentos automáticos.
+
+## Correo unificado
+
+1. Abre **Correo unificado → Configurar cuentas**. Introduce una dirección y pulsa **Detectar proveedor**. El asistente reconoce dominios comunes de Google y Microsoft. Para otros dominios sugiere IMAP. Comprueba siempre el servidor autorizado antes de introducir la contraseña.
+2. En OAuth, activa el permiso de lectura bajo demanda solo si quieres abrir mensajes. Google usará gmail.readonly y Microsoft Mail.Read junto con User.Read. Sin ese permiso se mantienen los metadatos. Tras autorizar, selecciona la cuenta y sincroniza.
+3. Pulsa **Abrir bandeja unificada**. Elige una cuenta para cambiar su color y activar la consulta de encabezados cada dos minutos mientras la vista permanezca abierta y visible. Al salir se desactiva. La flecha de actualización respeta el filtro de cuenta.
+4. Abre un mensaje para leer texto y formato básico. Se bloquean las imágenes, enlaces activos, estilos y scripts. El límite de texto es 1 MiB. Pulsa cada adjunto para descargarlo, hasta 8 MiB. Puede contener material peligroso. Comprueba su origen antes de abrirlo. Gmail puede incluir partes pequeñas en la respuesta al abrir el mensaje. POP3 requiere descargar de nuevo el mensaje entero en cada operación y solicita confirmación. Se rechazan mensajes POP3 mayores de 8 MiB.
+5. Para enviar, conecta SMTP por separado. Usa **Redactar**, **Responder** o **Reenviar**. Revisa la cuenta, Para, Cc, Cco, asunto y texto. El reenvío copia solo texto. Los mensajes no incorporan adjuntos ni notas privadas. **Confirmar y enviar** es una acción real en local, irreversible. Una revisión caduca al cabo de dos minutos. Si el resultado es incierto o parcial, comprueba la entrega con el proveedor antes de repetir. No se crea una copia en Enviados.
+
+En el sitio privado, **Correo unificado** contiene dos cuentas ficticias. La confirmación simula el envío y no llama a ningún servicio de correo.
+
+## Escritorio experimental
+
+En GitHub Actions abre la ejecución de Desktop correspondiente, descarga el artefacto de tu sistema, extrae el ZIP y luego iclare-mail.tar.gz. Conserva la carpeta desktop-out completa. Usa Node 24 en PATH, el puerto 4198 libre y el motor web del sistema (WebView2 en Windows, WebKitGTK 4.1 en Linux). Ejecuta iclare-mail o iclare-mail.exe desde un terminal con las variables anteriores. No arranques npm run local a la vez. El ejecutable abre su propio servidor local. Los paquetes son de prueba, sin firma ni instalador. No desactives controles de seguridad del equipo para abrirlos. Si tu sistema requiere firma, usa la opción web local desde el código.
