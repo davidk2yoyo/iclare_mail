@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <title>iClare Health</title>
+  <defs>
+    <linearGradient id="blue" x1="27" y1="93" x2="73" y2="7" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3773ff"/><stop offset=".52" stop-color="#00bdff"/><stop offset="1" stop-color="#1aefdb"/>
+    </linearGradient>
+  </defs>
+  <path stroke="url(#blue)" stroke-width="5.4" d="M46 4H54Q67 4 67 17V29Q67 35 73 35H83Q96 35 96 48V52Q96 65 83 65H73Q67 65 67 71V83Q67 96 54 96H46Q33 96 33 83V71Q33 65 27 65H17Q4 65 4 52V48Q4 35 17 35H27Q33 35 33 29V17Q33 4 46 4Z"/>
+  <path stroke="url(#blue)" stroke-width="4.8" stroke-linejoin="round" d="M15 55H33L37 49L43 65L51 28L58 55H85"/>
+</svg>
