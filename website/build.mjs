@@ -32,9 +32,11 @@ for (const lang of ["es", "en"]) {
   const links = [
     ["features", t("Agentes de IA", "AI agents")],
     ["for-you", t("Para quién", "Who it’s for")],
-    ["ecosystem", t("Ecosistema", "Ecosystem")],
-    ["faq", t("Preguntas", "FAQ")],
+    ["updates", t("Novedades", "Updates")],
+    ["community", t("Comunidad", "Community")],
   ];
+  const repo = "https://github.com/davidk2yoyo/iclare_mail";
+  const github = `<a class="gitMark" href="${repo}" target="_blank" rel="noopener noreferrer" title="${t("GitHub · Repositorio privado", "GitHub · Private repository")}"><img src="assets/github.svg" width="24" height="24" alt="GitHub"><span>${t("Acceso privado", "Private access")}</span></a>`;
   const trial = t("Probar gratis", "Try for free");
   const heading = t("Tu correo,", "Your email,");
   const twist = t("tus agentes.", "your agents.");
@@ -163,9 +165,9 @@ for (const lang of ["es", "en"]) {
 <header class="topbar wrap">
  ${logo}
  <nav id="navigation" aria-label="${t("Principal", "Main")}">${nav}</nav>
- <div class="topActions">
+ <div class="topActions">${github}
   <a class="lang" href="${en ? "index.html" : "en.html"}" aria-label="${languageLabel}" title="${languageLabel}">${icon("world")}${lang.toUpperCase()}${icon("chevron-down")}</a>
-  <button class="button dark" data-open>${trial} ${icon("arrow-up-right")}</button>
+  <a class="button dark get" aria-label="${t("Descargar", "Download")}" href="#downloads">${icon("download")}<span>${t("Descargar", "Download")}</span></a>
   <button id="menu" aria-expanded="false" aria-controls="navigation" aria-label="${t("Menú", "Menu")}">${icon("menu-2")}</button>
  </div>
 </header>
@@ -282,6 +284,95 @@ for (const lang of ["es", "en"]) {
     )
     .join("")}
  </section>
+ <section class="downloads block" id="downloads">
+  <div class="wrap">
+   <div class="eyebrow">iClare Mail · 0.10.0</div>
+   <h2>${t("Elige tu", "Choose your")} <em>${t("sistema.", "platform.")}</em></h2>
+   <p>${t("Las versiones de escritorio son privadas y aún no están firmadas. Para descargarlas necesitas acceso al repositorio.", "Desktop builds are private and unsigned. Downloads require repository access.")}</p>
+   <div class="systems">${[
+     [
+       "windows",
+       "Windows",
+       "x64 · Setup.exe",
+       "17802061874",
+       t(
+         "Extrae el ZIP y abre iClare-Mail-Setup.exe. Incluye Node 24.",
+         "Extract the ZIP and open iClare-Mail-Setup.exe. Node 24 included.",
+       ),
+     ],
+     [
+       "mac",
+       "macOS",
+       "Portable · tar.gz",
+       "17801478512",
+       t(
+         "Descomprime el ZIP y el tar.gz. Requiere Node 24 y WebKit.",
+         "Unpack the ZIP and tar.gz. Requires Node 24 and WebKit.",
+       ),
+     ],
+     [
+       "linux",
+       "Linux",
+       "Ubuntu 24.04 · tar.gz",
+       "17802235634",
+       t(
+         "Extrae ambos archivos. Requiere Node 24 y WebKitGTK 4.1.",
+         "Extract both archives. Requires Node 24 and WebKitGTK 4.1.",
+       ),
+     ],
+   ]
+     .map(
+       ([
+         id,
+         label,
+         format,
+         artifact,
+         note,
+       ]) => `<article data-system="${id}"><h3><img src="assets/${id}.svg" width="34" height="34" alt="">${label}</h3>
+   <a class="package" href="${repo}/actions/runs/51667848439/artifacts/${artifact}" target="_blank" rel="noopener noreferrer"><span>${t("Descargar ZIP", "Download ZIP")}<small>${format}</small></span>${icon("lock")}</a><p>${note}</p></article>`,
+     )
+     .join("")}</div>
+   <div class="offline"><div>${icon("world")}<span><b>${t("Demo sin conexión", "Offline demo")}</b><small>${t("Para todos · Datos ficticios · Sin instalación", "For everyone · Fictional data · No installation")}</small></span></div>
+   <a href="iClare-Mail-Demo.html" download class="button blue">${icon("download")}${t("Descargar demo", "Download demo")}</a></div>
+  </div>
+ </section>
+ <section class="wrap block journal" id="updates">
+  <div><div class="eyebrow">${t("Historial de cambios", "Change log")}</div><h2>${t("Lo", "What’s")} <em>${t("nuevo.", "new.")}</em></h2></div>
+  <div class="entries">${[
+    [
+      "0.10.0",
+      t("Configura tu correo paso a paso", "Guided account setup"),
+      t(
+        "Elige el idioma, personaliza tus cuentas y configura IMAP, POP3 y SMTP desde la app. Windows estrena instalador.",
+        "Choose a language, personalize your accounts and set up IMAP, POP3 and SMTP in the app. Windows now has an installer.",
+      ),
+    ],
+    [
+      "v9",
+      t("Agentes con aprobación", "Agent approvals"),
+      t(
+        "Revisa las acciones propuestas, aprueba solo las que quieras y deshaz los cambios compatibles.",
+        "Review proposals, approve selected actions and undo supported changes.",
+      ),
+    ],
+    [
+      "v8",
+      t("Todas tus cuentas juntas", "All your accounts together"),
+      t(
+        "Una bandeja unificada con colores por cuenta, adjuntos bajo demanda y confirmación antes de enviar.",
+        "One inbox with account colors, on-demand attachments and confirmation before sending.",
+      ),
+    ],
+  ]
+    .map(
+      ([v, a, b]) =>
+        `<article><small>${v}</small><h3>${a}</h3><p>${b}</p></article>`,
+    )
+    .join("")}</div>
+ </section>
+ <section id="community" class="wrap community"><h2>${t("Participa en", "Join")} <em>iClare Mail.</em></h2>
+ <div>${github}<button id="shareDemo">${icon("share")}${t("Compartir demo", "Share demo")}</button>
+ <a href="https://innovaly.solutions/#contacto" target="_blank" rel="noopener noreferrer">${t("Proponer una idea", "Suggest an idea")}${icon("arrow-up-right")}</a></div><output id="shared"></output></section>
  <section id="ecosystem" class="ecosystem block">
   <div class="wrap">
    <div class="eyebrow">${t("Ecosistema", "Ecosystem")}</div>
@@ -310,7 +401,7 @@ for (const lang of ["es", "en"]) {
   <button class="button blue" data-open>${trial} ${icon("arrow-right")}</button>
  </section>
 </main>
-<footer class="wrap">${logo}<span>© 2026 INNOVALY BUSINESS</span><a href="credits.txt">${t("Créditos", "Credits")}</a><a href="#top">${t("Volver arriba", "Back to top")} ${icon("arrow-up")}</a></footer>
+<footer class="wrap">${logo}<span>© 2026 INNOVALY BUSINESS</span><a href="#ecosystem">${t("Ecosistema", "Ecosystem")}</a><a href="#faq">FAQ</a><a href="credits.txt">${t("Créditos", "Credits")}</a><a href="#top">${t("Volver arriba", "Back to top")} ${icon("arrow-up")}</a></footer>
 <dialog id="demo" aria-label="${t("Demo de iClare Mail", "iClare Mail demo")}"><div class="demoTop"></div><div id="stage"></div></dialog>
 ${sprite()}
 </body></html>`;
@@ -319,3 +410,5 @@ ${sprite()}
     doc,
   );
 }
+
+await import("./offline.mjs");

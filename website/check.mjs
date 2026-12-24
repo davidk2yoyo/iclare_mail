@@ -93,6 +93,16 @@ try {
           ),
         ),
     );
+    assert.equal(
+      await p.locator(".topbar .gitMark").getAttribute("href"),
+      "https://github.com/davidk2yoyo/iclare_mail",
+    );
+    await click(".get");
+    assert.equal(new URL(p.url()).hash, "#downloads");
+    assert.equal(await p.locator(".systems a.package").count(), 3);
+    const download = p.waitForEvent("download");
+    await click(".offline a");
+    assert.equal((await download).suggestedFilename(), "iClare-Mail-Demo.html");
     await click("[data-agent=today]");
     await p.locator(".tasks").waitFor({ state: "visible" });
     await click("#exit");
