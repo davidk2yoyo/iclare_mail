@@ -55,3 +55,11 @@ Las tipografías locales son Inter de @fontsource-variable/inter 5.3.2 e Instrum
 El conjunto de símbolos usa un subconjunto estático de @iconify-json/fluent-color 1.2.21 (MIT) para ilustrar acciones. Los logotipos de Gmail, Microsoft, OpenAI, Claude, Gemini y Ollama proceden de @iconify-json/logos 1.2.21 (CC0-1.0). OpenRouter y Nebius proceden de @lobehub/icons-static-svg 1.107.0 (MIT). Las marcas identifican compatibilidad en la app de escritorio. No implican patrocinio.
 
 Los tres accesos de agentes abren tareas en la bandeja ficticia. El ejemplo de Whisper usa una frase predefinida y dos versiones de la respuesta. No solicita micrófono, claves ni acceso a proveedores.
+
+## Descargas y comunidad
+
+La compilación genera iClare-Mail-Demo.html con textos en español e inglés, estilos, recursos y ejemplos integrados. Se puede distribuir como un único archivo. No incluye correo real ni credenciales. Los iconos de GitHub, Windows, Apple y Linux Tux proceden del conjunto SVG Logos registrado en el inventario.
+
+Los tres enlaces de escritorio corresponden al flujo Desktop de main 51667848439, versión 0.10.0. Son artefactos privados de prueba sin firma que caducan el 24 de marzo de 2027 a las 21:12 UTC. Sustituye los enlaces en build.mjs antes de esa fecha. Para el lanzamiento público utiliza enlaces permanentes a paquetes aprobados tras verificar firmas y licencias. Mantén la nota de acceso privado hasta entonces.
+
+Actualiza las entradas del historial en build.mjs y la dirección compartida en public/site.js si cambia el dominio. Ejecuta node website/build.mjs y la prueba del sitio antes de enviar cambios. El directorio estático en main es website/public.
