@@ -2,11 +2,7 @@
 import { icons } from "@iconify-json/tabler";
 import fluent from "./fluent.json" with { type: "json" };
 import { writeFileSync } from "node:fs";
-const names = new Set(
-  "inbox star archive x chevron-right pencil sparkles arrow-back-up device-floppy color-mail color-star color-document-edit color-document-folder color-calendar color-clock color-news color-mic".split(
-    " ",
-  ),
-);
+const names = new Set();
 const icon = (name) => {
   names.add(name);
   return `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -37,7 +33,7 @@ for (const lang of ["es", "en"]) {
   ];
   const repo = "https://github.com/davidk2yoyo/iclare_mail";
   const github = `<a class="gitMark" href="${repo}" target="_blank" rel="noopener noreferrer" title="${t("GitHub · Repositorio privado", "GitHub · Private repository")}"><img src="assets/github.svg" width="24" height="24" alt="GitHub"><span>${t("Acceso privado", "Private access")}</span></a>`;
-  const trial = t("Probar gratis", "Try for free");
+  const download = t("Descargas", "Downloads");
   const heading = t("Tu correo,", "Your email,");
   const twist = t("tus agentes.", "your agents.");
   const intro = t(
@@ -82,10 +78,10 @@ for (const lang of ["es", "en"]) {
       ),
     ],
     [
-      t("¿Qué puedo probar?", "What can I try?"),
+      t("¿Cómo consigo la aplicación?", "How can I get the app?"),
       t(
-        "La demo simula agentes y dictado con mensajes ficticios. No graba ni envía nada. Recarga para empezar de nuevo. La app de escritorio está en pruebas privadas.",
-        "The demo simulates agents and dictation with fictional mail. Nothing is recorded or sent. Reload to reset. The desktop app is in private testing.",
+        "Por ahora, solo quienes tienen acceso al repositorio pueden descargar la versión de escritorio.",
+        "Desktop downloads currently require access to the private repository.",
       ),
     ],
     [
@@ -179,56 +175,41 @@ for (const lang of ["es", "en"]) {
   <h1>${heading} <em>${twist}</em></h1>
   <p>${intro}</p>
   <div class="calls">
-    <button class="button blue" data-open>${t("Probar la demo", "Try the demo")} ${icon("arrow-right")}</button>
-    <button class="button glass" data-tour>${icon("player-play-filled")}${t("Ver cómo funciona", "See how it works")}</button>
+    <a class="button blue" href="#downloads">${icon("download")}${download}</a>
+    <a class="button glass" href="#updates">${t("Novedades", "What’s new")} ${icon("arrow-right")}</a>
   </div>
  </section>
- <div id="preview">
-  <section class="window" id="window" aria-label="${t("Demo interactiva con datos ficticios", "Interactive demo with fictional data")}">
-    <div class="appbar">
-      <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
-      <button class="fold" aria-label="${t("Carpetas", "Folders")}" aria-controls="folders" aria-expanded="false">${icon("layout-sidebar")}</button>
-      <label class="find">${icon("search")}<input type="search" id="query" placeholder="${t("Buscar en el correo", "Search mail")}" aria-label="${t("Buscar en el correo", "Search mail")}"><kbd>⌘ K</kbd></label>
-      <button class="ask" aria-pressed="true" aria-controls="copilot">${icon("color-bot-sparkle")} ${t("iClare IA", "iClare AI")}</button>
-      <button id="expand" aria-label="${t("Ampliar demo", "Expand demo")}" data-open>${icon("maximize")}</button>
-      <button id="exit" aria-label="${close}">${icon("x")}</button>
-    </div>
-    <div class="mailgrid">
-      <div id="folders"></div>
-      <div id="mailbox"></div>
-      <div id="copilot"></div>
-    </div>
-    <div class="toast" role="status"></div>
-  </section>
- </div>
- <div class="caption">${icon("lock")}${t("Demo interactiva con datos ficticios. Sin registro.", "Interactive demo with fictional data. No sign-up.")}</div>
- <section class="features wrap block" id="features">
-  <div class="eyebrow">${t("Agentes de IA · Demo", "AI agents · Demo")}</div>
-  <h2>${t("¿Qué quieres", "What do you need")} <em>${t("hacer hoy?", "today?")}</em></h2>
+ <section class="features wrap block" id="features" aria-label="${t("Agentes de IA", "AI agents")}">
   <div class="benefits">
   ${[
     [
-      "today",
       "color-text-bullet-list-square-sparkle",
       t("Resumen diario", "Daily briefing"),
-      t("¿Qué necesita mi atención?", "What needs my attention?"),
+      t(
+        "Descubre qué correos necesitan respuesta.",
+        "See which messages need a reply.",
+      ),
     ],
     [
-      "archive",
       "color-mail-multiple",
       t("Organización", "Inbox cleanup"),
-      t("Archiva los boletines", "Archive my newsletters"),
+      t(
+        "Revisa qué va a archivar tu agente y dale el visto bueno.",
+        "Review and approve what your agent archives.",
+      ),
     ],
     [
-      "voice",
       "color-mic",
       t("Dictado con Whisper", "Whisper dictation"),
-      t("Confirma el jueves a las diez", "Confirm Thursday at ten"),
+      t(
+        "Dicta una respuesta y ajusta el tono antes de enviarla.",
+        "Dictate a reply and fine-tune its tone before sending.",
+      ),
     ],
   ]
     .map(
-      ([id, ic, a, b]) =>
-        `<button data-agent="${id}">${icon(ic)}<span><small>${a}</small><strong>${b}</strong></span>${icon("arrow-up-right")}</button>`,
+      ([ic, a, b]) =>
+        `<article>${icon(ic)}<div><h3>${a}</h3><p>${b}</p></div></article>`,
     )
     .join("")}
   </div>
@@ -259,7 +240,7 @@ for (const lang of ["es", "en"]) {
   ${audiences
     .map(
       ([, label, a, b], i) => `<article class="story" ${i ? "hidden" : ""}>
-    <div class="storyCopy"><h3>${a}</h3><p>${b}</p><button class="textLink" data-open>${t("Explorar la demo", "Explore the demo")} ${icon("arrow-right")}</button></div>
+    <div class="storyCopy"><h3>${a}</h3><p>${b}</p></div>
     <div class="scene scene${i}" aria-hidden="true">${icon(["color-mail-multiple", "color-briefcase", "color-people-team"][i])}
     ${[
       [
@@ -332,8 +313,6 @@ for (const lang of ["es", "en"]) {
    <a class="package" href="${repo}/actions/runs/51667848439/artifacts/${artifact}" target="_blank" rel="noopener noreferrer"><span>${t("Descargar ZIP", "Download ZIP")}<small>${format}</small></span>${icon("lock")}</a><p>${note}</p></article>`,
      )
      .join("")}</div>
-   <div class="offline"><div>${icon("world")}<span><b>${t("Demo sin conexión", "Offline demo")}</b><small>${t("Para todos · Datos ficticios · Sin instalación", "For everyone · Fictional data · No installation")}</small></span></div>
-   <a href="iClare-Mail-Demo.html" download class="button blue">${icon("download")}${t("Descargar demo", "Download demo")}</a></div>
   </div>
  </section>
  <section class="wrap block journal" id="updates">
@@ -371,7 +350,7 @@ for (const lang of ["es", "en"]) {
     .join("")}</div>
  </section>
  <section id="community" class="wrap community"><h2>${t("Participa en", "Join")} <em>iClare Mail.</em></h2>
- <div>${github}<button id="shareDemo">${icon("share")}${t("Compartir demo", "Share demo")}</button>
+ <div>${github}<button id="shareSite">${icon("share")}${t("Compartir web", "Share website")}</button>
  <a href="https://innovaly.solutions/#contacto" target="_blank" rel="noopener noreferrer">${t("Proponer una idea", "Suggest an idea")}${icon("arrow-up-right")}</a></div><output id="shared"></output></section>
  <section id="ecosystem" class="ecosystem block">
   <div class="wrap">
@@ -398,11 +377,10 @@ for (const lang of ["es", "en"]) {
    <div class="faqList">${faq.map(([q, a]) => `<details><summary>${q}${icon("plus")}</summary><p>${a}</p></details>`).join("")}</div>
  </section>
  <section class="end block"><img src="assets/mark.svg" width="86" height="86" alt=""><h2>${t("Haz tuyo el", "Make email")} <em>${t("correo.", "yours.")}</em></h2>
-  <button class="button blue" data-open>${trial} ${icon("arrow-right")}</button>
+  <a class="button blue" href="#downloads">${download} ${icon("arrow-right")}</a>
  </section>
 </main>
 <footer class="wrap">${logo}<span>© 2026 INNOVALY BUSINESS</span><a href="#ecosystem">${t("Ecosistema", "Ecosystem")}</a><a href="#faq">FAQ</a><a href="credits.txt">${t("Créditos", "Credits")}</a><a href="#top">${t("Volver arriba", "Back to top")} ${icon("arrow-up")}</a></footer>
-<dialog id="demo" aria-label="${t("Demo de iClare Mail", "iClare Mail demo")}"><div class="demoTop"></div><div id="stage"></div></dialog>
 ${sprite()}
 </body></html>`;
   writeFileSync(
@@ -410,5 +388,3 @@ ${sprite()}
     doc,
   );
 }
-
-await import("./offline.mjs");

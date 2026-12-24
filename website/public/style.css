@@ -84,20 +84,11 @@ a {
 button,
 .button,
 .wordmark,
-.textLink,
 .lang,
 .overline,
-.caption,
 .topActions,
 nav,
-.appbar,
-.find,
-.lights,
-.aiTitle,
-.boxTitle,
 .reading > div,
-.demoTop,
-.demoTop b,
 footer,
 footer > a {
   display: inline-flex;
@@ -351,596 +342,6 @@ em {
   left: 3%;
   transform: scaleX(-1) rotate(-4deg);
 }
-/* Interactive mail illustration */
-#preview {
-  max-width: 1116px;
-  width: 84%;
-  margin: 22px auto 0;
-  min-height: 520px;
-}
-.window {
-  text-align: left;
-  position: relative;
-  border: 1px solid #ffffffed;
-  background: #ffffff66;
-  box-shadow:
-    0 30px 84px #24479920,
-    0 6px 13px #3d589412,
-    inset 0 0 0 7px #ffffff30;
-  padding: 9px;
-  border-radius: 29px;
-  font-size: 14px;
-  letter-spacing: -0.021em;
-  backdrop-filter: blur(16px);
-}
-.window button {
-  font-weight: 520;
-}
-.window button:hover,
-.demoTop button:hover {
-  color: var(--blue);
-  background: var(--wash);
-}
-.window :focus-visible {
-  outline-offset: -3px;
-}
-.appbar {
-  height: 59px;
-  border-radius: 20px 20px 0 0;
-  display: flex;
-  background: var(--app);
-  border-bottom: 1px solid var(--line);
-  padding: 0 20px;
-  gap: 14px;
-}
-.lights {
-  gap: 7px;
-  margin-right: 10px;
-}
-.lights i {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: #ff615d;
-}
-.lights i:nth-child(2) {
-  background: #ffbc42;
-}
-.lights i:nth-child(3) {
-  background: #30ca56;
-}
-.appbar button:not(.ask),
-.window .aiTitle button,
-.boxTitle button:not(.filterBtn) {
-  padding: 7px;
-  color: var(--grey);
-  border-radius: 9px;
-}
-.find {
-  margin: auto;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  height: 36px;
-  width: min(45%, 434px);
-  border-radius: 10px;
-  padding: 0 10px;
-  gap: 9px;
-  color: var(--grey);
-  min-width: 0;
-}
-.find:focus-within {
-  outline: 2px solid var(--blue);
-}
-.find input {
-  outline: 0 !important;
-  width: 100%;
-  font-size: 13px;
-  color: var(--ink);
-}
-.find input::placeholder {
-  color: var(--grey);
-}
-.find kbd {
-  font:
-    500 11px Inter,
-    sans-serif;
-  border: 1px solid var(--line);
-  padding: 2px 5px;
-  white-space: nowrap;
-  border-radius: 5px;
-}
-.ask {
-  font-size: 13px;
-  color: var(--blue);
-  border-radius: 10px;
-  gap: 7px;
-  padding: 7px 11px;
-  border: 1px solid #c4d7ff;
-  background: var(--wash);
-}
-.ask .icon,
-.aiTitle > .icon {
-  color: #5261ff;
-}
-.mailgrid {
-  height: 478px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  background: var(--paper);
-  border-radius: 0 0 20px 20px;
-  overflow: hidden;
-  position: relative;
-}
-.withFolders .mailgrid {
-  grid-template-columns: 19.5% minmax(0, 1fr);
-}
-.withAI .mailgrid {
-  grid-template-columns: minmax(0, 1fr) 30%;
-}
-.withFolders.withAI .mailgrid {
-  grid-template-columns: 19.5% minmax(0, 1fr) 30%;
-}
-#folders,
-#copilot {
-  display: none;
-  min-height: 0;
-  overflow: auto;
-}
-.withFolders #folders,
-.withAI #copilot {
-  display: flex;
-  flex-direction: column;
-}
-#folders {
-  background: var(--app);
-  padding: 20px 14px;
-  border-right: 1px solid var(--line);
-  gap: 5px;
-}
-#folders button {
-  padding: 10px 14px;
-  justify-content: start;
-  gap: 11px;
-  border-radius: 10px;
-  color: var(--grey);
-}
-#folders button[aria-pressed="true"] {
-  background: var(--wash);
-  color: var(--blue);
-  font-weight: 650;
-}
-#folders small {
-  margin-left: auto;
-}
-.window .compose,
-#folders .compose {
-  background: #1957e5;
-  color: #fff;
-  justify-content: center;
-  border-radius: 10px;
-  padding: 10px 16px;
-  font-weight: 580;
-  box-shadow: 0 3px 6px #0043c317;
-}
-#folders .compose {
-  margin-bottom: 14px;
-}
-.window .compose:hover,
-#folders .compose:hover {
-  background: #1446d3;
-  color: white;
-}
-.folderFoot {
-  margin-top: auto;
-  font-size: 12px;
-  color: var(--grey);
-  padding: 12px;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-#mailbox {
-  min-width: 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #b6c7df55 transparent;
-}
-.boxTitle,
-.aiTitle {
-  display: flex;
-  padding: 0 23px;
-  min-height: 71px;
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--paper);
-  border-bottom: 1px solid var(--line);
-}
-.boxTitle strong {
-  font-size: 21px;
-  letter-spacing: -0.055em;
-  font-weight: 660;
-}
-.boxTitle span {
-  background: var(--wash);
-  color: var(--blue);
-  font-weight: 620;
-  padding: 1px 7px;
-  border-radius: 7px;
-  font-size: 12px;
-}
-.boxTitle button:last-child {
-  margin-left: auto;
-}
-.filterBtn {
-  position: relative;
-  margin-left: auto;
-  font-size: 13px;
-}
-.filterBtn select {
-  font: inherit;
-  font-weight: 530;
-  letter-spacing: inherit;
-  color: inherit;
-  background: var(--paper);
-  appearance: none;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 6px 26px 6px 10px;
-  cursor: pointer;
-  field-sizing: content;
-}
-.filterBtn .icon {
-  position: absolute;
-  right: 7px;
-  top: 8px;
-  width: 14px;
-  pointer-events: none;
-}
-.msg {
-  position: relative;
-  border-bottom: 1px solid var(--line);
-}
-.msg .openMail {
-  width: 100%;
-  padding: 17px 22px;
-  gap: 14px;
-  text-align: left;
-  position: relative;
-  justify-content: flex-start;
-}
-.unread .openMail:before {
-  position: absolute;
-  content: "";
-  left: 8px;
-  width: 7px;
-  height: 7px;
-  background: #2168ff;
-  border-radius: 100%;
-}
-.face {
-  border-radius: 50%;
-  width: 41px;
-  height: 41px;
-  flex: none;
-  background: url(assets/people.webp) left top/200% 200%;
-}
-.face1 {
-  background-position: right top;
-}
-.face2 {
-  background-position: left bottom;
-}
-.face3 {
-  background-position: right bottom;
-}
-.face4,
-.face5 {
-  background: #ede5ff;
-  color: #6f3bcc;
-  display: grid;
-  place-items: center;
-  font-weight: 600;
-}
-.face5 {
-  background: #d9f6eb;
-  color: #007e6a;
-}
-.snippet {
-  flex: 1;
-  min-width: 0;
-}
-.snippet > * {
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.55;
-}
-.snippet b {
-  font-size: 15px;
-  font-weight: 560;
-  letter-spacing: -0.03em;
-}
-.snippet strong {
-  font-size: 14px;
-  font-weight: 480;
-}
-.unread .snippet b {
-  font-weight: 690;
-}
-.unread .snippet strong {
-  font-weight: 600;
-}
-.snippet span,
-.msg time {
-  font-size: 13px;
-  color: var(--grey);
-  font-weight: 425;
-}
-.msg time {
-  font-size: 12px;
-  align-self: flex-start;
-  margin-top: 2px;
-}
-.star {
-  position: absolute;
-  right: 16px;
-  top: 43px;
-  color: #a5b3ce;
-  padding: 6px;
-  border-radius: 50%;
-}
-.star[aria-pressed="true"] .icon {
-  color: #f7b429;
-  fill: #ffca4c;
-}
-#copilot {
-  background: linear-gradient(150deg, var(--ai), var(--app) 92%);
-  border-left: 1px solid var(--line);
-}
-.aiTitle {
-  font-weight: 640;
-  font-size: 17px;
-  letter-spacing: -0.04em;
-  background: none;
-  border: 0;
-  position: static;
-  padding-right: 14px;
-}
-.aiTitle button {
-  margin-left: auto;
-  font-size: 13px;
-}
-.aiBody {
-  padding: 0 20px 18px;
-}
-.brief {
-  background: var(--paper);
-  border: 1px solid #bcd0ff70;
-  box-shadow: 0 3px 10px #1751ae08;
-  border-radius: 15px;
-  padding: 17px 16px;
-}
-.brief b {
-  font-size: 15px;
-  letter-spacing: -0.035em;
-  font-weight: 650;
-}
-.brief p,
-.tasks button,
-.plan {
-  font-size: 14px;
-  text-wrap: pretty;
-  color: var(--grey);
-  margin-top: 6px;
-}
-.brief strong {
-  color: var(--blue);
-  font-weight: 600;
-}
-.tasks,
-.plan {
-  margin: 14px 0;
-}
-.tasks button {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  text-align: left;
-  color: var(--ink);
-  font-size: 13px;
-  justify-content: flex-start;
-  margin: 0;
-  border-radius: 9px;
-  gap: 10px;
-  padding: 11px 5px;
-}
-.tasks button .icon:first-child {
-  width: 21px;
-  height: 21px;
-}
-.tasks button .icon:last-child {
-  margin-left: auto;
-  color: var(--grey);
-}
-.voiceExample {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  color: var(--ink);
-  padding: 4px 0;
-}
-.voiceExample b {
-  font-weight: 550;
-  font-size: 12px;
-  color: var(--grey);
-}
-.voiceExample .icon {
-  width: 34px;
-  height: 34px;
-}
-#draft .tone {
-  margin: 0;
-  justify-self: start;
-  font-size: 14px;
-}
-#draft input,
-#draft textarea {
-  min-width: 0;
-  width: 100%;
-}
-.organize {
-  width: 100%;
-  background: var(--paper);
-  color: var(--blue);
-  border: 1px solid #bad1ff;
-  border-radius: 11px;
-  padding: 9px;
-}
-.aiBody small,
-.reading small,
-#draft small {
-  font-size: 11px;
-  text-align: center;
-  color: var(--grey);
-  display: block;
-  margin: 14px 0 0;
-}
-.plan b,
-.plan label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-  cursor: pointer;
-}
-.plan button {
-  margin-top: 9px;
-  width: 100%;
-}
-.empty {
-  padding: 60px 16px;
-  text-align: center;
-  color: var(--grey);
-}
-.reading,
-#draft {
-  padding: 22px;
-  overflow-wrap: anywhere;
-}
-.reading h3 {
-  font-size: 23px;
-  letter-spacing: -0.04em;
-}
-.reading > div {
-  font-weight: 600;
-  margin: 20px auto;
-}
-.reading p {
-  font-size: 16px;
-  margin-bottom: 24px;
-  line-height: 1.7;
-}
-#draft {
-  display: grid;
-  gap: 10px;
-}
-#draft input,
-#draft textarea {
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-#draft textarea {
-  height: 145px;
-  resize: vertical;
-}
-#draft small {
-  margin: 0;
-}
-.toast:not(:empty) {
-  position: absolute;
-  z-index: 6;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 13px;
-  padding: 10px 15px;
-  border-radius: 12px;
-  background: #0e2044;
-  color: white;
-  text-align: center;
-  box-shadow: 0 6px 20px #192a5426;
-  min-width: max-content;
-}
-.toast button {
-  margin-left: 13px;
-  text-decoration: underline;
-}
-.caption {
-  display: flex;
-  justify-content: center;
-  font-size: 13px;
-  color: var(--grey);
-  margin: 21px 10px 0;
-  text-align: center;
-}
-#exit {
-  display: none;
-}
-.modalOpen {
-  overflow: hidden;
-}
-#demo {
-  background: none;
-  border: none;
-  width: min(96%, 1200px);
-  padding: 0;
-  color: inherit;
-  overflow: visible;
-}
-#demo::backdrop {
-  background: #02112bc7;
-  backdrop-filter: blur(16px);
-}
-#demo .window {
-  padding: 0;
-  border: 0;
-  background: var(--app);
-  border-radius: 20px;
-}
-#demo #exit {
-  display: flex;
-}
-#demo #expand {
-  display: none;
-}
-#demo .mailgrid {
-  height: clamp(230px, calc(88dvh - 145px), 630px);
-}
-.demoTop {
-  display: flex;
-  color: white;
-  font-size: 14px;
-  gap: 16px;
-  padding: 8px 8px 16px;
-}
-.demoTop b {
-  flex: none;
-}
-.demoTop span {
-  color: #e0ecff;
-}
-.demoTop button {
-  color: white;
-  padding: 5px;
-  border-radius: 8px;
-}
-.demoTop span + button {
-  margin-left: auto;
-}
 .block {
   text-align: center;
   padding-block: 88px;
@@ -965,52 +366,6 @@ h2 {
 .benefits {
   gap: 22px;
   margin: 44px auto 62px;
-}
-.benefits button {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  padding: 23px 25px 27px;
-  border-radius: 24px;
-  border: 1px solid var(--line);
-  box-shadow: 0 8px 22px #10376608;
-  text-align: left;
-  gap: 20px;
-  height: 100%;
-  align-items: start;
-}
-.benefits button:hover,
-.benefits button:focus-visible {
-  transform: translateY(-3px);
-  border-color: var(--blue);
-  box-shadow: 0 12px 34px #1652b514;
-}
-.benefits .icon:first-child {
-  width: 64px;
-  height: 64px;
-}
-.benefits .icon:last-child {
-  width: 24px;
-  height: 24px;
-  color: var(--blue);
-}
-.benefits span {
-  grid-row: 2;
-  grid-column: 1/-1;
-  align-self: end;
-}
-.benefits small {
-  font-size: 14px;
-  font-weight: 550;
-  color: var(--grey);
-}
-.benefits strong {
-  display: block;
-  font-weight: 610;
-  font-size: clamp(19px, 1.7vw, 24px);
-  line-height: 1.22;
-  letter-spacing: -0.04em;
-  margin-top: 6px;
-  text-wrap: balance;
 }
 .block h3 {
   letter-spacing: -0.045em;
@@ -1103,11 +458,6 @@ h2 {
 }
 .storyCopy h3 {
   font-size: clamp(30px, 3vw, 46px);
-}
-.textLink {
-  font-weight: 600;
-  color: var(--blue);
-  margin-top: 26px;
 }
 .scene {
   position: relative;
@@ -1288,24 +638,11 @@ footer > span {
   .topbar {
     width: 93%;
   }
-  #preview {
-    width: 92%;
-  }
   .hero {
     padding-top: 46px;
   }
   .hero p {
     max-width: 565px;
-  }
-  #folders {
-    padding: 16px 9px;
-  }
-  #folders button {
-    padding: 10px;
-    gap: 7px;
-  }
-  .aiBody {
-    padding-inline: 14px;
   }
   .flight {
     width: 23%;
@@ -1368,22 +705,6 @@ footer > span {
   }
   .flight.left {
     top: 53%;
-  }
-  .withFolders .mailgrid,
-  .withFolders.withAI .mailgrid {
-    grid-template-columns: 200px minmax(0, 1fr);
-  }
-  .withAI .mailgrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  #copilot {
-    position: absolute;
-    z-index: 2;
-    right: 0;
-    top: 0;
-    bottom: 0;
-    width: min(344px, 100%);
-    box-shadow: -6px 0 22px #163e8919;
   }
   .benefits,
   .products {
@@ -1465,60 +786,6 @@ footer > span {
     padding: 0 18px;
     gap: 7px;
   }
-  #preview {
-    margin-top: 34px;
-  }
-  .window {
-    padding: 5px;
-    border-radius: 22px;
-  }
-  .appbar {
-    height: 51px;
-    gap: 7px;
-    padding: 0 12px;
-  }
-  .lights,
-  .find kbd {
-    display: none;
-  }
-  .find {
-    flex: 1;
-  }
-  .withFolders .mailgrid,
-  .withFolders.withAI .mailgrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  #folders {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 220px;
-    z-index: 2;
-    box-shadow: 8px 0 28px #16428924;
-  }
-  .boxTitle {
-    min-height: 56px;
-    padding: 0 16px;
-  }
-  .boxTitle strong {
-    font-size: 18px;
-  }
-  .msg .openMail {
-    gap: 10px;
-    padding: 13px 16px;
-  }
-  .unread .openMail:before {
-    width: 5px;
-    height: 5px;
-    left: 5px;
-  }
-  .star {
-    top: 36px;
-    right: 9px;
-  }
-  .face {
-    width: 35px;
-    height: 35px;
-  }
   .benefits,
   .products,
   .story {
@@ -1527,32 +794,6 @@ footer > span {
   .benefits {
     gap: 14px;
     margin: 30px auto 40px;
-  }
-  .benefits button {
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 12px;
-    padding: 18px 14px;
-    border-radius: 18px;
-  }
-  .benefits span {
-    grid-area: auto;
-    align-self: center;
-  }
-  .benefits small {
-    font-size: 13px;
-  }
-  .benefits strong {
-    font-size: 18px;
-    margin-top: 3px;
-  }
-  .benefits .icon:first-child {
-    width: 44px;
-    height: 44px;
-  }
-  .benefits .icon:last-child {
-    width: 18px;
-    height: 18px;
   }
   .providers li {
     font-size: clamp(11px, 3vw, 15px);
@@ -1606,15 +847,6 @@ footer > span {
   }
   .products h3 .innovaly {
     width: min(76%, 175px);
-  }
-  .demoTop {
-    font-size: 12px;
-    gap: 7px;
-    line-height: 1.35;
-    padding-inline: 4px;
-  }
-  .demoTop button {
-    gap: 0;
   }
   footer > span {
     order: 3;
@@ -1703,48 +935,6 @@ footer > span {
   .flight img {
     width: 52%;
   }
-  #preview {
-    margin-top: 24px;
-    width: 93%;
-    min-height: 0;
-  }
-  .window .appbar {
-    padding: 0 7px;
-    gap: 4px;
-  }
-  .appbar .icon {
-    width: 17px;
-  }
-  .appbar .ask {
-    font-size: 12px;
-    padding: 6px;
-    gap: 4px;
-  }
-  .appbar .find {
-    padding: 0 7px;
-    gap: 5px;
-    height: 32px;
-  }
-  .find input {
-    font-size: 12px;
-  }
-  .mailgrid {
-    height: 417px;
-  }
-  .caption {
-    font-size: 11px;
-  }
-  .snippet b,
-  .snippet strong {
-    font-size: 13px;
-  }
-  .snippet span,
-  .msg time {
-    font-size: 12px;
-  }
-  .msg .openMail {
-    gap: 8px;
-  }
   .switcher {
     width: 100%;
   }
@@ -1795,8 +985,7 @@ footer > span {
     padding: 0 10px;
   }
   .calls .button svg,
-  .lang svg,
-  .find svg {
+  .lang svg {
     display: none;
   }
   .switcher button {
@@ -1840,9 +1029,7 @@ footer > span {
   .flight {
     color: white;
   }
-  .overline .icon,
-  .aiTitle > .icon,
-  .ask .icon {
+  .overline .icon {
     color: #a9c3ff;
   }
   .dark,
@@ -1851,14 +1038,6 @@ footer > span {
   nav.open {
     color: var(--ink);
     background: #14294a;
-  }
-  .ask,
-  .organize {
-    border-color: var(--line);
-  }
-  .window {
-    background: #b2caff47;
-    border-color: #c4deff66;
   }
   .end {
     background:
@@ -1892,32 +1071,9 @@ footer > span {
     top: 21%;
   }
 }
-@media (min-width: 981px) and (max-width: 1060px) {
-  .withFolders.withAI .mailgrid {
-    grid-template-columns: 181px minmax(0, 1fr) 30%;
-  }
-  .aiTitle {
-    font-size: 16px;
-    padding: 0 15px;
-  }
-}
-@media (max-height: 510px) {
-  #demo {
-    max-height: 96dvh;
-    overflow: auto;
-  }
-  .demoTop {
-    padding-bottom: 6px;
-  }
-  .demoTop span {
-    font-size: 11px;
-  }
-}
 
 .gitMark,
 .package,
-.offline,
-.offline div,
 .systems h3,
 .community a,
 .community div {
@@ -1955,8 +1111,7 @@ footer > span {
   gap: 20px;
   margin: 40px 0 20px;
 }
-.systems article,
-.offline {
+.systems article {
   position: relative;
   text-align: left;
   background: var(--paper);
@@ -1995,8 +1150,7 @@ footer > span {
   font-weight: 620;
   font-size: 17px;
 }
-.package small,
-.offline small {
+.package small {
   display: block;
   font-weight: 450;
   font-size: 14px;
@@ -2009,15 +1163,6 @@ footer > span {
 }
 .systems article p {
   font-size: 14px;
-}
-.offline {
-  justify-content: space-between;
-  padding-block: 22px;
-}
-.offline div > .icon {
-  color: var(--blue);
-  width: 34px;
-  height: 34px;
 }
 .journal {
   display: grid;
@@ -2100,11 +1245,6 @@ footer > span {
   .package {
     margin-top: 16px;
   }
-  .offline {
-    align-items: stretch;
-    flex-direction: column;
-    padding: 24px;
-  }
   .community h2 {
     font-size: 39px;
   }
@@ -2149,5 +1289,55 @@ footer > span {
   }
   .topActions {
     gap: 3px;
+  }
+}
+.sky {
+  height: clamp(720px, 62vw, 920px);
+}
+.features.block {
+  padding-top: 18px;
+}
+.benefits article {
+  padding: 28px;
+  background: color-mix(in srgb, var(--paper) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--paper) 68%, var(--line));
+  border-radius: 24px;
+  box-shadow: 0 15px 44px #174ba510;
+  backdrop-filter: blur(14px);
+}
+.benefits .icon {
+  width: 54px;
+  height: 54px;
+  margin-bottom: 19px;
+}
+.benefits h3 {
+  font-size: clamp(20px, 1.75vw, 25px);
+}
+.benefits p {
+  margin-top: 9px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+@media (max-width: 780px) {
+  .sky {
+    height: 830px;
+  }
+  .benefits article {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 20px;
+  }
+  .benefits .icon {
+    width: 42px;
+    height: 42px;
+    margin: 0;
+  }
+  .benefits p {
+    font-size: 14px;
+    margin-top: 5px;
+  }
+  .calls .button {
+    display: inline-flex;
   }
 }
