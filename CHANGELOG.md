@@ -33,3 +33,7 @@ Added a provider suggestion wizard, separate unified mail with foreground refres
 ## Version 9 · supervised inbox agent
 
 Added bilingual account-bound tools, revocable grants, optional model-assisted command suggestions, selected follow-up approvals, one-use undo, a bounded subject rule, a minimized activity journal and generic calendar reminder export. Unified mail now offers scoped summaries, reply suggestions, dictation and assisted writing. The hosted mailbox remains fictional. No production credential or mailbox migration is required.
+
+## 0.10.0 · First launch
+
+Added a resumable bilingual welcome, demo and connected paths, profile customization, optional AI setup, inbox list privacy and a settings entry to repeat the tour. Desktop archives remain unsigned and require Node 24.

@@ -18,7 +18,7 @@ type Content = {
   files: { name: string; id: string; size: number }[];
 };
 const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
-const palette = ["#3478ed", "#0caa93", "#9258db", "#e8813f"];
+export const palette = ["#3478ed", "#0caa93", "#9258db", "#e8813f"];
 function reason(e: unknown, tr: Tr) {
   switch (e instanceof Error ? e.message : "") {
     case "scope":
@@ -49,11 +49,13 @@ function reason(e: unknown, tr: Tr) {
   }
 }
 export function LiveMail({
+  privateList,
   startAgent,
   local,
   tr,
   setup,
 }: {
+  privateList: boolean;
   startAgent: boolean;
   local: boolean;
   tr: Tr;
@@ -420,7 +422,11 @@ export function LiveMail({
                   <Avatar name={r.from || "?"} />
                   <span>
                     <b>{r.from || "—"}</b>
-                    <span>{r.subject || tr("No subject", "Sin asunto")}</span>
+                    <span>
+                      {privateList
+                        ? tr("Subject hidden", "Asunto oculto")
+                        : r.subject || tr("No subject", "Sin asunto")}
+                    </span>
                     <small>
                       <i style={{ background: color(r.a) }} />
                       {r.a.address}

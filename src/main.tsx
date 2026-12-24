@@ -1,3 +1,4 @@
+import { Onboarding, setupKey, readSetup } from "./Onboarding";
 import { LiveMail } from "./LiveMail";
 import { AccountsPanel, Badge } from "./AccountsPanel";
 import { syncDemo } from "./delta";
@@ -94,8 +95,20 @@ const download = (file: Blob, name: string) => {
 };
 function App({ db, data }: { db?: IDBDatabase; data: Local }) {
   const [local, setLocal] = useState(data),
-    [lang, setLang] = useState(Number(localStorage.lang === "es")),
+    [lang, setLang] = useState(
+      Number(
+        localStorage.lang
+          ? localStorage.lang === "es"
+          : navigator.language.startsWith("es"),
+      ),
+    ),
     [dark, theme] = useState(localStorage.theme === "dark");
+  const [setup, setSetup] = useState(readSetup);
+  const [privateList, hideList] = useState(localStorage.privateList === "yes");
+  function changePrivacy(value: boolean) {
+    localStorage.privateList = value ? "yes" : "no";
+    hideList(value);
+  }
   const [page, setPage] = useState("home"),
     [modal, show] = useState(""),
     [drawer, toggle] = useState(false),
@@ -356,6 +369,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     localStorage.lang = locale;
   }, [lang]);
   useEffect(() => {
+    if (setup) return;
     function key(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -369,7 +383,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [modal]);
+  }, [modal, setup]);
   useEffect(() => {
     if (toast) {
       const h = setTimeout(() => notify(""), 3400);
@@ -457,6 +471,28 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
     profile && isProvider(profile.writer)
       ? names[profile.writer]
       : tr("AI settings", "Configurar IA");
+  if (setup)
+    return (
+      <Onboarding
+        initial={setup}
+        data={local}
+        save={setData}
+        tr={tr}
+        t={t}
+        lang={lang}
+        setLang={setLang}
+        dark={dark}
+        changeTheme={changeTheme}
+        privateList={privateList}
+        changePrivacy={changePrivacy}
+        offline={offline}
+        finish={(destination) => {
+          localStorage.setItem(setupKey, "done");
+          setSetup(null);
+          go(destination);
+        }}
+      />
+    );
   return (
     <div
       className={
@@ -962,7 +998,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                 >
                   <input
                     type="checkbox"
-                    aria-label={m.subject}
+                    aria-label={privateList ? m.from : m.subject}
                     checked={checked.includes(m.id)}
                     onChange={(e) =>
                       check(
@@ -986,8 +1022,12 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
                       </b>
                       <time>{time(m.date)}</time>
                     </span>
-                    <strong>{m.subject}</strong>
-                    <span>{m.body}</span>
+                    <strong>
+                      {privateList
+                        ? tr("Subject hidden", "Asunto oculto")
+                        : m.subject}
+                    </strong>
+                    {!privateList && <span>{m.body}</span>}
                   </button>
                   <Btn
                     label={m.star ? t("unstar") : act("star")}
@@ -1252,6 +1292,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
         )}
         {page === "live" && (
           <LiveMail
+            privateList={privateList}
             startAgent={current === "agent"}
             key={String(profile?.localRuntime)}
             local={!!profile?.localRuntime}
@@ -1489,6 +1530,27 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
           )}
           {modal === "settings" && (
             <>
+              <button
+                onClick={() => {
+                  close();
+                  toggle(false);
+                  setSetup({ step: 0, live: false });
+                }}
+              >
+                <SymbolIcon name="sparkles" />
+                {tr("Welcome tour", "Asistente de bienvenida")}
+              </button>
+              <label>
+                {tr(
+                  "Hide subjects and previews in mail lists",
+                  "Ocultar asuntos y vistas previas en las listas de correo",
+                )}
+                <input
+                  type="checkbox"
+                  checked={privateList}
+                  onChange={(e) => changePrivacy(e.target.checked)}
+                />
+              </label>
               <button onClick={() => go("ai")}>
                 <SymbolIcon name="brain-ai" />
                 {t("ai")}

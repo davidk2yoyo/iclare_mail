@@ -78,3 +78,9 @@ En **Correo unificado → Agente de correo**, confirma la cuenta y elige **Solo 
 - En un mensaje abierto puedes resumir o sugerir una respuesta y, al redactar, dictar o mejorar el texto. Elige el motor y revisa cada transferencia. El permiso de encabezados nunca autoriza una llamada al modelo. No uses información confidencial con proveedores sin autorización.
 
 Los seguimientos no cambian el buzón del proveedor. La demo los conserva mientras permanezcas en Correo unificado. En la edición local se guardan hasta 100 tareas y 100 eventos por cuenta. Con caché cifrada el registro caduca 24 horas después de la última escritura. Desconectar elimina ese registro. Las reglas y autorizaciones no se guardan al reiniciar.
+
+## Primera apertura · 0.10.0
+
+Pulsa **Empezar**. En el paso 3 elige **Usar cuentas de prueba** para probar todos los pasos sin credenciales o **Conectar mi correo** para vincular un buzón existente. La segunda opción necesita la configuración previa de servidores u OAuth indicada arriba. La conexión inicial a IMAP o POP3 lee encabezados tras pulsar el botón de conexión. En OAuth puedes elegir la cuenta autorizada y sincronizar los encabezados. Una verificación SMTP por sí sola no crea una bandeja.
+
+El asistente recuerda el paso actual al cerrar. **Explorar demo** y **Omitir configuración** abren el centro de comandos. Puedes repetir el recorrido desde **Ajustes → Asistente de bienvenida**. Se conservan los cambios ya aplicados. El color y logo de la demo se asocian a la vista activa. Las cuentas conectadas tienen colores independientes. Ocultar asuntos solo afecta a las listas. En el paso de IA pulsa **Guardar cambios** antes de continuar si modificaste el modelo o el dictado.

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Brand, SymbolIcon as I } from "./Icons";
 import {
   defaults,
@@ -21,7 +21,15 @@ const links = {
   gemini: "https://aistudio.google.com/apikey",
   openrouter: "https://openrouter.ai/settings/keys",
 };
-export function AiCenter({ tr, initial }: { tr: Tr; initial?: ProviderId }) {
+export function AiCenter({
+  tr,
+  initial,
+  onEdit,
+}: {
+  onEdit?: (dirty: boolean, busy: boolean) => void;
+  tr: Tr;
+  initial?: ProviderId;
+}) {
   const { profile, pending, refresh, save, invoke } = useAi();
   const [id, select] = useState<ProviderId>(
     initial ??
@@ -123,6 +131,7 @@ export function AiCenter({ tr, initial }: { tr: Tr; initial?: ProviderId }) {
         ? tr("Local demo", "Demo local")
         : tr("On-device AI", "IA del dispositivo");
   const dirty = !!(changes || key);
+  useEffect(() => onEdit?.(dirty, busy), [onEdit, dirty, busy]);
   return (
     <div className="history studio aiCenter">
       <h1>{tr("AI settings", "Configuración de IA")}</h1>

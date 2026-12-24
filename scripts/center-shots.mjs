@@ -10,6 +10,7 @@ try {
   p.setDefaultTimeout(8000);
   await p.addInitScript(() => (localStorage.lang = "es"));
   await p.goto(process.env.DEMO_URL || "http://127.0.0.1:4198/");
+  await p.locator(".welcomeIntro .demoLink").click();
   const nav = (name) =>
     p.locator("nav").getByText(name, { exact: true }).click();
   const shot = async (name) => {

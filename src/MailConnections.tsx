@@ -71,11 +71,13 @@ export async function request<T>(route: string, body?: unknown): Promise<T> {
 export function MailConnections({
   tr,
   manage,
+  onStatus,
   openInbox,
 }: {
   tr: Tr;
-  manage: () => void;
-  openInbox: () => void;
+  onStatus?: (state: Status | undefined, busy: boolean) => void;
+  manage?: () => void;
+  openInbox?: () => void;
 }) {
   const { profile } = useAi();
   const local = !!profile?.localRuntime;
@@ -94,6 +96,7 @@ export function MailConnections({
     [full, read] = useState(false),
     [enable, allow] = useState(false),
     [hint, suggest] = useState("");
+  useEffect(() => onStatus?.(state, busy), [onStatus, state, busy]);
   const account = state?.accounts.find((a) => a.id === active);
   const web = kind === "gmail" || kind === "microsoft";
   const smtp = kind === "smtp";
@@ -305,10 +308,12 @@ export function MailConnections({
           <Icon name="mail-cog" />
           {tr("Email connections", "Conexiones de correo")}
         </h2>
-        <button className="link" onClick={manage}>
-          <Icon name="settings" />
-          {tr("Manage demo accounts", "Administrar cuentas de prueba")}
-        </button>
+        {manage && (
+          <button className="link" onClick={manage}>
+            <Icon name="settings" />
+            {tr("Manage demo accounts", "Administrar cuentas de prueba")}
+          </button>
+        )}
       </div>
       {local && !account && (
         <form
@@ -450,7 +455,7 @@ export function MailConnections({
                 tr(" · Encrypted cache · 24 h", " · Caché cifrada · 24 h")}
             </p>
             <div className="mailControls">
-              {!smtp && (
+              {!smtp && openInbox && (
                 <button className="primary" disabled={busy} onClick={openInbox}>
                   <Icon name="inbox" />
                   {tr("Open unified inbox", "Abrir bandeja unificada")}

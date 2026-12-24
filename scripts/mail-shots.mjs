@@ -24,6 +24,7 @@ try {
     await page.screenshot({ path: "screens/phase3-" + n + ".png" });
   };
   await page.goto("http://127.0.0.1:4198/");
+  await page.locator(".welcomeIntro .demoLink").click();
   await nav("Integraciones");
   await page.locator(".integrationBrands").getByText("Nebius").click();
   await page.locator("#apiKey:enabled").waitFor();

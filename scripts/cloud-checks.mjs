@@ -38,6 +38,7 @@ export async function cloudChecks(browser, url = "http://127.0.0.1:4197/") {
   };
   try {
     await page.goto(url);
+    await page.locator(".welcomeIntro .demoLink").click();
     await nav("Integraciones");
     await page.locator(".integrationBrands button").nth(1).click();
     await page.locator(".providerHeading").getByText("Claude").waitFor();

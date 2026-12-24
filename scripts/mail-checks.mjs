@@ -90,6 +90,35 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
   try {
     await page.addInitScript(() => (localStorage.lang = "es"));
     await page.goto(base);
+    await by("Empezar").click();
+    await by("Continuar").click();
+    await page.getByText("Conectar mi correo").click();
+    await page.locator(".mailTabs").getByText("IMAP").click();
+    const setup = page.locator(".mailFields");
+    await setup.locator("[type=email]").fill("pilot@example.test");
+    await setup.locator("[type=password]").fill("test-setup-fake");
+    assert.equal(calls.length, 0);
+    await by("Conectar y leer encabezados").click();
+    await page.locator(".mailHeaders").waitFor();
+    await by("Continuar").click();
+    await page.reload();
+    await page.locator(".welcomeRow").getByText("pilot@example.test").waitFor();
+    assert.doesNotMatch(
+      await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
+      /test-setup-fake|pilot@example/,
+    );
+    await by("Continuar").click();
+    await by("Continuar").click();
+    await by("Continuar").click();
+    await by("Abrir bandeja unificada").click();
+    await page.locator(".liveRow").first().waitFor();
+    assert.deepEqual(calls, ["imap"]);
+    await by("Configurar cuentas").click();
+    await page.locator(".linkedMail button").first().click();
+    page.once("dialog", (d) => d.accept());
+    await by("Desconectar").click();
+    await setup.waitFor();
+    calls.length = 0;
     await nav("Integraciones");
     await page.locator(".integrationBrands").getByText("Ollama local").click();
     await page

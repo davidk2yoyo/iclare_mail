@@ -22,6 +22,7 @@ try {
       localStorage.theme = d ? "dark" : "light";
     }, dark);
     await page.goto(process.env.MAIL_URL || "http://127.0.0.1:4202");
+    await page.locator(".welcomeIntro .demoLink").click();
     const by = (name) => page.getByRole("button", { name, exact: true });
     if (width <= 950) await page.locator("header button").first().click();
     await page.locator("nav").getByText("Correo unificado").click();

@@ -55,6 +55,7 @@ export async function assistantChecks(browser, url = "http://127.0.0.1:4197/") {
     });
   });
   await p.goto(url);
+  await p.locator(".welcomeIntro .demoLink").click();
   const by = (name) => p.getByRole("button", { name, exact: true });
   await by("Dictar comando").click();
   assert.equal(await p.evaluate(() => window.starts), 0);

@@ -11,6 +11,7 @@ try {
     localStorage.lang = "es";
   });
   await p.goto("http://localhost:3000");
+  await p.locator(".welcomeIntro .demoLink").click();
   await p.locator(".accountSwitch").click();
   await p
     .locator(".accountLine")

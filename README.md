@@ -4,6 +4,12 @@
 
 Fictional mailbox prototype with optional, billable AI calls. A separate local pilot can read approved test accounts and send real mail through explicitly enabled SMTP. The web demo simulates delivery. Use a single browser tab and fictional examples. AI starts in local demo mode.
 
+## First launch · desktop 0.10.0 and web
+
+Choose **Get started** for the seven-step setup or **Explore demo** to enter the Command Center immediately. In Spanish, use **Empezar → Continuar → Usar cuentas de prueba** to walk through the fictional mailbox path. Closing the window preserves the current step. Finishing or skipping stops automatic welcome on this browser profile. Open **Settings → Welcome tour** (**Ajustes → Asistente de bienvenida**) to run it again. Users upgrading from the previous build see it once. Existing demo data is preserved.
+
+Theme, demo colors, logo and inbox selection apply as you change or save them. The privacy switch hides list subjects and snippets only. Open messages, search and the dashboard can still show content. Demo account signatures and logos are separate from connected mail. The real path needs the local service and an existing provider account. See [connection prerequisites](CONEXIONES.md). Save changes in AI settings before continuing. Local API keys expire on server restart.
+
 ## Accounts and personalization
 
 Use the account selector in the header or the sidebar footer. The three sample inboxes work individually or together. Select the palette next to any identity to set its background, local logo, display name and signature. All accounts has its own independent color and logo. Add demo account creates a fictional inbox, with no provider connection. Use test addresses. The logo and other preferences are local to this browser.

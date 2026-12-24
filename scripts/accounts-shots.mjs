@@ -7,6 +7,7 @@ try {
   p.setDefaultTimeout(5000);
   p.on("pageerror", console.error);
   await p.goto("http://localhost:3000");
+  await p.locator(".welcomeIntro .demoLink").click();
   await p.waitForSelector(".accountSwitch");
   await p.evaluate(() => document.fonts.ready);
   async function snap(file) {

@@ -29,6 +29,7 @@ try {
     localStorage.theme = "dark";
   });
   await page.goto("http://127.0.0.1:4198");
+  await page.locator(".welcomeIntro .demoLink").click();
   await page.locator("nav").getByText("Correo unificado").click();
   await page.getByRole("button", { name: "Añadir cuenta" }).click();
   await page.locator(".mailWizard input").fill("alex@example.test");

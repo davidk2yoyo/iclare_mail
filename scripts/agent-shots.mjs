@@ -21,6 +21,7 @@ try {
       localStorage.theme = d ? "dark" : "light";
     }, dark);
     await page.goto(process.env.MAIL_URL || "http://127.0.0.1:4202");
+    await page.locator(".welcomeIntro .demoLink").click();
     const by = (name) => page.getByRole("button", { name, exact: true });
     const click = async (name) => by(name).click();
     const snap = async (name) => {

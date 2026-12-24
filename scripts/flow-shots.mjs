@@ -12,6 +12,7 @@ try {
   p.setDefaultTimeout(9000);
   await p.addInitScript(() => (localStorage.lang = "es"));
   await p.goto("http://localhost:3000");
+  await p.locator(".welcomeIntro .demoLink").click();
   const by = (name) => p.getByRole("button", { name, exact: true });
   const snap = async (name, dialog = true) => {
     await p.mouse.move(0, 0);

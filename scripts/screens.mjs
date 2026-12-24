@@ -6,6 +6,7 @@ const browser = await chromium.launch({
 const p = await browser.newPage();
 p.on("pageerror", console.error);
 await p.goto("http://localhost:3000");
+await p.locator(".welcomeIntro .demoLink").click();
 await p.waitForSelector("h1", { timeout: 5000 });
 await p.evaluate(() => document.fonts.ready);
 for (const [name, width, height] of [

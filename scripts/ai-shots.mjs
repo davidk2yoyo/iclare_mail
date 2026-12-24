@@ -12,6 +12,7 @@ try {
   p.setDefaultTimeout(12000);
   await p.addInitScript(() => (localStorage.lang = "es"));
   await p.goto("http://localhost:3000");
+  await p.locator(".welcomeIntro .demoLink").click();
   console.log(
     await p.evaluate(async () => {
       const s = window.SpeechRecognition || window.webkitSpeechRecognition;

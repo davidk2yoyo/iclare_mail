@@ -1,3 +1,4 @@
+import { onboardingChecks } from "./onboarding-checks.mjs";
 import { mailChecks } from "./mail-checks.mjs";
 import { cloudChecks } from "./cloud-checks.mjs";
 import { assistantChecks } from "./assistant-checks.mjs";
@@ -29,11 +30,13 @@ try {
     executablePath: process.env.CHROME,
     args: ["--use-fake-device-for-media-stream"],
   });
+  await onboardingChecks(browser);
   const p = await browser.newPage({ viewport: { width: 1400, height: 940 } });
   p.setDefaultTimeout(12000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   await p.goto("http://127.0.0.1:4197");
+  await p.locator(".welcomeIntro .demoLink").click();
   const by = (name) => p.getByRole("button", { name, exact: true });
   await p.locator(".ask textarea").fill("Archive all newsletters");
   await p.keyboard.press("Enter");

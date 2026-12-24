@@ -48,3 +48,7 @@ Revisited the two Superhuman Mail screens above via Mobbin. The compact list kee
 ## Inbox agent
 
 The [ClickUp introduction](https://mobbin.com/screens/5fed6928-bb29-4df3-aceb-ad6dd5d8a15c?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed a single, focused permission choice before the first command. [Retool agent settings](https://mobbin.com/screens/be30863d-a37c-433a-8a92-a5ff717f72c6?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) informed the persistent account and capability context. iClare separates task batches and activity into tabs to keep the same controls available on mobile.
+
+## First launch
+
+Reviewed [Superhuman Mail onboarding on Mobbin](https://mobbin.com/flows/9831251a-d6a9-4517-a763-f2098f5edd4b?tab=screens). A visible progress indicator and separate AI decision reduce the amount to consider at each step. iClare adds a direct demo entry, bilingual navigation, local theme previews and a final settings review. All illustrations use the existing iClare assets and local icons.

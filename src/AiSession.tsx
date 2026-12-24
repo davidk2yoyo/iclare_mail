@@ -70,6 +70,7 @@ async function request<T>(
   signal?: AbortSignal,
   lang?: string,
 ) {
+  if (location.protocol === "file:") throw Error("unavailable");
   const headers: Record<string, string> = { "x-iclare": "1" };
   if (p) {
     headers["x-iclare-viewer"] = p.viewer;

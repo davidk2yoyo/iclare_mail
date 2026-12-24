@@ -10,3 +10,7 @@
 7. Complete security review, load, accessibility, localization, packaging, incident response and release gates. No production access or deployment included.
 
 Device assistance now has a browser API adapter and an explicit deterministic fallback. Next validate speech packs and model inference across supported machines. Evaluate a portable offline Whisper adapter and an authenticated, read-only remote MCP pilot. Confirm supported hosts, explicit tenant scopes, OAuth and revocation before exposing any inbox tools.
+
+## Desktop 0.10.0
+
+First-run setup is available. Next validate the native UI on Pop!_OS and Windows, package runtime dependencies, sign installers and simplify the prerequisites for connecting existing mailboxes. Account provisioning and automated provider registration remain out of scope.

@@ -59,6 +59,7 @@ try {
     return r.abort();
   });
   await page.goto(process.env.MAIL_URL || "http://127.0.0.1:4202");
+  await page.locator(".welcomeIntro .demoLink").click();
   await page.locator("nav").getByText("Unified mail").click();
   await page.locator(".liveScope").getByText("bob@example.test").click();
   const tick = page.locator(".livePrefs input[type=checkbox]");
