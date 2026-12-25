@@ -54,6 +54,7 @@ export const defaults: Preferences = {
 };
 export type Profile = Preferences & {
   localRuntime: boolean;
+  protectedAi: boolean;
   keys: ProviderId[];
   revision: string;
   viewer: string;

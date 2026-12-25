@@ -105,7 +105,7 @@ export function Onboarding({
       ? names[profile.writer]
       : profile?.writer === "device"
         ? tr("On-device AI", "IA del dispositivo")
-        : tr("Local demo", "Demo local");
+        : tr("Local templates", "Plantillas locales");
   const onStatus = useCallback(
     (s: Status | undefined, b: boolean) => {
       if (s || !outgoingId) update(s);

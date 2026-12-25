@@ -313,9 +313,9 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await nav("Integraciones");
     await page.locator(".integrationBrands").getByText("Ollama local").click();
     await page
-      .locator(".choiceGrid select")
-      .first()
-      .selectOption("ollamaLocal");
+      .locator(".providerOptions [aria-pressed=true]")
+      .filter({ hasText: "Ollama local" })
+      .waitFor();
     assert.equal(await page.locator("#apiKey").count(), 0);
     await by("Guardar cambios").click();
     await by("Verificar modelo").click();

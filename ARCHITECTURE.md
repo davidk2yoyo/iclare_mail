@@ -126,3 +126,9 @@ A saved password account has no until field. On launch, the foreground inbox ref
 ## Distribution
 
 GitHub Actions builds the reviewed main revision and publishes its desktop installers to this repository with a temporary GitHub token. Only the distribution job requests write access. The website reads public release metadata without credentials. See distribution/README.md.
+
+## Native AI profile · 0.12.0
+
+The local launcher passes a per-user DPAPI-protected root through its private pipe. The service derives an independent 32-byte key using HKDF-SHA256 with the context iclare-mail/ai-profile/v1. The profile lives alongside the mail database in ai-profiles.sqlite. It reuses the gateway's authenticated encryption, revision checks and usage counter. Initialization is idempotent. An authentication failure blocks reading and overwriting that profile. A missing native vault or failed database open is reported as session-only storage. The browser receives provider IDs and a storage capability flag, never the stored keys.
+
+Writing and dictation share a profile, with separate choices and one OpenAI key. Save never calls a model. Explicit verification uses a fixed prompt. Approved transfers still bind to the selected revision. Desktop and the default local command use the account-first entry. Browser examples are a separate development target.

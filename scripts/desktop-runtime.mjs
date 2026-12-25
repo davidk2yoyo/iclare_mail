@@ -84,6 +84,7 @@ export function stageRuntime(runtime) {
   mkdirSync(runtime);
   for (const file of [
     "server/local.mjs",
+    "server/ai-store.mjs",
     "server/api.ts",
     "server/providers.ts",
     "server/0001_ai.sql",

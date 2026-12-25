@@ -8,7 +8,8 @@ import { chromium } from "playwright";
 import worker from "../site-build/server/index.js";
 import { mailGateway } from "../server/mail/gateway.mjs";
 import { checkpoints } from "../server/mail/cache.mjs";
-import { gateway } from "../tests/helpers/gateway.mjs";
+import { localAi } from "../server/ai-store.mjs";
+import { gateway, fake } from "../tests/helpers/gateway.mjs";
 import { aiRequest } from "../server/api.ts";
 
 const root = mkdtempSync(join(tmpdir(), "native-ui-"));
@@ -42,6 +43,9 @@ const start = () =>
     checkpoints(join(root, "sessions.sqlite"), key),
   );
 let mail = start();
+const openAiStore = () =>
+  localAi(join(root, "ai-profiles.sqlite"), Buffer.from(key, "base64"));
+let store = openAiStore();
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 try {
   const page = await browser.newPage({
@@ -50,8 +54,7 @@ try {
   });
   const failures = [];
   page.on("pageerror", (e) => failures.push(e.message));
-  const { env } = gateway();
-  env.localRuntime = true;
+  const { send, calls: aiCalls } = gateway();
   const origin = "http://127.0.0.1:4198";
   const launch = randomBytes(32).toString("hex");
   await page.addInitScript((value) => {
@@ -82,8 +85,8 @@ try {
     const res = url.pathname.startsWith("/api/mail/")
       ? await mail.request(req)
       : url.pathname.startsWith("/api/ai/")
-        ? await aiRequest(req, env, "native")
-        : await worker.fetch(req, env);
+        ? await aiRequest(req, store.env, "native", send)
+        : await worker.fetch(req, store.env);
     await route.fulfill({
       status: res.status,
       headers: Object.fromEntries(res.headers),
@@ -103,13 +106,18 @@ try {
           document.documentElement.scrollWidth <= innerWidth &&
           Array.from(
             document.querySelectorAll(
-              ".nativeHeader,.nativeAccounts,.accountSetup,.liveMail",
+              ".nativeHeader,.nativeAccounts,.accountSetup,.liveMail,.aiCenter,.providerOptions,.aiCenter .setup",
             ),
           ).every((el) => el.scrollWidth <= el.clientWidth + 1),
       ),
     );
     if (process.env.MAIL_SHOTS) {
       mkdirSync("screens", { recursive: true });
+      await page.mouse.move(0, 0);
+      await page.evaluate(() =>
+        document.querySelector(".aiCenter")?.scrollTo(0, 0),
+      );
+      await page.waitForTimeout(350);
       await page.screenshot({ path: "screens/native-" + name + ".png" });
     }
   }
@@ -151,7 +159,60 @@ try {
   await page.reload();
   await page.locator(".liveRow").waitFor();
   assert.deepEqual(calls, ["imap", "smtp", "imap"]);
+  await button("Redacción e IA").click();
+  const options = page.locator(".providerOptions");
+  await options.getByText("OpenAI", { exact: true }).click();
+  await page.getByText(/Windows protege tus claves/).waitFor();
+  await page
+    .locator(".providerOptions img")
+    .evaluateAll((icons) => Promise.all(icons.map((i) => i.decode())));
+  assert.equal(await options.locator("img").count(), 7);
+  await check("ai-dark");
+  assert.equal(await page.locator(".aiCenter select").count(), 0);
+  await page.locator("#apiKey").fill(fake);
+  await button("Guardar cambios").click();
+  await page.getByText("Redacción guardada.").waitFor();
+  await button("Verificar modelo").click();
+  assert.equal(aiCalls.length, 0);
+  await button("Verificar conexión").click();
+  await page.getByText("El modelo respondió correctamente.").waitFor();
+  assert.equal(aiCalls.length, 1);
+  await page.locator(".providerRail").getByText("Dictado").click();
+  await options.getByText("GPT Transcribe · OpenAI").click();
+  await button("Guardar cambios").click();
+  await page.getByText("Dictado guardado.").waitFor();
+  await page.locator(".providerRail").getByText("Redacción").click();
+  await options.getByText("Ollama local").click();
+  assert.equal(await page.locator("#apiKey").count(), 0);
+  await page.locator("#modelId").fill("model:custom");
+  await button("Guardar cambios").click();
+  await page.getByText("Redacción guardada.").waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await check("ai-phone");
+  store.close();
+  store = openAiStore();
+  await page.reload();
+  await page.locator(".liveRow").waitFor();
+  await button("Redacción e IA").click();
+  await page
+    .locator(".providerRail")
+    .getByText("GPT Transcribe · OpenAI")
+    .waitFor();
+  assert.equal(await page.locator("#modelId").inputValue(), "model:custom");
   await button("Modo claro").click();
+  await page.setViewportSize({ width: 320, height: 730 });
+  await check("ai-small");
+  await page.setViewportSize({ width: 1260, height: 820 });
+  await check("ai-light");
+  await page.locator(".providerRail").getByText("Dictado").click();
+  assert.equal(await page.locator("#apiKey").inputValue(), "");
+  await check("ai-voice");
+  assert.equal(aiCalls.length, 1);
+  assert.ok(
+    !(
+      await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
+    ).includes(fake),
+  );
   await page.getByLabel("Idioma").selectOption("en");
   await button("Accounts").click();
   await page
@@ -189,6 +250,7 @@ try {
     "Desktop account creation, restart, refresh, password update and SMTP removal passed",
   );
 } finally {
+  store.close();
   await browser.close();
   mail.close();
   rmSync(root, { recursive: true, force: true });

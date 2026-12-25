@@ -1,0 +1,47 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "components": [
+    {
+      "type": "library",
+      "group": "@iconify-json",
+      "name": "logos",
+      "version": "1.2.21",
+      "purl": "pkg:npm/%40iconify-json/logos@1.2.21",
+      "licenses": [
+        {
+          "license": {
+            "id": "CC0-1.0"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "source.integrity",
+          "value": "sha512-iGTg0qaVfEvrmz7Cml9zDlv8S5wSOjn9Jg4MoTml9o/GKpMDbeF/tgtbPfR7/0UhzMnBfmmiKeyG6hlR3KpaaA=="
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "group": "@lobehub",
+      "name": "icons-static-svg",
+      "version": "1.107.0",
+      "purl": "pkg:npm/%40lobehub/icons-static-svg@1.107.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "source.integrity",
+          "value": "sha512-eCcev8PGmtOMm67S/bzLHM/XH9XOMbdv5PW8h2gfpT7O81DbD+dz+91+I5P9YPS1HdLXViXFsHZH/jUBBvJNcA=="
+        }
+      ]
+    }
+  ]
+}

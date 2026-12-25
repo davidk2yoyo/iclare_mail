@@ -12,7 +12,8 @@
     "desktop:stage": "node scripts/desktop.mjs",
     "sbom": "npm sbom --sbom-format=cyclonedx --package-lock-only > sbom.json",
     "build:worker": "npm run build && node scripts/worker.mjs",
-    "local": "npm run build:worker && node server/local.mjs",
+    "local": "npm run build:desktop && node server/local.mjs",
+    "local:examples": "npm run build:worker && node server/local.mjs",
     "prebuild": "node scripts/plugin.mjs",
     "predev": "node scripts/plugin.mjs"
   },

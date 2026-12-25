@@ -42,7 +42,10 @@ export async function onboardingChecks(browser) {
     await p.getByRole("checkbox").check();
     await next();
     await p.getByText("Configurar IA y Whisper").click();
-    await p.locator(".providerRail button").first().waitFor();
+    await p
+      .locator(".providerOptions")
+      .getByText("OpenAI", { exact: true })
+      .click();
     assert.equal(await p.locator("#apiKey").isDisabled(), true);
     await next();
     await button("Abrir bandeja de prueba").click();

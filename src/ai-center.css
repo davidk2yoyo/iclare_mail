@@ -5,7 +5,7 @@
   max-width: 950px;
   margin: 24px auto;
   display: grid;
-  grid-template-columns: minmax(230px, 0.86fr) 2fr;
+  grid-template-columns: minmax(205px, 0.74fr) minmax(0, 2fr);
   gap: 20px;
   align-items: start;
 }
@@ -47,8 +47,7 @@
   border-color: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 .providerRail button > svg {
-  margin-left: auto;
-  width: 16px;
+  width: 18px;
   flex: none;
   color: var(--mid);
 }
@@ -218,14 +217,6 @@
 .setup textarea {
   resize: vertical;
 }
-.setup .choiceGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
-.choiceGrid label {
-  min-width: 0;
-}
 .quickModels,
 .configActions,
 .decision {
@@ -318,7 +309,7 @@
     padding-inline: 22px;
   }
   .aiCenter .centerGrid {
-    grid-template-columns: minmax(198px, 0.85fr) 2fr;
+    grid-template-columns: 195px minmax(0, 1fr);
     gap: 14px;
   }
   .centerGrid .providerRail section {
@@ -375,10 +366,6 @@
   }
   .aiCenter .centerGrid .setup {
     padding: 16px;
-  }
-  .setup .choiceGrid {
-    grid-template-columns: 1fr;
-    gap: 0;
   }
   .providerRail button {
     padding: 8px 5px;
@@ -570,5 +557,99 @@
   }
   .integrationBrands button {
     font-size: 13px;
+  }
+}
+
+.aiBrand img {
+  object-fit: contain;
+  max-width: 80%;
+}
+.aiCenter .setup {
+  width: 100%;
+  min-width: 0;
+}
+.aiCenter .functionTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.aiCenter .functionTitle small {
+  color: var(--mid);
+}
+.aiCenter .functionTitle h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.aiCenter .providerRail button[aria-pressed="true"] > svg {
+  color: var(--accent);
+}
+.aiCenter .providerOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr));
+  gap: 8px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+.aiCenter .providerOptions button {
+  min-width: 0;
+  text-align: left;
+  justify-content: flex-start;
+  border: 1px solid var(--line);
+  padding: 9px;
+  border-radius: 13px;
+  font-weight: 550;
+  font-size: 14px;
+  gap: 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.aiCenter .providerOptions button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--hover);
+  color: var(--accent);
+}
+.aiCenter .providerOptions button > svg {
+  margin-left: auto;
+  flex: none;
+}
+.aiCenter .providerOptions .aiBrand {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+.aiCenter .providerOptions .aiBrand img {
+  width: 21px;
+  height: 21px;
+}
+.aiCenter .providerHeading h2 {
+  font-size: 18px;
+  margin-left: 0;
+}
+@media (max-width: 740px) {
+  .aiCenter .providerOptions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .aiCenter .providerOptions button {
+    padding: 7px 4px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .aiCenter .providerOptions .aiBrand {
+    width: 26px;
+    height: 28px;
+  }
+  .aiCenter .providerOptions button > svg {
+    display: none;
+  }
+  .aiCenter .providerRail {
+    gap: 7px;
+  }
+  .aiCenter .providerRail .aiMeter {
+    padding: 5px 12px;
   }
 }

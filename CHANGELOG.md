@@ -1,4 +1,8 @@
-# 0.1.0 · Prototype
+# iClare Mail
+
+## 0.12.0 · Windows AI profiles
+
+Windows saves encrypted provider credentials, selected models, dictation, style and the daily counter across launches. Change or remove keys in Writing and AI. Writing and Dictation now have separate choices. The selected model is used after saving. Checking a model is a separate approved action. Provider artwork is local. Desktop and the default local command open Accounts or Inbox, with fictional accounts confined to the browser examples.
 
 ## 0.11.0 · Windows accounts and native inbox
 

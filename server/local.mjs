@@ -1,24 +1,10 @@
 // Single-user local runtime. No public listener or plaintext key on disk.
-import { DatabaseSync } from "node:sqlite";
+import { localAi } from "./ai-store.mjs";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { aiRequest } from "./api.ts";
 import worker from "../site-build/server/index.js";
-const sqlite = new DatabaseSync(":memory:");
-sqlite.exec(readFileSync(new URL("./0001_ai.sql", import.meta.url), "utf8"));
-const env = {
-  localRuntime: true,
-  ICLARE_VAULT_KEY: randomBytes(32).toString("base64"),
-  DB: {
-    prepare: (sql) => ({
-      bind: (...args) => ({
-        first: () => sqlite.prepare(sql).get(...args),
-        run: () => ({ meta: sqlite.prepare(sql).run(...args) }),
-      }),
-    }),
-  },
-};
 import { mailGateway } from "./mail/gateway.mjs";
 import { once } from "node:events";
 import { checkpoints } from "./mail/cache.mjs";
@@ -41,7 +27,10 @@ async function windowsSessions() {
     try {
       // Validate existing ciphertext before offering to overwrite any records.
       store.sessions();
-      return store;
+      return {
+        store,
+        ai: localAi(join(dirname(path), "ai-profiles.sqlite"), key),
+      };
     } catch {
       store.close();
     }
@@ -52,7 +41,9 @@ async function windowsSessions() {
     key.fill(0);
   }
 }
-const vault = await windowsSessions();
+const protectedStores = await windowsSessions();
+const vault = protectedStores?.store;
+const { env } = protectedStores?.ai ?? localAi();
 const mail = mailGateway(process.env, undefined, undefined, vault);
 const origin = "http://127.0.0.1:4198";
 // Sent once to the native parent via its private stdout pipe, never via a URL.

@@ -20,13 +20,14 @@ try {
     await p.screenshot({ path: "screens/center-" + name + ".png" });
   };
   await nav("Configuración de IA");
+  await p.locator(".providerOptions button").first().click();
   await p.locator("#apiKey:enabled").waitFor();
   await shot("desktop");
   await p.getByRole("button", { name: "Apariencia" }).click();
   await nav("Integraciones");
   await shot("integration");
   await nav("Configuración de IA");
-  await p.locator(".providerRail button").nth(1).click();
+  await p.locator(".providerOptions button").nth(1).click();
   await p.setViewportSize({ width: 820, height: 1080 });
   await shot("tablet");
   await p.setViewportSize({ width: 390, height: 844 });

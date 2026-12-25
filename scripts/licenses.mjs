@@ -52,6 +52,21 @@ text +=
   "\n## Tabler Icons via Iconify (bundled SVG subset)\n\n```\n" +
   readFileSync("licenses/tabler-MIT.txt", "utf8") +
   "\n```\n";
+for (const c of JSON.parse(readFileSync("licenses/providers.cdx.json"))
+  .components) {
+  lines.push(
+    [
+      c.group + "/" + c.name,
+      c.version,
+      c.licenses[0].license.id,
+      "Bundled provider marks",
+    ].join(" | "),
+  );
+}
+text +=
+  "\n## Provider marks\n\n```\n" +
+  readFileSync("licenses/provider-marks.txt", "utf8") +
+  "\n```\n";
 writeFileSync("DEPENDENCIES.md", lines.join("\n") + "\n");
 writeFileSync("THIRD_PARTY_LICENSES.md", text);
 writeFileSync("public/licenses.txt", text);

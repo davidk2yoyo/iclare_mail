@@ -275,7 +275,7 @@ export function Connections({
   t: Props["t"];
   accounts: () => void;
   openInbox: () => void;
-  ai: (id?: ProviderId) => void;
+  ai: (id?: ProviderId | "dictation") => void;
 }) {
   const { profile } = useAi();
   const [query, search] = useState("");
@@ -323,13 +323,11 @@ export function Connections({
                 </span>
               </button>
             ))}
-            <button onClick={() => ai("openai")}>
+            <button onClick={() => ai("dictation")}>
               <Brand id="voice" />
               <span>
                 <b>
-                  {profile?.voice === "gpt-transcribe"
-                    ? "GPT Transcribe"
-                    : "Whisper"}
+                  {tr("Dictation", "Dictado")}
                 </b>
                 <span>
                   {profile && profile.voice !== "local"

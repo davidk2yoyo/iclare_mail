@@ -11,7 +11,7 @@
 
 Esta compilación interna aún carece de firma digital del editor. Si Windows la bloquea, detén la instalación y conserva el mensaje de seguridad. Mantén libre el puerto 4198 y cierra cualquier servidor local de la aplicación antes de abrirla.
 
-## Windows · 0.11.0
+## Windows · 0.12.0
 
 La primera vez se abre **Cuentas**. Si ya hay una cuenta de entrada guardada, se abre **Bandeja**. Puedes cambiar el idioma y el tema en la barra superior. El correo funciona sin configurar IA.
 
@@ -38,9 +38,20 @@ En **Cuentas**, selecciona tu dirección. **Actualizar contraseña** conserva el
 
 Si ves una fecha de caducidad de una instalación anterior, pulsa **Guardar esta conexión hasta que la desconecte** en cada conexión que quieras conservar. Así autorizas el cambio sin escribir la contraseña de nuevo. Si la sesión anterior ya terminó, vuelve a conectar la cuenta. Los permisos OAuth dependen del proveedor. La duración del permiso del agente y la revisión de cada envío son independientes del guardado.
 
-## Servicios opcionales y desarrollo
+### Redacción e IA
 
-En **Configuración de IA**, elige Nebius u Ollama Cloud. Pulsa **Obtener clave** para crear una clave personal en el proveedor. Usa una clave restringida con límite de gasto. Pégala solo en el campo de contraseña de iClare. Elige el modelo de tu cuenta, selecciona el proveedor en **Redacción** y guarda. **Verificar modelo** requiere tu autorización y puede tener coste. Si el modelo sugerido no está disponible, copia el identificador exacto de tu catálogo. El dictado en la nube sigue utilizando la clave de OpenAI.
+1. Abre **Redacción e IA → Redacción**. Selecciona el proveedor una sola vez. Para trabajar sin proveedor elige **Plantillas locales**. Esa opción aplica reglas de texto y no usa un modelo.
+2. Si el proveedor es externo, introduce su clave API personal en el campo de contraseña. Usa una clave restringida y controla el gasto en el proveedor. Indica el identificador de un modelo al que tengas acceso y pulsa **Guardar cambios**. Para **Ollama local** basta el nombre del modelo instalado.
+3. **Clave guardada** indica que se conservó la clave. Para comprobar el acceso pulsa **Verificar modelo → Verificar conexión**. Se pide una respuesta corta sin incluir tus mensajes. El proveedor puede cobrar por esa solicitud. Para escribir o resumir tendrás que autorizar el contenido por separado.
+4. En **Dictado**, elige el dispositivo o un modelo de OpenAI y guarda. Redacción y dictado pueden usar proveedores distintos. Ambos comparten la misma clave si usan OpenAI. El dictado local requiere soporte de reconocimiento de voz en el equipo.
+
+Al guardar, Windows protege las claves en tu perfil hasta que las quites. No hay un plazo de siete días. Una clave que solo existía en memoria en una versión anterior debe introducirse una vez. Si el almacenamiento protegido falla, la aplicación te avisa. No guardes una clave en un equipo compartido. El proveedor puede caducarla o revocarla.
+
+Para sustituir una clave, selecciona el proveedor, escribe la nueva y guarda. Para eliminarla pulsa **Quitar → Confirmar eliminación**. La eliminación desactiva las funciones que dependían de esa clave. Para invalidarla también en el proveedor, revócala allí.
+
+## Entorno de ejemplos para desarrollo
+
+El comando separado `npm run local:examples` abre el entorno web de desarrollo con cuentas ficticias.
 
 En **Integraciones → Conexiones de correo**, el sitio muestra ejemplos ficticios. Para leer encabezados reales necesitas la edición local. El sitio no recoge contraseñas de correo ni se conecta a tu equipo.
 
@@ -59,7 +70,7 @@ Abre http://127.0.0.1:4198 en el mismo equipo. El servidor es de un solo usuario
 
 1. [Instala Ollama](https://ollama.com/download), inicia el servidor local y elige un modelo que quepa en tu equipo. Para mantener el procesamiento en el dispositivo, inicia Ollama con `OLLAMA_NO_CLOUD=1`. Revisa la licencia del modelo antes de descargarlo.
 2. Usa `ollama list` para ver los modelos instalados. Puedes instalar uno por separado con `ollama pull` seguido del identificador que elijas. iClare no descarga modelos automáticamente.
-3. En **Configuración de IA → Ollama local**, escribe el nombre exacto del modelo instalado, elige **Ollama local** en **Redacción** y guarda. Pulsa **Verificar modelo**. El servidor local de iClare consulta el modelo en 127.0.0.1, puerto 11434. No necesita clave API.
+3. En **Redacción e IA → Redacción → Ollama local**, escribe el nombre exacto del modelo instalado y guarda. Pulsa **Verificar modelo**. El servidor local de iClare consulta el modelo en 127.0.0.1, puerto 11434. No necesita clave API.
 
 ### Gmail y Microsoft 365
 

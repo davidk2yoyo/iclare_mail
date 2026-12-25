@@ -1288,6 +1288,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
         {page === "ai" && (
           <AiCenter
             initial={isProvider(current) ? current : undefined}
+            initialDictation={current === "dictation"}
             tr={tr}
           />
         )}
