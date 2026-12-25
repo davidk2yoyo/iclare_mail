@@ -1,5 +1,5 @@
 {
-  "repository": "davidk2yoyo/iclare-mail-free",
+  "repository": "davidk2yoyo/iclare_mail",
   "packages": {
     "windows": "iClare-Mail-Setup.exe",
     "mac": "iClare-Mail-macOS.pkg",

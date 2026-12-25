@@ -42,9 +42,9 @@ try {
       colorScheme: width === 390 ? "dark" : "light",
     });
     const errors = [];
-    const repo = "https://github.com/davidk2yoyo/iclare-mail-free";
+    const repo = "https://github.com/davidk2yoyo/iclare_mail";
     const api =
-      "https://api.github.com/repos/davidk2yoyo/iclare-mail-free/releases/latest";
+      "https://api.github.com/repos/davidk2yoyo/iclare_mail/releases/latest";
     const files = [
       "iClare-Mail-Setup.exe",
       "iClare-Mail-macOS.pkg",

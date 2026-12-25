@@ -72,4 +72,4 @@ The staged desktop check rejects unauthenticated mail and AI requests. Windows i
 
 ## Distribution
 
-Run the manual Release workflow to exercise desktop packaging and the public snapshot without publishing. See distribution/README.md for isolated sync tests, activation and recovery.
+Run the manual Release workflow to exercise desktop packaging and checksums without publishing. See distribution/README.md for activation and recovery.

@@ -79,3 +79,7 @@ When the native launcher sets ICLARE_DESKTOP=1 and there is no operator list, th
 The Windows account form shows the selected retention option before submission. Saved connections persist until the user disconnects them or replaces them with session-only connections. A provider can still revoke access. Windows DPAPI protects a random per-user key passed through the native child process pipe. SQLite stores authenticated AES-GCM credential records separately from the default in-memory header cache. A zero expiry represents durable credentials. Headers, OAuth, agent grants and single-use send tickets retain independent deadlines.
 
 The launcher and local service share a fresh capability via a private pipe on every launch. The native top-level window supplies it on mail and AI API calls. The OAuth callback uses its own state and PKCE checks. The readiness check exposes two booleans only. This does not protect against malware running as the same user. Disconnect both protocols before giving up access to the device. Uninstall is not a guaranteed wipe of profile data. Revoke access with the provider if the computer is lost.
+
+## Private reporting
+
+Do not post security details in an issue, discussion or pull request. Use GitHub’s **Report a vulnerability** option under Security if available. Otherwise use the [Innovaly contact form](https://innovaly.solutions/#contacto) to request a private security channel. Send only a contact address and the product name until a secure channel is agreed. Never send credentials, real messages or raw logs.

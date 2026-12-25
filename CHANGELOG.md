@@ -74,10 +74,6 @@ Show incoming-only status on the account step and offer optional SMTP setup for 
 
 Show the chosen inbox color immediately on the account card and message list. Allow users to add or manage optional outgoing mail from an incoming account in Integrations. Verification and send permission remain independent.
 
-## Website downloads
+## Desktop releases
 
-Replaced expiring private Actions links with checks for the latest public GitHub release and per-platform stable download URLs. Added a manual draft and checksum helper. Public repository creation and package approval remain pending.
-
-## Release automation
-
-Stable private version tags build native desktop packages, export reviewed source and publish verified assets to GitHub Releases. Community changes enter private review separately. See distribution/README.md for required GitHub settings and signing limitations.
+Use a single repository for source, contributions and downloads. The Release workflow builds Windows, macOS and Linux installers and checks published files. The website follows the latest stable release.
