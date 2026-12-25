@@ -4,7 +4,7 @@
 
 The desktop client connects to existing mailboxes. Windows opens your inbox or shows account setup on first use. Email works independently of AI and iClare 360. The public website and browser examples are separate from desktop mail.
 
-## Desktop 0.11.0
+## Desktop 0.12.0
 
 Download the Windows x64 installer from the approved GitHub Actions run. Extract the ZIP, open **iClare-Mail-Setup.exe** and start **iClare Mail**. No command line or system Node installation is needed. The installer remains unsigned. Stop if Windows blocks it.
 
@@ -12,7 +12,11 @@ Use **Accounts** to add IMAP or POP3 and optional SMTP. The app shows the 20 mos
 
 See [instructions in Spanish](CONEXIONES.md), [current coverage and priorities](ROADMAP.md) and [security](SECURITY.md).
 
+In **Writing and AI**, choose **Writing** or **Dictation**. Select the provider or voice model once, enter credentials if required and save. Windows stores encrypted keys and preferences across restarts under your user profile until removed. The app indicates when protected storage is unavailable. Checking a model requires a separate confirmation. No message content is included in that request.
+
 ## Browser examples and development
+
+The native app and `npm run local` open the accounts or inbox view. The following sample flows are isolated in the development browser build (`npm run local:examples`).
 
 Choose **Get started** for the seven-step setup or **Explore demo** to enter the Command Center immediately. In Spanish, use **Empezar → Continuar → Usar cuentas de prueba** to walk through the fictional mailbox path. Closing the window preserves the current step. Finishing or skipping stops automatic welcome on this browser profile. Open **Settings → Welcome tour** (**Ajustes → Asistente de bienvenida**) to run it again. Users upgrading from the previous build see it once. Existing demo data is preserved.
 
@@ -57,17 +61,17 @@ Use only fictional attachments. The local limit is six files and 1 MiB combined 
 
 Open Sales → Partnership proposal. Try Summarize, Suggest reply and Edit reply. In Compose, choose **Write with AI**. Describe the message, use the arrow, edit the suggestion and insert it. Try Shorten, Formal, Friendly, Polish and Subject. Replacing the full draft body removes inline text styling. Ctrl/⌘ Z restores the previous body. The signature and files stay separate.
 
-**Local demo** is the default. It uses sample responses and rules. Where a compatible browser exposes the built-in LanguageModel API, the engine selector offers **On-device AI** with translation to the interface language. Choosing it and requesting an action may download browser model data. Results depend on OS, hardware, language, browser version, origin permissions and available storage. These local paths work without API access.
+**Local templates** use text rules without a model. Where a compatible browser exposes the built-in LanguageModel API, the engine selector offers **On-device AI** with translation to the interface language. Choosing it and requesting an action may download browser model data. Results depend on OS, hardware, language, browser version, origin permissions and available storage. These local paths work without API access.
 
 The microphone appears in Command Center, the composer and the writing instructions. Pick a language and install a language pack if your browser offers it. Start dictation requests microphone access. Stop and review the editable transcript before inserting. Command Center still needs an explicit command submission. For on-device dictation the browser must support local speech recognition over a secure context or localhost. If unsupported, type or use the OS keyboard at your discretion. Check its privacy settings separately.
 
 ## AI settings with your own API key
 
-For the complete app, run `npm run local` after `npm ci`. Open http://127.0.0.1:4198 on your own trusted machine. This single-user development server forgets AI settings and keys at restart. Never expose or forward that port. Static builds and `npm run dev` keep local features but disable key entry. The private hosted Worker uses a separate encrypted profile per signed-in visitor, shared across that visitor's demo mailboxes.
+For the single-user development server without the Windows launcher, run `npm run local` after `npm ci`. Open http://127.0.0.1:4198 on your own trusted machine. This single-user development server forgets AI settings and keys at restart. Never expose or forward that port. Static builds and `npm run dev` keep local features but disable key entry. The private hosted Worker uses a separate encrypted profile per signed-in visitor, shared across that visitor's demo mailboxes.
 
 1. Open **AI settings**. Select OpenAI, Claude, Gemini, OpenRouter, Ollama Cloud or Nebius Token Factory. Follow **Get a key** to your provider and create a limited, dedicated API key. Set a provider-side budget. API charges are separate from [ChatGPT](https://help.openai.com/en/articles/9039756-billing-settings-in-chatgpt-vs-platform) and [Claude](https://support.claude.com/en/articles/9876003-i-have-a-paid-claude-subscription-pro-usage-why-do-i-have-to-pay-for-api-usage-on-console) subscriptions.
-2. Enter the key only in the password field. Choose or type the provider's model ID. Availability varies by account. Choose **Default writer** and optionally add style preferences. For cloud voice, add an OpenAI key and select GPT Transcribe or Whisper under **Dictation**, even if another provider handles writing. [OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text/) lists February 26, 2027 as the shutdown date for whisper-1.
-3. **Save changes** stores the profile. **Test model** sends a short billable writing probe after confirmation. Review any resulting provider error before retrying. A successful writing test does not prove transcription access.
+2. Enter the key only in the password field. Choose or type the provider's model ID. Availability varies by account. Selecting a provider under **Writing** sets the writer when saved. Optionally add style preferences. For cloud voice, add an OpenAI key and select GPT Transcribe or Whisper under **Dictation**, even if another provider handles writing. [OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text/) lists February 26, 2027 as the shutdown date for whisper-1.
+3. **Save changes** stores the profile. **Check model** sends a short billable writing probe after confirmation. Review any resulting provider error before retrying. A successful writing test does not prove transcription access.
 4. Open **Write with AI** in Compose or **Summarize** in the reader. Review the excerpt and model before authorizing. For dictation, record up to two minutes or pick a supported audio file up to 8 MiB, check the language, preview and approve. Edit before inserting. Closing the panel cannot reverse provider charges.
 5. **Remove** deletes that provider key from the current vault and resets dependent selections. Revoke the key at the provider too. Mail export and reset exclude the AI profile.
 
@@ -77,9 +81,9 @@ For the complete app, run `npm run local` after `npm ci`. Open http://127.0.0.1:
 
 [Guía en español de Ollama, Nebius y correo](CONEXIONES.md)
 
-Use Node 24, npm and zip on a trusted single-user machine. Run `npm ci`. Set the following environment variables for the desired connection, then run `npm run local` and open **Integrations** at http://127.0.0.1:4198. Restart after changing environment values. No mail provider is configured by default.
+Use Node 24, npm and zip on a trusted single-user machine. Run `npm ci`. Set the following environment variables for the desired connection, then run `npm run local` and open **Accounts** at http://127.0.0.1:4198. Restart after changing environment values. No mail provider is configured by default.
 
-- **Ollama local** needs an installed model and the native API on 127.0.0.1 port 11434. Start Ollama with OLLAMA_NO_CLOUD=1 for offline use. Choose the exact ID from `ollama list` in AI settings, select Ollama local as default writer, save and test. Model licensing and downloads are separate. Ollama Cloud and Nebius use personal keys and work on the hosted Site.
+- **Ollama local** needs an installed model and the native API on 127.0.0.1 port 11434. Start Ollama with OLLAMA_NO_CLOUD=1 for offline use. Choose the exact ID from `ollama list` in AI settings, under **Writing → Ollama local**, save and check the model. Model licensing and downloads are separate. Ollama Cloud and Nebius use personal keys and work on the hosted Site.
 - **IMAP, POP3, SMTP** on a standalone development server require ICLARE_MAIL_HOSTS set to a comma-separated allowlist of verified provider hostnames. Select a host and use an app-specific password on the loopback page. IMAP uses implicit TLS on 993, POP3 on 995 and SMTP on 465. The optional outgoing section enables reviewed sending. Setup never sends a test message. Use a dedicated test account. POP3 requires UIDL and TOP.
 - **Gmail** requires ICLARE_GOOGLE_ID and ICLARE_GOOGLE_SECRET for a registered Google desktop client with Gmail API enabled. **Microsoft 365** requires ICLARE_MICROSOFT_ID for a registered public desktop client. Configure the loopback redirect `http://127.0.0.1:4198/api/mail/callback`. Choose Sign in, then return and select the account. Google uses gmail.metadata. Microsoft uses delegated User.Read and Mail.ReadBasic. Choosing message access instead requests gmail.readonly or Mail.Read plus User.Read. No refresh tokens are requested.
 - **Sync headers** reads a bounded INBOX window of up to 20 recent entries. Open Unified mail to combine accounts, filter by sender or subject, choose a color or enable foreground checks every two minutes per account. Leaving the view stops polling. Disconnect clears the local session and its cached window. Revoke at the provider separately. See [security](SECURITY.md) for the optional encrypted cache.

@@ -29,7 +29,7 @@ try {
   await page.locator(".integrationBrands").getByText("Nebius").click();
   await page.locator("#apiKey:enabled").waitFor();
   await shot("nebius");
-  await page.locator(".providerRail").getByText("Ollama local").click();
+  await page.locator(".providerOptions").getByText("Ollama local").click();
   await shot("local");
   await page.getByRole("button", { name: "Apariencia" }).click();
   await nav("Integraciones");
@@ -75,11 +75,11 @@ try {
   }
   await page.setViewportSize({ width: 1350, height: 980 });
   await nav("Configuración de IA");
-  await page.locator(".providerRail").getByText("Ollama Cloud").click();
+  await page.locator(".providerOptions").getByText("Ollama Cloud").click();
   await shot("ollama");
   for (const width of [820, 390, 320]) {
     await page.setViewportSize({ width, height: width === 820 ? 1060 : 843 });
-    await page.locator(".providerRail").getByText("Nebius").click();
+    await page.locator(".providerOptions").getByText("Nebius").click();
     await shot("center" + width);
     assert.ok(
       await page

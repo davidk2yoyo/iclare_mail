@@ -29,6 +29,7 @@ export type Env = {
   DB: Database;
   ICLARE_VAULT_KEY: string;
   localRuntime?: boolean;
+  protectedAi?: boolean;
 };
 type Row = { revision: string; ciphertext: string; used: number; day: string };
 type Vault = {
@@ -182,6 +183,7 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
     viewer,
     revision: rev,
     localRuntime: env.localRuntime === true,
+    protectedAi: env.protectedAi === true,
     keys: providers.filter((p) => vault.secrets[p]),
     used,
   });

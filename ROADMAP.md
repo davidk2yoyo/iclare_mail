@@ -4,7 +4,7 @@
 
 La revisión abarcó las entradas web y de escritorio, el servicio de correo, el almacenamiento, las autorizaciones, la integración de IA, el instalador, los flujos de GitHub y la web de producto. El inventario automatizado recorrió 117 archivos de código, estilos, SQL, HTML, pruebas y flujos. La revisión manual se concentró en el inicio, el guardado, la recuperación, el envío y la separación de datos. No se usaron credenciales reales.
 
-## Disponible en Windows 0.11.0
+## Disponible en Windows 0.12.0
 
 | Área | Comportamiento comprobable | Límite actual |
 | --- | --- | --- |
@@ -18,6 +18,7 @@ La revisión abarcó las entradas web y de escritorio, el servicio de correo, el
 
 ## Qué corregimos y cómo se comprueba
 
+- **IA por función.** Redacción y dictado se eligen por separado. Windows conserva las claves cifradas, modelos, preferencias y consumo diario al reiniciar. Eliminar OpenAI desactiva las funciones que comparten su clave. Las pruebas usan un transporte controlado. Falta confirmar el acceso de cada cuenta y modelo con autorización expresa.
 - **Caducidad de la cuenta.** El servicio y la base de datos ya distinguen credenciales guardadas, conexión sin guardar y autorizaciones con vencimiento. En tests/unified.mjs el reloj avanza 400 días, se reabre la base cifrada y se comprueba que los permisos del agente y cada envío conservan plazos separados.
 - **Inicio equivocado.** La aplicación compilada desde src/desktop.tsx no abre el panel ficticio ni la tienda de mensajes de ejemplo. scripts/desktop-mail.mjs ejercita el paquete web incrustado con transporte controlado y un almacén temporal cifrado.
 - **Acceso local.** Cada lanzamiento autoriza su propia ventana. scripts/check-desktop.mjs comprueba que otras solicitudes sin esa autorización no puedan consultar las API. El instalador tiene que abrir la ventana nativa, acceder al servicio, cerrar y desinstalar en una máquina aislada.
@@ -37,7 +38,7 @@ La revisión abarcó las entradas web y de escritorio, el servicio de correo, el
 
 - **Otros sistemas.** Integrar almacenes nativos de macOS y Linux, empaquetar sus dependencias y comprobar instalación, permisos y desinstalación en cada plataforma.
 - **Productividad.** Llevar firmas, búsquedas guardadas, notificaciones, reglas y organización al proveedor con revisión, auditoría, resolución de conflictos y deshacer cuando sea posible.
-- **IA y colaboración.** Proteger las preferencias de IA entre reinicios con consentimiento específico, validar dictado y modelos con cuentas autorizadas, añadir recibos de aprobación y reglas persistentes con límites revocables. El correo seguirá funcionando sin IA.
+- **IA y colaboración.** Validar dictado y modelos con cuentas autorizadas, añadir recibos de aprobación y reglas persistentes con límites revocables. El correo seguirá funcionando sin IA.
 - **Servicios opcionales.** Verificar restauración, aislamiento RLS, cuotas y autorización antes del alojamiento compartido. Calendario remoto, MCP e iClare 360 requieren contratos oficiales, permisos y adaptadores autorizados. La exportación local de recordatorios ya existe.
 
 ## Distribución

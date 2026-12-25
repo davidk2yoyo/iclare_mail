@@ -101,7 +101,7 @@ async function request<T>(
   return result as T;
 }
 type Change = {
-  id: ProviderId;
+  id?: ProviderId;
   prefs: Preferences;
   remove?: boolean;
   key?: string;

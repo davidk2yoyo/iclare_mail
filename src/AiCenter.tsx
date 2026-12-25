@@ -24,51 +24,66 @@ const links = {
 export function AiCenter({
   tr,
   initial,
+  initialDictation = false,
   onEdit,
 }: {
   onEdit?: (dirty: boolean, busy: boolean) => void;
   tr: Tr;
   initial?: ProviderId;
+  initialDictation?: boolean;
 }) {
   const { profile, pending, refresh, save, invoke } = useAi();
-  const [id, select] = useState<ProviderId>(
-    initial ??
-      (profile && isProvider(profile.writer) ? profile.writer : "openai"),
+  const [dictation, setDictation] = useState(initialDictation);
+  const [selection, select] = useState<Preferences["writer"] | undefined>(
+    initial,
   );
-  const [changes, stage] = useState<Preferences>();
+  const [changes, stage] = useState<Partial<Preferences>>({});
   const [key, secret] = useState("");
   const [msg, notify] = useState("");
   const [busy, wait] = useState(false);
   const [decision, ask] = useState<"test" | "remove">();
   const [error, warn] = useState(false);
 
-  const prefs = changes ?? profile ?? defaults;
+  const base = profile ?? defaults;
+  const prefs = { ...base, ...changes, writer: selection ?? base.writer };
+  const id = dictation
+    ? prefs.voice === "local"
+      ? undefined
+      : "openai"
+    : isProvider(prefs.writer)
+      ? prefs.writer
+      : undefined;
   const onMachine = id === "ollamaLocal";
-  const saved = profile?.keys.includes(id);
-  const has = (p: ProviderId) =>
-    p === "ollamaLocal"
-      ? !!profile?.localRuntime
-      : profile?.keys.includes(p) || (p === id && !!key.trim());
+  const saved = id && profile?.keys.includes(id);
   const local = profile?.localRuntime;
-  function update(v: Partial<Preferences>) {
-    stage({ ...prefs, ...v });
-    notify("");
-    ask(undefined);
-  }
-  function choose(value: ProviderId) {
-    if (value === id) return;
-    if (
-      (changes || key) &&
-      !confirm(
-        tr("Discard unsaved changes?", "¿Descartar cambios sin guardar?"),
-      )
-    )
-      return;
-    select(value);
-    stage(undefined);
+  const changed = Object.keys(changes).length > 0 || !!key;
+  const dirty = !!profile && (changed || prefs.writer !== base.writer);
+  function reset() {
+    select(undefined);
+    stage({});
     secret("");
     ask(undefined);
     notify("");
+  }
+  function update(v: Partial<Preferences>) {
+    stage({ ...changes, ...v });
+    notify("");
+    ask(undefined);
+  }
+  function discard() {
+    return confirm(
+      tr("Discard unsaved changes?", "¿Descartar cambios sin guardar?"),
+    );
+  }
+  function switchFunction(next: boolean) {
+    if (next === dictation || (dirty && !discard())) return;
+    reset();
+    setDictation(next);
+  }
+  function choose(value: Preferences["writer"]) {
+    if (value === prefs.writer || (changed && !discard())) return;
+    reset();
+    select(value);
   }
   async function submit(action: "save" | "remove" | "test") {
     if (!profile || busy) return;
@@ -77,7 +92,7 @@ export function AiCenter({
     warn(false);
     ask(undefined);
     try {
-      if (action === "test") {
+      if (action === "test" && id) {
         await invoke("test", { provider: id });
         notify(
           tr(
@@ -106,15 +121,13 @@ export function AiCenter({
             voice: remove && id === "openai" ? "local" : voice,
           },
         });
-        stage(undefined);
-        secret("");
+        reset();
         notify(
           remove
             ? tr("Key removed from iClare.", "Clave eliminada de iClare.")
-            : tr(
-                "Saved. Check the connection before using the model.",
-                "Guardado. Verifica la conexión antes de usar el modelo.",
-              ),
+            : dictation
+              ? tr("Dictation settings saved.", "Dictado guardado.")
+              : tr("Writing settings saved.", "Redacción guardada."),
         );
       }
     } catch (e) {
@@ -130,7 +143,14 @@ export function AiCenter({
       : v === "demo"
         ? tr("Local templates", "Plantillas locales")
         : tr("On-device AI", "IA del dispositivo");
-  const dirty = !!(changes || key);
+  const voiceName = (v: Preferences["voice"]) =>
+    v === "local"
+      ? tr("On device", "En el dispositivo")
+      : v === "whisper-1"
+        ? "Whisper · OpenAI"
+        : "GPT Transcribe · OpenAI";
+  const writingLabel = tr("Writing", "Redacción");
+  const voiceLabel = tr("Dictation", "Dictado");
   useEffect(() => onEdit?.(dirty, busy), [onEdit, dirty, busy]);
   return (
     <div className="history studio aiCenter">
@@ -144,45 +164,28 @@ export function AiCenter({
       <div className="centerGrid">
         <div className="providerRail">
           <section className="glass">
-            <h2>
-              <I name="brain-ai" />
-              {tr("Providers", "Proveedores")}
-            </h2>
-            {providers.map((p) => (
-              <button
-                key={p}
-                disabled={busy}
-                aria-pressed={id === p}
-                onClick={() => choose(p)}
-              >
-                <Brand id={p} />
-                <span>
-                  <b>{names[p]}</b>
-                  <span>
-                    {p === "openai"
-                      ? "GPT · Whisper"
-                      : p === "anthropic"
-                        ? "Anthropic"
-                        : p === "gemini"
-                          ? "Google"
-                          : p === "nebius"
-                            ? "Token Factory"
-                            : p === "ollama"
-                              ? "ollama.com"
-                              : p === "ollamaLocal"
-                                ? tr("This computer", "Este equipo")
-                                : tr("Model router", "Catálogo de modelos")}
-                  </span>
-                </span>
-                {p === "ollamaLocal" ? (
-                  <I name="device-desktop" />
-                ) : profile?.keys.includes(p) ? (
-                  <I name="circle-check" />
-                ) : (
-                  <I name="circle-plus" />
-                )}
-              </button>
-            ))}
+            <button
+              disabled={busy}
+              aria-pressed={!dictation}
+              onClick={() => switchFunction(false)}
+            >
+              <I name="writing" />
+              <span>
+                <b>{writingLabel}</b>
+                <span>{writerName(prefs.writer)}</span>
+              </span>
+            </button>
+            <button
+              disabled={busy}
+              aria-pressed={dictation}
+              onClick={() => switchFunction(true)}
+            >
+              <I name="microphone" />
+              <span>
+                <b>{voiceLabel}</b>
+                <span>{voiceName(prefs.voice)}</span>
+              </span>
+            </button>
           </section>
           <section className="glass aiMeter">
             <h2>
@@ -206,21 +209,84 @@ export function AiCenter({
           </section>
         </div>
         <section className="glass setup">
-          <div className="providerHeading">
-            <Brand id={id} />
-            <h2>{names[id]}</h2>
-            <span className="badgeState">
-              <I
-                name={onMachine ? "server" : saved ? "lock" : "key"}
-                size={15}
-              />
-              {onMachine
-                ? tr("No API key", "Sin clave API")
-                : saved
-                  ? tr("Key saved", "Clave guardada")
-                  : tr("No key", "Sin clave")}
-            </span>
+          <div className="functionTitle">
+            <h2>
+              {dictation
+                ? tr("Voice dictation", "Dictado por voz")
+                : tr("Writing and summaries", "Redacción y resúmenes")}
+            </h2>
+            {dirty && (
+              <small>{tr("Unsaved changes", "Cambios sin guardar")}</small>
+            )}
           </div>
+          <div
+            className="providerOptions"
+            role="group"
+            aria-label={dictation ? voiceLabel : writingLabel}
+          >
+            {dictation
+              ? voices.map((voice) => (
+                  <button
+                    key={voice}
+                    disabled={busy || !profile}
+                    aria-pressed={prefs.voice === voice}
+                    onClick={() => {
+                      if (
+                        voice === prefs.voice ||
+                        (voice === "local" && key && !discard())
+                      )
+                        return;
+                      if (voice === "local") secret("");
+                      update({ voice });
+                    }}
+                  >
+                    <Brand id={voice === "local" ? "voice" : "openai"} />
+                    {voiceName(voice)}
+                  </button>
+                ))
+              : ([...providers, "device", "demo"] as const).map((p) => (
+                  <button
+                    key={p}
+                    disabled={
+                      busy ||
+                      (p === "ollamaLocal" && !local) ||
+                      (p === "device" && !("LanguageModel" in window))
+                    }
+                    title={
+                      p === "device" && !("LanguageModel" in window)
+                        ? tr(
+                            "On-device AI unavailable",
+                            "IA del dispositivo no disponible",
+                          )
+                        : undefined
+                    }
+                    aria-pressed={prefs.writer === p}
+                    onClick={() => choose(p)}
+                  >
+                    <Brand id={p} />
+                    {writerName(p)}
+                    {isProvider(p) && profile?.keys.includes(p) && (
+                      <I name="lock" size={14} />
+                    )}
+                  </button>
+                ))}
+          </div>
+          {id && (
+            <div className="providerHeading">
+              <h2>{names[id]}</h2>
+              <span className="badgeState">
+                <I
+                  name={onMachine ? "server" : saved ? "lock" : "key"}
+                  size={15}
+                />
+                {onMachine
+                  ? tr("No API key required", "No requiere clave API")
+                  : saved
+                    ? tr("Key saved", "Clave guardada")
+                    : tr("No key", "Sin clave")}
+              </span>
+            </div>
+          )}
           {!profile ? (
             <div className="serviceAlert" role="status">
               {pending
@@ -236,32 +302,52 @@ export function AiCenter({
                 </button>
               )}
             </div>
-          ) : (
+          ) : id && !onMachine ? (
             <p className="vaultNotice">
               <I name="shield-check" />
-              {local
+              {profile.protectedAi
                 ? tr(
-                    "Local session only. Keys expire on server restart.",
-                    "Sesión local. Las claves se borran al reiniciar el servidor.",
+                    "Windows protects your keys on this computer until you remove them.",
+                    "Windows protege tus claves en este equipo hasta que las elimines.",
                   )
-                : tr(
-                    "Keys are encrypted per user. Only the selected provider receives its key.",
-                    "Claves cifradas por usuario. Solo cada proveedor recibe su propia clave.",
-                  )}
+                : local
+                  ? tr(
+                      "Protected storage unavailable. Keys last only until you close the app.",
+                      "El almacenamiento protegido no está disponible. Las claves se perderán al cerrar la aplicación.",
+                    )
+                  : tr(
+                      "Keys are encrypted per user.",
+                      "Las claves se cifran por usuario.",
+                    )}
             </p>
+          ) : (
+            !id && (
+              <p className="vaultNotice">
+                <I name="device-desktop" />
+                {dictation
+                  ? tr(
+                      "Requires on-device speech recognition and microphone access.",
+                      "Requiere reconocimiento de voz en el equipo y acceso al micrófono.",
+                    )
+                  : prefs.writer === "device"
+                    ? tr(
+                        "Requires a compatible model on this device.",
+                        "Requiere un modelo compatible en el dispositivo.",
+                      )
+                    : tr(
+                        "Use local templates without an AI provider.",
+                        "Usa plantillas locales sin conectar un proveedor de IA.",
+                      )}
+              </p>
+            )
           )}
           {onMachine && (
             <div className="localGuide">
               <p>
-                {local
-                  ? tr(
-                      "Use an installed model on port 11434. Disable Ollama cloud features before working with private text.",
-                      "Usa un modelo instalado en el puerto 11434. Desactiva la nube de Ollama antes de trabajar con texto privado.",
-                    )
-                  : tr(
-                      "To use models on your computer, run iClare Mail locally with npm run local. For this site choose Ollama Cloud.",
-                      "Para usar modelos de tu equipo, inicia iClare Mail con npm run local. Para este sitio elige Ollama Cloud.",
-                    )}
+                {tr(
+                  "Enter the name of a model installed in Ollama on this computer. Disable Ollama cloud features before working with private text.",
+                  "Escribe el nombre de un modelo instalado en Ollama en este equipo. Desactiva la nube de Ollama antes de trabajar con texto privado.",
+                )}
               </p>
               <a
                 href={links.ollamaLocal}
@@ -271,16 +357,10 @@ export function AiCenter({
                 <I name="download" />
                 {tr("Install Ollama", "Instalar Ollama")}
               </a>
-              {!local && (
-                <button onClick={() => choose("ollama")}>
-                  <I name="cloud-lock" />
-                  Ollama Cloud
-                </button>
-              )}
             </div>
           )}
           <fieldset disabled={!profile || busy || (onMachine && !local)}>
-            {!onMachine && (
+            {id && !onMachine && (
               <>
                 <div className="controlName">
                   <label htmlFor="apiKey">
@@ -318,161 +398,98 @@ export function AiCenter({
                 />
               </>
             )}
-            <label htmlFor="modelId">
-              <I name="brain" />
-              {tr("Writing model ID", "Modelo de escritura")}
-            </label>
-            <input
-              id="modelId"
-              list="modelChoices"
-              autoComplete="off"
-              spellCheck={false}
-              value={prefs.models[id]}
-              onChange={(e) =>
-                update({
-                  models: { ...prefs.models, [id]: e.target.value.trim() },
-                })
-              }
-            />
-            <datalist id="modelChoices">
-              {models[id].map((m) => (
-                <option key={m} value={m} />
-              ))}
-            </datalist>
-            <div className="quickModels">
-              {models[id].map((m) => (
-                <button
-                  key={m}
-                  aria-pressed={prefs.models[id] === m}
-                  onClick={() =>
-                    update({ models: { ...prefs.models, [id]: m } })
-                  }
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
-            <div className="choiceGrid">
-              <label>
-                <span>
-                  <I name="writing" />
-                  {tr("Default writer", "Redacción")}
-                </span>
-                <select
-                  value={prefs.writer}
-                  onChange={(e) =>
-                    update({ writer: e.target.value as Preferences["writer"] })
-                  }
-                >
-                  {(["demo", "device", ...providers] as const).map((p) => (
-                    <option
-                      key={p}
-                      value={p}
-                      disabled={isProvider(p) && !has(p)}
-                    >
-                      {writerName(p)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>
-                  <I name="microphone" />
-                  {tr("Dictation", "Dictado")}
-                </span>
-                <select
-                  value={prefs.voice}
-                  onChange={(e) =>
-                    update({ voice: e.target.value as Preferences["voice"] })
-                  }
-                >
-                  {voices.map((p) => (
-                    <option
-                      key={p}
-                      disabled={p !== "local" && !has("openai")}
-                      value={p}
-                    >
-                      {p === "local"
-                        ? tr("On device", "En el dispositivo")
-                        : p === "whisper-1"
-                          ? "Whisper · OpenAI"
-                          : "GPT Transcribe · OpenAI"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {has(id) && prefs.writer !== id && (
-              <p>
-                {tr("Choose ", "Elige ") +
-                  names[id] +
-                  tr(
-                    " under Default writer to use it in the editor.",
-                    " en Redacción para usarlo en el editor.",
-                  )}
-              </p>
-            )}
-            {prefs.voice === "whisper-1" && (
-              <p>
-                {tr(
-                  "OpenAI plans to retire whisper-1 on 26 Feb 2027. GPT Transcribe is also available.",
-                  "OpenAI retirará whisper-1 el 26 de febrero de 2027. También puedes usar GPT Transcribe.",
-                )}
-              </p>
-            )}
-            {!onMachine &&
-              prefs.voice === "local" &&
-              id !== "openai" &&
-              !has("openai") && (
-                <p>
-                  {tr(
-                    "Whisper requires an OpenAI API key.",
-                    "Whisper requiere una clave API de OpenAI.",
-                  )}
-                </p>
-              )}
-            <details className="aiMore">
-              <summary>
-                <I name="adjustments-horizontal" />
-                {tr(
-                  "Writing style and daily limit",
-                  "Estilo de escritura y límite diario",
-                )}
-              </summary>
-              <label>
-                {tr(
-                  "Instructions included in writing requests",
-                  "Instrucciones incluidas en las solicitudes de escritura",
-                )}
-                <textarea
-                  rows={2}
-                  maxLength={600}
-                  value={prefs.style}
-                  onChange={(e) => update({ style: e.target.value })}
-                  placeholder={tr(
-                    "Keep it concise. Use a warm tone.",
-                    "Sé breve y mantén un tono cercano.",
-                  )}
-                />
-              </label>
-              <label>
-                {tr("Requests per day (1–200)", "Solicitudes al día (1–200)")}
+            {id && !dictation && (
+              <>
+                <label htmlFor="modelId">
+                  <I name="brain" />
+                  {tr("Writing model ID", "Modelo de escritura")}
+                </label>
                 <input
-                  type="number"
-                  min="1"
-                  max="200"
-                  value={prefs.daily || ""}
-                  onChange={(e) => update({ daily: Number(e.target.value) })}
+                  id="modelId"
+                  list="modelChoices"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={prefs.models[id]}
+                  onChange={(e) =>
+                    update({
+                      models: { ...prefs.models, [id]: e.target.value.trim() },
+                    })
+                  }
                 />
-              </label>
-            </details>
-            <p>
-              {tr(
-                "APIs are billed separately from ChatGPT and Claude subscriptions. You approve each transfer.",
-                "Las API se cobran aparte de las suscripciones de ChatGPT y Claude. Tú autorizas cada envío de datos.",
-              )}
-            </p>
-            {decision ? (
+                <datalist id="modelChoices">
+                  {models[id].map((m) => (
+                    <option key={m} value={m} />
+                  ))}
+                </datalist>
+                <div className="quickModels">
+                  {models[id].map((m) => (
+                    <button
+                      key={m}
+                      aria-pressed={prefs.models[id] === m}
+                      onClick={() =>
+                        update({ models: { ...prefs.models, [id]: m } })
+                      }
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {dictation && id && (
+              <p>
+                {tr(
+                  "Writing and dictation share your OpenAI key.",
+                  "Redacción y dictado comparten tu clave de OpenAI.",
+                )}
+              </p>
+            )}
+            {!dictation && id && (
+              <details className="aiMore">
+                <summary>
+                  <I name="adjustments-horizontal" />
+                  {tr(
+                    "Writing style and daily limit",
+                    "Estilo de escritura y límite diario",
+                  )}
+                </summary>
+                <label>
+                  {tr(
+                    "Instructions included in writing requests",
+                    "Instrucciones incluidas en las solicitudes de escritura",
+                  )}
+                  <textarea
+                    rows={2}
+                    maxLength={600}
+                    value={prefs.style}
+                    onChange={(e) => update({ style: e.target.value })}
+                    placeholder={tr(
+                      "Keep it concise. Use a warm tone.",
+                      "Sé breve y mantén un tono cercano.",
+                    )}
+                  />
+                </label>
+                <label>
+                  {tr("Requests per day (1–200)", "Solicitudes al día (1–200)")}
+                  <input
+                    type="number"
+                    min="1"
+                    max="200"
+                    value={prefs.daily || ""}
+                    onChange={(e) => update({ daily: Number(e.target.value) })}
+                  />
+                </label>
+              </details>
+            )}
+            {id && !onMachine && (
+              <p>
+                {tr(
+                  "API usage may incur charges. You approve each transfer.",
+                  "El uso de la API puede tener coste. Tú autorizas cada envío de datos.",
+                )}
+              </p>
+            )}
+            {decision && id ? (
               <div className="decision">
                 <p>
                   {decision === "test" && onMachine
@@ -509,24 +526,30 @@ export function AiCenter({
             ) : (
               <div className="configActions">
                 {saved && (
-                  <button disabled={dirty} onClick={() => ask("remove")}>
+                  <button disabled={changed} onClick={() => ask("remove")}>
                     <I name="trash" />
                     {tr("Remove", "Quitar")}
                   </button>
                 )}
-                {(saved ||
-                  (onMachine && local && profile?.revision !== "new")) && (
-                  <button disabled={dirty} onClick={() => ask("test")}>
-                    <I name="test-pipe" />
-                    {tr("Check model", "Verificar modelo")}
+                {!dictation &&
+                  (saved ||
+                    (onMachine && local && profile?.revision !== "new")) && (
+                    <button disabled={dirty} onClick={() => ask("test")}>
+                      <I name="test-pipe" />
+                      {tr("Check model", "Verificar modelo")}
+                    </button>
+                  )}
+                {dirty && (
+                  <button onClick={reset}>
+                    {tr("Discard changes", "Descartar cambios")}
                   </button>
                 )}
                 <button
                   className="primary"
                   disabled={
                     !dirty ||
-                    (!has(id) && prefs.writer === id) ||
-                    (!has("openai") && prefs.voice !== "local")
+                    (!!id && !onMachine && !saved && !key.trim()) ||
+                    (!!id && !dictation && !prefs.models[id].trim())
                   }
                   onClick={() => submit("save")}
                 >

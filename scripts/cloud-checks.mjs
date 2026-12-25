@@ -40,13 +40,31 @@ export async function cloudChecks(browser, url = "http://127.0.0.1:4197/") {
     await page.goto(url);
     await page.locator(".welcomeIntro .demoLink").click();
     await nav("Integraciones");
+    await page
+      .locator(".integrationBrands")
+      .getByText("Dictado", { exact: true })
+      .click();
+    await page.getByText("Dictado por voz", { exact: true }).waitFor();
+    await nav("Integraciones");
     await page.locator(".integrationBrands button").nth(1).click();
     await page.locator(".providerHeading").getByText("Claude").waitFor();
-    await page.locator(".providerRail button").first().click();
+    await page
+      .locator(".providerOptions")
+      .getByText("OpenAI", { exact: true })
+      .click();
     await page.locator("#apiKey").fill(fake);
-    await page.locator(".choiceGrid select").first().selectOption("openai");
-    await page.locator(".choiceGrid select").last().selectOption("whisper-1");
+    assert.equal(await page.locator(".aiCenter select").count(), 0);
     await by("Guardar cambios").click();
+    await page.getByText("Redacción guardada.").waitFor();
+    await page.locator(".providerRail").getByText("Dictado").click();
+    await page
+      .locator(".providerOptions")
+      .getByText("Whisper · OpenAI")
+      .click();
+    assert.equal(await page.locator("#apiKey").inputValue(), "");
+    await by("Guardar cambios").click();
+    await page.getByText("Dictado guardado.").waitFor();
+    await page.locator(".providerRail").getByText("Redacción").click();
     await by("Verificar modelo").click();
     assert.equal(calls.length, 0);
     await by("Verificar conexión").click();
@@ -56,9 +74,10 @@ export async function cloudChecks(browser, url = "http://127.0.0.1:4197/") {
     await by("Verificar modelo").waitFor();
     assert.equal(await page.locator("#apiKey").inputValue(), "");
     assert.equal(
-      await page.locator(".choiceGrid select").first().inputValue(),
-      "openai",
+      await page.locator(".providerOptions [aria-pressed=true]").innerText(),
+      "OpenAI",
     );
+    await page.locator(".providerRail").getByText("Whisper · OpenAI").waitFor();
     assert.ok(
       !(
         await page.evaluate(() =>
@@ -88,13 +107,11 @@ export async function cloudChecks(browser, url = "http://127.0.0.1:4197/") {
     await page.locator(".remoteVoice audio").waitFor();
     await by("Descartar").click();
     assert.equal(calls.length, 2);
-    await page
-      .locator(".remoteVoice input[type=file]")
-      .setInputFiles({
-        name: "fixture.mp3",
-        mimeType: "audio/mpeg",
-        buffer: Buffer.from("mock audio"),
-      });
+    await page.locator(".remoteVoice input[type=file]").setInputFiles({
+      name: "fixture.mp3",
+      mimeType: "audio/mpeg",
+      buffer: Buffer.from("mock audio"),
+    });
     await by("Enviar y transcribir").waitFor();
     assert.equal(calls.length, 2);
     await by("Enviar y transcribir").click();
@@ -123,14 +140,14 @@ export async function cloudChecks(browser, url = "http://127.0.0.1:4197/") {
     await by("Quitar").click();
     await by("Confirmar eliminación").click();
     await page.getByText("Clave eliminada de iClare.").waitFor();
-    assert.equal(
-      await page.locator(".choiceGrid select").first().inputValue(),
-      "demo",
-    );
-    assert.equal(
-      await page.locator(".choiceGrid select").last().inputValue(),
-      "local",
-    );
+    await page
+      .locator(".providerOptions [aria-pressed=true]")
+      .filter({ hasText: "Plantillas locales" })
+      .waitFor();
+    await page
+      .locator(".providerRail")
+      .getByText("En el dispositivo")
+      .waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await page.close();

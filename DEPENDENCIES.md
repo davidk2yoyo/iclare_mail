@@ -127,3 +127,5 @@ tinyglobby | 0.2.17 | MIT | Development
 typescript | 7.1.2 | Apache-2.0 | Development
 vite | 8.4.5 | MIT | Development
 w3c-keyname | 2.2.8 | MIT | Runtime / peer
+@iconify-json/logos | 1.2.21 | CC0-1.0 | Bundled provider marks
+@lobehub/icons-static-svg | 1.107.0 | MIT | Bundled provider marks

@@ -1,4 +1,4 @@
-CREATE TABLE ai_profiles (
+CREATE TABLE IF NOT EXISTS ai_profiles (
   viewer TEXT PRIMARY KEY,
   revision TEXT NOT NULL,
   ciphertext TEXT NOT NULL,
