@@ -32,3 +32,5 @@ Manual SMTP pairing is available for IMAP and POP3 during onboarding. Provider-s
 ## Inbox colors and optional sending
 
 The inbox color preview and optional SMTP setup are available during and after onboarding. Cross-device color synchronization remains out of scope.
+
+Publication review and desktop distribution gates are tracked independently in [OPEN_SOURCE.md](OPEN_SOURCE.md).

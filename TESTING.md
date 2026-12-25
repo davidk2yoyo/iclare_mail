@@ -63,3 +63,16 @@ Browser coverage uses a fictional IMAP session and a separate SMTP gateway. Chec
 ## Inbox colors and optional sending
 
 In the mocked mail flow, select a custom color and check the actual swatch and account border before reload, then verify the color on the unified inbox and message row. Check that Integrations opens the matching SMTP session or a new form with the inbox address, blank password and unchecked permission. Inspect the setup card in light and dark themes at 1230, 390 and 320 px.
+
+## Source publication review
+
+Use a trusted full checkout with Node 24, npm, Bash, Git, Gitleaks 8.30.1 and OSV-Scanner 2.8.1 on PATH. Install dependencies with npm ci. In a fresh audit clone, fetch the remote branches, tags and available GitHub PR refs before scanning.
+
+```sh
+git fetch origin --tags 'refs/heads/*:refs/remotes/origin/*' 'refs/pull/*/head:refs/audit/pr/*/head' 'refs/pull/*/merge:refs/audit/pr/*/merge'
+bash scripts/check-publication.sh
+npm run build:worker
+npm test
+```
+
+npm audit submits dependency metadata to the npm registry. OSV downloads its crates.io advisory database and matches locally. The script scans local Git refs and messages. The separate extracted-blob and GitHub comment reviews in OPEN_SOURCE.md are outside the script. Keep any results private and redact matched values.
