@@ -284,19 +284,19 @@ for (const lang of ["es", "en"]) {
      [
        "mac",
        "macOS",
-       "Portable · tar.gz",
+       "Apple Silicon · .pkg",
        t(
-         "Descomprime el archivo tar.gz. Requiere Node 24 y WebKit.",
-         "Unpack the tar.gz file. Requires Node 24 and WebKit.",
+         "Instala Node.js 24 y abre el paquete .pkg.",
+         "Install Node.js 24 and open the .pkg file.",
        ),
      ],
      [
        "linux",
        "Linux",
-       "Ubuntu 24.04 · tar.gz",
+       "Ubuntu 24.04 x64 · .deb",
        t(
-         "Extrae el archivo. Requiere Node 24 y WebKitGTK 4.1.",
-         "Extract the archive. Requires Node 24 and WebKitGTK 4.1.",
+         "Instala Node.js 24 y abre el paquete .deb.",
+         "Install Node.js 24 and open the .deb file.",
        ),
      ],
    ]

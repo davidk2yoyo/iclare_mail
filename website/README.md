@@ -61,13 +61,17 @@ Los iconos de GitHub, Windows, Apple y Linux Tux proceden del conjunto SVG Logos
 
 La web lee GitHub Releases al abrir cada página. Solo habilita archivos publicados con el nombre exacto de website/release.json y tamaño positivo. Los enlaces usan releases/latest/download y siguen la versión estable marcada Latest. Conserva los tres nombres para todas las versiones. Si falta uno, la web lo marca como próximo. Ante límites de la API anónima o errores de red, ofrece reintentar. El historial editorial de build.mjs se mantiene por separado.
 
-### Primera publicación y actualizaciones
+### Publicación automática
+
+Consulta [la guía de versiones](../distribution/README.md). El flujo Release prepara el código y los tres instaladores al crear una etiqueta estable privada.
+
+### Alternativa manual
 
 1. Usar el repositorio público davidk2yoyo/iclare-mail-free. Mantener privado iclare_mail. Subir únicamente el código revisado en un historial independiente. Comprobar que corresponde a la compilación. No copiar secretos ni referencias internas.
 2. Desde la raíz privada, con Node 24 y GitHub CLI autenticado, elegir una ejecución exitosa de Desktop en main. Si cambió la aplicación, ejecutar Desktop de nuevo. Sustituir el número del ejemplo por la ejecución elegida.
 
 ```sh
-node website/prepare-release.mjs stage 51788406080
+node website/prepare-release.mjs stage ID_DE_EJECUCION
 ```
 
 3. El comando deja tres paquetes internos en una carpeta temporal. Guardarlos fuera de Git y del sitio. Comprobar sistema, arquitectura, instalación y avisos de licencia, revisar la redistribución según LICENSE_POLICY.md y validar la firma de los paquetes finales. El script no firma ni certifica binarios. Si al firmar cambian los archivos, conservar los nombres exactos. Escribir notas públicas en notas.md sin datos internos.

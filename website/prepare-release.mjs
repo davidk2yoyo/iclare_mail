@@ -47,9 +47,9 @@ if (mode === "stage" && /^\d+$/.test(input) && !notes) {
   const temp = mkdtempSync(resolve(tmpdir(), "iclare-"));
   const dest = resolve(tmpdir(), `iClare-${tag}-${input}`);
   const artifacts = {
-    windows: "iClare-Mail-Windows-x64",
-    mac: "iclare-macos-latest",
-    linux: "iclare-ubuntu-24.04",
+    windows: "desktop-Windows",
+    mac: "desktop-macOS",
+    linux: "desktop-Linux",
   };
   for (const [id, name] of Object.entries(artifacts)) {
     try {
@@ -73,7 +73,7 @@ if (mode === "stage" && /^\d+$/.test(input) && !notes) {
     const path = resolve(
       temp,
       id,
-      id === "windows" ? "iClare-Mail-Setup.exe" : "iclare-mail.tar.gz",
+      config.packages[id],
     );
     if (!lstatSync(path).isFile()) throw Error("Invalid artifact");
     copyFileSync(path, resolve(dest, config.packages[id]));

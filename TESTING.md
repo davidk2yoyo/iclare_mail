@@ -63,3 +63,5 @@ Use a fictional gateway to check receive-only setup, adding SMTP later, paired s
 ## Inbox colors and optional sending
 
 In the mocked mail flow, select a custom color and check the actual swatch and account border before reload, then verify the color on the unified inbox and message row. Check that Integrations opens the matching SMTP session or a new form with the inbox address, blank password and unchecked permission. Inspect the setup card in light and dark themes at 1230, 390 and 320 px.
+
+Run the manual Release workflow to exercise desktop packaging and the public snapshot without publishing. See distribution/README.md for isolated sync tests, activation and recovery.

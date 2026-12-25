@@ -47,8 +47,8 @@ try {
       "https://api.github.com/repos/davidk2yoyo/iclare-mail-free/releases/latest";
     const files = [
       "iClare-Mail-Setup.exe",
-      "iClare-Mail-macOS.tar.gz",
-      "iClare-Mail-Linux.tar.gz",
+      "iClare-Mail-macOS.pkg",
+      "iClare-Mail-Linux.deb",
     ];
     const release = {
       tag_name: "v1.2.3",

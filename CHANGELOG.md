@@ -72,3 +72,7 @@ Show the chosen inbox color immediately on the account card and message list. Al
 ## Website downloads
 
 Replaced expiring private Actions links with checks for the latest public GitHub release and per-platform stable download URLs. Added a manual draft and checksum helper. Public repository creation and package approval remain pending.
+
+## Release automation
+
+Stable private version tags build native desktop packages, export reviewed source and publish verified assets to GitHub Releases. Community changes enter private review separately. See distribution/README.md for required GitHub settings and signing limitations.
