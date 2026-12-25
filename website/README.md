@@ -1,6 +1,6 @@
 # Sitio informativo de iClare Mail
 
-La web pública está separada de las vistas de correo, el servidor, las cuentas y las credenciales. No hay registro, cobros, inferencia, seguimiento ni acceso a servicios de correo. Las solicitudes de datos desde JavaScript están bloqueadas por la política de contenido. Los enlaces a los productos abren sus sitios oficiales.
+La web pública está separada de las vistas de correo, el servidor, las cuentas y las credenciales. No hay registro, cobros, inferencia, seguimiento ni acceso a servicios de correo. La política de contenido permite consultar únicamente los metadatos del repositorio público en api.github.com. GitHub recibe la IP del visitante. El navegador omite credenciales y referente. Los enlaces a los productos abren sus sitios oficiales.
 
 ## Editar y verificar
 
@@ -59,6 +59,25 @@ El conjunto de símbolos usa un subconjunto estático de @iconify-json/fluent-co
 
 Los iconos de GitHub, Windows, Apple y Linux Tux proceden del conjunto SVG Logos registrado en el inventario.
 
-Los tres enlaces de escritorio corresponden al flujo Desktop de main 51667848439, versión 0.10.0. Son artefactos privados de prueba sin firma que caducan el 24 de marzo de 2027 a las 21:12 UTC. Sustituye los enlaces en build.mjs antes de esa fecha. Para el lanzamiento público utiliza enlaces permanentes a paquetes aprobados tras verificar firmas y licencias. Mantén la nota de acceso privado hasta entonces.
+La web lee GitHub Releases al abrir cada página. Solo habilita archivos publicados con el nombre exacto de website/release.json y tamaño positivo. Los enlaces usan releases/latest/download y siguen la versión estable marcada Latest. Conserva los tres nombres para todas las versiones. Si falta uno, la web lo marca como próximo. Ante límites de la API anónima o errores de red, ofrece reintentar. El historial editorial de build.mjs se mantiene por separado.
 
-Actualiza las entradas del historial en build.mjs y la dirección compartida en public/site.js si cambia el dominio. Ejecuta node website/build.mjs y la prueba del sitio antes de enviar cambios. El directorio estático en main es website/public.
+### Primera publicación y actualizaciones
+
+1. Crear el repositorio público vacío davidk2yoyo/iclare-mail. Mantener privado iclare_mail. Subir únicamente el código revisado en un historial independiente. Comprobar que corresponde a la compilación. No copiar secretos ni referencias internas.
+2. Desde la raíz privada, con Node 24 y GitHub CLI autenticado, elegir una ejecución exitosa de Desktop en main. Si cambió la aplicación, ejecutar Desktop de nuevo. Sustituir el número del ejemplo por la ejecución elegida.
+
+```sh
+node website/prepare-release.mjs stage 51788406080
+```
+
+3. El comando deja tres paquetes internos en una carpeta temporal. Guardarlos fuera de Git y del sitio. Comprobar sistema, arquitectura, instalación y avisos de licencia, revisar la redistribución según LICENSE_POLICY.md y validar la firma de los paquetes finales. El script no firma ni certifica binarios. Si al firmar cambian los archivos, conservar los nombres exactos. Escribir notas públicas en notas.md sin datos internos.
+4. Crear en el repositorio público la etiqueta estable de la versión de src-tauri/tauri.conf.json en el commit público correspondiente (por ejemplo v0.10.0). Para futuras versiones incrementar la versión antes de compilar. Reemplazar CARPETA por la ruta de los paquetes revisados.
+
+```sh
+node website/prepare-release.mjs check CARPETA
+node website/prepare-release.mjs draft CARPETA notas.md
+```
+
+5. Revisar el borrador de GitHub Releases, sus tres adjuntos y SHA256SUMS.txt. Si falla la carga revisar y descartar cualquier borrador parcial antes de repetir. Marcar Set as the latest release, desmarcar pre-release y publicar solo tras la revisión. Probar los tres enlaces sin sesión y comparar los hashes. Para retirar una versión, marcar como Latest una anterior verificada que use los mismos nombres.
+
+El sitio necesita un despliegue inicial con estos cambios. Las siguientes versiones no requieren cambios en Vercel ni tokens en la web.
