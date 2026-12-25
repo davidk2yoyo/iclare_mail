@@ -39,7 +39,7 @@ try {
     await snap("mail");
     await by("Responder").click();
     await page
-      .locator(".liveFields textarea")
+      .locator(".liveFields .ProseMirror")
       .fill(
         "Hola, Maya.\n\nConfirmo ambas fechas. Puedes compartir el plan con el equipo.\n\nGracias,\nAlex",
       );

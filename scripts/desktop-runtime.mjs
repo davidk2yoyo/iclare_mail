@@ -96,6 +96,8 @@ export function stageRuntime(runtime) {
     "server/mail/oauth.mjs",
     "server/mail/readers.mjs",
     "src/assistant.ts",
+    "src/mail-format.ts",
+    "server/mail/layout.mjs",
     "src/inbox-agent.ts",
     "src/ai-contract.ts",
     "site-build/server/index.js",

@@ -79,9 +79,9 @@ try {
     await page.locator(".liveRow").first().click();
     await click("Sugerir respuesta");
     await click("Editar respuesta");
-    await page.locator(".liveFields textarea").waitFor();
+    await page.locator(".liveFields .ProseMirror").waitFor();
     assert.ok(
-      (await page.locator(".liveFields textarea").inputValue()).length > 5,
+      (await page.locator(".liveFields .ProseMirror").innerText()).length > 5,
     );
     await click("Escribir con IA");
     await page

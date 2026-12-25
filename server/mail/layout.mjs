@@ -1,0 +1,121 @@
+// Project untrusted HTML onto a bounded, inert tree. Never forward source markup or CSS.
+import { Parser } from "htmlparser2";
+const tags = new Set(
+  "div section article p span strong b em i u s small h1 h2 h3 h4 h5 h6 br hr a ul ol li blockquote pre code table thead tbody tfoot tr td th center".split(
+    " ",
+  ),
+);
+const omit = new Set(
+  "head script style iframe embed object svg math noscript template form audio video canvas button select textarea".split(
+    " ",
+  ),
+);
+const color =
+  /^(?:#[\da-f]{3}|#[\da-f]{6}|white|black|navy|blue|green|red|gray|grey|transparent|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/i;
+function appearance(attrs) {
+  const s = {};
+  const rules = (
+    "background-color:" +
+    (attrs.bgcolor || "") +
+    ";text-align:" +
+    (attrs.align || "") +
+    ";" +
+    (attrs.style || "")
+  )
+    .toLowerCase()
+    .split(";");
+  for (const rule of rules) {
+    const i = rule.indexOf(":");
+    if (i < 0) continue;
+    const k = rule.slice(0, i).trim(),
+      v = rule
+        .slice(i + 1)
+        .trim()
+        .replace(/\s*!important$/, "")
+        .trim();
+    if (k === "color" && color.test(v)) s.color = v;
+    if ((k === "background" || k === "background-color") && color.test(v))
+      s.backgroundColor = v;
+    if (k === "font-weight" && /^(bold|normal|[4-9]00)$/.test(v))
+      s.fontWeight = v;
+    if (k === "font-style" && v === "italic") s.fontStyle = v;
+    if (k === "text-align" && /^(left|right|center|justify)$/.test(v))
+      s.textAlign = v;
+    if (k === "text-decoration" && /^(underline|line-through)$/.test(v))
+      s.textDecoration = v;
+    if (k === "font-size" && /^\d{1,3}px$/.test(v))
+      s.fontSize = Math.min(38, Math.max(12, parseInt(v)));
+    if (k === "border-radius" && /^\d{1,4}px$/.test(v))
+      s.borderRadius = Math.min(40, parseInt(v));
+    if (k === "padding" && /^\d{1,3}px(?: \d{1,3}px){0,3}$/.test(v))
+      s.padding = v
+        .split(" ")
+        .map((n) => Math.min(24, parseInt(n)) + "px")
+        .join(" ");
+    if (k === "display" && /^(inline-block|block)$/.test(v)) s.display = v;
+  }
+  return s;
+}
+export function concealed(tag, attrs) {
+  return (
+    omit.has(tag) ||
+    attrs.hidden !== undefined ||
+    /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(attrs.style || "")
+  );
+}
+export function mailLayout(value) {
+  const tree = [],
+    stack = [{ children: tree }];
+  let count = 0,
+    blocked = false,
+    overflow = false;
+  function add(item) {
+    if (++count > 6000) {
+      overflow = true;
+      return;
+    }
+    stack.at(-1)?.children.push(item);
+  }
+  const parser = new Parser({
+    onopentag(tag, a) {
+      if (overflow) return;
+      if (stack.length > 48) {
+        overflow = true;
+        return;
+      }
+      if (!stack.at(-1) || concealed(tag, a)) {
+        stack.push(null);
+        return;
+      }
+      if (tag === "img") {
+        if (a.src || a.srcset) blocked = true;
+        if (a.alt?.trim() && a.width !== "1" && a.height !== "1")
+          add(a.alt.trim().slice(0, 140));
+        stack.push(null);
+        return;
+      }
+      if (!tags.has(tag)) {
+        stack.push(stack.at(-1));
+        return;
+      }
+      const item = { tag, style: appearance(a), children: [] };
+      if (tag === "a" && a.href?.length <= 2048) {
+        try {
+          const u = new URL(a.href);
+          if (u.protocol === "https:" && !u.username && !u.password)
+            item.link = u.href;
+        } catch {}
+      }
+      add(item);
+      stack.push(item);
+    },
+    ontext(t) {
+      if (!overflow && stack.at(-1) && t) add(t);
+    },
+    onclosetag() {
+      if (!overflow && stack.length > 1) stack.pop();
+    },
+  });
+  parser.end(value);
+  return { blocked, tree: overflow ? undefined : tree };
+}

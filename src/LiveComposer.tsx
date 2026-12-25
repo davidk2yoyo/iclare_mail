@@ -1,3 +1,7 @@
+import { WritingArea, type Writing } from "./RichBody";
+import { MessageBody } from "./MessageBody";
+import type { Run } from "./core";
+import { PenLine, ChevronDown, ChevronUp } from "lucide-react";
 import { WritingAssistant } from "./WritingAssistant";
 import { Dictation } from "./Dictation";
 import { useState, useRef, useEffect } from "react";
@@ -6,6 +10,9 @@ import { SymbolIcon as Icon } from "./Icons";
 import type { Tr } from "./AiSession";
 
 export type Draft = {
+  mode?: "reply" | "forward" | "all";
+  inReplyTo?: string;
+  lines?: Run[][];
   id: string;
   to: string;
   cc: string;
@@ -14,6 +21,7 @@ export type Draft = {
   text: string;
 };
 type Preview = {
+  lines?: Run[][];
   ticket: string;
   from: string;
   draft: {
@@ -44,6 +52,10 @@ export function LiveComposer({
     [busy, lock] = useState(false),
     [error, fail] = useState(""),
     [blocked, block] = useState(false);
+  const writer = useRef<Writing>(null);
+  const [copies, showCopies] = useState(!!(initial.cc || initial.bcc));
+  const [include, sign] = useState(true);
+  const signature = accounts.find((a) => a.id === form.id)?.signature;
   const labels = {
     to: tr("To", "Para"),
     cc: "Cc",
@@ -69,7 +81,23 @@ export function LiveComposer({
     fail("");
     try {
       if (!preview) {
-        if (local) review(await request<Preview>("prepare", form));
+        if (!form.text.trim() || form.text.length > 32000) {
+          fail(
+            tr(
+              "Write a message of up to 32,000 characters.",
+              "Escribe un mensaje de hasta 32.000 caracteres.",
+            ),
+          );
+          return;
+        }
+        if (local)
+          review(
+            await request<Preview>("prepare", {
+              ...form,
+              includeSignature: !!signature && include,
+              expectedSignature: include ? signature : undefined,
+            }),
+          );
         else {
           const { to, cc, bcc, subject, text } = form;
           const list = (s: string) =>
@@ -86,6 +114,7 @@ export function LiveComposer({
             throw Error("invalid");
           review({
             ticket: "demo",
+            lines: form.lines,
             from: accounts.find((a) => a.id === form.id)!.address,
             draft: {
               to: list(to),
@@ -155,7 +184,13 @@ export function LiveComposer({
   }
   const title = preview
     ? tr("Review message", "Revisar mensaje")
-    : tr("New message", "Nuevo mensaje");
+    : initial.mode === "all"
+      ? tr("Reply all", "Responder a todos")
+      : initial.mode === "reply"
+        ? tr("Reply", "Responder")
+        : initial.mode === "forward"
+          ? tr("Forward", "Reenviar")
+          : tr("New message", "Nuevo mensaje");
   return (
     <dialog
       className="liveEditor"
@@ -195,7 +230,10 @@ export function LiveComposer({
               <select
                 required
                 value={form.id}
-                onChange={(e) => edit({ ...form, id: e.target.value })}
+                onChange={(e) => {
+                  sign(true);
+                  edit({ ...form, id: e.target.value });
+                }}
               >
                 <option value="">
                   {tr("Choose SMTP account", "Elige cuenta SMTP")}
@@ -208,10 +246,26 @@ export function LiveComposer({
               </select>
             )}
           </label>
+          {!preview && (
+            <button
+              type="button"
+              className="copyToggle"
+              aria-expanded={copies}
+              onClick={() => showCopies(!copies)}
+            >
+              Cc · {labels.bcc}
+              {copies ? <ChevronUp /> : <ChevronDown />}
+            </button>
+          )}
           {fields.map((key) => {
+            if (
+              (key === "cc" || key === "bcc") &&
+              (preview ? !preview.draft[key].length : !copies && !form[key])
+            )
+              return null;
             const value = preview?.draft[key];
             return (
-              <label key={key}>
+              <label key={key} className={"header-" + key}>
                 <span>{labels[key]}</span>
                 {preview ? (
                   <b dir="auto">
@@ -240,21 +294,46 @@ export function LiveComposer({
             );
           })}
           {preview ? (
-            <div className="liveBody" dir="auto">
-              {preview.draft.text}
+            <div className="liveBody outgoingPreview" dir="auto">
+              <MessageBody
+                value={{ lines: preview.lines, body: preview.draft.text }}
+                tr={tr}
+              />
             </div>
           ) : (
-            <textarea
-              required
-              maxLength={32000}
-              aria-label={tr("Message", "Mensaje")}
-              placeholder={tr("Write your message…", "Escribe tu mensaje…")}
-              value={form.text}
-              onChange={(e) => edit({ ...form, text: e.target.value })}
-            />
+            <>
+              <WritingArea
+                ref={writer}
+                value={{ body: form.text, lines: form.lines }}
+                tr={tr}
+                update={(v) =>
+                  edit((f) => ({ ...f, lines: v.lines, text: v.body }))
+                }
+              />
+              {signature && (
+                <div className="signaturePreview">
+                  <button
+                    type="button"
+                    aria-pressed={include}
+                    onClick={() => sign(!include)}
+                  >
+                    <PenLine size={16} />
+                    {include
+                      ? tr("Remove signature", "Quitar firma")
+                      : tr("Insert signature", "Insertar firma")}
+                  </button>
+                  {include && (
+                    <div dir="auto">
+                      <strong>{signature.split("\n")[0]}</strong>
+                      {signature.slice(signature.split("\n")[0].length)}
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
-          {error && <p role="alert">{error}</p>}
         </form>
+        {error && <p role="alert">{error}</p>}
         {!preview && assistant && (
           <WritingAssistant
             body={form.text}
@@ -262,7 +341,9 @@ export function LiveComposer({
             first=""
             close={() => assist(false)}
             apply={(value, subject) =>
-              edit({ ...form, [subject ? "subject" : "text"]: value })
+              subject
+                ? edit({ ...form, subject: value })
+                : writer.current?.replace(value)
             }
           />
         )}
@@ -281,21 +362,13 @@ export function LiveComposer({
               <Dictation
                 tr={tr}
                 label={tr("Dictate message", "Dictar mensaje")}
-                insert={(text) =>
-                  edit((f) => ({
-                    ...f,
-                    text: [f.text, text]
-                      .filter(Boolean)
-                      .join(" ")
-                      .slice(0, 32000),
-                  }))
-                }
+                insert={(text) => writer.current?.append(text)}
               />
             </>
           )}
           <small>
             {local
-              ? tr("Real SMTP · Text only", "SMTP real · Solo texto")
+              ? tr("Review before sending", "Revisa antes de enviar")
               : tr("Demo · No delivery", "Demo · Sin envío")}
           </small>
           {preview && !blocked && (

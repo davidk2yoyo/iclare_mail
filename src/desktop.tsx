@@ -189,7 +189,7 @@ function Desktop() {
                 <MailPlus />
                 {tr("Manage accounts", "Administrar cuentas")}
               </button>
-              <small>iClare Mail · 0.12.0</small>
+              <small>iClare Mail · 0.13.0</small>
             </section>
           </div>
         )}

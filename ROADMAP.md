@@ -4,7 +4,7 @@
 
 La revisión abarcó las entradas web y de escritorio, el servicio de correo, el almacenamiento, las autorizaciones, la integración de IA, el instalador, los flujos de GitHub y la web de producto. El inventario automatizado recorrió 117 archivos de código, estilos, SQL, HTML, pruebas y flujos. La revisión manual se concentró en el inicio, el guardado, la recuperación, el envío y la separación de datos. No se usaron credenciales reales.
 
-## Disponible en Windows 0.12.0
+## Disponible en Windows 0.13.0
 
 | Área | Comportamiento comprobable | Límite actual |
 | --- | --- | --- |
@@ -12,8 +12,8 @@ La revisión abarcó las entradas web y de escritorio, el servicio de correo, el
 | Cuentas | IMAP o POP3 y SMTP opcional en un formulario. Una dirección, credenciales comunes o distintas, autorización por servidor y reintento independiente. | El proveedor debe admitir los protocolos y el método de autenticación. |
 | Persistencia | Windows protege las credenciales guardadas con DPAPI y SQLite cifrado. El usuario puede actualizar la contraseña y retirar cada conexión. | La retención anterior requiere autorización explícita para ampliarla. Si el proveedor revoca una contraseña hay que actualizarla. |
 | Recepción | Al abrir la aplicación se consultan las bandejas guardadas. Hay búsqueda por remitente y asunto, colores, privacidad y actualización periódica opcional en primer plano. | Se consultan los últimos 20 encabezados por bandeja. La búsqueda se limita a esa ventana. No hay histórico completo ni sincronización de carpetas. |
-| Lectura | Cuerpo y archivos bajo demanda, bloqueo de recursos remotos, confirmación para recuperar mensajes POP3. | Texto de hasta 1 MiB y adjuntos de hasta 8 MiB. POP3 requiere UIDL y TOP. |
-| Envío | Redactar, responder y reenviar texto por SMTP con revisión de destinatarios y confirmación individual. | No hay adjuntos salientes, borrador duradero ni copia propia en Enviados. La aceptación SMTP no garantiza entrega final. |
+| Lectura | Acciones fijas, encabezados y HTML filtrado con vista de texto, archivos bajo demanda y bloqueo de recursos remotos. | Texto de hasta 1 MiB y adjuntos de hasta 8 MiB. POP3 requiere UIDL y TOP. |
+| Envío | Redactar, responder, responder a todos y reenviar por SMTP con revisión individual, formato y firma de texto por remitente. | No hay adjuntos salientes, borrador duradero ni copia propia en Enviados. La aceptación SMTP no garantiza entrega final. |
 | Asistencia | Plantillas locales, proveedores opcionales, dictado según dispositivo, búsqueda y seguimientos con permisos por cuenta. | La IA y sus claves locales son independientes del correo. Los permisos del agente no sobreviven al cierre. El dictado y los proveedores requieren validación por entorno. |
 
 ## Qué corregimos y cómo se comprueba
@@ -22,7 +22,7 @@ La revisión abarcó las entradas web y de escritorio, el servicio de correo, el
 - **Caducidad de la cuenta.** El servicio y la base de datos ya distinguen credenciales guardadas, conexión sin guardar y autorizaciones con vencimiento. En tests/unified.mjs el reloj avanza 400 días, se reabre la base cifrada y se comprueba que los permisos del agente y cada envío conservan plazos separados.
 - **Inicio equivocado.** La aplicación compilada desde src/desktop.tsx no abre el panel ficticio ni la tienda de mensajes de ejemplo. scripts/desktop-mail.mjs ejercita el paquete web incrustado con transporte controlado y un almacén temporal cifrado.
 - **Acceso local.** Cada lanzamiento autoriza su propia ventana. scripts/check-desktop.mjs comprueba que otras solicitudes sin esa autorización no puedan consultar las API. El instalador tiene que abrir la ventana nativa, acceder al servicio, cerrar y desinstalar en una máquina aislada.
-- **Funciones que aún pertenecen a la web de ejemplos.** Las carpetas y etiquetas locales, las firmas e imágenes del editor avanzado, las reglas simuladas, los cambios en bloque y la libreta de contactos de ejemplo no son operaciones sobre el buzón del proveedor.
+- **Funciones que aún pertenecen a la web de ejemplos.** Las carpetas y etiquetas locales, las firmas con logotipo y las imágenes del editor avanzado, las reglas simuladas, los cambios en bloque y la libreta de contactos de ejemplo no son operaciones sobre el buzón del proveedor.
 
 ## Siguiente fase · Correo de uso diario
 
@@ -37,7 +37,7 @@ La revisión abarcó las entradas web y de escritorio, el servicio de correo, el
 ## Fases posteriores
 
 - **Otros sistemas.** Integrar almacenes nativos de macOS y Linux, empaquetar sus dependencias y comprobar instalación, permisos y desinstalación en cada plataforma.
-- **Productividad.** Llevar firmas, búsquedas guardadas, notificaciones, reglas y organización al proveedor con revisión, auditoría, resolución de conflictos y deshacer cuando sea posible.
+- **Productividad.** Llevar firmas con logotipo, búsquedas guardadas, notificaciones, reglas y organización al proveedor con revisión, auditoría, resolución de conflictos y deshacer cuando sea posible.
 - **IA y colaboración.** Validar dictado y modelos con cuentas autorizadas, añadir recibos de aprobación y reglas persistentes con límites revocables. El correo seguirá funcionando sin IA.
 - **Servicios opcionales.** Verificar restauración, aislamiento RLS, cuotas y autorización antes del alojamiento compartido. Calendario remoto, MCP e iClare 360 requieren contratos oficiales, permisos y adaptadores autorizados. La exportación local de recordatorios ya existe.
 

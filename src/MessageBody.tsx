@@ -1,3 +1,4 @@
+import { runStyle } from "./mail-format";
 import { Paperclip, X } from "lucide-react";
 import { IconButton } from "./ui";
 import type { Content, LocalFile } from "./core";
@@ -78,14 +79,7 @@ export function MessageBody({ value, tr }: { value: Content; tr: Tr }) {
                   <br />
                 ) : (
                   line.map((run, j) => (
-                    <span
-                      key={j}
-                      style={{
-                        fontWeight: run.bold ? 700 : undefined,
-                        fontStyle: run.italic ? "italic" : undefined,
-                        textDecoration: run.underline ? "underline" : undefined,
-                      }}
-                    >
+                    <span key={j} style={runStyle(run)}>
                       {run.text}
                     </span>
                   ))

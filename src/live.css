@@ -16,7 +16,6 @@
 .liveFoot,
 .liveMeta,
 .liveSender,
-.liveActions,
 .liveMail small,
 .liveNotice,
 .liveFind {
@@ -281,15 +280,6 @@
   margin-left: 12px;
   color: var(--mid);
 }
-.liveActions {
-  margin-top: 28px;
-  border-top: 1px solid var(--line);
-  padding: 22px 0 10px;
-  flex-wrap: wrap;
-}
-.liveActions button:first-child svg {
-  transform: scaleX(-1);
-}
 .liveEmpty {
   display: grid;
   justify-items: center;
@@ -438,9 +428,6 @@
   .liveEditor .liveHead {
     padding: 12px;
   }
-  .liveActions button {
-    padding: 10px 12px;
-  }
 }
 .liveEditor > form {
   display: block;
@@ -473,4 +460,457 @@
   .liveSender div {
     max-width: calc(100% - 50px);
   }
+}
+
+.liveReader {
+  --gutter: clamp(18px, 2.2vw, 36px);
+  padding: 0 var(--gutter) 26px;
+  scrollbar-width: thin;
+  scroll-padding-top: 70px;
+}
+.readerCommands,
+.blockedMedia,
+.linkReview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.readerCommands {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0 calc(-1 * var(--gutter)) 18px;
+  padding: 11px var(--gutter);
+  background: var(--solid);
+  border-bottom: 1px solid var(--line);
+}
+.readerCommands button {
+  font-size: 13px;
+  gap: 7px;
+  min-height: 35px;
+  padding: 8px 13px;
+  font-weight: 600;
+}
+.readerCommands .layoutToggle {
+  margin-left: auto;
+  color: var(--mid);
+  font-weight: 500;
+}
+.liveReader > h2 {
+  margin: 12px 0 15px;
+  font-size: clamp(19px, 1.7vw, 25px);
+  line-height: 1.3;
+  letter-spacing: -0.03em;
+}
+.liveReader .liveSender {
+  padding-bottom: 15px;
+  margin-bottom: 12px;
+}
+.liveSender div {
+  min-width: 0;
+  flex: 1;
+}
+.liveSender b {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.liveReader .liveMeta small {
+  overflow-wrap: anywhere;
+}
+.liveMail .liveRow {
+  padding: 13px 10px;
+}
+.liveRow > span:nth-child(2) {
+  gap: 4px;
+}
+.liveRow[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.blockedMedia,
+.linkReview {
+  background: var(--hover);
+  color: var(--mid);
+  font-size: 12px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  margin: 10px 0 16px;
+  flex-wrap: nowrap;
+  line-height: 1.4;
+}
+.blockedMedia svg {
+  flex: none;
+  color: var(--accent);
+}
+.linkReview {
+  position: sticky;
+  top: 62px;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  z-index: 2;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow);
+}
+.linkReview span {
+  flex: 1;
+  min-width: 125px;
+  overflow: auto;
+  max-height: 80px;
+}
+.mailDocument {
+  padding: 18px 20px;
+  max-width: 760px;
+  margin: 14px auto;
+  background: white;
+  color: #182038;
+  font:
+    15px/1.55 Arial,
+    sans-serif;
+  letter-spacing: normal;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: auto;
+  color-scheme: light;
+}
+.mailDocument :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0.55em 0;
+  line-height: 1.23;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.mailDocument h1 {
+  font-size: 1.9em;
+}
+.mailDocument h2 {
+  font-size: 1.5em;
+}
+.mailDocument p {
+  margin: 0.65em 0;
+  color: inherit;
+  line-height: inherit;
+  font-size: inherit;
+}
+.mailDocument small {
+  display: inline;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85em;
+}
+.mailDocument i {
+  display: inline;
+  width: auto;
+  height: auto;
+}
+.mailDocument blockquote {
+  border-left: 3px solid #bfcee5;
+  margin: 12px 0;
+  padding-left: 12px;
+}
+.mailDocument pre {
+  white-space: pre-wrap;
+}
+.mail-table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+}
+.mail-td,
+.mail-th {
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.mail-th {
+  font-weight: 700;
+}
+.mailLink {
+  cursor: pointer;
+  color: #155ce6;
+  text-decoration: underline;
+}
+.mailLink:hover,
+.mailLink:focus-visible {
+  outline: 2px solid #4c90f5;
+  outline-offset: 2px;
+}
+.liveEditor {
+  width: min(800px, 95vw);
+  overflow: hidden;
+}
+.liveEditor > .liveForm {
+  display: flex;
+  flex-direction: column;
+  max-height: 91dvh;
+}
+.liveForm .liveHead,
+.liveForm .liveFoot {
+  flex: none;
+}
+.liveForm .liveFields {
+  overflow: auto;
+  min-height: 90px;
+  scrollbar-width: thin;
+  padding-top: 0;
+}
+.liveForm > .aiCard {
+  overflow: auto;
+  min-height: 95px;
+}
+.liveForm > p[role="alert"] {
+  padding: 8px 22px;
+  color: var(--text);
+  margin: 0;
+  background: var(--hover);
+}
+.liveForm .liveFields label {
+  min-height: 43px;
+  padding: 5px 0;
+}
+.liveForm .liveFields input,
+.liveForm .liveFields select {
+  min-width: 0;
+}
+.liveFields .copyToggle {
+  float: right;
+  margin-top: 5px;
+  display: flex;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 12px;
+}
+.copyToggle svg {
+  width: 14px;
+  height: 14px;
+}
+.liveEditor .header-subject input {
+  font-weight: 600;
+}
+.liveEditor .formatTools {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -6px 4px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 4px;
+  gap: 4px;
+  background: var(--solid);
+}
+.liveEditor .formatTools .formatChoice {
+  height: 31px;
+  flex: 0 1 auto;
+  width: 94px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 3px 5px;
+  font-size: 12px;
+}
+.liveEditor .formatTools .font {
+  width: 126px;
+}
+.liveEditor .formatTools .size {
+  width: 83px;
+}
+.liveEditor .formatTools .icon {
+  padding: 6px;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+}
+.liveEditor .formatTools button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--accent);
+}
+.liveEditor .formatTools i {
+  width: 1px;
+  height: 20px;
+  border-radius: 0;
+}
+.liveEditor .writing {
+  min-height: clamp(150px, 27vh, 340px);
+  display: flex;
+}
+.liveEditor .ProseMirror,
+.liveEditor .outgoingPreview .body {
+  font:
+    16px/1.55 Arial,
+    sans-serif;
+  letter-spacing: normal;
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  outline: none;
+  overflow-wrap: anywhere;
+  padding: 12px 0;
+}
+.liveEditor .ProseMirror:focus-visible {
+  outline: none;
+}
+.liveEditor .formatTools:has(~ .writing .ProseMirror:focus) {
+  border-color: var(--accent);
+}
+.liveEditor .outgoingPreview {
+  max-height: none;
+  max-width: none;
+  margin: 4px 0 16px;
+}
+.liveEditor .signaturePreview {
+  white-space: pre-wrap;
+  padding: 10px 0 20px;
+  font:
+    15px/1.5 Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+  border-top: 1px dashed var(--line);
+}
+.signaturePreview button {
+  float: right;
+  font:
+    12px Inter,
+    sans-serif;
+  color: var(--accent);
+}
+.signaturePreview:after {
+  content: "";
+  display: block;
+  clear: both;
+}
+.mailSignature {
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 18px;
+}
+.mailSignature summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 600;
+}
+.mailSignature textarea {
+  width: 100%;
+  padding: 12px;
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  resize: vertical;
+  background: var(--bg);
+}
+.mailSignature span {
+  color: var(--mid);
+  font-size: 13px;
+}
+.mailSignature button {
+  display: inline-flex;
+  margin-right: 10px;
+}
+@media (max-width: 900px) {
+  .readerCommands button {
+    padding: 7px 10px;
+  }
+  .readerCommands .layoutToggle span {
+    display: none;
+  }
+  .liveReader {
+    --gutter: 14px;
+  }
+  .mailDocument {
+    padding: 10px;
+  }
+}
+@media (max-width: 560px) {
+  .liveReader {
+    --gutter: 10px;
+  }
+  .readerCommands {
+    padding: 8px;
+    gap: 4px;
+  }
+  .readerCommands button {
+    padding: 6px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .readerCommands .liveBack {
+    font-size: 0;
+    gap: 0;
+  }
+  .liveForm .liveFields {
+    padding-inline: 12px;
+  }
+  .liveEditor .formatTools {
+    gap: 3px;
+    padding: 6px 0;
+  }
+  .liveEditor .formatTools .formatChoice {
+    width: 27%;
+    font-size: 12px;
+  }
+  .liveEditor .formatTools .font {
+    width: 40%;
+  }
+  .liveEditor .formatTools i {
+    display: none;
+  }
+  .liveEditor .liveForm .liveFoot small {
+    display: none;
+  }
+  .liveEditor .liveForm .liveFoot {
+    gap: 3px;
+    padding: 10px 8px;
+  }
+  .liveEditor .liveForm .liveFoot button {
+    padding: 8px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .liveEditor .liveFoot .primary {
+    margin-left: auto;
+  }
+  .liveEditor .signaturePreview button {
+    float: none;
+    padding-left: 0;
+  }
+  .liveEditor .liveHead h2 {
+    font-size: 16px;
+  }
+  .liveForm .liveFields label span {
+    width: 52px;
+  }
+}
+
+.recipientInfo {
+  margin: 0 0 12px;
+  color: var(--mid);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.recipientInfo summary {
+  cursor: pointer;
+}
+@media (max-width: 1100px) {
+  .readerCommands .replyGroup span {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  .readerCommands button {
+    padding: 4px;
+    font-size: 11px;
+  }
+  .readerCommands {
+    gap: 2px;
+  }
+}
+.dark .liveEditor :is(.ProseMirror, .outgoingPreview) span[style*="color:"] {
+  background: #fff;
+}
+.mailDocument :is(section, article) {
+  display: block;
+  overflow: visible;
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
+  border: none;
+  color: inherit;
+  background: transparent;
 }

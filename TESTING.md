@@ -77,3 +77,7 @@ Run the manual Release workflow to exercise desktop packaging and checksums with
 ## Windows AI settings · 0.12.0
 
 Run npm test for the encrypted SQLite reopen, incorrect key, deletion and usage tests. After npm run build:desktop, run node scripts/desktop-mail.mjs with CHROME set and optionally MAIL_SHOTS=1. Inspect the AI screens at 1260, 390 and 320 pixels, light and dark. The exercise opens a fresh vault with synthetic keys, verifies no provider traffic on save, checks the selected model with mocked transport and reopens both functions. The browser suite also checks transcription, removal, disabled key entry and direct navigation to Dictation. These checks do not validate a paid account, real microphone support or model availability.
+
+## Mail reading and composition · 0.13.0
+
+Run npm test and the browser suite. The delivery tests check escaping, formatting, wrong-sender signatures, invalidation, replay, hidden content and malformed headers. A network-free Nodemailer transport captures the MIME message for PostalMime to check both alternatives, Bcc privacy and threading. Run npm run build:desktop and node scripts/desktop-mail.mjs with CHROME set. MAIL_SHOTS=1 captures reader, composer and review states. Verify scrolling preserves Reply, that Reply all deduplicates visible addresses, that formatting survives Edit, and that removing and reinserting a signature uses the correct sender after reopening. All sends use isolated fakes. Real provider acceptance requires separate authorization.

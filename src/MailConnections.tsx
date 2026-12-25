@@ -27,6 +27,7 @@ const methods = {
   smtp: "TLS · 465",
 };
 export type Account = {
+  signature?: string;
   full?: boolean;
   remember?: boolean;
   until?: number;
@@ -612,6 +613,14 @@ export function MailConnections({
                   : tr("Receiving only", "Solo recepción")}
               </p>
             )}
+            {native && (smtp || sender) && (
+              <SignatureSettings
+                key={(smtp ? account : sender!).id}
+                account={smtp ? account : sender!}
+                tr={tr}
+                saved={set}
+              />
+            )}
             <div className="mailControls">
               {native && !smtp && (
                 <MailboxColor
@@ -834,5 +843,84 @@ export function MailConnections({
         )}
       </div>
     </section>
+  );
+}
+
+function SignatureSettings({
+  account,
+  tr,
+  saved,
+}: {
+  account: Account;
+  tr: Tr;
+  saved: (s: Status) => void;
+}) {
+  const [value, edit] = useState(account.signature ?? "");
+  const [status, report] = useState("");
+  const [busy, wait] = useState(false);
+  async function save() {
+    wait(true);
+    try {
+      saved(
+        await request<Status>("signature", {
+          id: account.id,
+          signature: value,
+        }),
+      );
+      edit(value.trim());
+      report(
+        value.trim()
+          ? tr("Signature saved.", "Firma guardada.")
+          : tr("Signature removed.", "Firma eliminada."),
+      );
+    } catch {
+      report(
+        tr("Could not save the signature.", "No se pudo guardar la firma."),
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <details className="mailSignature">
+      <summary>{tr("Email signature", "Firma de correo")}</summary>
+      <p>
+        {account.address} · {account.host} ·{" "}
+        {account.remember
+          ? tr(
+              "Saved with this sender on this device.",
+              "Se guarda con este remitente en el equipo.",
+            )
+          : tr(
+              "Available until you close the app.",
+              "Disponible hasta cerrar la aplicación.",
+            )}
+      </p>
+      <textarea
+        aria-label={tr("Signature", "Firma")}
+        placeholder={tr(
+          "Your name, role and contact information",
+          "Tu nombre, cargo y datos de contacto",
+        )}
+        rows={4}
+        disabled={busy}
+        maxLength={1500}
+        value={value}
+        onChange={(e) => {
+          edit(e.target.value);
+          report("");
+        }}
+      />
+      <button
+        className="outline"
+        disabled={busy || value.trim() === (account.signature ?? "")}
+        onClick={save}
+      >
+        {value.trim()
+          ? tr("Save signature", "Guardar firma")
+          : tr("Remove signature", "Eliminar firma")}
+      </button>
+      <span role="status">{status}</span>
+    </details>
   );
 }

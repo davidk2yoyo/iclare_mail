@@ -1,3 +1,11 @@
+import {
+  ReplyAll,
+  Reply,
+  Forward,
+  FileText,
+  PanelsTopLeft,
+} from "lucide-react";
+import { MailLayout, type MailNode } from "./MailLayout";
 import { MailboxColor, useMailboxColors } from "./MailboxColor";
 import { inboxAgent } from "./inbox-agent";
 import { MailAgent } from "./MailAgent";
@@ -14,7 +22,13 @@ type WindowData = { at: number; epoch: string; rows: Header[] };
 type Inbox = { accounts: Account[]; windows: Record<string, WindowData> };
 type Row = Header & { a: Account; epoch: string };
 type Content = {
+  tree?: MailNode[];
+  blocked?: boolean;
   reply: string;
+  to?: string[];
+  cc?: string[];
+  fromAddress?: string;
+  messageId?: string;
   runs: { text: string; bold?: boolean }[];
   files: { name: string; id: string; size: number }[];
 };
@@ -66,6 +80,7 @@ export function LiveMail({
   tr: Tr;
   setup: () => void;
 }) {
+  const [plain, plainView] = useState(false);
   const [now, clock] = useState(Date.now),
     [saved, set] = useState<Inbox>(),
     [scope, filter] = useState(""),
@@ -256,7 +271,22 @@ export function LiveMail({
       if (seq === generation.current) wait(false);
     }
   }
-  function compose(mode?: "reply" | "forward", suggested = "") {
+  const excluded = new Set(
+    [
+      body?.reply,
+      ...accounts.map((a) => a.address),
+      ...senders.map((a) => a.address),
+    ].map((a) => a?.toLowerCase()),
+  );
+  const copies = [...(body?.to ?? []), ...(body?.cc ?? [])].filter(
+    (address) => {
+      const key = address.toLowerCase();
+      if (excluded.has(key)) return false;
+      excluded.add(key);
+      return true;
+    },
+  );
+  function compose(mode?: "reply" | "forward" | "all", suggested = "") {
     if (!senders.length) {
       note(
         tr(
@@ -271,12 +301,21 @@ export function LiveMail({
       senders.find((s) => s.address === origin?.address) ??
       (!origin && senders.length === 1 ? senders[0] : undefined);
     write({
+      mode,
       id: sender?.id ?? "",
-      to: mode === "reply" ? (body?.reply ?? "") : "",
-      cc: "",
+      to: mode === "reply" || mode === "all" ? (body?.reply ?? "") : "",
+      inReplyTo:
+        mode === "reply" || mode === "all" ? body?.messageId : undefined,
+      cc: mode === "all" ? copies.join(", ") : "",
       bcc: "",
       subject: mode
-        ? (mode === "reply" ? "Re: " : "Fwd: ") + selected!.subject
+        ? (
+            (mode === "forward"
+              ? "Fwd: "
+              : /^re:/i.test(selected!.subject)
+                ? ""
+                : "Re: ") + selected!.subject
+          ).slice(0, 300)
         : "",
       text:
         mode === "forward"
@@ -502,11 +541,76 @@ export function LiveMail({
               </div>
             ) : (
               <>
-                <div className="liveMeta">
+                <div className="readerCommands">
                   <button className="liveBack" onClick={clear}>
                     <Icon name="chevron-right" />
                     {tr("Back", "Volver")}
                   </button>
+                  {senders.length ? (
+                    <>
+                      <button
+                        className="primary"
+                        disabled={!body}
+                        onClick={() => compose("reply")}
+                      >
+                        <Reply size={17} />
+                        {tr("Reply", "Responder")}
+                      </button>
+                      {body?.reply &&
+                        copies.length > 0 &&
+                        copies.length < 25 && (
+                          <button
+                            className="outline replyGroup"
+                            aria-label={tr("Reply all", "Responder a todos")}
+                            title={tr("Reply all", "Responder a todos")}
+                            onClick={() => compose("all")}
+                          >
+                            <ReplyAll size={17} />
+                            <span>{tr("Reply all", "Responder a todos")}</span>
+                          </button>
+                        )}
+                      <button
+                        className="outline"
+                        disabled={!body}
+                        onClick={() => compose("forward")}
+                      >
+                        <Forward size={17} />
+                        {tr("Forward", "Reenviar")}
+                      </button>
+                    </>
+                  ) : (
+                    <button className="outline" onClick={setup}>
+                      <Reply size={17} />
+                      {tr(
+                        "Set up sending to reply",
+                        "Configurar envío para responder",
+                      )}
+                    </button>
+                  )}
+                  {body?.tree?.length ? (
+                    <button
+                      className="layoutToggle"
+                      onClick={() => plainView(!plain)}
+                      aria-label={
+                        plain
+                          ? tr("Formatted view", "Ver con formato")
+                          : tr("Plain text", "Texto plano")
+                      }
+                    >
+                      {plain ? (
+                        <PanelsTopLeft size={17} />
+                      ) : (
+                        <FileText size={17} />
+                      )}
+                      <span>
+                        {plain
+                          ? tr("Formatted view", "Ver con formato")
+                          : tr("Plain text", "Texto plano")}
+                      </span>
+                    </button>
+                  ) : null}
+                </div>
+                <div className="liveMeta">
                   <small>
                     <i style={{ background: color(selected.a) }} />
                     {selected.a.address}
@@ -528,7 +632,11 @@ export function LiveMail({
                   <Avatar name={selected.from || "?"} />
                   <div>
                     <b dir="auto">{selected.from}</b>
-                    {body?.reply && (
+                    {body?.fromAddress &&
+                      !selected.from.includes(body.fromAddress) && (
+                        <small dir="auto">{body.fromAddress}</small>
+                      )}
+                    {body?.reply && body.reply !== body.fromAddress && (
                       <small>
                         {tr("Reply to ", "Responder a ")}
                         {body.reply}
@@ -537,15 +645,35 @@ export function LiveMail({
                   </div>
                   <time>{date(selected.date, true)}</time>
                 </div>
+                {!!body?.to?.length && (
+                  <details className="recipientInfo">
+                    <summary>
+                      {tr("Recipients", "Destinatarios")} ·{" "}
+                      {body.to.length + (body.cc?.length ?? 0)}
+                    </summary>
+                    <p>
+                      {tr("To", "Para")} · {body.to.join(", ")}
+                    </p>
+                    {!!body.cc?.length && <p>Cc · {body.cc.join(", ")}</p>}
+                  </details>
+                )}
                 {loading && <p role="status">{tr("Loading…", "Cargando…")}</p>}
                 {issue && <p role="alert">{issue}</p>}
                 {body && (
                   <>
-                    <div className="liveBody" dir="auto">
-                      {body.runs.map((r, i) =>
-                        r.bold ? <strong key={i}>{r.text}</strong> : r.text,
-                      )}
-                    </div>
+                    {!plain && body.tree?.length ? (
+                      <MailLayout
+                        tree={body.tree}
+                        blocked={body.blocked}
+                        tr={tr}
+                      />
+                    ) : (
+                      <div className="liveBody" dir="auto">
+                        {body.runs.map((r, i) =>
+                          r.bold ? <strong key={i}>{r.text}</strong> : r.text,
+                        )}
+                      </div>
+                    )}
                     {body.files.map((f) => (
                       <button
                         className="liveFile"
@@ -575,22 +703,6 @@ export function LiveMail({
                       }}
                       reply={(text) => compose("reply", text)}
                     />
-                    <div className="liveActions">
-                      <button
-                        className="primary"
-                        onClick={() => compose("reply")}
-                      >
-                        <Icon name="mail-forward" />
-                        {tr("Reply", "Responder")}
-                      </button>
-                      <button
-                        className="outline"
-                        onClick={() => compose("forward")}
-                      >
-                        <Icon name="arrow-right" />
-                        {tr("Forward", "Reenviar")}
-                      </button>
-                    </div>
                   </>
                 )}
               </>

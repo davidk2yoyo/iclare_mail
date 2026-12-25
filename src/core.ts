@@ -5,6 +5,9 @@ export type Run = {
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
+  font?: string;
+  size?: string;
+  color?: string;
 };
 export type LocalFile = {
   id: string;

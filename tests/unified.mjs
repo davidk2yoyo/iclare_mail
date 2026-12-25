@@ -1,4 +1,6 @@
 import test from "node:test";
+import nodemailer from "nodemailer";
+import PostalMime from "postal-mime";
 import { publicServer } from "../server/mail/endpoint.mjs";
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
@@ -584,5 +586,126 @@ test("A public name cannot resolve to a local or mixed destination", async () =>
   assert.equal(
     await publicServer(host, resolve("93.184.216.34")),
     "93.184.216.34",
+  );
+});
+
+test("Signature belongs to the sender and HTML and text are bound to one review", async (t) => {
+  const { run, calls } = client(t);
+  const { selected: id } = await run("sync", smtp);
+  const { selected: other } = await run("sync", {
+    ...smtp,
+    address: "other@example.test",
+  });
+  const signature = "Alex & Pat\nDesign <Studio>";
+  await run("signature", { id, signature });
+  const formatted = {
+    ...draft,
+    id,
+    lines: [
+      [
+        {
+          text: draft.text,
+          bold: true,
+          font: "Georgia",
+          color: "#185adb",
+          size: "18",
+        },
+      ],
+    ],
+    includeSignature: true,
+    expectedSignature: signature,
+  };
+  for (const change of [
+    { id: other },
+    { html: "<b>bad</b>" },
+    { lines: [[{ text: "different" }]] },
+    { lines: [[{ text: draft.text, font: "url(x)" }]] },
+    { lines: [[{ text: draft.text, onclick: "bad" }]] },
+  ])
+    assert.equal(
+      (await run("prepare", { ...formatted, ...change })).error,
+      "invalid",
+    );
+  const old = await run("prepare", formatted);
+  await run("signature", { id, signature: "New" });
+  assert.equal(
+    (await run("deliver", { id, ticket: old.ticket })).error,
+    "expired",
+  );
+  await run("signature", { id, signature });
+  const preview = await run("prepare", formatted);
+  assert.equal(preview.draft.text, draft.text + "\n\n" + signature);
+  assert.match(preview.draft.html, /Alex &amp; Pat/);
+  assert.match(preview.draft.html, /&lt;Studio&gt;/);
+  assert.match(preview.draft.html, /<strong>Test only<\/strong>/);
+  assert.equal(calls.length, 2);
+  await run("deliver", { id, ticket: preview.ticket });
+  assert.deepEqual(calls.at(-1).op.draft, preview.draft);
+  assert.equal(
+    (await run("deliver", { id, ticket: preview.ticket })).error,
+    "expired",
+  );
+});
+test("Reader projects only safe layout, with no tracking requests or active markup", async () => {
+  const { mailLayout } = await import("../server/mail/layout.mjs");
+  const layout = mailLayout(
+    '<h1 style="color:#abc;position:fixed">Heading</h1><a style="background-color:#fac; background-image:url(bad)" href="javascript:bad()">Click</a><svg>bad</svg><img src="https://tracker.invalid"><p hidden>bad</p><script>bad</script><a href="https://example.test/read">Read</a>',
+  );
+  assert.equal(layout.blocked, true);
+  assert.equal(layout.tree[0].style.color, "#abc");
+  assert.equal(layout.tree.at(-1).link, "https://example.test/read");
+  assert.doesNotMatch(JSON.stringify(layout), /bad|tracker|fixed|javascript/);
+  assert.equal(mailLayout("<div>".repeat(52)).tree, undefined);
+});
+
+test("Nodemailer produces matching alternatives, Unicode, threading and no visible Bcc", async (t) => {
+  const { run } = client(t);
+  const { selected: id } = await run("sync", smtp);
+  const text = "Confirmación <diseño>";
+  const preview = await run("prepare", {
+    ...draft,
+    id,
+    text,
+    lines: [[{ text, italic: true, underline: true, font: "Verdana" }]],
+    inReplyTo: "<original@example.test>",
+  });
+  const transport = nodemailer.createTransport({
+    // Capture the MIME message before network I/O. StreamTransport explicitly retains Bcc.
+    name: "capture",
+    version: "1.0",
+    send(mail, done) {
+      const envelope = mail.message.getEnvelope();
+      mail.message.build((error, message) =>
+        done(error, { envelope, message }),
+      );
+    },
+    disableFileAccess: true,
+    disableUrlAccess: true,
+  });
+  const message = await transport.sendMail({
+    ...preview.draft,
+    from: preview.from,
+  });
+  const decoded = await PostalMime.parse(message.message);
+  assert.equal(decoded.text.trim(), text);
+  assert.match(decoded.html, /<u><em>Confirmación &lt;diseño&gt;<\/em><\/u>/);
+  assert.equal(decoded.inReplyTo, "<original@example.test>");
+  assert.ok(!decoded.bcc);
+  assert.ok(message.envelope.to.includes(draft.bcc));
+  assert.equal(
+    (
+      await run("prepare", {
+        ...draft,
+        id,
+        inReplyTo: "<a@test>\r\nBcc: blind@example.test",
+      })
+    ).error,
+    "invalid",
+  );
+  assert.doesNotMatch(
+    safeBody('<p style="display:none">hidden</p><p>Visible</p>', true)
+      .map((x) => x.text)
+      .join(""),
+    /hidden/,
   );
 });

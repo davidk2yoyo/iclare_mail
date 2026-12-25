@@ -76,7 +76,19 @@ export function mailGateway(
     accounts: [...accounts].map(
       ([
         id,
-        { kind, address, host, port, login, at, delta, full, remember, until },
+        {
+          kind,
+          address,
+          host,
+          port,
+          login,
+          at,
+          delta,
+          full,
+          remember,
+          until,
+          signature,
+        },
       ]) => ({
         id,
         kind,
@@ -84,6 +96,7 @@ export function mailGateway(
         host,
         port,
         login,
+        signature,
         full,
         remember,
         until,
@@ -156,6 +169,22 @@ export function mailGateway(
         return result({ opened: true });
       }
       return result({ url });
+    }
+    if (u.pathname === "/api/mail/signature") {
+      const account = accounts.get(b.id);
+      if (
+        account?.kind !== "smtp" ||
+        locks.has(b.id) ||
+        typeof b.signature !== "string" ||
+        b.signature.length > 1500 ||
+        /[\x00-\x09\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(b.signature)
+      )
+        throw Error("invalid");
+      const updated = { ...account, signature: b.signature.trim() };
+      if (updated.remember) sessions.remember(b.id, updated);
+      outbox.forget(b.id);
+      accounts.set(b.id, updated);
+      return result(state());
     }
     if (u.pathname === "/api/mail/keep") {
       const account = accounts.get(b.id);
@@ -310,6 +339,8 @@ export function mailGateway(
       account.delta = snap.delta;
       if (account.kind !== "smtp" || b.enable === true || b.id) {
         if (!b.id) {
+          if (account.kind === "smtp")
+            account.signature = accounts.get(id)?.signature;
           agents.delete(id);
           outbox.forget(id);
           if (account.remember) sessions.remember(id, account);

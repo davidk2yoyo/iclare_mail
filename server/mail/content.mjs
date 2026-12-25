@@ -1,6 +1,7 @@
-// Remote content never reaches a browser HTML parser. Keep text and emphasis only.
+// Plain projection for assistive actions, separate inert layout for display.
+import { mailLayout, concealed } from "./layout.mjs";
 import { Parser } from "htmlparser2";
-import PostalMime from "postal-mime";
+import PostalMime, { addressParser } from "postal-mime";
 const max = 8 * 1024 * 1024;
 async function bytes(stream, cap = max) {
   const chunks = [];
@@ -21,8 +22,7 @@ export function safeBody(value, html = false) {
     bold = 0;
   const block =
     /^(p|li|div|tr|blockquote|h[1-6]|br|hr|table|section|article|pre)$/;
-  const omit =
-    /^(style|script|head|iframe|object|svg|noscript|template|form|audio|video)$/;
+  const hiddenStack = [];
   function add(text) {
     if (hidden || !text) return;
     const prev = runs.at(-1);
@@ -32,8 +32,10 @@ export function safeBody(value, html = false) {
     if (runs.length > 10000) throw Error("size");
   }
   const parser = new Parser({
-    onopentag(name) {
-      if (omit.test(name)) hidden++;
+    onopentag(name, attrs) {
+      const suppress = concealed(name, attrs);
+      hiddenStack.push(suppress);
+      if (suppress) hidden++;
       if (block.test(name)) add("\n");
       if (/^(b|strong|h[1-6])$/.test(name)) bold++;
       if (name === "li") add("• ");
@@ -42,7 +44,7 @@ export function safeBody(value, html = false) {
       add(s.replace(/\s+/g, " "));
     },
     onclosetag(name) {
-      if (omit.test(name)) hidden--;
+      if (hiddenStack.pop()) hidden--;
       if (/^(b|strong|h[1-6])$/.test(name)) bold--;
       if (block.test(name)) add("\n");
       if (name === "td") add("  ");
@@ -71,8 +73,34 @@ function email(value) {
   const one = raw.match(/^[^<>]*<([^<>]+)>$/)?.[1] ?? raw;
   return /^[a-z0-9_.+%-]+@[a-z0-9.-]+\.[a-z]{2,63}$/i.test(one) ? one : "";
 }
-function body(reply, value, html, files) {
-  return { reply: email(reply), runs: safeBody(value, html), files };
+function envelope(from, to, cc, messageId) {
+  const list = (items) =>
+    (items ?? [])
+      .map((a) => email(a?.emailAddress?.address ?? a?.address))
+      .filter(Boolean)
+      .slice(0, 100);
+  return {
+    fromAddress: email(from),
+    to: list(to),
+    cc: list(cc),
+    messageId:
+      typeof messageId === "string" &&
+      /^<[\x21-\x3b\x3d\x3f-\x7e]{1,250}@[\x21-\x3b\x3d\x3f-\x7e]{1,250}>$/.test(
+        messageId,
+      )
+        ? messageId
+        : undefined,
+  };
+}
+function body(reply, value, html, files, headers) {
+  const runs = safeBody(value, html);
+  return {
+    ...headers,
+    reply: email(reply),
+    runs,
+    files,
+    ...(html && mailLayout(value)),
+  };
 }
 export async function imapContent(client, { message, epoch, part }) {
   const box = await client.mailboxOpen("INBOX", { readOnly: true });
@@ -108,7 +136,13 @@ export async function imapContent(client, { message, epoch, part }) {
   const text = texts.find((p) => p.type === "text/html") || texts[0];
   const reply =
     m.envelope.replyTo?.[0]?.address || m.envelope.from?.[0]?.address;
-  if (!part && !text) return body(reply, "", false, files);
+  const headers = envelope(
+    m.envelope.from?.[0]?.address,
+    m.envelope.to,
+    m.envelope.cc,
+    m.envelope.messageId,
+  );
+  if (!part && !text) return body(reply, "", false, files, headers);
   const limit = part ? max : 1024 * 1024;
   const selected = f?.id || text.part || "1";
   if (!/^\d+(\.\d+)*$/.test(selected)) throw Error("invalid");
@@ -119,7 +153,7 @@ export async function imapContent(client, { message, epoch, part }) {
   const buf = await bytes(stream, limit);
   return f
     ? content(f, buf)
-    : body(reply, buf.toString(), text.type === "text/html", files);
+    : body(reply, buf.toString(), text.type === "text/html", files, headers);
 }
 export async function popContent(client, { message, part }) {
   const total = Number(String(await client.STAT()).split(" ")[0]);
@@ -144,6 +178,7 @@ export async function popContent(client, { message, part }) {
       m.html || m.text || "",
       !!m.html,
       files,
+      envelope(m.from?.address, m.to, m.cc, m.messageId),
     );
   }
   throw Error("changed");
@@ -169,7 +204,9 @@ export async function webContent(a, { message, part }, send) {
     return raw ? buf : JSON.parse(buf.toString());
   }
   if (!google) {
-    const m = await read("?$select=id,body,from,replyTo,hasAttachments");
+    const m = await read(
+      "?$select=id,body,from,replyTo,hasAttachments,toRecipients,ccRecipients,internetMessageId",
+    );
     if (m.id !== message) throw Error("changed");
     const items = m.hasAttachments
       ? (await read("/attachments?$select=id,name,size,contentType&$top=100"))
@@ -195,6 +232,12 @@ export async function webContent(a, { message, part }, send) {
       m.body.content,
       m.body.contentType.toLowerCase() === "html",
       files,
+      envelope(
+        m.from?.emailAddress?.address,
+        m.toRecipients,
+        m.ccRecipients,
+        m.internetMessageId,
+      ),
     );
   }
   const m = await read("?format=full");
@@ -227,5 +270,11 @@ export async function webContent(a, { message, part }, send) {
     text ? (await load(text)).toString() : "",
     text?.mimeType === "text/html",
     files,
+    envelope(
+      h("from"),
+      addressParser(h("to") || ""),
+      addressParser(h("cc") || ""),
+      h("message-id"),
+    ),
   );
 }

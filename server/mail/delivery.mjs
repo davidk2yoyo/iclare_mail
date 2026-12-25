@@ -1,3 +1,4 @@
+import { formatMail } from "../../src/mail-format.ts";
 import { randomBytes } from "node:crypto";
 export function mailbox(value) {
   if (
@@ -53,8 +54,38 @@ export function delivery() {
       const draft = normalize(data),
         ticket = randomBytes(32).toString("base64url");
       const until = Math.min(Date.now() + 120000, account.until ?? Infinity);
+      if (
+        "html" in data ||
+        ("includeSignature" in data &&
+          typeof data.includeSignature !== "boolean")
+      )
+        throw Error("invalid");
+      if (data.inReplyTo !== undefined) {
+        if (
+          typeof data.inReplyTo !== "string" ||
+          !/^<[\x21-\x3b\x3d\x3f-\x7e]{1,250}@[\x21-\x3b\x3d\x3f-\x7e]{1,250}>$/.test(
+            data.inReplyTo,
+          )
+        )
+          throw Error("invalid");
+        draft.inReplyTo = data.inReplyTo;
+        draft.references = data.inReplyTo;
+      }
+      let lines;
+      if (data.lines !== undefined || data.includeSignature) {
+        const signature = data.includeSignature ? account.signature : "";
+        if (
+          data.includeSignature &&
+          (!signature || signature !== data.expectedSignature)
+        )
+          throw Error("invalid");
+        const rich = formatMail(draft.text, data.lines, signature);
+        draft.text = rich.text;
+        draft.html = rich.html;
+        lines = rich.lines;
+      }
       pending.set(id, { account, draft, ticket, until });
-      return { from: mailbox(account.address), draft, ticket, until };
+      return { from: mailbox(account.address), draft, lines, ticket, until };
     },
     async deliver(id, account, body, socket) {
       const p = pending.get(id);

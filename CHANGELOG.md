@@ -1,5 +1,9 @@
 # iClare Mail
 
+## 0.13.0 · Reading and composing mail
+
+Added persistent reader actions, visible sender and reply addresses, recipient details, reply-all deduplication and reply threading when Message-ID is usable. Formatted messages use a restricted presentation tree with a plain fallback. The desktop composer now shares the ProseMirror editor, supports fonts, sizes, colors, emphasis, undo and per-sender signatures. The server derives both MIME alternatives from validated content before approval.
+
 ## 0.12.0 · Windows AI profiles
 
 Windows saves encrypted provider credentials, selected models, dictation, style and the daily counter across launches. Change or remove keys in Writing and AI. Writing and Dictation now have separate choices. The selected model is used after saving. Checking a model is a separate approved action. Provider artwork is local. Desktop and the default local command open Accounts or Inbox, with fictional accounts confined to the browser examples.

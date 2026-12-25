@@ -4,7 +4,11 @@
 
 The desktop client connects to existing mailboxes. Windows opens your inbox or shows account setup on first use. Email works independently of AI and iClare 360. The public website and browser examples are separate from desktop mail.
 
-## Desktop 0.12.0
+## Desktop 0.13.0
+
+**Inbox** keeps Reply, Reply all (when available) and Forward visible above the message. Switch to Plain text for a simpler view. The formatted reader preserves a safe subset of HTML. Remote images stay blocked. Select an HTTPS link to inspect or copy it.
+
+Use **Accounts → your address → Email signature** to save a multiline signature with your SMTP sender. Its first line is bold. Toggle it off for a single message in the editor. The formatting toolbar supports font, size, text color, bold, italic, underline, clear formatting, undo and redo. Cc and Bcc expand on demand. Review shows the recipients and formatted body before submission.
 
 Find available installers in [GitHub Releases](https://github.com/davidk2yoyo/iclare_mail/releases). For Windows x64, open **iClare-Mail-Setup.exe** and start **iClare Mail**. No command line or system Node installation is needed. The installer remains unsigned. Stop if Windows blocks it.
 
@@ -94,7 +98,7 @@ The hosted Site has a fictional preview and setup guide. It never opens email so
 
 Open **Unified mail → Set up accounts**. Detection looks at the typed domain locally. Review the proposed provider or switch protocols manually. Select an approved server before entering credentials. On a configured account choose **Open unified inbox**. A message click retrieves content, with remote resources blocked. POP3 must retrieve the full message, including its parts, after consent. Some small Gmail parts arrive inline. Review downloaded files as untrusted before opening.
 
-In the desktop app, select IMAP or POP3 and fill in the incoming server. To send from the same address, select **Set up sending (optional)**, enter the SMTP server and approve both destinations. Choose **Save incoming and outgoing mail**. On Windows, saved connections stay encrypted until disconnected. Unsaved connections end on shutdown. You can also add SMTP later. Verify To, Cc, Bcc and content in the second step. The confirmation sends the exact reviewed plain text once. Check uncertain or partial outcomes directly with the provider. There is no automatic retry, Sent copy, outgoing attachment or cloud-agent access to connected mail.
+In the desktop app, select IMAP or POP3 and fill in the incoming server. To send from the same address, select **Set up sending (optional)**, enter the SMTP server and approve both destinations. Choose **Save incoming and outgoing mail**. On Windows, saved connections stay encrypted until disconnected. Unsaved connections end on shutdown. You can also add SMTP later. Verify To, Cc, Bcc and content in the second step. Confirmation uses the reviewed body with an HTML alternative when formatted and a plain-text fallback. Check uncertain or partial outcomes directly with the provider. There is no automatic retry, Sent copy, outgoing attachment or cloud-agent access to connected mail.
 
 For Windows x64, download and open **iClare-Mail-Setup.exe**. Setup installs for the current user, includes its own Node runtime and can download WebView2 if missing. Open **iClare Mail** from Start. The installer is unsigned. Stop if Windows blocks it. [Instrucciones en español](CONEXIONES.md#escritorio).
 

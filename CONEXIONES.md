@@ -11,7 +11,7 @@
 
 Esta compilación interna aún carece de firma digital del editor. Si Windows la bloquea, detén la instalación y conserva el mensaje de seguridad. Mantén libre el puerto 4198 y cierra cualquier servidor local de la aplicación antes de abrirla.
 
-## Windows · 0.12.0
+## Windows · 0.13.0
 
 La primera vez se abre **Cuentas**. Si ya hay una cuenta de entrada guardada, se abre **Bandeja**. Puedes cambiar el idioma y el tema en la barra superior. El correo funciona sin configurar IA.
 
@@ -37,6 +37,19 @@ En instalaciones administradas, la lista ICLARE_MAIL_HOSTS tiene prioridad. El s
 En **Cuentas**, selecciona tu dirección. **Actualizar contraseña** conserva el servidor y el usuario. Si cambió la contraseña en ambos protocolos, actualiza también la salida desde **Administrar envío (SMTP)**. Para retirar completamente una cuenta quita la salida y la entrada. El correo del proveedor se conserva.
 
 Si ves una fecha de caducidad de una instalación anterior, pulsa **Guardar esta conexión hasta que la desconecte** en cada conexión que quieras conservar. Así autorizas el cambio sin escribir la contraseña de nuevo. Si la sesión anterior ya terminó, vuelve a conectar la cuenta. Los permisos OAuth dependen del proveedor. La duración del permiso del agente y la revisión de cada envío son independientes del guardado.
+
+### Leer y responder
+
+Al abrir un mensaje, **Responder** y **Reenviar** permanecen arriba mientras lees. Si hay más destinatarios visibles que caben en el límite de envío, **Responder a todos** añade los otros destinatarios en Cc. Comprueba las direcciones en **Destinatarios** y en la revisión final, sobre todo si la dirección de respuesta difiere del remitente. En las cuentas de solo recepción puedes configurar SMTP desde **Cuentas**.
+
+La vista con formato conserva títulos, tablas, colores y parte del diseño. Puedes alternar con **Texto plano**. Las imágenes remotas permanecen bloqueadas. Pulsa un enlace HTTPS para ver su destino y copiarlo.
+
+### Firma y formato
+
+1. En **Cuentas**, elige la dirección con envío habilitado, despliega **Firma de correo**, escribe tu nombre en la primera línea y añade los demás datos debajo. Pulsa **Guardar firma**. Para eliminarla borra el texto y pulsa **Eliminar firma**.
+2. Al redactar, selecciona el remitente. Se inserta su firma con la primera línea en negrita. **Quitar firma** la omite solo en ese correo. Si la conexión SMTP es temporal, su firma también lo es.
+3. Selecciona texto y elige fuente, tamaño, color, negrita, cursiva o subrayado. También funcionan Ctrl+B, Ctrl+I, Ctrl+U y Ctrl+Z. El texto pegado pierde los estilos externos.
+4. Pulsa **Revisar** y comprueba todos los destinatarios, la firma y el formato. **Editar** te permite corregir el mensaje antes de confirmar. El envío incluye texto compatible para clientes sin formato.
 
 ### Redacción e IA
 
@@ -95,8 +108,8 @@ Carga los valores mediante un gestor de secretos local. No los incluyas en el re
 1. Abre **Cuentas**. Introduce una dirección y pulsa **Detectar proveedor**. El asistente reconoce dominios comunes de Google y Microsoft. Para otros dominios sugiere IMAP. Comprueba siempre el servidor autorizado antes de introducir la contraseña.
 2. En OAuth, activa el permiso de lectura bajo demanda solo si quieres abrir mensajes. Google usará gmail.readonly y Microsoft Mail.Read junto con User.Read. Sin ese permiso se mantienen los metadatos. Tras autorizar, selecciona la cuenta y sincroniza.
 3. Pulsa **Abrir bandeja unificada**. Elige una cuenta para cambiar su color y activar la consulta de encabezados cada dos minutos mientras la vista permanezca abierta y visible. Al salir se desactiva. La flecha de actualización respeta el filtro de cuenta.
-4. Abre un mensaje para leer texto y formato básico. Se bloquean las imágenes, enlaces activos, estilos y scripts. El límite de texto es 1 MiB. Pulsa cada adjunto para descargarlo, hasta 8 MiB. Puede contener material peligroso. Comprueba su origen antes de abrirlo. Gmail puede incluir partes pequeñas en la respuesta al abrir el mensaje. POP3 requiere descargar de nuevo el mensaje entero en cada operación y solicita confirmación. Se rechazan mensajes POP3 mayores de 8 MiB.
-5. Para enviar, activa SMTP al crear la cuenta o desde Cuentas. Usa **Redactar**, **Responder** o **Reenviar**. Revisa la cuenta, Para, Cc, Cco, asunto y texto. El reenvío copia solo texto. Los mensajes no incorporan adjuntos ni notas privadas. **Confirmar y enviar** es una acción real en local, irreversible. Una revisión caduca al cabo de dos minutos. Si el resultado es incierto o parcial, comprueba la entrega con el proveedor antes de repetir. No se crea una copia en Enviados.
+4. Abre un mensaje para leer texto y formato básico. Se bloquean recursos externos, navegación automática, estilos no admitidos y scripts. El límite de texto es 1 MiB. Pulsa cada adjunto para descargarlo, hasta 8 MiB. Puede contener material peligroso. Comprueba su origen antes de abrirlo. Gmail puede incluir partes pequeñas en la respuesta al abrir el mensaje. POP3 requiere descargar de nuevo el mensaje entero en cada operación y solicita confirmación. Se rechazan mensajes POP3 mayores de 8 MiB.
+5. Para enviar, activa SMTP al crear la cuenta o desde Cuentas. Usa **Redactar**, **Responder**, **Responder a todos** o **Reenviar**. Revisa la cuenta, Para, Cc, Cco, asunto y texto. El reenvío copia solo texto. Los mensajes no incorporan adjuntos ni notas privadas. **Confirmar y enviar** es una acción real en local, irreversible. Una revisión caduca al cabo de dos minutos. Si el resultado es incierto o parcial, comprueba la entrega con el proveedor antes de repetir. No se crea una copia en Enviados.
 
 En el sitio privado, **Correo unificado** contiene dos cuentas ficticias. La confirmación simula el envío y no llama a ningún servicio de correo.
 

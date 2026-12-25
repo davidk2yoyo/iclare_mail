@@ -406,10 +406,10 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
       await editor.locator("input").first().inputValue(),
       "sam@example.test",
     );
-    await editor.locator("textarea").fill("Review me");
+    await editor.locator(".ProseMirror").fill("Review me");
     await by("Revisar").click();
     await by("Editar").click();
-    await editor.locator("textarea").fill("Approved fictional reply");
+    await editor.locator(".ProseMirror").fill("Approved fictional reply");
     await by("Revisar").click();
     await by("Confirmar y enviar").waitFor();
     assert.equal(deliveries.length, 0);
@@ -419,7 +419,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     assert.equal(deliveries[0].text, "Approved fictional reply");
     await by("Reenviar").click();
     assert.match(
-      await editor.locator("textarea").inputValue(),
+      await editor.locator(".ProseMirror").innerText(),
       /Sample message/,
     );
     assert.equal(await editor.locator("input").first().inputValue(), "");

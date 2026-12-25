@@ -15,12 +15,32 @@ import { aiRequest } from "../server/api.ts";
 const root = mkdtempSync(join(tmpdir(), "native-ui-"));
 const key = randomBytes(32).toString("base64");
 const calls = [];
+const deliveries = [];
+import { mailLayout } from "../server/mail/layout.mjs";
+const newsletter =
+  '<table><tr><td style="padding:16px"><h1>Una nueva colección para diciembre</h1><p>Conoce los proyectos que seleccionó nuestro equipo esta semana.</p><a href="https://example.test/cards" style="display:block;text-align:center;background:#1f59dc;color:#fff;padding:14px;border-radius:22px;font-weight:700">Ver la colección</a><img src="https://tracker.invalid/open"><h2>Arquitectura y diseño</h2><p>El nuevo estudio aprovecha la luz natural con grandes ventanales y espacios abiertos.</p></td></tr></table>' +
+  "<p>Contenido adicional de la selección semanal.</p>".repeat(16);
+
 const start = () =>
   mailGateway(
     { ICLARE_DESKTOP: "1" },
     undefined,
     async (account, previous, operation) => {
-      assert.equal(operation, undefined);
+      if (operation?.draft) {
+        deliveries.push(operation.draft);
+        return { accepted: operation.draft.to, rejected: [] };
+      }
+      if (operation?.message)
+        return {
+          reply: "editor@example.test",
+          fromAddress: "studio@example.test",
+          to: ["alex@example.test"],
+          cc: ["team@example.test", "TEAM@example.test"],
+          messageId: "<123@example.test>",
+          runs: [{ text: "Texto de la colección" }],
+          files: [],
+          ...mailLayout(newsletter),
+        };
       assert.equal(account.address, "alex@example.test");
       assert.equal(account.host, account.kind + ".example.test");
       calls.push(account.kind);
@@ -32,9 +52,9 @@ const start = () =>
             : [
                 {
                   id: "1",
-                  from: "Alex",
-                  subject: "Weekly update",
-                  date: 1,
+                  from: "Estudio Norte",
+                  subject: "Selección semanal de diseño",
+                  date: Date.UTC(2026, 11, 24, 18, 30),
                   unread: true,
                 },
               ],
@@ -213,6 +233,86 @@ try {
       await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
     ).includes(fake),
   );
+  await button("Cuentas").click();
+  await page.locator(".linkedMail button").first().click();
+  await page.getByText("Firma de correo", { exact: true }).click();
+  await page
+    .getByLabel("Firma", { exact: true })
+    .fill("Alex Torres\nDirección de diseño · Estudio Sur");
+  await button("Guardar firma").click();
+  await page.getByText("Firma guardada.").waitFor();
+  mail.close();
+  mail = start();
+  await page.reload();
+  await page.locator(".liveRow").first().click();
+  await page.locator(".mailDocument h1").waitFor();
+  await check("reader");
+  await button("Responder a todos").click();
+  assert.equal(
+    await page.locator(".header-cc input").inputValue(),
+    "team@example.test",
+  );
+  await page.keyboard.press("Escape");
+  await page.locator(".mailLink").click();
+  await page.getByText("https://example.test/cards", { exact: true }).waitFor();
+  await page.locator(".linkReview button").last().click();
+  await button("Texto plano").click();
+  await page.getByText("Texto de la colección", { exact: true }).waitFor();
+  await button("Ver con formato").click();
+  await page
+    .locator(".liveReader")
+    .evaluate((el) => (el.scrollTop = el.scrollHeight));
+  assert.ok(
+    await button("Responder").evaluate(
+      (el) =>
+        el.getBoundingClientRect().top >=
+        el.closest(".liveReader").getBoundingClientRect().top - 1,
+    ),
+  );
+  await page.locator(".liveReader").evaluate((el) => (el.scrollTop = 0));
+  await button("Modo oscuro").click();
+  await page.setViewportSize({ width: 390, height: 820 });
+  await check("reader-phone");
+  await button("Responder").click();
+  const editor = page.locator(".liveEditor");
+  await editor.locator(".ProseMirror").click();
+  await page.keyboard.type("Gracias por compartir el proyecto.");
+  await page.keyboard.press("Control+a");
+  await button("Negrita").click();
+  await editor.getByLabel("Fuente", { exact: true }).selectOption("Georgia");
+  await editor.getByLabel("Tamaño", { exact: true }).selectOption("18");
+  await editor.locator(".ProseMirror strong").waitFor();
+  assert.equal(
+    await editor.getByLabel("Fuente", { exact: true }).inputValue(),
+    "Georgia",
+  );
+  await check("composer-phone");
+  await page.setViewportSize({ width: 1260, height: 820 });
+  await button("Quitar firma").click();
+  await button("Insertar firma").click();
+  await check("composer");
+  await button("Revisar").click();
+  await editor.locator(".outgoingPreview").waitFor();
+  assert.match(
+    await editor.locator(".outgoingPreview").innerText(),
+    /Alex Torres/,
+  );
+  assert.equal(deliveries.length, 0);
+  await check("review");
+  await button("Editar").click();
+  await editor.locator(".ProseMirror strong").waitFor();
+  await button("Revisar").click();
+  await button("Confirmar y enviar").click();
+  await page.getByText("Mensaje aceptado por SMTP").waitFor();
+  assert.equal(deliveries.length, 1);
+  assert.equal(deliveries[0].inReplyTo, "<123@example.test>");
+  assert.match(deliveries[0].html, /font-family:Georgia;font-size:18px/);
+  assert.match(deliveries[0].html, /<strong>Gracias/);
+  assert.match(deliveries[0].text, /Alex Torres/);
+  await button("Modo claro").click();
+  await button("Reenviar").click();
+  await check("composer-light");
+  await page.keyboard.press("Escape");
   await page.getByLabel("Idioma").selectOption("en");
   await button("Accounts").click();
   await page
