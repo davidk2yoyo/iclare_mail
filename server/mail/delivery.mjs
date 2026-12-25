@@ -52,7 +52,7 @@ export function delivery() {
     prepare(id, account, data) {
       const draft = normalize(data),
         ticket = randomBytes(32).toString("base64url");
-      const until = Math.min(Date.now() + 120000, account.until);
+      const until = Math.min(Date.now() + 120000, account.until ?? Infinity);
       pending.set(id, { account, draft, ticket, until });
       return { from: mailbox(account.address), draft, ticket, until };
     },

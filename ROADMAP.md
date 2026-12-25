@@ -1,38 +1,45 @@
-# Delivery stages
+# iClare Mail · Estado del producto y prioridades
 
-0. Foundation research and license screening recorded. Obtain official standalone logos. Complete dependency and security due diligence on any candidate before reuse.
-1. Shell, themes, iClare UI primitives and provisional icons delivered. Add screenshot baselines, automated contrast checks and keyboard/screen-reader review.
-2. First mock slice, multi-account selection, personalization, basic threads, draft templates, local rule editor and contact lookup delivered. Phase 2.5 adds typed rich drafts, local attachments and signatures, account contact suggestions, linked replies, simulated sending and receipts, custom folders and tags, and persistent incremental demo arrivals. Remaining work includes remote edit conflicts, saved searches, virtualization, snooze, collaboration, Agent Hub, advanced account setup and notification preferences.
-3. The first local read-only window now supports IMAP, POP3, Gmail and Microsoft 365. Version 8 adds opt-in SMTP after review, bounded body and file reads, foreground synchronization, encrypted app-password sessions and portable Tauri launchers. Next validate against authorized test tenants, then implement provider-native history and delta tokens, additional folders, retry backoff, native keychain storage, submission reconciliation and signed installers. Keep live data separate from AI pending additional consent controls. Plan PostgreSQL migration and restore drills. Verify Supabase plan, legal region, budget, retention and RPO.
-4. Personal API providers and bounded writing and transcription are implemented. Version 9 adds per-account authorization, an optional model interpreter and reviewed local follow-ups. Next validate with approved test accounts and keys. Add durable signed approval receipts before cloud operation.
-5. Version 9 includes a session-scoped subject rule with manual approval, pause, resume, stop, expiry and history. Durable scheduling, retry control and cross-device workers remain open.
-6. Calendar export creates a local .ics reminder. Remote calendar writes, connected MCP and CRM access require official contracts and authorization.
-7. Complete security review, load, accessibility, localization, packaging, incident response and release gates. No production access or deployment included.
+## Alcance de la revisión del 25 de diciembre de 2026
 
-Device assistance now has a browser API adapter and an explicit deterministic fallback. Next validate speech packs and model inference across supported machines. Evaluate a portable offline Whisper adapter and an authenticated, read-only remote MCP pilot. Confirm supported hosts, explicit tenant scopes, OAuth and revocation before exposing any inbox tools.
+La revisión abarcó las entradas web y de escritorio, el servicio de correo, el almacenamiento, las autorizaciones, la integración de IA, el instalador, los flujos de GitHub y la web de producto. El inventario automatizado recorrió 117 archivos de código, estilos, SQL, HTML, pruebas y flujos. La revisión manual se concentró en el inicio, el guardado, la recuperación, el envío y la separación de datos. No se usaron credenciales reales.
 
-## Desktop 0.10.0
+## Disponible en Windows 0.11.0
 
-Windows x64 has a per-user installer with a private Node runtime. Signing, reputation checks, interactive native acceptance, and simplifying provider setup remain open. The macOS and Linux previews still require external Node. Account provisioning and automated provider registration remain out of scope.
+| Área | Comportamiento comprobable | Límite actual |
+| --- | --- | --- |
+| Inicio | Abre Bandeja si hay cuentas de entrada y Cuentas si no las hay. El escritorio tiene su propia entrada de compilación. | La web de ejemplos está separada. Sus datos no se importan al escritorio. |
+| Cuentas | IMAP o POP3 y SMTP opcional en un formulario. Una dirección, credenciales comunes o distintas, autorización por servidor y reintento independiente. | El proveedor debe admitir los protocolos y el método de autenticación. |
+| Persistencia | Windows protege las credenciales guardadas con DPAPI y SQLite cifrado. El usuario puede actualizar la contraseña y retirar cada conexión. | La retención anterior requiere autorización explícita para ampliarla. Si el proveedor revoca una contraseña hay que actualizarla. |
+| Recepción | Al abrir la aplicación se consultan las bandejas guardadas. Hay búsqueda por remitente y asunto, colores, privacidad y actualización periódica opcional en primer plano. | Se consultan los últimos 20 encabezados por bandeja. La búsqueda se limita a esa ventana. No hay histórico completo ni sincronización de carpetas. |
+| Lectura | Cuerpo y archivos bajo demanda, bloqueo de recursos remotos, confirmación para recuperar mensajes POP3. | Texto de hasta 1 MiB y adjuntos de hasta 8 MiB. POP3 requiere UIDL y TOP. |
+| Envío | Redactar, responder y reenviar texto por SMTP con revisión de destinatarios y confirmación individual. | No hay adjuntos salientes, borrador duradero ni copia propia en Enviados. La aceptación SMTP no garantiza entrega final. |
+| Asistencia | Plantillas locales, proveedores opcionales, dictado según dispositivo, búsqueda y seguimientos con permisos por cuenta. | La IA y sus claves locales son independientes del correo. Los permisos del agente no sobreviven al cierre. El dictado y los proveedores requieren validación por entorno. |
 
-First-run setup is available. Next validate the native UI on Pop!_OS and Windows, package runtime dependencies, sign installers and simplify the prerequisites for connecting existing mailboxes. Account provisioning and automated provider registration remain out of scope.
+## Qué corregimos y cómo se comprueba
 
-Product site follow-up includes final brand approval, the selected hosting domain and public source and download links once actual releases are authorized.
+- **Caducidad de la cuenta.** El servicio y la base de datos ya distinguen credenciales guardadas, conexión sin guardar y autorizaciones con vencimiento. En tests/unified.mjs el reloj avanza 400 días, se reabre la base cifrada y se comprueba que los permisos del agente y cada envío conservan plazos separados.
+- **Inicio equivocado.** La aplicación compilada desde src/desktop.tsx no abre el panel ficticio ni la tienda de mensajes de ejemplo. scripts/desktop-mail.mjs ejercita el paquete web incrustado con transporte controlado y un almacén temporal cifrado.
+- **Acceso local.** Cada lanzamiento autoriza su propia ventana. scripts/check-desktop.mjs comprueba que otras solicitudes sin esa autorización no puedan consultar las API. El instalador tiene que abrir la ventana nativa, acceder al servicio, cerrar y desinstalar en una máquina aislada.
+- **Funciones que aún pertenecen a la web de ejemplos.** Las carpetas y etiquetas locales, las firmas e imágenes del editor avanzado, las reglas simuladas, los cambios en bloque y la libreta de contactos de ejemplo no son operaciones sobre el buzón del proveedor.
 
-Website follow-up — replace the Health preview symbol with the approved source from iClare Salud once available.
+## Siguiente fase · Correo de uso diario
 
-## Desktop connection setup
+| Orden | Entrega | Criterio de aceptación |
+| --- | --- | --- |
+| 1 | Validar con una cuenta autorizada de cada proveedor objetivo | Recibir, reiniciar, cambiar contraseña, simular desconexión y recuperar. Enviar solo a un destinatario aprobado y comprobar el resultado en el servidor. |
+| 2 | Historial y carpetas reales | Abrir páginas anteriores sin replicar el buzón, respetar UIDVALIDITY, probar cambios de carpeta y estado de lectura, corregir conflictos y mostrar errores por cuenta. |
+| 3 | Borradores, adjuntos salientes y Enviados | Recuperar un borrador cifrado tras cerrar. Revisar archivos y destinatarios exactos. Conciliar la copia en Enviados sin duplicados y sin reenvío automático ante errores ambiguos. |
+| 4 | OAuth y recuperación | Registrar clientes autorizados de Google y Microsoft, gestionar renovación y revocación. Incluir diagnóstico de DNS, IPv6, red y permisos. |
+| 5 | Entrega y mantenimiento | Firma de editor, actualización y reversión verificables, accesibilidad con lector de pantalla, prueba de recuperación del almacén y desinstalación con opción de borrar datos. Sustituir artefactos privados de la página por descargas aprobadas y estables. |
 
-Manual IMAP, POP3 and SMTP setup ships in the native app. Validate with authorized provider test accounts before release. IPv6-only servers, custom OAuth registrations in the UI, OS-managed persistence and production signing are pending.
+## Fases posteriores
 
-## SMTP onboarding
+- **Otros sistemas.** Integrar almacenes nativos de macOS y Linux, empaquetar sus dependencias y comprobar instalación, permisos y desinstalación en cada plataforma.
+- **Productividad.** Llevar firmas, búsquedas guardadas, notificaciones, reglas y organización al proveedor con revisión, auditoría, resolución de conflictos y deshacer cuando sea posible.
+- **IA y colaboración.** Proteger las preferencias de IA entre reinicios con consentimiento específico, validar dictado y modelos con cuentas autorizadas, añadir recibos de aprobación y reglas persistentes con límites revocables. El correo seguirá funcionando sin IA.
+- **Servicios opcionales.** Verificar restauración, aislamiento RLS, cuotas y autorización antes del alojamiento compartido. Calendario remoto, MCP e iClare 360 requieren contratos oficiales, permisos y adaptadores autorizados. La exportación local de recordatorios ya existe.
 
-Manual SMTP pairing is available for IMAP and POP3 during onboarding. Provider-specific automatic outgoing discovery and OAuth sending remain pending.
+## Distribución
 
-## Inbox colors and optional sending
-
-The inbox color preview and optional SMTP setup are available during and after onboarding. Cross-device color synchronization remains out of scope.
-
-## Manual mail setup
-
-Available in the Windows test build are paired setup, optional outgoing mail, independent retry and opt-in encrypted sessions for seven days. Pending work includes native secret stores on macOS and Linux and acceptance with authorized providers.
+La compilación para Windows se obtiene en el flujo Desktop de GitHub Actions. El ejecutable no lleva firma de editor. La web estática en website/public y la rama de preparación para publicar el código tienen un ciclo distinto. El sitio contiene enlaces privados anteriores. No confundir su publicación con la distribución de este instalador.

@@ -9,7 +9,10 @@ const brief = {
 };
 test("demo suggestions use scoped input and preserve English and Spanish choices", () => {
   assert.match(demoWriting(brief), /Hola Oliver/);
-  assert.match(demoWriting({ ...brief, task: "summary" }), /viernes/);
+  assert.equal(
+    demoWriting({ ...brief, task: "summary" }),
+    "Petición: Can we arrange a walkthrough for the team on Friday?",
+  );
   assert.match(
     demoWriting({ ...brief, language: "en", task: "summary" }),
     /Friday/,

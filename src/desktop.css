@@ -1,0 +1,157 @@
+.nativeMail main {
+  background:
+    radial-gradient(ellipse at 75% 5%, #5fe1ff16, transparent 54%),
+    radial-gradient(ellipse at 10% 65%, #5188ff11, transparent 60%);
+}
+.nativeHeader {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 16px;
+  min-height: 74px;
+}
+.nativeBrand,
+.nativeOptions,
+.nativeHeader [role="navigation"] {
+  display: flex;
+  align-items: center;
+}
+.nativeBrand {
+  font-size: 22px;
+  font-weight: 740;
+  letter-spacing: -0.06em;
+}
+.nativeBrand span {
+  color: var(--accent);
+}
+.nativeBrand img {
+  width: 39px;
+  margin-right: 9px;
+}
+.nativeOptions {
+  grid-column: 3;
+  justify-self: end;
+  gap: 8px;
+}
+.nativeOptions select {
+  border-radius: 12px;
+  padding: 9px 12px;
+}
+.nativeHeader button {
+  min-height: 40px;
+  padding: 9px 14px;
+  color: var(--mid);
+  font-weight: 560;
+}
+.nativeHeader button[aria-current] {
+  background: var(--hover);
+  color: var(--accent);
+}
+.nativeStart {
+  display: grid;
+  justify-items: center;
+  gap: 15px;
+  padding: 32px;
+  margin: auto;
+}
+.nativeMail .history {
+  flex: 1;
+}
+.nativeMail #liveWrite {
+  display: inline-flex;
+}
+.nativeAccounts .mailControls .inboxPaint {
+  display: flex;
+  margin: 0;
+}
+.nativeMail .nativeAccounts .mailConnect {
+  max-width: 1000px;
+  padding: clamp(16px, 3vw, 32px);
+  margin: 0 auto;
+}
+.nativeMail .nativeAccounts .line h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.nativeAccounts .mailTabs {
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+}
+.nativeAccounts .linkedMail button {
+  background: var(--solid);
+}
+.nativeAccounts .linkedMail button[aria-pressed="true"] {
+  background: var(--hover);
+}
+.nativeAccounts .mailDetail .pairStatus {
+  font-weight: 600;
+  color: var(--accent);
+}
+.nativeAccounts .mailIntro {
+  margin-bottom: 8px;
+}
+.nativeMail .nativeSettings section {
+  display: grid;
+  gap: 20px;
+  border-radius: 20px;
+  justify-items: start;
+}
+.nativeSettings label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nativeSettings small {
+  color: var(--mid);
+}
+@media (max-width: 970px) {
+  .nativeHeader {
+    height: auto;
+    padding: 10px 14px;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+  }
+  .nativeOptions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .nativeHeader [role="navigation"] {
+    grid-column: 1/-1;
+    justify-content: center;
+  }
+  .nativeAccounts.history {
+    padding: 14px;
+  }
+}
+@media (max-width: 570px) {
+  .nativeBrand {
+    font-size: 18px;
+  }
+  .nativeBrand img {
+    width: 30px;
+    margin-right: 4px;
+  }
+  .nativeHeader {
+    padding: 9px 8px;
+  }
+  .nativeHeader button {
+    padding: 5px 7px;
+  }
+  .nativeHeader [role="navigation"] button {
+    flex: 1;
+    flex-direction: column;
+    font-size: 11px;
+    padding: 6px 2px;
+    gap: 4px;
+  }
+  .nativeOptions select {
+    padding: 8px;
+  }
+  .nativeAccounts.history {
+    padding: 7px;
+  }
+  .nativeMail .nativeAccounts .mailConnect {
+    padding: 12px;
+  }
+  .nativeAccounts .mailTabs {
+    grid-template-columns: 1fr 1fr;
+  }
+}

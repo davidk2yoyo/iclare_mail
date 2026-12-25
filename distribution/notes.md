@@ -1,8 +1,8 @@
 ## iClare Mail
 
-Configuración guiada de cuentas y opciones de envío SMTP. En Windows puedes recordar las conexiones durante siete días.
+Configuración guiada de cuentas y opciones de envío SMTP. Windows guarda las conexiones autorizadas de forma cifrada hasta que las desconectes.
 
-Guided account setup and optional SMTP sending. Windows can remember connections for seven days.
+Guided account setup and optional SMTP sending. Windows stores authorized connections in encrypted form until disconnected.
 
 - Windows x64 · Setup.exe · Node.js 24 incluido / bundled
 - macOS Apple Silicon · .pkg · requiere / requires Node.js 24

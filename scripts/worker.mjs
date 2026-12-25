@@ -24,6 +24,7 @@ for (const f of await readdir("dist", {
 })) {
   if (!f.isFile()) continue;
   const file = f.parentPath.replaceAll("\\", "/") + "/" + f.name;
+  if (process.argv.includes("--desktop") && file.endsWith(".zip")) continue;
   const type = media[extname(file)];
   if (!type) throw Error(file);
   assets[file.slice("dist".length)] = [

@@ -7,6 +7,7 @@ db/001.sql
 db/002.sql
 db/desktop.mjs
 db/desktop.sql
+distribution/package.sh
 index.html
 licenses/tabler-MIT.txt
 package-lock.json
@@ -44,6 +45,8 @@ scripts/check-desktop-marker.mjs
 scripts/check-desktop.mjs
 scripts/cloud-checks.mjs
 scripts/composer-shots.mjs
+scripts/desktop-build.mjs
+scripts/desktop-mail.mjs
 scripts/desktop-runtime.mjs
 scripts/desktop.mjs
 scripts/flow-shots.mjs
@@ -110,9 +113,12 @@ src/collections.ts
 src/composer.css
 src/core.ts
 src/delta.ts
+src/desktop.css
+src/desktop.tsx
 src/i18n.ts
 src/icon-data.json
 src/inbox-agent.ts
+src/launch.ts
 src/live-sample.ts
 src/live.css
 src/localFiles.ts
@@ -138,4 +144,3 @@ tests/storage.mjs
 tests/unified.mjs
 tests/workflow.mjs
 tsconfig.json
-distribution/package.sh

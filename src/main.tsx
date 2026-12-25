@@ -1,5 +1,6 @@
 import { Onboarding, setupKey, readSetup } from "./Onboarding";
 import { LiveMail } from "./LiveMail";
+import { sample } from "./live-sample";
 import { AccountsPanel, Badge } from "./AccountsPanel";
 import { syncDemo } from "./delta";
 import { Organize } from "./Organize";
@@ -1292,6 +1293,7 @@ function App({ db, data }: { db?: IDBDatabase; data: Local }) {
         )}
         {page === "live" && (
           <LiveMail
+            examples={sample}
             privateList={privateList}
             startAgent={current === "agent"}
             key={String(profile?.localRuntime)}

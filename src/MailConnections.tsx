@@ -7,6 +7,8 @@ import {
   type Endpoint,
 } from "./MailAccountForm";
 import "./mail-connections.css";
+import { nativeHeaders } from "./launch";
+import { MailboxColor, useMailboxColors } from "./MailboxColor";
 
 const kinds = ["gmail", "microsoft", "imap", "pop", "smtp"] as const;
 type Kind = (typeof kinds)[number];
@@ -32,6 +34,7 @@ export type Account = {
   address: string;
   host?: string;
   port?: number;
+  login?: string;
   id: string;
   at?: number;
   delta?: number;
@@ -50,6 +53,7 @@ export type Status = {
   accounts: Account[];
   persistent: boolean;
   rememberManual?: boolean;
+  canSave?: boolean;
 };
 type Sync = Status & {
   selected: string;
@@ -64,6 +68,7 @@ export async function request<T>(route: string, body?: unknown): Promise<T> {
     redirect: "error",
     method: body ? "POST" : "GET",
     headers: {
+      ...nativeHeaders,
       "x-iclare": "1",
       ...(body
         ? { "content-type": "application/json", "x-iclare-approve": "once" }
@@ -80,20 +85,22 @@ export function MailConnections({
   manage,
   onStatus,
   outgoingFor,
+  native = false,
   openInbox,
 }: {
   tr: Tr;
   outgoingFor?: string;
+  native?: boolean;
   onStatus?: (state: Status | undefined, busy: boolean) => void;
   manage?: () => void;
   openInbox?: () => void;
 }) {
   const { profile } = useAi();
-  const local = !!profile?.localRuntime;
+  const local = native || !!profile?.localRuntime;
   const [state, set] = useState<Status>();
   const [kind, choose] = useState<Kind>(outgoingFor ? "smtp" : "imap");
   const [active, pick] = useState("");
-  const [seed, preset] = useState<Endpoint & { remember?: boolean }>();
+  const [seed, preset] = useState<Endpoint>();
   const [version, restart] = useState(0);
   const [address, user] = useState(outgoingFor ?? "");
   const [busy, wait] = useState(false);
@@ -104,6 +111,22 @@ export function MailConnections({
   const [full, read] = useState(false);
   useEffect(() => onStatus?.(state, busy), [onStatus, state, busy]);
   const account = state?.accounts.find((a) => a.id === active);
+  const { color, change } = useMailboxColors();
+  const connected = state?.accounts ?? [];
+  const incoming = connected.filter((a) => a.kind !== "smtp");
+  const visible = native
+    ? connected.filter(
+        (a) =>
+          a.kind !== "smtp" ||
+          !incoming.some(
+            (i) =>
+              (i.kind === "imap" || i.kind === "pop") &&
+              i.address === a.address,
+          ) ||
+          connected.filter((s) => s.kind === "smtp" && s.address === a.address)
+            .length > 1,
+      )
+    : connected;
   const sender =
     account &&
     state?.accounts.find(
@@ -168,7 +191,7 @@ export function MailConnections({
     demo(false);
   }
   async function action(
-    type: "authorize" | "sync" | "disconnect",
+    type: "authorize" | "sync" | "disconnect" | "keep",
     first?: Connection,
     second?: Connection,
   ) {
@@ -178,8 +201,8 @@ export function MailConnections({
       type === "disconnect" &&
       !confirm(
         tr(
-          "Forget this session and delete its local header cache?",
-          "¿Cerrar esta sesión y borrar su caché de encabezados?",
+          "Remove this connection and its saved credentials from this device? Other connections will stay active.",
+          "¿Eliminar esta conexión y sus credenciales guardadas de este equipo? Las demás conexiones seguirán activas.",
         ),
       )
     )
@@ -215,9 +238,17 @@ export function MailConnections({
             "Termina de iniciar sesión, vuelve aquí y elige la cuenta.",
           ),
         );
+      } else if (type === "keep") {
+        set(await request<Status>("keep", { id: active, keep: true }));
+        notify(
+          tr(
+            "Connection saved on this device.",
+            "Conexión guardada en este equipo.",
+          ),
+        );
       } else if (type === "disconnect") {
         set(await request<Status>("disconnect", { id: active }));
-        reset(kind);
+        reset(native && smtp ? "imap" : kind);
       } else {
         const res = await request<Sync>(
           "sync",
@@ -257,9 +288,24 @@ export function MailConnections({
           !res.accounts.some((a) => a.id === res.selected && a.kind === "smtp")
         )
           throw Error("connection");
-        const { desktop, oauth, hosts, accounts, persistent, rememberManual } =
-          latest;
-        set({ desktop, oauth, hosts, accounts, persistent, rememberManual });
+        const {
+          desktop,
+          oauth,
+          hosts,
+          accounts,
+          persistent,
+          rememberManual,
+          canSave,
+        } = latest;
+        set({
+          desktop,
+          oauth,
+          hosts,
+          accounts,
+          persistent,
+          rememberManual,
+          canSave,
+        });
         if (smtp) {
           pick(res.selected);
           notify(
@@ -343,7 +389,7 @@ export function MailConnections({
           )
         ? "microsoft"
         : "imap";
-    reset(suggested);
+    reset(native && !state?.oauth.includes(suggested) ? "imap" : suggested);
     user(address);
     const host = state?.hosts.find(
       (h) => h === "imap." + domain || h === "mail." + domain,
@@ -383,7 +429,9 @@ export function MailConnections({
       <div className="line">
         <h2>
           <Icon name="mail-cog" />
-          {tr("Email connections", "Conexiones de correo")}
+          {native
+            ? tr("Mail accounts", "Cuentas de correo")
+            : tr("Email connections", "Conexiones de correo")}
         </h2>
         {manage && (
           <button className="link" onClick={manage}>
@@ -419,7 +467,7 @@ export function MailConnections({
       )}
       {!outgoingFor && state?.accounts.length ? (
         <div className="linkedMail">
-          {state.accounts.map((a) => (
+          {visible.map((a) => (
             <button
               key={a.id}
               disabled={busy}
@@ -430,8 +478,15 @@ export function MailConnections({
               <span>
                 <b>{a.address}</b>
                 <small>
-                  {titles[a.kind]} ·{" "}
-                  {a.at ? datetime(a.at) : tr("Authorized", "Autorizada")}
+                  {titles[a.kind]}
+                  {native &&
+                  a.kind !== "smtp" &&
+                  connected.some(
+                    (s) => s.kind === "smtp" && s.address === a.address,
+                  )
+                    ? " + SMTP"
+                    : ""}{" "}
+                  · {a.at ? datetime(a.at) : tr("Authorized", "Autorizada")}
                 </small>
               </span>
             </button>
@@ -440,28 +495,35 @@ export function MailConnections({
       ) : null}
       {!outgoingFor && (
         <div className="mailTabs">
-          {kinds.map((id) => (
-            <button
-              key={id}
-              aria-pressed={kind === id && !account}
-              disabled={busy}
-              onClick={() => {
-                if (kind === id && !account) return;
-                reset(id);
-                user(address);
-              }}
-            >
-              <Brand id={id} />
-              <span>
-                <b>{titles[id]}</b>
-                <small>
-                  {id === "smtp" && state?.desktop && !state.hosts.length
-                    ? "TLS · 465 / 587"
-                    : methods[id]}
-                </small>
-              </span>
-            </button>
-          ))}
+          {kinds
+            .filter(
+              (id) =>
+                !native ||
+                (id !== "smtp" &&
+                  (id === "imap" || id === "pop" || state?.oauth.includes(id))),
+            )
+            .map((id) => (
+              <button
+                key={id}
+                aria-pressed={kind === id && !account}
+                disabled={busy}
+                onClick={() => {
+                  if (kind === id && !account && !seed?.update) return;
+                  reset(id);
+                  user(address);
+                }}
+              >
+                <Brand id={id} />
+                <span>
+                  <b>{titles[id]}</b>
+                  <small>
+                    {id === "smtp" && state?.desktop && !state.hosts.length
+                      ? "TLS · 465 / 587"
+                      : methods[id]}
+                  </small>
+                </span>
+              </button>
+            ))}
         </div>
       )}
       <div className="mailDetail">
@@ -493,8 +555,14 @@ export function MailConnections({
                       "Every message requires confirmation.",
                       "Cada mensaje requiere confirmación.",
                     )
-                  : description[kind]}{" "}
+                  : native && !web && !smtp
+                    ? tr(
+                        "Your messages stay on the server. Open a message to load its content.",
+                        "Tus mensajes permanecen en el servidor. Abre un correo para cargar su contenido.",
+                      )
+                    : description[kind]}{" "}
               {!smtp &&
+                !native &&
                 tr(
                   "Up to 20 recent headers, without bodies or attachments.",
                   "Hasta 20 encabezados recientes, sin cuerpos ni adjuntos.",
@@ -524,14 +592,74 @@ export function MailConnections({
               {account.until &&
                 tr("Expires ", "Caduca ") + datetime(account.until) + " · "}
               {account.remember
-                ? tr("Encrypted session", "Sesión cifrada")
-                : tr("In-memory session", "Sesión en memoria")}
+                ? tr("Saved on this device", "Guardada en este equipo")
+                : tr(
+                    "Connected for this session",
+                    "Conectada durante esta sesión",
+                  )}
               {!smtp &&
                 state?.persistent &&
                 tr(" · Encrypted cache · 24 h", " · Caché cifrada · 24 h")}
             </p>
+            {native && !web && !smtp && (
+              <p className="pairStatus">
+                {sender
+                  ? tr("Incoming and outgoing mail", "Recepción y envío") +
+                    " · SMTP · " +
+                    sender.host +
+                    " · " +
+                    (sender.port ?? 465)
+                  : tr("Receiving only", "Solo recepción")}
+              </p>
+            )}
             <div className="mailControls">
-              {manage &&
+              {native && !smtp && (
+                <MailboxColor
+                  tr={tr}
+                  address={account.address}
+                  value={color(account.id, incoming.indexOf(account))}
+                  onChange={(hex) => change(account.id, hex)}
+                />
+              )}
+              {!web &&
+                state?.canSave &&
+                (!account.remember || account.until !== undefined) && (
+                  <button
+                    className="outline"
+                    disabled={busy}
+                    onClick={() => action("keep")}
+                  >
+                    <Icon name="shield-check" />
+                    {tr(
+                      "Keep this connection until I disconnect it",
+                      "Guardar esta conexión hasta que la desconecte",
+                    )}
+                  </button>
+                )}
+              {native && !web && account.host && (
+                <button
+                  disabled={busy}
+                  className="outline"
+                  onClick={() => {
+                    reset(account.kind);
+                    user(account.address);
+                    preset({
+                      host: account.host!,
+                      port: String(
+                        account.port ??
+                          (smtp ? 465 : kind === "pop" ? 995 : 993),
+                      ),
+                      login: account.login ?? "",
+                      remember: account.remember,
+                      update: true,
+                    });
+                  }}
+                >
+                  <Icon name="settings" />
+                  {tr("Update password", "Actualizar contraseña")}
+                </button>
+              )}
+              {(manage || native) &&
                 (account.kind === "imap" || account.kind === "pop") && (
                   <button
                     className="outline"
@@ -571,7 +699,9 @@ export function MailConnections({
               )}
               <button disabled={busy} onClick={() => action("disconnect")}>
                 <Icon name="trash" />
-                {tr("Disconnect", "Desconectar")}
+                {native && !smtp && sender
+                  ? tr("Disconnect incoming mail", "Desconectar recepción")
+                  : tr("Disconnect", "Desconectar")}
               </button>
             </div>
           </>
@@ -608,7 +738,7 @@ export function MailConnections({
               address={address}
               onAddress={user}
               detect={detect}
-              locked={!!outgoingFor || (smtp && !!seed)}
+              locked={!!outgoingFor || !!seed?.update || (smtp && !!seed)}
               seed={seed}
               busy={busy}
               onSave={(first, second) => action("sync", first, second)}
@@ -617,20 +747,22 @@ export function MailConnections({
         ) : (
           <div className="mailSetup">
             <p>
-              {local
-                ? web
-                  ? tr(
-                      "Sign-in is unavailable. Choose IMAP or POP3 if your provider supports app passwords.",
-                      "El inicio de sesión no está disponible. Elige IMAP o POP3 si tu proveedor admite contraseñas de aplicación.",
-                    )
+              {native && !state
+                ? tr("Loading connections…", "Cargando conexiones…")
+                : local
+                  ? web
+                    ? tr(
+                        "Sign-in is unavailable. Choose IMAP or POP3 if your provider supports app passwords.",
+                        "El inicio de sesión no está disponible. Elige IMAP o POP3 si tu proveedor admite contraseñas de aplicación.",
+                      )
+                    : tr(
+                        "Manual setup is available in the desktop app.",
+                        "La configuración manual está disponible en la aplicación de escritorio.",
+                      )
                   : tr(
-                      "Manual setup is available in the desktop app.",
-                      "La configuración manual está disponible en la aplicación de escritorio.",
-                    )
-                : tr(
-                    "This preview uses fictional data. Open the desktop app to connect your account.",
-                    "Esta vista usa datos ficticios. Abre la aplicación de escritorio para conectar tu cuenta.",
-                  )}
+                      "This preview uses fictional data. Open the desktop app to connect your account.",
+                      "Esta vista usa datos ficticios. Abre la aplicación de escritorio para conectar tu cuenta.",
+                    )}
             </p>
             <div className="mailControls">
               {local && web && (
@@ -646,7 +778,7 @@ export function MailConnections({
                   {tr("Set up manually", "Configurar manualmente")}
                 </button>
               )}
-              {!smtp && (
+              {!native && !smtp && (
                 <button onClick={() => demo(!example)}>
                   <Icon name="eye" />
                   {example
@@ -660,7 +792,7 @@ export function MailConnections({
         {busy && <p role="status">{tr("Connecting…", "Conectando…")}</p>}
         {error && <p role="alert">{error}</p>}
         {note && <p role="status">{note}</p>}
-        {(list || example) && (
+        {!native && (list || example) && (
           <div className="mailHeaders">
             {example && (
               <b>

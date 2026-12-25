@@ -72,11 +72,6 @@ export function demoWriting({ task, language, text, first }: Brief) {
   const concise = [...new Set([parts[0], ask].filter(Boolean))].join(" ");
   if (!clean || task === "translate") return "";
   if (task === "summary") {
-    if (/ready for a pilot/i.test(clean) && /walkthrough.*friday/i.test(clean))
-      return say(
-        "The team wants a pilot walkthrough on Friday.",
-        "El equipo quiere una demostración del piloto el viernes.",
-      );
     if (ask) return say("Request: ", "Petición: ") + ask;
     return (
       parts.find((item) => /unpaid|invoice|factura|pendiente/i.test(item)) ??
@@ -120,12 +115,7 @@ export function demoWriting({ task, language, text, first }: Brief) {
       "Thanks for your message. I’ll review the details and get back to you.",
       "Gracias por tu mensaje. Revisaré los detalles y te responderé pronto.",
     );
-    if (/pilot|walkthrough|demostración/i.test(clean))
-      answer = say(
-        "Thanks for your interest in the pilot. What time and time zone would work best for your team’s walkthrough?",
-        "Gracias por el interés en la prueba piloto. ¿Qué horario y zona horaria le convienen a tu equipo para la demostración?",
-      );
-    else if (/invoice|unpaid|factura/i.test(clean))
+    if (/invoice|unpaid|factura/i.test(clean))
       answer = say(
         "Thanks for the invoice. I’ll check the payment status and follow up once I have confirmation.",
         "Gracias por la factura. Revisaré el estado del pago y te avisaré cuando tenga confirmación.",

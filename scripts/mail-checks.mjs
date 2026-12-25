@@ -17,7 +17,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
   env.localRuntime = true;
   const deliveries = [];
   let rejectOutgoing = false;
-  let expectSaved = false;
+  let expectSaved = true;
   const desktop = mailGateway(
     { ICLARE_DESKTOP: "1" },
     undefined,
@@ -276,7 +276,9 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     calls.length = 0;
     await fillPair();
     expectSaved = true;
-    await page.getByLabel(/Recordar credenciales cifradas/).check();
+    assert.ok(
+      await page.getByLabel(/Guardar la cuenta en este equipo/).isChecked(),
+    );
     await by("Guardar recepción y envío").click();
     await page.getByText(/Recepción y envío guardados/).waitFor();
     assert.deepEqual(calls, ["imap", "smtp"]);
@@ -288,6 +290,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     expectSaved = false;
     rejectOutgoing = true;
     await fillPair();
+    await page.getByLabel(/Guardar la cuenta en este equipo/).uncheck();
     await by("Guardar recepción y envío").click();
     await page.getByText(/No se pudo guardar SMTP/).waitFor();
     assert.equal(await host.inputValue(), "smtp.example.test");
@@ -315,8 +318,8 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
       .selectOption("ollamaLocal");
     assert.equal(await page.locator("#apiKey").count(), 0);
     await by("Guardar cambios").click();
-    await by("Probar modelo").click();
-    await by("Ejecutar prueba").click();
+    await by("Verificar modelo").click();
+    await by("Verificar conexión").click();
     await page.getByText("El modelo respondió correctamente.").waitFor();
     await nav("Integraciones");
     await page.locator(".mailTabs").getByText("IMAP").click();

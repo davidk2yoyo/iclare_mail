@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { mailGateway } from "../server/mail/gateway.mjs";
-import { checkpoints } from "../server/mail/cache.mjs";
+import { checkpoints, identity } from "../server/mail/cache.mjs";
 import {
   imapContent,
   popContent,
@@ -485,6 +485,8 @@ test("Windows sessions restore both protocols only after opt-in, without retaini
   const raw = readFileSync(path);
   for (const value of [password, address, host, "Fictitious"])
     assert.ok(!raw.includes(value));
+  const future = Date.now() + 400 * 86400000;
+  t.mock.method(Date, "now", () => future);
   const second = start();
   const restored = await second.run("inbox");
   assert.deepEqual(restored.windows, {});
@@ -493,6 +495,15 @@ test("Windows sessions restore both protocols only after opt-in, without retaini
     new Set([receive, send]),
   );
   assert.equal(second.calls.length, 0);
+  assert.ok(restored.accounts.every((a) => a.remember && !a.until));
+  const review = await second.run("prepare", { id: send, ...draft });
+  assert.equal(review.until, future + 120000);
+  await second.run("sync", { id: receive });
+  const grant = await second.run("agent", {
+    id: receive,
+    action: { op: "grant", level: "read" },
+  });
+  assert.equal(grant.until, future + 900000);
   assert.ok(!JSON.stringify(restored).includes(password));
   await second.run("disconnect", { id: send });
   second.close();
@@ -502,6 +513,53 @@ test("Windows sessions restore both protocols only after opt-in, without retaini
     ["imap"],
   );
   third.close();
+});
+test("Temporary credentials last until exit. A legacy session can be kept without entering its password again", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "keep-mail-"));
+  const path = join(dir, "session.sqlite");
+  const key = randomBytes(32).toString("base64");
+  const config = { ICLARE_DESKTOP: "1", ICLARE_MAIL_HOSTS: "" };
+  const start = () => client(t, config, undefined, checkpoints(path, key));
+  const now = Date.now();
+  const legacy = {
+    ...imap,
+    manual: true,
+    port: 993,
+    login: address,
+    remember: true,
+    until: now + 86400000,
+  };
+  const old = checkpoints(path, key);
+  const id = identity(legacy);
+  old.remember(id, legacy);
+  old.close();
+  try {
+    const first = start();
+    assert.equal((await first.run("status")).accounts[0].until, legacy.until);
+    assert.equal((await first.run("keep", { id })).error, "config");
+    const saved = await first.run("keep", { id, keep: true });
+    assert.equal(saved.accounts[0].until, undefined);
+    assert.equal(first.calls.length, 0);
+    const temp = await first.run("sync", {
+      ...smtp,
+      approvedHost: host + ":465",
+    });
+    t.mock.method(Date, "now", () => now + 30 * 86400000);
+    assert.equal((await first.run("status")).accounts.length, 2);
+    assert.equal(
+      (await first.run("prepare", { id: temp.selected, ...draft })).from,
+      address,
+    );
+    first.close();
+    const reopened = start();
+    assert.deepEqual(
+      (await reopened.run("status")).accounts.map((a) => a.id),
+      [id],
+    );
+    reopened.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 test("A public name cannot resolve to a local or mixed destination", async () => {
   const resolve =

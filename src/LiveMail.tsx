@@ -8,7 +8,7 @@ import { SymbolIcon as Icon } from "./Icons";
 import { Avatar } from "./ui";
 import { request, type Account, type Header } from "./MailConnections";
 import { LiveComposer, type Draft } from "./LiveComposer";
-import { sample } from "./live-sample";
+import type { sample } from "./live-sample";
 import "./live.css";
 type WindowData = { at: number; epoch: string; rows: Header[] };
 type Inbox = { accounts: Account[]; windows: Record<string, WindowData> };
@@ -55,7 +55,11 @@ export function LiveMail({
   local,
   tr,
   setup,
+  examples,
+  restore = false,
 }: {
+  examples?: typeof sample;
+  restore?: boolean;
   privateList: boolean;
   startAgent: boolean;
   local: boolean;
@@ -84,9 +88,9 @@ export function LiveMail({
   const [sequence, advance] = useState(0);
   const lock = useRef(false),
     generation = useRef(0);
-  const preview = sample(tr, now, sequence);
+  const preview = !local && examples ? examples(tr, now, sequence) : undefined;
   useEffect(() => {
-    if (!local)
+    if (preview)
       for (const [id, window] of Object.entries(preview.windows)) {
         if (demos.current.has(id)) demo(id).onSync(window);
       }
@@ -126,7 +130,7 @@ export function LiveMail({
     note("");
     wait(false);
   }
-  async function refresh(ids: string[] = []) {
+  async function refresh(ids: string[] = [], opening = false) {
     if (lock.current) return;
     if (!local) {
       clock(Date.now());
@@ -137,12 +141,29 @@ export function LiveMail({
     lock.current = true;
     spin(true);
     const errors: string[] = [];
+    let sources = saved?.accounts;
     try {
+      if (opening && restore) {
+        const initial = await request<Inbox>("inbox");
+        set(initial);
+        sources = initial.accounts;
+        ids = initial.accounts
+          .filter(
+            (a) =>
+              a.remember &&
+              !a.until &&
+              a.kind !== "smtp" &&
+              !initial.windows[a.id],
+          )
+          .map((a) => a.id);
+        if (!ids.length) return;
+      }
       for (const id of ids) {
         try {
           await request("sync", { id });
         } catch (e) {
-          errors.push(reason(e, tr));
+          const name = sources?.find((a) => a.id === id)?.address;
+          errors.push((name ? name + " · " : "") + reason(e, tr));
           enable((prev) => prev.filter((x) => x !== id));
         }
       }
@@ -159,7 +180,7 @@ export function LiveMail({
     }
   }
   useEffect(() => {
-    if (local) void refresh();
+    if (local) void refresh([], true);
     const timer = window.setInterval(() => {
       if (local && !document.hidden) void refresh();
     }, 30000);
@@ -210,7 +231,7 @@ export function LiveMail({
       if (!part) {
         const data = local
           ? await request<Content>("open", args)
-          : preview.rows.find((r) => r.id === row.id);
+          : preview?.rows.find((r) => r.id === row.id);
         if (seq === generation.current) show(data);
       } else {
         const file = local

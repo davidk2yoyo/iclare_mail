@@ -48,11 +48,13 @@ fn main() {
             // Do not navigate to another process if the port was already in use.
             let mut ready = String::new();
             BufReader::new(backend.0.stdout.take().ok_or("Missing pipe")?).read_line(&mut ready)?;
-            if ready.trim() != "http://127.0.0.1:4198" {
+            let (origin, token) = ready.trim().split_once(' ').ok_or("Missing launch token")?;
+            if origin != "http://127.0.0.1:4198" || token.len() != 64 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
                 return Err("Local mail service failed to start".into());
             }
             app.manage(Mutex::new(Some(backend)));
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(ready.trim().parse()?))
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(origin.parse()?))
+                .initialization_script(format!("if (location.origin === '{origin}' && window === window.top) window.__iclareLaunch = '{token}';"))
                 .title("iClare Mail").inner_size(1260.0, 820.0).min_inner_size(390.0, 540.0)
                 .on_navigation(|url| url.origin().ascii_serialization() == "http://127.0.0.1:4198")
                 .build()?;

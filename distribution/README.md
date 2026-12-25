@@ -12,12 +12,12 @@
 
 Una etiqueta estable privada es una orden de publicación pública. Usa solo un commit revisado de main. Actualiza la versión en src-tauri/tauri.conf.json, Cargo.toml y Cargo.lock, y el texto público distribution/notes.md. Revisa distribution/files.txt. Examina cambios sensibles incluso dentro de archivos ya aprobados. El detector automático de secretos puede omitir información privada. No añadas archivos internos.
 
-Tras aprobar la distribución, etiqueta el mismo commit ensayado. Ejemplo para la primera versión si sigue siendo 0.10.0.
+Tras aprobar la distribución, etiqueta el mismo commit ensayado. Ejemplo para la primera versión si sigue siendo 0.11.0.
 
 ```sh
 git fetch origin main
-git tag v0.10.0 origin/main
-git push origin refs/tags/v0.10.0
+git tag v0.11.0 origin/main
+git push origin refs/tags/v0.11.0
 ```
 
 Release comprueba la versión, pruebas y licencias. Desktop genera un instalador NSIS de Windows x64, un paquete macOS Apple Silicon y un paquete Ubuntu 24.04 amd64. Los dos últimos requieren Node.js 24 externo. En Linux instalar nodejs mediante un repositorio compatible con esa versión. En Mac debe estar en /usr/local/bin o /opt/homebrew/bin.
