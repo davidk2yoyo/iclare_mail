@@ -4,8 +4,8 @@
 
 ### Windows 10 y 11 de 64 bits (x64)
 
-1. En GitHub Actions abre **Desktop** y elige la compilación aprobada de main. Descarga **iClare-Mail-Windows-x64**.
-2. En **Descargas**, haz clic derecho en el ZIP y elige **Extraer todo**.
+1. En [GitHub Releases](https://github.com/davidk2yoyo/iclare_mail/releases) abre la versión estable marcada como Latest.
+2. Descarga **iClare-Mail-Setup.exe** y comprueba su hash con SHA256SUMS.txt.
 3. Abre **iClare-Mail-Setup.exe** con doble clic, elige **Español** y sigue el asistente. El instalador incluye su propia copia de Node. Puede requerir Internet para descargar WebView2 de Microsoft si falta en el equipo.
 4. Abre **iClare Mail** desde Inicio y entra en **Cuentas**. Para quitar la aplicación, ve a **Configuración → Aplicaciones → Aplicaciones instaladas**.
 
@@ -104,7 +104,7 @@ En el sitio privado, **Correo unificado** contiene dos cuentas ficticias. La con
 
 ### Linux y macOS
 
-Extrae el ZIP y luego iclare-mail.tar.gz. Conserva desktop-out completo. Estas ediciones portátiles requieren Node 24 en PATH y el motor web del sistema (WebKitGTK 4.1 en Linux). Abre iclare-mail desde un terminal con las variables indicadas arriba.
+Instala Node.js 24 antes de abrir el .pkg para macOS Apple Silicon o el .deb para Ubuntu 24.04 x64. En Mac usa /usr/local/bin o /opt/homebrew/bin. En Linux necesitas WebKitGTK 4.1. Mantén activas las protecciones del sistema.
 
 ## Agente de correo · versión 9
 

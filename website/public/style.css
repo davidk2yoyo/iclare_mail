@@ -1156,8 +1156,8 @@ footer > span {
   font-size: 14px;
   opacity: 0.86;
 }
-.preferred .package,
-.systems .package:hover {
+.preferred .package[href],
+.systems .package[href]:hover {
   background: #1957df;
   color: white;
 }
@@ -1340,4 +1340,15 @@ footer > span {
   .calls .button {
     display: inline-flex;
   }
+}
+.package[aria-disabled] {
+  color: var(--grey);
+  background: var(--wash);
+  cursor: default;
+}
+.package[aria-disabled] svg { visibility: hidden; }
+#releaseNotes, #releaseStatus button {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

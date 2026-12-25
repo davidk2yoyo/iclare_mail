@@ -80,6 +80,10 @@ The Windows account form shows the selected retention option before submission. 
 
 The launcher and local service share a fresh capability via a private pipe on every launch. The native top-level window supplies it on mail and AI API calls. The OAuth callback uses its own state and PKCE checks. The readiness check exposes two booleans only. This does not protect against malware running as the same user. Disconnect both protocols before giving up access to the device. Uninstall is not a guaranteed wipe of profile data. Revoke access with the provider if the computer is lost.
 
+## Private reporting
+
+Do not post security details in an issue, discussion or pull request. Use GitHub’s **Report a vulnerability** option under Security if available. Otherwise use the [Innovaly contact form](https://innovaly.solutions/#contacto) to request a private security channel. Send only a contact address and the product name until a secure channel is agreed. Never send credentials, real messages or raw logs.
+
 ## Windows AI keys
 
 Use Writing and AI to remove each provider key before handing over a computer. OpenAI may be shared by writing and dictation. Removing the key disables all dependent choices in the profile. Revoke keys at the provider if compromise is suspected. Windows protects the root with current-user DPAPI. The separately derived AI key protects model preferences and credentials with AES-GCM. Usage, date, revision and a hashed viewer identifier are metadata. The application does not persist one-time transfer approvals. An unavailable protected store is explicitly reported. Memory-only sessions in previous versions cannot be migrated after exit. Uninstall does not guarantee erasure of protected data.

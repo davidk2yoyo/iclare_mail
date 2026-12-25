@@ -6,7 +6,7 @@ The desktop client connects to existing mailboxes. Windows opens your inbox or s
 
 ## Desktop 0.12.0
 
-Download the Windows x64 installer from the approved GitHub Actions run. Extract the ZIP, open **iClare-Mail-Setup.exe** and start **iClare Mail**. No command line or system Node installation is needed. The installer remains unsigned. Stop if Windows blocks it.
+Find available installers in [GitHub Releases](https://github.com/davidk2yoyo/iclare_mail/releases). For Windows x64, open **iClare-Mail-Setup.exe** and start **iClare Mail**. No command line or system Node installation is needed. The installer remains unsigned. Stop if Windows blocks it.
 
 Use **Accounts** to add IMAP or POP3 and optional SMTP. The app shows the 20 most recent headers per inbox. Message bodies and incoming files load on request. **Keep this account on this device until I disconnect it** saves the credentials encrypted under your Windows user. Clear it on shared devices. A saved account checks for mail on reopening. A provider may require a new password or revoke access. Each outgoing message requires review.
 
@@ -96,9 +96,9 @@ Open **Unified mail → Set up accounts**. Detection looks at the typed domain l
 
 In the desktop app, select IMAP or POP3 and fill in the incoming server. To send from the same address, select **Set up sending (optional)**, enter the SMTP server and approve both destinations. Choose **Save incoming and outgoing mail**. On Windows, saved connections stay encrypted until disconnected. Unsaved connections end on shutdown. You can also add SMTP later. Verify To, Cc, Bcc and content in the second step. The confirmation sends the exact reviewed plain text once. Check uncertain or partial outcomes directly with the provider. There is no automatic retry, Sent copy, outgoing attachment or cloud-agent access to connected mail.
 
-For Windows x64, download **iClare-Mail-Windows-x64** from the approved Desktop Actions run. Extract the ZIP and double-click **iClare-Mail-Setup.exe**. Setup installs for the current user, includes its own Node runtime and can download WebView2 if missing. Open **iClare Mail** from Start. The installer is unsigned. Stop if Windows blocks it. [Instrucciones en español](CONEXIONES.md#escritorio).
+For Windows x64, download and open **iClare-Mail-Setup.exe**. Setup installs for the current user, includes its own Node runtime and can download WebView2 if missing. Open **iClare Mail** from Start. The installer is unsigned. Stop if Windows blocks it. [Instrucciones en español](CONEXIONES.md#escritorio).
 
-macOS and Linux use portable archives. Extract the entire desktop-out directory, install Node 24 on PATH and the system webview (WebKitGTK 4.1 on Linux), then launch iclare-mail. Keep port 4198 free. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for native build steps.
+Install Node.js 24 before opening the macOS Apple Silicon .pkg or Ubuntu 24.04 x64 .deb. On macOS use /usr/local/bin or /opt/homebrew/bin. Linux requires WebKitGTK 4.1. Keep port 4198 free. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for native build steps.
 
 ## Inbox agent · version 9
 
@@ -110,4 +110,4 @@ A configured provider can interpret your instruction after a one-request review.
 
 ## Product website
 
-The bilingual [website](website/README.md) has a fictional, in-memory demo and no mail backend. Publish only website/public. The private application and its API are independent.
+The bilingual [website](website/README.md) links to stable GitHub Releases. Deploy only website/public. See [release instructions](distribution/README.md) and [contributing](CONTRIBUTING.md).

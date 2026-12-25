@@ -77,3 +77,7 @@ Show incoming-only status on the account step and offer optional SMTP setup for 
 ## Inbox colors and optional sending
 
 Show the chosen inbox color immediately on the account card and message list. Allow users to add or manage optional outgoing mail from an incoming account in Integrations. Verification and send permission remain independent.
+
+## Desktop releases
+
+Use a single repository for source, contributions and downloads. The Release workflow builds Windows, macOS and Linux installers and checks published files. The website follows the latest stable release.

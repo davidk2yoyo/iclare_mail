@@ -70,6 +70,10 @@ Build with npm run build:desktop, then run node scripts/desktop-mail.mjs with CH
 
 The staged desktop check rejects unauthenticated mail and AI requests. Windows installer CI also requires a successful native authenticated status read and available encrypted storage. This does not perform a real provider login or validate publisher reputation.
 
+## Distribution
+
+Run the manual Release workflow to exercise desktop packaging and checksums without publishing. See distribution/README.md for activation and recovery.
+
 ## Windows AI settings · 0.12.0
 
 Run npm test for the encrypted SQLite reopen, incorrect key, deletion and usage tests. After npm run build:desktop, run node scripts/desktop-mail.mjs with CHROME set and optionally MAIL_SHOTS=1. Inspect the AI screens at 1260, 390 and 320 pixels, light and dark. The exercise opens a fresh vault with synthetic keys, verifies no provider traffic on save, checks the selected model with mocked transport and reopens both functions. The browser suite also checks transcription, removal, disabled key entry and direct navigation to Dictation. These checks do not validate a paid account, real microphone support or model availability.

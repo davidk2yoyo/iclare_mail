@@ -42,13 +42,33 @@ try {
       colorScheme: width === 390 ? "dark" : "light",
     });
     const errors = [];
+    const repo = "https://github.com/davidk2yoyo/iclare_mail";
+    const api =
+      "https://api.github.com/repos/davidk2yoyo/iclare_mail/releases/latest";
+    const files = [
+      "iClare-Mail-Setup.exe",
+      "iClare-Mail-macOS.pkg",
+      "iClare-Mail-Linux.deb",
+    ];
+    const release = {
+      tag_name: "v1.2.3",
+      draft: false,
+      prerelease: false,
+      assets: files.map((name) => ({ name, state: "uploaded", size: 42 })),
+    };
+    let status = 200;
+    await p.route(
+      (url) => url.href === api,
+      (route) => route.fulfill({ status, json: release }),
+    );
+    const external = (url) => !url.startsWith(api.split("/latest")[0]);
     p.setDefaultTimeout(6500);
     p.on("pageerror", (err) => errors.push(err.message));
     p.on("request", (r) => {
-      if (!r.url().startsWith(root)) errors.push(r.url());
+      if (!r.url().startsWith(root) && r.url() !== api) errors.push(r.url());
     });
     p.on("response", (r) => {
-      if (r.status() >= 400) errors.push(r.url());
+      if (external(r.url()) && r.status() >= 400) errors.push(r.url());
     });
     await p.goto(root + "index.html");
     const click = (s) => p.locator(s).first().click();
@@ -95,11 +115,20 @@ try {
     );
     assert.equal(
       await p.locator(".topbar .gitMark").getAttribute("href"),
-      "https://github.com/davidk2yoyo/iclare_mail",
+      repo,
     );
     await click(".get");
     assert.equal(new URL(p.url()).hash, "#downloads");
-    assert.equal(await p.locator(".systems a.package").count(), 3);
+    await p.waitForSelector(".package[href]");
+    assert.deepEqual(
+      await p.locator(".package").evaluateAll((a) => a.map((x) => x.href)),
+      files.map((name) => repo + "/releases/latest/download/" + name),
+    );
+    assert.match(await p.locator("#releaseStatus").innerText(), /v1\.2\.3/);
+    if (process.env.SCREENSHOTS)
+      await p
+        .locator("#downloads")
+        .screenshot({ path: "/tmp/release-" + width + ".png" });
     assert.equal(
       await p.locator("dialog,[data-open],[data-tour],[download]").count(),
       0,
@@ -118,12 +147,38 @@ try {
     assert.match(await p.locator(".story:visible").innerText(), /cliente/);
     await click("summary");
     assert.equal(await p.locator("details[open]").count(), 1);
+    release.assets.pop();
     await click(".lang");
     await p.waitForURL("**/en.html");
     assert.match(await p.locator("h1").innerText(), /Your email/);
     assert.doesNotMatch(await p.content(), /demo|#preview/i);
     await click(".calls a[href='#updates']");
     assert.equal(new URL(p.url()).hash, "#updates");
+    await p.waitForSelector(".package[href]");
+    assert.equal(await p.locator(".package[href]").count(), 2);
+    assert.equal(
+      await p.locator("[data-system=linux] .action").innerText(),
+      "Coming soon",
+    );
+    for (const state of ["draft", "prerelease", "404", "403"]) {
+      release.draft = state === "draft";
+      release.prerelease = state === "prerelease";
+      status = Number(state) || 200;
+      await p.reload();
+      await p.waitForSelector(
+        state === "404"
+          ? ".action:text-is('Coming soon')"
+          : "#releaseStatus button",
+      );
+      assert.equal(await p.locator(".package[href]").count(), 0);
+      assert.equal(
+        await p.locator("#releaseNotes").getAttribute("href"),
+        repo + "/releases",
+      );
+    }
+    status = 200;
+    await click("#releaseStatus button");
+    await p.waitForSelector(".package[href]");
     assert.deepEqual(errors, []);
     console.log(
       "Bilingual site, brands, navigation, downloads and local assets OK",

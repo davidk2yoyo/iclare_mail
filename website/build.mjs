@@ -2,6 +2,7 @@
 import { icons } from "@iconify-json/tabler";
 import fluent from "./fluent.json" with { type: "json" };
 import { writeFileSync } from "node:fs";
+import release from "./release.json" with { type: "json" };
 const names = new Set();
 const icon = (name) => {
   names.add(name);
@@ -31,8 +32,7 @@ for (const lang of ["es", "en"]) {
     ["updates", t("Novedades", "Updates")],
     ["community", t("Comunidad", "Community")],
   ];
-  const repo = "https://github.com/davidk2yoyo/iclare_mail";
-  const github = `<a class="gitMark" href="${repo}" target="_blank" rel="noopener noreferrer" title="${t("GitHub · Repositorio privado", "GitHub · Private repository")}"><img src="assets/github.svg" width="24" height="24" alt="GitHub"><span>${t("Acceso privado", "Private access")}</span></a>`;
+  const github = `<a class="gitMark" href="https://github.com/${release.repository}" title="${release.repository}"><img src="assets/github.svg" width="24" height="24" alt="GitHub"><span>${t("Ver proyecto", "View project")}</span></a>`;
   const download = t("Descargas", "Downloads");
   const heading = t("Tu correo,", "Your email,");
   const twist = t("tus agentes.", "your agents.");
@@ -80,8 +80,8 @@ for (const lang of ["es", "en"]) {
     [
       t("¿Cómo consigo la aplicación?", "How can I get the app?"),
       t(
-        "Por ahora, solo quienes tienen acceso al repositorio pueden descargar la versión de escritorio.",
-        "Desktop downloads currently require access to the private repository.",
+        "Elige tu sistema en Descargas. Cuando esté disponible, podrás bajar la última versión estable sin una cuenta de GitHub.",
+        "Choose your platform under Downloads. Once available, you can get the latest stable version without a GitHub account.",
       ),
     ],
     [
@@ -101,8 +101,8 @@ for (const lang of ["es", "en"]) {
     [
       t("¿Qué licencia tiene?", "What’s the license?"),
       t(
-        "El código original de Mail usa Apache 2.0. El repositorio sigue privado. La licencia no cubre iClare 360 ni Health.",
-        "Mail’s original code uses Apache 2.0. The repository is still private. The license excludes iClare 360 and Health.",
+        "El código original de Mail usa Apache 2.0. La licencia no cubre iClare 360 ni Health.",
+        "Mail’s original code uses Apache 2.0. The license excludes iClare 360 and Health.",
       ) + ` <a href="Apache-2.0.txt">${t("Leer licencia", "Read license")}</a>`,
     ],
   ];
@@ -145,7 +145,7 @@ for (const lang of ["es", "en"]) {
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#eaf5ff">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data:; font-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com/repos/${release.repository}/; object-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data:; font-src 'self' data:">
 <link rel="alternate" hreflang="es" href="index.html">
 <link rel="alternate" hreflang="en" href="en.html">
 <link rel="icon" href="assets/mark.svg">
@@ -265,40 +265,38 @@ for (const lang of ["es", "en"]) {
     )
     .join("")}
  </section>
- <section class="downloads block" id="downloads">
+ <section class="downloads block" id="downloads" data-repository="${release.repository}">
   <div class="wrap">
-   <div class="eyebrow">iClare Mail · 0.10.0</div>
+   <div class="eyebrow">iClare Mail · ${t("Escritorio", "Desktop")}</div>
    <h2>${t("Elige tu", "Choose your")} <em>${t("sistema.", "platform.")}</em></h2>
-   <p>${t("Las versiones de escritorio son privadas y aún no están firmadas. Para descargarlas necesitas acceso al repositorio.", "Desktop builds are private and unsigned. Downloads require repository access.")}</p>
+   <p id="releaseStatus" role="status">${t("Activa JavaScript para consultar las descargas.", "Enable JavaScript to check downloads.")}</p>
+   <a id="releaseNotes" href="https://github.com/${release.repository}/releases">${t("Versiones y notas en GitHub", "Releases and notes on GitHub")}</a>
    <div class="systems">${[
      [
        "windows",
        "Windows",
        "x64 · Setup.exe",
-       "17802061874",
        t(
-         "Extrae el ZIP y abre iClare-Mail-Setup.exe. Incluye Node 24.",
-         "Extract the ZIP and open iClare-Mail-Setup.exe. Node 24 included.",
+         "Abre iClare-Mail-Setup.exe. Incluye Node 24.",
+         "Open iClare-Mail-Setup.exe. Node 24 included.",
        ),
      ],
      [
        "mac",
        "macOS",
-       "Portable · tar.gz",
-       "17801478512",
+       "Apple Silicon · .pkg",
        t(
-         "Descomprime el ZIP y el tar.gz. Requiere Node 24 y WebKit.",
-         "Unpack the ZIP and tar.gz. Requires Node 24 and WebKit.",
+         "Instala Node.js 24 y abre el paquete .pkg.",
+         "Install Node.js 24 and open the .pkg file.",
        ),
      ],
      [
        "linux",
        "Linux",
-       "Ubuntu 24.04 · tar.gz",
-       "17802235634",
+       "Ubuntu 24.04 x64 · .deb",
        t(
-         "Extrae ambos archivos. Requiere Node 24 y WebKitGTK 4.1.",
-         "Extract both archives. Requires Node 24 and WebKitGTK 4.1.",
+         "Instala Node.js 24 y abre el paquete .deb.",
+         "Install Node.js 24 and open the .deb file.",
        ),
      ],
    ]
@@ -307,10 +305,9 @@ for (const lang of ["es", "en"]) {
          id,
          label,
          format,
-         artifact,
          note,
        ]) => `<article data-system="${id}"><h3><img src="assets/${id}.svg" width="34" height="34" alt="">${label}</h3>
-   <a class="package" href="${repo}/actions/runs/51667848439/artifacts/${artifact}" target="_blank" rel="noopener noreferrer"><span>${t("Descargar ZIP", "Download ZIP")}<small>${format}</small></span>${icon("lock")}</a><p>${note}</p></article>`,
+   <a class="package" data-file="${release.packages[id]}" aria-disabled="true"><span><span class="action">${t("Sin verificar", "Not verified")}</span><small>${format}</small></span>${icon("download")}</a><p>${note}</p></article>`,
      )
      .join("")}</div>
   </div>

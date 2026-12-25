@@ -1,0 +1,87 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publicar esta versión de main para descarga gratuita
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: desktop-stable
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Check version and authorization
+        env:
+          PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./src-tauri/tauri.conf.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(sed -n '/^version = /{s/version = "//;s/"//;p;q;}' src-tauri/Cargo.toml)" = "$version"
+          if [[ "$PUBLISH" == true ]]; then
+            test "$PRIVATE" = false || { echo 'El repositorio debe ser público'; exit 1; }
+            test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+            if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+              test "$GITHUB_REF" = "refs/tags/v$version"
+            else
+              test "$GITHUB_REF" = refs/heads/main
+              if git tag --list "v$version" | grep -q .; then
+                echo 'Esta versión ya tiene etiqueta'; exit 1
+              fi
+            fi
+          fi
+      - name: Scan tracked files
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/scanner.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/scanner.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/scanner.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" dir --redact=100 .
+      - run: npm ci && npm run licenses && git diff --exit-code
+      - run: node website/build.mjs && git diff --exit-code && CHROME="$(command -v google-chrome)" node website/check.mjs
+      - run: npm audit --audit-level=high && npm run build:worker && npm test
+      - run: CHROME="$(command -v google-chrome)" npm run browser
+  build:
+    needs: validate
+    uses: ./.github/workflows/desktop.yml
+  distribute:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/packages
+      - name: Verify all three packages and generate SHA-256
+        run: |
+          node website/prepare-release.mjs "$RUNNER_TEMP/packages"
+          bash distribution/publish.sh "$RUNNER_TEMP" check
+      - name: Publish stable release and verify anonymous downloads
+        if: github.event_name == 'push' || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash distribution/publish.sh "$RUNNER_TEMP" publish

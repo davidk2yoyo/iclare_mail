@@ -1,6 +1,6 @@
 # Sitio informativo de iClare Mail
 
-La web pública está separada de las vistas de correo, el servidor, las cuentas y las credenciales. No hay registro, cobros, inferencia, seguimiento ni acceso a servicios de correo. Las solicitudes de datos desde JavaScript están bloqueadas por la política de contenido. Los enlaces a los productos abren sus sitios oficiales.
+La web pública está separada de las vistas de correo, el servidor, las cuentas y las credenciales. No hay registro, cobros, inferencia, seguimiento ni acceso a servicios de correo. La política de contenido permite consultar únicamente los metadatos del repositorio público en api.github.com. GitHub recibe la IP del visitante. El navegador omite credenciales y referente. Los enlaces a los productos abren sus sitios oficiales.
 
 ## Editar y verificar
 
@@ -17,7 +17,7 @@ Abre http://127.0.0.1:4145/. Si tienes Google Chrome usa su ruta en CHROME. El g
 
 ## Publicación independiente
 
-Solo se distribuye el contenido de website/public. El directorio no requiere Node ni compilación en el alojamiento. La rama gh-pages contiene solo esos archivos y tiene un historial independiente. La rama de desarrollo de la aplicación sigue privada. Para actualizar gh-pages después de revisar un cambio, ejecuta desde una revisión ya confirmada y verificada con Git.
+Solo se distribuye el contenido de website/public. El directorio no requiere Node ni compilación en el alojamiento. La rama gh-pages contiene solo esos archivos y tiene un historial independiente. Para actualizar gh-pages después de revisar un cambio, ejecuta desde una revisión ya confirmada y verificada con Git.
 
 ```sh
 git fetch origin gh-pages
@@ -31,13 +31,13 @@ La actualización no utiliza force push. Comprueba antes de publicar que el árb
 
 ### Vercel
 
-Importa el repositorio privado desde la rama de producción `main`. En Vercel selecciona **Other**, **Root Directory** `website/public` y **Output Directory** `.`. Deja vacíos **Build Command** e **Install Command**. Las páginas en español e inglés ya están generadas. La web no necesita variables de entorno ni acceso a credenciales del escritorio. Abre el dominio en la raíz para español y en `/en.html` para inglés.
+Importa el repositorio desde la rama de producción `main`. En Vercel selecciona **Other**, **Root Directory** `website/public` y **Output Directory** `.`. Deja vacíos **Build Command** e **Install Command**. Las páginas en español e inglés ya están generadas. La web no necesita variables de entorno ni acceso a credenciales del escritorio. Abre el dominio en la raíz para español y en `/en.html` para inglés.
 
 Para un dominio personalizado, agrégalo en **Settings → Domains**. Copia el tipo, nombre y valor que indique Vercel para ese dominio en tu proveedor de DNS. Conserva los registros de correo existentes.
 
 ### GitHub Pages
 
-En Settings → Pages, selecciona Deploy from a branch, gh-pages y /(root). Un administrador debe habilitar Pages para el repositorio privado y el plan de la cuenta debe admitirlo. GitHub mostrará la URL efectiva cuando se complete la publicación. Mantén el repositorio privado. Si el plan no admite Pages privado, hospeda los archivos estáticos por separado.
+En Settings → Pages, selecciona Deploy from a branch, gh-pages y /(root). GitHub mostrará la URL cuando se complete la publicación.
 
 Para un dominio propio, verifica el dominio en GitHub, configura Custom domain en Pages y sigue los registros que indica GitHub para tu dominio. Para un subdominio el CNAME apunta a davidk2yoyo.github.io, sin protocolo ni ruta. Activa HTTPS cuando el certificado esté disponible. Si GitHub crea un archivo CNAME, conserva una copia idéntica en website/public antes del siguiente despliegue. No se ha fijado dominio.
 
@@ -59,6 +59,8 @@ El conjunto de símbolos usa un subconjunto estático de @iconify-json/fluent-co
 
 Los iconos de GitHub, Windows, Apple y Linux Tux proceden del conjunto SVG Logos registrado en el inventario.
 
-Los tres enlaces de escritorio corresponden al flujo Desktop de main 51667848439, versión 0.10.0. Son artefactos privados de prueba sin firma que caducan el 24 de marzo de 2027 a las 21:12 UTC. Sustituye los enlaces en build.mjs antes de esa fecha. Para el lanzamiento público utiliza enlaces permanentes a paquetes aprobados tras verificar firmas y licencias. Mantén la nota de acceso privado hasta entonces.
+La web lee GitHub Releases al abrir cada página. Solo habilita archivos publicados con el nombre exacto de website/release.json y tamaño positivo. Los enlaces usan releases/latest/download y siguen la versión estable marcada Latest. Conserva los tres nombres para todas las versiones. Si falta uno, la web lo marca como próximo. Ante límites de la API anónima o errores de red, ofrece reintentar. El historial editorial de build.mjs se mantiene por separado.
 
-Actualiza las entradas del historial en build.mjs y la dirección compartida en public/site.js si cambia el dominio. Ejecuta node website/build.mjs y la prueba del sitio antes de enviar cambios. El directorio estático en main es website/public.
+### Publicación automática
+
+Consulta [la guía de versiones](../distribution/README.md). La web usa los instaladores publicados en davidk2yoyo/iclare_mail. Despliega website/public una vez al cambiar los enlaces. Las versiones posteriores no requieren tokens ni cambios en Vercel.
