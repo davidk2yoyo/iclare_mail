@@ -201,10 +201,15 @@ export function Onboarding({
       "Choose a theme and a color for your workspace.",
       "Elige un tema y un color para tu espacio de trabajo.",
     ),
-    tr(
-      "Connect an existing account or try iClare with fictional messages.",
-      "Conecta una cuenta existente o prueba iClare con mensajes ficticios.",
-    ),
+    live
+      ? tr(
+          "Set up incoming mail and optional SMTP sending for the same address.",
+          "Configura la recepción y, si quieres enviar desde esta dirección, activa la salida SMTP.",
+        )
+      : tr(
+          "Connect an existing account or try iClare with fictional messages.",
+          "Conecta una cuenta existente o prueba iClare con mensajes ficticios.",
+        ),
     live
       ? needsSending
         ? tr(

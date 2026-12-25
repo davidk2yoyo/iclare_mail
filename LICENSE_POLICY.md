@@ -17,3 +17,7 @@ The internal Windows x64 installer redistributes the unmodified Node.js 24 execu
 The website also redistributes the unchanged Latin italic WOFF2 of Instrument Serif from @fontsource/instrument-serif 5.3.1 under OFL-1.1. The license permits bundling with software with attribution. Keep its full notice in website/public/credits.txt. See website/sbom.json for the independent static distribution.
 
 The website distributes selected Fluent Color and LobeHub icons under MIT and SVG Logos vectors under CC0-1.0. Reviewed upstream notices accompany the static build in website/public/credits.txt. Third-party marks retain their owners’ rights. No new JavaScript dependencies.
+
+## Windows session storage
+
+The launcher directly uses windows-sys 0.61.2, already in the locked Rust inventory, under its MIT option. The Foundation and Security Cryptography features expose the Windows system RNG and current-user DPAPI. No additional binary or JavaScript dependency is bundled.
