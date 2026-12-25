@@ -98,4 +98,8 @@ A configured provider can interpret your instruction after a one-request review.
 
 ## Product website
 
-The bilingual [website](website/README.md) has a fictional, in-memory demo and no mail backend. Publish only website/public. The private application and its API are independent.
+The bilingual [website](website/README.md) describes the desktop client and has no mail backend. Publish only website/public. The private application and its API are independent.
+
+## Community
+
+See [contribution guidelines](CONTRIBUTING.md), [private security reporting](SECURITY.md#private-reporting) and [publication review](OPEN_SOURCE.md).

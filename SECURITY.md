@@ -73,3 +73,7 @@ The file runs a local benchmark driver via child_process to produce documentatio
 ## Explicit desktop mail destinations
 
 When the native launcher sets ICLARE_DESKTOP=1 and there is no operator list, the signed-in OS user can approve one public hostname and port for one credential submission. The session stays in memory for 15 minutes. Each connection resolves IPv4 again, rejects mixed or reserved results, pins a checked IP and verifies the certificate against the original DNS name. SMTP submission on 587 requires STARTTLS. Other manual connections require implicit TLS on the protocol default or a non-privileged port. The local server outside the desktop shell still requires an operator list. A configured list always wins. Verify the name independently before sending any credentials. A valid certificate proves control of a name, not that the provider owns the user's account.
+
+## Private reporting
+
+Do not post security details in an issue, discussion or pull request. Use GitHub’s **Report a vulnerability** option under Security if available. Otherwise use the [Innovaly contact form](https://innovaly.solutions/#contacto) to request a private security channel. Send only a contact address and the product name until a secure channel is agreed. Never send credentials, real messages or raw logs.
