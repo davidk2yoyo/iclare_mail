@@ -126,7 +126,7 @@ try {
           document.documentElement.scrollWidth <= innerWidth &&
           Array.from(
             document.querySelectorAll(
-              ".nativeHeader,.nativeAccounts,.accountSetup,.liveMail,.aiCenter,.providerOptions,.aiCenter .setup",
+              ".nativeHeader,.nativeAccounts,.accountSetup,.liveMail,.flowModal,.aiCenter,.providerOptions,.aiCenter .setup",
             ),
           ).every((el) => el.scrollWidth <= el.clientWidth + 1),
       ),
@@ -174,11 +174,32 @@ try {
   await page.locator(".liveEditor").waitFor();
   await page.keyboard.press("Escape");
   await check("inbox");
+  await button("Automatizaciones").click();
+  await page.getByLabel("Asunto contiene").fill("diseño");
+  await check("flows-dark");
+  await page.setViewportSize({ width: 390, height: 850 });
+  await check("flows-mobile");
+  await button("Revisar regla").click();
+  await page.getByText(/Coincidencias actuales · 1/).waitFor();
+  await button("Autorizar y activar").click();
+  await button("Pausar").waitFor();
+  await button("Cerrar").last().click();
+  await page.setViewportSize({ width: 1260, height: 820 });
   mail.close();
   mail = start();
   await page.reload();
   await page.locator(".liveRow").waitFor();
-  assert.deepEqual(calls, ["imap", "smtp", "imap"]);
+  assert.deepEqual(calls, ["imap", "smtp", "imap", "imap"]);
+  await button("Automatizaciones").click();
+  await button("Pausar").click();
+  await button("Reanudar").waitFor();
+  await page.keyboard.press("Escape");
+  await button("Modo claro").click();
+  await button("Automatizaciones").click();
+  await button("Reanudar").waitFor();
+  await check("flows-light");
+  await page.keyboard.press("Escape");
+  await button("Modo oscuro").click();
   await button("Redacción e IA").click();
   const options = page.locator(".providerOptions");
   await options.getByText("OpenAI", { exact: true }).click();

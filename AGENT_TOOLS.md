@@ -31,3 +31,11 @@ The TypeScript registry and reducer in src/inbox-agent.ts run inside the single-
 | undo | Batch event ID to updated tasks | Copilot. Local removal only. | Same session account. Replaying an undone batch fails. Exported calendar events are independent. |
 
 A grant is scoped to one account for at most 15 minutes. Revocation clears the pending capability and automation. The local journal retains the latest 100 events and up to 100 outstanding tasks. Tasks outside the latest window remain removable. Approving a changed scope requires a fresh review. Unsupported, mixed or unsafe requests fail closed. The optional model suggestion is a single JSON command string parsed with the same grammar. It only fills the editable input. Execution always requires another user action.
+
+## Connected automation contract
+
+POST /api/mail/automations requires the existing local review headers, account id and op. The connected Watch path opens the editor. The original temporary watch reducer remains available for examples.
+
+- list returns persistence, rules, sync health and events. preview accepts from and subject substrings combined with AND, at least one required, plus action and target. Actions are follow, label, read, star and move. Only label and move need a target.
+- activate consumes the account-bound two-minute ticket for the reviewed input and epoch. No backfill. pause, resume and remove take the rule identifier. Resume establishes a fresh baseline.
+- apply consumes an individual pending event for the authorized rule, account, epoch, UID and stored target. The server checks window membership and provider identity again. dismiss resolves a local marker or pending review. Applied changes require manual compensation.

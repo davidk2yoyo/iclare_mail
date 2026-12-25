@@ -1,5 +1,9 @@
 # iClare Mail · Estado del producto y prioridades
 
+## En revisión · automatizaciones locales
+
+Reglas por cuenta, editor visual, sugerencias con IA, actividad, etiquetas, seguimientos y acciones IMAP acotadas. El inventario de 0.13.0 describe la versión anterior. Siguiente paso propuesto para correo de alto volumen es sincronización incremental paginada con reanudación tras cortes. Siguen pendientes la renovación segura de OAuth, permisos de escritura por proveedor, flujos con varias acciones, deshacer remoto y un servicio opcional para ejecución con la app cerrada.
+
 ## Alcance de la revisión del 25 de diciembre de 2026
 
 La revisión abarcó las entradas web y de escritorio, el servicio de correo, el almacenamiento, las autorizaciones, la integración de IA, el instalador, los flujos de GitHub y la web de producto. El inventario automatizado recorrió 117 archivos de código, estilos, SQL, HTML, pruebas y flujos. La revisión manual se concentró en el inicio, el guardado, la recuperación, el envío y la separación de datos. No se usaron credenciales reales.

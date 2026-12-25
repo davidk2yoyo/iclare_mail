@@ -178,3 +178,93 @@ test(
     assert.doesNotMatch(data.join("\n"), /hidden@example.test|^Bcc:/im);
   },
 );
+
+import { changeImap } from "../server/mail/readers.mjs";
+test(
+  "IMAP loopback · only one approved UID is flagged and verified, never copy/delete",
+  { timeout: 10000 },
+  async (t) => {
+    const commands = [];
+    let flagged = false;
+    const address = await fixture(
+      t,
+      "* PREAUTH [CAPABILITY IMAP4rev1] demo",
+      (line) => {
+        const [tag, command] = line.split(" ");
+        commands.push(line);
+        if (line.includes("UID STORE 43 ")) flagged = true;
+        const records = {
+          CAPABILITY: "* CAPABILITY IMAP4rev1",
+          LIST: '* LIST (\\HasNoChildren) "/" "INBOX"',
+          LSUB: '* LSUB (\\HasNoChildren) "/" "INBOX"',
+          SELECT:
+            "* 2 EXISTS\r\n* FLAGS (\\Seen \\Flagged)\r\n* OK [UIDVALIDITY 451] valid\r\n* OK [UIDNEXT 44] next",
+          UID:
+            "* 2 FETCH (UID 43 FLAGS (" + (flagged ? "\\Flagged" : "") + "))",
+          LOGOUT: "* BYE done",
+        };
+        if (!Object.hasOwn(records, command)) return tag + " BAD unsupported";
+        return (
+          records[command] +
+          "\r\n" +
+          tag +
+          " OK " +
+          (command === "SELECT" ? "[READ-WRITE] " : "") +
+          command +
+          " done"
+        );
+      },
+    );
+    const client = new ImapFlow({
+      ...address,
+      secure: false,
+      doSTARTTLS: false,
+      disableAutoIdle: true,
+      logger: false,
+      connectionTimeout: 3000,
+      socketTimeout: 5000,
+    });
+    t.after(() => client.close());
+    await client.connect();
+    const op = { message: "43", epoch: "451", change: "star" };
+    await assert.rejects(
+      changeImap(client, { ...op, message: "1:*" }),
+      /invalid/,
+    );
+    await assert.rejects(
+      changeImap(client, { ...op, epoch: "452" }),
+      /changed/,
+    );
+    await changeImap(client, op);
+    await changeImap(client, op);
+    await assert.rejects(
+      changeImap(client, { ...op, change: "move", target: "Finance" }),
+      /scope/,
+    );
+    await client.logout();
+    const stores = commands.filter((x) => x.includes("UID STORE"));
+    assert.equal(stores.length, 1);
+    assert.match(stores[0], /UID STORE 43 \+FLAGS.*\\Flagged/);
+    assert.ok(!commands.some((x) => /BODY|COPY|EXPUNGE|DELETE/.test(x)));
+  },
+);
+
+test("IMAP move uses the exact folder and UID and rejects trash and missing folders", async () => {
+  const calls = [];
+  const client = {
+    capabilities: new Set(["MOVE"]),
+    mailboxOpen: async () => ({ uidValidity: 451n, readOnly: false }),
+    fetchOne: async () => ({ uid: 43 }),
+    list: async () => [
+      { path: "Finance" },
+      { path: "Papelera", specialUse: "\\Trash" },
+    ],
+    messageMove: async (...args) => calls.push(args),
+  };
+  const op = { message: "43", epoch: "451", change: "move" };
+  for (const target of ["Papelera", "Missing"]) {
+    await assert.rejects(changeImap(client, { ...op, target }), /scope/);
+  }
+  await changeImap(client, { ...op, target: "Finance" });
+  assert.deepEqual(calls, [["43", "Finance", { uid: true }]]);
+});

@@ -8,6 +8,7 @@ import {
 import { MailLayout, type MailNode } from "./MailLayout";
 import { MailboxColor, useMailboxColors } from "./MailboxColor";
 import { inboxAgent } from "./inbox-agent";
+import { Automations } from "./Automations";
 import { MailAgent } from "./MailAgent";
 import { ReadingAssistant } from "./WritingAssistant";
 import { useState, useEffect, useRef } from "react";
@@ -94,6 +95,7 @@ export function LiveMail({
     [auto, enable] = useState<string[]>([]),
     [draft, write] = useState<Draft>();
   const { color: swatch, change, temporary } = useMailboxColors();
+  const [flows, manage] = useState<{ id: string; subject: string }>();
   const [assistant, agent] = useState(startAgent);
   const demos = useRef(new Map<string, ReturnType<typeof inboxAgent>>());
   const demo = (id: string) => {
@@ -113,7 +115,7 @@ export function LiveMail({
   const box = local ? saved : preview;
   const accounts = box?.accounts.filter((a) => a.kind !== "smtp") ?? [];
   const senders = box?.accounts.filter((a) => a.kind === "smtp") ?? [];
-  const rows = accounts
+  const rows: Row[] = accounts
     .flatMap((a) => {
       const w = box?.windows[a.id];
       return w ? w.rows.map((m) => ({ ...m, a, epoch: w.epoch })) : [];
@@ -366,6 +368,19 @@ export function LiveMail({
               ? tr("Local", "Local")
               : tr("Fictional data", "Datos ficticios")}
           </small>
+          {local && !!accounts.length && (
+            <button
+              className="flowLaunch"
+              aria-label={tr("Automations", "Automatizaciones")}
+              title={tr("Automations", "Automatizaciones")}
+              onClick={() =>
+                manage({ id: scope || selected?.a.id || "", subject: "" })
+              }
+            >
+              <Icon name="automation" />
+              <span>{tr("Automations", "Automatizaciones")}</span>
+            </button>
+          )}
           <button
             className="agentLaunch"
             disabled={!accounts.length}
@@ -491,6 +506,10 @@ export function LiveMail({
                     <small>
                       <i style={{ background: color(r.a) }} />
                       {r.a.address}
+                      {r.flagged && " ★"}
+                      {r.follow && " · " + tr("Follow-up", "Seguimiento")}
+                      {!privateList &&
+                        r.automationLabels?.map((label) => " · " + label)}
                     </small>
                   </span>
                   <time title={date(r.date, true)}>
@@ -710,8 +729,43 @@ export function LiveMail({
           </section>
         </div>
       )}
+      {flows && !!accounts.length && (
+        <Automations
+          accounts={accounts}
+          initial={flows.id}
+          subject={flows.subject}
+          privateList={privateList}
+          tr={tr}
+          close={() => {
+            manage(undefined);
+            void refresh();
+          }}
+          open={(id, message, epoch) => {
+            const row = rows.find(
+              (r) => r.a.id === id && r.id === message && r.epoch === epoch,
+            );
+            manage(undefined);
+            if (!row) {
+              note(
+                tr(
+                  "Sync the inbox or check older mail in your provider.",
+                  "Sincroniza la bandeja o consulta el correo anterior en tu proveedor.",
+                ),
+              );
+              return;
+            }
+            filter(id);
+            search("");
+            void load(row);
+          }}
+        />
+      )}
       {assistant && !!accounts.length && (
         <MailAgent
+          automate={(id, subject) => {
+            agent(false);
+            manage({ id, subject });
+          }}
           local={local}
           tr={tr}
           demo={demo}

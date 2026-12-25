@@ -15,6 +15,7 @@ import "./mail-agent.css";
 
 type Scope = { a: Account; epoch: string; rows: AgentHeader[] };
 type Props = {
+  automate: (id: string, subject: string) => void;
   local: boolean;
   scopes: Scope[];
   initial: string;
@@ -108,6 +109,7 @@ export function MailAgent(props: Props) {
   );
 }
 function AgentPanel({
+  automate,
   tr,
   local,
   scope,
@@ -366,8 +368,8 @@ function AgentPanel({
           <h3>{tr("What can the agent do?", "¿Qué puede hacer el agente?")}</h3>
           <p>
             {tr(
-              "Grant access to this account for up to 15 minutes. The agent only sees the latest 20 headers.",
-              "Autoriza esta cuenta hasta por 15 minutos. El agente solo verá los últimos 20 encabezados.",
+              "Grant access to this account for up to 15 minutes. The agent only sees up to 100 recent headers.",
+              "Autoriza esta cuenta hasta por 15 minutos. El agente solo verá hasta 100 encabezados recientes.",
             )}
           </p>
           {(["read", "copilot"] as const).map((mode) => (
@@ -538,15 +540,21 @@ function AgentPanel({
             </h3>
             {plan.tool === "watch" ? (
               <p>
-                {tr(
-                  "On each sync, create local follow-ups for up to 5 new messages whose subject contains",
-                  "En cada sincronización, crea seguimientos locales para un máximo de 5 mensajes nuevos cuyo asunto contenga",
-                )}{" "}
+                {local
+                  ? tr(
+                      "Set up a separate rule for new subjects containing",
+                      "Configura una regla independiente para asuntos nuevos que contengan",
+                    )
+                  : tr(
+                      "On each sync, create local follow-ups for up to 5 new messages whose subject contains",
+                      "En cada sincronización, crea seguimientos locales para un máximo de 5 mensajes nuevos cuyo asunto contenga",
+                    )}{" "}
                 <b>“{plan.value}”</b>.{" "}
-                {tr(
-                  "Stops when access expires. Existing mail is excluded.",
-                  "Se detiene al caducar el acceso. Excluye los mensajes actuales.",
-                )}
+                {!local &&
+                  tr(
+                    "Stops when access expires. Existing mail is excluded.",
+                    "Se detiene al caducar el acceso. Excluye los mensajes actuales.",
+                  )}
               </p>
             ) : (
               <>
@@ -616,21 +624,28 @@ function AgentPanel({
                 <button
                   className="primary"
                   disabled={
-                    busy || (plan.tool === "watch" ? !!rule : !selected.length)
+                    busy ||
+                    (plan.tool === "watch"
+                      ? !local && !!rule
+                      : !selected.length)
                   }
                   onClick={() =>
-                    act({
-                      op: "approve",
-                      ticket: plan.ticket,
-                      ids: plan.tool === "watch" ? [] : selected,
-                    })
+                    local && plan.tool === "watch"
+                      ? automate(a.id, plan.value)
+                      : act({
+                          op: "approve",
+                          ticket: plan.ticket,
+                          ids: plan.tool === "watch" ? [] : selected,
+                        })
                   }
                 >
                   <Icon name="check" />
                   {plan.tool === "watch"
-                    ? rule
-                      ? tr("Stop current rule first", "Detén la regla actual")
-                      : tr("Activate rule", "Activar regla")
+                    ? local
+                      ? tr("Set up rule", "Configurar regla")
+                      : rule
+                        ? tr("Stop current rule first", "Detén la regla actual")
+                        : tr("Activate rule", "Activar regla")
                     : tr("Approve", "Aprobar") + " (" + selected.length + ")"}
                 </button>
               )}

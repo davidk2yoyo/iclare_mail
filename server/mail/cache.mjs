@@ -47,6 +47,8 @@ export function checkpoints(path, secret) {
   }
   purge();
   return {
+    persistent: !!path && path !== ":memory:",
+    saveRules: (id, data, until) => save("rules:" + id, data, until ?? 0),
     journal(id) {
       const name = "agent:" + id;
       return {

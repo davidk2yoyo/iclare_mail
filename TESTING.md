@@ -81,3 +81,7 @@ Run npm test for the encrypted SQLite reopen, incorrect key, deletion and usage 
 ## Mail reading and composition · 0.13.0
 
 Run npm test and the browser suite. The delivery tests check escaping, formatting, wrong-sender signatures, invalidation, replay, hidden content and malformed headers. A network-free Nodemailer transport captures the MIME message for PostalMime to check both alternatives, Bcc privacy and threading. Run npm run build:desktop and node scripts/desktop-mail.mjs with CHROME set. MAIL_SHOTS=1 captures reader, composer and review states. Verify scrolling preserves Reply, that Reply all deduplicates visible addresses, that formatting survives Edit, and that removing and reinserting a signature uses the correct sender after reopening. All sends use isolated fakes. Real provider acceptance requires separate authorization.
+
+### Connected rules
+
+Run npm test for encrypted restart, deduplication beyond five matches, scoped tickets, consent, revocation, paused arrivals, ambiguous writes, UID resets and IMAP loopback flag verification. The successful MOVE path uses a fake client. Run npm run build:desktop then CHROME=/usr/bin/chromium MAIL_SHOTS=1 node scripts/desktop-mail.mjs to exercise rule creation, restart and pause through the browser against the local gateway and fictional accounts. Inspect screens/native-flows-*.png. Rebuild with npm run build:worker before npm run browser. These checks do not certify live providers or native Windows installation.

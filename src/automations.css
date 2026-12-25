@@ -1,0 +1,193 @@
+dialog.flowModal {
+  width: min(590px, 95vw);
+  max-height: 94dvh;
+  background:
+    radial-gradient(
+      ellipse 75% 170px at 20% 0%,
+      color-mix(in srgb, #22d3ee 12%, transparent),
+      transparent
+    ),
+    var(--solid);
+  overflow-wrap: anywhere;
+}
+.flowModal > div {
+  padding: 24px 26px;
+}
+.flowModal h2 {
+  font-size: 21px;
+  letter-spacing: -0.045em;
+  margin: 0 auto 0 0;
+}
+.flowMark {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #17bdec, #2058ef 80%);
+  box-shadow:
+    inset 0 1px 4px #ffffff70,
+    0 5px 12px #174cc329;
+  border-radius: 13px;
+  color: white;
+  width: 40px;
+  height: 40px;
+}
+.flowModal .flowMark svg {
+  width: 22px;
+  height: 22px;
+}
+.flowModal svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.flowFlex,
+.flowStep b,
+.flowTabs {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.flowFlex {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.flowModal button:not(.icon) {
+  width: auto;
+  font-size: 13px;
+  justify-content: center;
+  margin: 0;
+}
+.flowModal select,
+.flowModal input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  border-radius: 10px;
+  padding: 11px;
+  color: var(--text);
+}
+.flowModal > div > select {
+  margin: 16px 0 12px;
+}
+.flowTabs {
+  background: var(--hover);
+  border-radius: 12px;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 16px;
+}
+.flowTabs button:not(.icon) {
+  flex: 1 1 auto;
+  font-weight: 560;
+  color: var(--mid);
+  padding: 9px 4px;
+}
+.flowTabs button[aria-pressed="true"] {
+  background: var(--solid);
+  box-shadow: var(--shadow);
+  color: var(--accent);
+}
+.flowModal fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.flowModal fieldset > svg {
+  display: block;
+  height: 24px;
+  margin-left: 14px;
+  color: var(--accent);
+}
+.flowStep,
+.flowModal article,
+.flowReview {
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--hover) 30%, var(--solid));
+  padding: 15px 17px;
+  border-radius: 16px;
+}
+.flowStep b {
+  font-size: 14px;
+}
+.flowStep svg,
+.flowReview strong,
+.flowAI button {
+  color: var(--accent);
+}
+.flowStep small,
+.flowStep select,
+.flowModal article b {
+  margin-top: 9px;
+  display: block;
+  line-height: 1.45;
+}
+.flowGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.flowModal label {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0 0;
+  color: var(--mid);
+  font-size: 12px;
+  justify-content: stretch;
+}
+.flowModal fieldset > .primary {
+  width: 100%;
+  margin-top: 18px;
+  min-height: 42px;
+}
+.flowModal article {
+  margin-top: 12px;
+}
+.flowModal article p,
+.flowReview p {
+  color: var(--mid);
+  font-size: 13px;
+  line-height: 1.55;
+  margin: 10px 0;
+}
+.flowAI {
+  flex-wrap: nowrap;
+  margin-bottom: 14px;
+}
+.flowModal [role="alert"] {
+  color: var(--text);
+  background: var(--hover);
+  padding: 10px;
+  border-inline-start: 3px solid #ef9639;
+}
+@media (max-width: 740px) {
+  .flowLaunch span {
+    display: none;
+  }
+  .flowModal > div {
+    padding: 15px;
+  }
+  .flowModal h2 {
+    font-size: 17px;
+  }
+  .flowStep {
+    padding: 12px;
+  }
+  .flowGrid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .flowTabs button:not(.icon) {
+    font-size: 12px;
+  }
+  .flowMark {
+    width: 32px;
+    height: 32px;
+  }
+  .flowModal .flowFlex {
+    gap: 6px;
+  }
+}

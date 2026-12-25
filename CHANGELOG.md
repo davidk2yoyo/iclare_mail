@@ -1,5 +1,9 @@
 # iClare Mail
 
+## Unreleased · Connected inbox rules
+
+Added bilingual rule editor, optional model suggestions, per-account local polling, encrypted persistence for saved connections, follow-ups, labels, reviewed moves and verified IMAP flags. The local Watch command opens rule setup. No change to public downloads or provider OAuth scopes.
+
 ## 0.13.0 · Reading and composing mail
 
 Added persistent reader actions, visible sender and reply addresses, recipient details, reply-all deduplication and reply threading when Message-ID is usable. Formatted messages use a restricted presentation tree with a plain fallback. The desktop composer now shares the ProseMirror editor, supports fonts, sizes, colors, emphasis, undo and per-sender signatures. The server derives both MIME alternatives from validated content before approval.

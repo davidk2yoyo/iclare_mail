@@ -41,6 +41,9 @@ export type Account = {
   delta?: number;
 };
 export type Header = {
+  flagged?: boolean;
+  follow?: boolean;
+  automationLabels?: string[];
   id: string;
   subject: string;
   from: string;
@@ -413,8 +416,8 @@ export function MailConnections({
       "Microsoft Graph lee datos básicos de mensajes y tu perfil.",
     ),
     imap: tr(
-      "IMAP opens the inbox in read-only mode and checks message flags.",
-      "IMAP abre la bandeja en modo de solo lectura y consulta las marcas.",
+      "IMAP sync is read-only. Mailbox changes require separate authorization.",
+      "IMAP sincroniza en modo de lectura. Los cambios requieren autorización aparte.",
     ),
     pop: tr(
       "POP3 checks identifiers and reads headers. Your server must support UIDL and TOP.",
@@ -565,8 +568,8 @@ export function MailConnections({
               {!smtp &&
                 !native &&
                 tr(
-                  "Up to 20 recent headers, without bodies or attachments.",
-                  "Hasta 20 encabezados recientes, sin cuerpos ni adjuntos.",
+                  "20 recent headers by default, up to 100 with rules. No bodies or attachments.",
+                  "20 encabezados por defecto y hasta 100 con reglas. Sin cuerpos ni adjuntos.",
                 )}
             </p>
           </div>

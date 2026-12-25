@@ -5,7 +5,7 @@ import { ImapFlow } from "imapflow";
 import Pop3Command from "node-pop3";
 import nodemailer from "nodemailer";
 import mime from "libmime";
-export const limit = 20;
+export const limit = 100;
 const tls = { rejectUnauthorized: true, minVersion: "TLSv1.2" };
 const clean = (value) =>
   String(value ?? "")
@@ -40,7 +40,7 @@ function parseTop(id, raw) {
     );
   return header(id, field("from"), field("subject"), field("date"));
 }
-export async function imapWindow(client, previous) {
+export async function imapWindow(client, previous, limit = 20) {
   const box = await client.mailboxOpen("INBOX", { readOnly: true });
   if (!box.readOnly || !box.uidValidity || !Number.isSafeInteger(box.exists))
     throw Error("mailbox");
@@ -71,15 +71,17 @@ export async function imapWindow(client, previous) {
       if (!m.envelope || !missing.includes(m.uid)) throw Error("envelope");
       const e = m.envelope,
         id = String(m.uid);
-      old.set(
-        id,
-        header(
+      old.set(id, {
+        ...header(
           id,
           e.from?.[0]?.name || e.from?.[0]?.address,
           e.subject,
           e.date,
         ),
-      );
+        ...(e.from?.[0]?.name && e.from[0].address
+          ? { sender: clean(e.from[0].address) }
+          : {}),
+      });
     }
   }
   return {
@@ -87,11 +89,16 @@ export async function imapWindow(client, previous) {
     rows: recent.reverse().map((m) => {
       const row = old.get(String(m.uid));
       if (!row) throw Error("changed");
-      return { ...row, unread: !m.flags?.has("\\Seen") };
+      const { flagged, ...rest } = row;
+      return {
+        ...rest,
+        ...(m.flags?.has("\\Flagged") ? { flagged: true } : {}),
+        unread: !m.flags?.has("\\Seen"),
+      };
     }),
   };
 }
-export async function popWindow(client, previous) {
+export async function popWindow(client, previous, limit = 20) {
   const total = Number(String(await client.STAT()).split(" ")[0]);
   if (!Number.isSafeInteger(total) || total < 0) throw Error("count");
   const old = new Map(previous?.rows.map((r) => [r.id, r]));
@@ -107,6 +114,7 @@ export async function readSocket(
   { kind, address, host, password, port, login = address, manual },
   previous,
   operation,
+  size = 20,
 ) {
   // Resolve on every connection and pin the checked address; TLS still verifies the DNS name.
   const target = manual ? await publicServer(host) : host;
@@ -131,8 +139,9 @@ export async function readSocket(
     client.on("error", () => client.close());
     try {
       await client.connect();
+      if (operation?.change) return await changeImap(client, operation);
       if (operation) return await imapContent(client, operation);
-      return await imapWindow(client, previous);
+      return await imapWindow(client, previous, size);
     } finally {
       client.close();
     }
@@ -153,7 +162,7 @@ export async function readSocket(
     });
     try {
       if (operation) return await popContent(client, operation);
-      return await popWindow(client, previous);
+      return await popWindow(client, previous, size);
     } finally {
       await client.QUIT().catch(() => {});
     }
@@ -204,7 +213,12 @@ export async function json(url, send, options) {
 }
 const gmail = "https://gmail.googleapis.com/gmail/v1/users/me";
 const graph = "https://graph.microsoft.com/v1.0/me";
-export async function readWeb({ kind, token }, previous, send = fetch) {
+export async function readWeb(
+  { kind, token },
+  previous,
+  send = fetch,
+  limit = 20,
+) {
   const get = (url) =>
     json(url, send, { headers: { Authorization: "Bearer " + token } });
   if (kind === "gmail") {
@@ -252,9 +266,60 @@ export async function readWeb({ kind, token }, previous, send = fetch) {
           m.subject,
           m.receivedDateTime,
         ),
+        ...(m.from?.emailAddress?.address && m.from.emailAddress.name
+          ? { sender: clean(m.from.emailAddress.address) }
+          : {}),
         unread: !m.isRead,
       })),
     };
   }
   throw Error("unsupported");
+}
+
+// No copy/delete fallback, sequence ranges, wildcards, or implicit folder creation.
+export async function changeImap(client, { message, epoch, change, target }) {
+  if (
+    !["star", "read", "move"].includes(change) ||
+    !/^[1-9][0-9]{0,9}$/.test(message) ||
+    Number(message) > 4294967295
+  )
+    throw Error("invalid");
+  const box = await client.mailboxOpen("INBOX", { readOnly: false });
+  if (box.readOnly || String(box.uidValidity) !== epoch) throw Error("changed");
+  const uid = Number(message);
+  const current = await client.fetchOne(
+    message,
+    { uid: true, flags: true },
+    { uid: true },
+  );
+  if (current?.uid !== uid) throw Error("changed");
+  if (change === "move") {
+    if (!client.capabilities.has("MOVE")) throw Error("scope");
+    const folders = await client.list();
+    if (
+      !folders.some(
+        (f) =>
+          f.path === target &&
+          !/^inbox$/i.test(target) &&
+          !f.flags?.has("\\Noselect") &&
+          !["\\Trash", "\\Junk"].includes(f.specialUse),
+      )
+    )
+      throw Error("scope");
+    if (!(await client.messageMove(message, target, { uid: true })))
+      throw Error("uncertain");
+  } else {
+    const flag = change === "star" ? "\\Flagged" : "\\Seen";
+    if (
+      !current.flags?.has(flag) &&
+      !(await client.messageFlagsAdd(message, [flag], { uid: true }))
+    )
+      throw Error("uncertain");
+    const after = await client.fetchOne(
+      message,
+      { uid: true, flags: true },
+      { uid: true },
+    );
+    if (after?.uid !== uid || !after.flags?.has(flag)) throw Error("uncertain");
+  }
 }

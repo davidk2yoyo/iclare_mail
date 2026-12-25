@@ -1,3 +1,4 @@
+import { automations } from "./automations.mjs";
 import { inboxAgent } from "../../src/inbox-agent.ts";
 import { webContent } from "./content.mjs";
 import { delivery, mailbox } from "./delivery.mjs";
@@ -39,6 +40,56 @@ export function mailGateway(
   const sessions = desktopVault ?? cache;
   const rememberManual = manual && !!desktopVault;
   const agents = new Map();
+  const rules = automations(sessions, async (a, op) => {
+    const id = identity(a);
+    if (accounts.get(id) !== a || expired(a)) throw Error("expired");
+    await socket(a, null, op);
+    const snap = cache.load(id);
+    if (!snap || snap.epoch !== op.epoch) return;
+    if (op.change === "move")
+      snap.rows = snap.rows.filter((m) => m.id !== op.message);
+    else {
+      const row = snap.rows.find((m) => m.id === op.message);
+      if (row)
+        Object.assign(
+          row,
+          op.change === "star" ? { flagged: true } : { unread: false },
+        );
+    }
+    cache.commit(id, snap, snap);
+  });
+  async function refreshRules(id, a) {
+    const previous = cache.load(id);
+    const data = a.token
+      ? await readWeb(a, previous, send, 100)
+      : await socket(a, previous, undefined, 100);
+    if (accounts.get(id) !== a || expired(a)) throw Error("expired");
+    const snap = cache.commit(id, previous, data);
+    a.at = snap.at;
+    a.delta = snap.delta;
+    await rules.sync(id, a, snap);
+    const updated = cache.load(id);
+    agents.get(id)?.onSync(updated);
+    return updated;
+  }
+  async function poll() {
+    purge();
+    for (const [id, a] of accounts) {
+      if (locks.has(id) || a.kind === "smtp" || !rules.active(id, a)) continue;
+      locks.add(id);
+      try {
+        await refreshRules(id, a);
+      } catch {
+        if (accounts.get(id) === a) rules.failure(id, a);
+      } finally {
+        locks.delete(id);
+      }
+    }
+  }
+  const scheduler = setInterval(() => {
+    void poll().catch(() => console.warn("Automation storage unavailable"));
+  }, 120000);
+  scheduler.unref();
   const outbox = delivery();
   const remembered = !!(
     config.ICLARE_CACHE_PATH && config.ICLARE_CACHE_PATH !== ":memory:"
@@ -60,6 +111,7 @@ export function mailGateway(
       if (expired(a)) {
         accounts.delete(id);
         agents.delete(id);
+        rules.drop(id);
         sessions.forget(id);
         outbox.forget(id);
       }
@@ -113,6 +165,8 @@ export function mailGateway(
       // A single-use, expiring PKCE challenge is the only cross-site entry point.
       try {
         const a = await auth.finish(u.searchParams);
+        if (locks.has(identity(a))) throw Error("busy");
+        rules.drop(identity(a));
         agents.delete(identity(a));
         accounts.set(identity(a), a);
         return new Response(
@@ -141,7 +195,7 @@ export function mailGateway(
       for (const [id, a] of accounts) {
         if (a.kind === "smtp") continue;
         const snap = cache.load(id);
-        if (snap) windows[id] = snap;
+        if (snap) windows[id] = rules.badges(id, a, snap);
       }
       return result({ ...state(), windows });
     }
@@ -197,6 +251,7 @@ export function mailGateway(
         throw Error("config");
       const saved = { ...account, remember: true };
       delete saved.until;
+      if (!account.remember) rules.drop(b.id);
       sessions.remember(b.id, saved);
       outbox.forget(b.id);
       accounts.set(b.id, saved);
@@ -204,6 +259,7 @@ export function mailGateway(
     }
     if (u.pathname === "/api/mail/disconnect") {
       if (!accounts.has(b.id) || locks.has(b.id)) throw Error("expired");
+      rules.drop(b.id);
       agents.delete(b.id);
       cache.drop("agent:" + b.id);
       cache.drop(b.id);
@@ -211,6 +267,26 @@ export function mailGateway(
       outbox.forget(b.id);
       accounts.delete(b.id);
       return result(state());
+    }
+    if (u.pathname === "/api/mail/automations") {
+      const id = b.id,
+        a = accounts.get(id);
+      if (!a || a.kind === "smtp") throw Error("expired");
+      if (locks.has(id)) throw Error("busy");
+      locks.add(id);
+      try {
+        const resumeEpoch = rules.preflight(id, a, b);
+        const snap =
+          b.op === "activate" || b.op === "resume"
+            ? await refreshRules(id, a)
+            : cache.load(id);
+        if (b.op === "resume" && snap.epoch !== resumeEpoch)
+          throw Error("stale");
+        const view = await rules.run(id, a, b, snap);
+        return result(view);
+      } finally {
+        locks.delete(id);
+      }
     }
     if (u.pathname === "/api/mail/agent") {
       const account = accounts.get(b.id);
@@ -325,6 +401,16 @@ export function mailGateway(
     if (locks.has(id)) throw Error("busy");
     locks.add(id);
     try {
+      if (b.id && rules.active(id, account)) {
+        const snap = await refreshRules(id, account);
+        return result({
+          ...state(),
+          selected: id,
+          rows: snap.rows,
+          at: snap.at,
+          delta: snap.delta,
+        });
+      }
       const previous = cache.load(id);
       const data = account.token
         ? await readWeb(account, previous, send)
@@ -341,6 +427,7 @@ export function mailGateway(
         if (!b.id) {
           if (account.kind === "smtp")
             account.signature = accounts.get(id)?.signature;
+          if (!account.remember || !accounts.get(id)?.remember) rules.drop(id);
           agents.delete(id);
           outbox.forget(id);
           if (account.remember) sessions.remember(id, account);
@@ -361,7 +448,9 @@ export function mailGateway(
     }
   }
   return {
+    poll,
     close: () => {
+      clearInterval(scheduler);
       clearInterval(timer);
       accounts.clear();
       cache.close();

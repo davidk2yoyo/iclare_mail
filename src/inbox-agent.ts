@@ -265,7 +265,7 @@ export function inboxAgent(storage?: Storage) {
       if (
         Object.keys(input).length !== 3 ||
         !Array.isArray(input.ids) ||
-        input.ids.length > 20 ||
+        input.ids.length > 100 ||
         new Set(input.ids).size !== input.ids.length
       )
         return fail();

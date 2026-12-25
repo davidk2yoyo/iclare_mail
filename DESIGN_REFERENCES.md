@@ -58,3 +58,7 @@ Reviewed [Superhuman Mail onboarding on Mobbin](https://mobbin.com/flows/9831251
 Mobbin website sections reviewed for the launch page include [Notion Mail](https://mobbin.com/sites/sections/924ca64a-7ebb-42d4-8684-3c4bc07bb361), [Podia](https://mobbin.com/sites/sections/15996827-1ff1-49a4-ac5f-1deac5a758f2) and [beehiiv](https://mobbin.com/sites/sections/c515b13d-2363-433b-b851-626224764c72). The centered headline and inbox preview come from the first pattern. The other two showed how an illustrated mail cue can frame the product. iClare uses original paper planes, a generated cloudscape and a working fictional mailbox. No reference screenshots ship.
 
 The website uses transparent provider artwork with text labels and Fluent Color illustrations for actions. Tabler remains for small controls. The ecosystem distinguishes Innovaly from 360 and Health. See website/README.md for provenance and the provisional Health symbol.
+
+### Connected inbox rules
+
+[ClickUp rule editor on Mobbin](https://mobbin.com/screens/dface2d7-6dd1-4530-a0b7-069df5aca6df?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) separates the trigger, condition and action and summarizes the result before creation. We use a vertical sequence for narrow inbox layouts, an account selector and a dedicated permission review. Activity keeps provider approvals separate from editing. No external artwork is included.

@@ -192,5 +192,18 @@ test("User-approved model planning excludes style, account, message and credenti
     input,
     /private-style|fictional-key|example.test|Maya Chen/,
   );
+  const rule = await g.api("write", profile, {
+    task: "rule",
+    language: "es",
+    text: "Destacar facturas",
+    first: "Maya Chen",
+  });
+  assert.ok(rule.ok);
+  const suggestion = JSON.parse(g.calls[1].body).input;
+  assert.match(suggestion, /Destacar facturas/);
+  assert.doesNotMatch(
+    suggestion,
+    /private-style|fictional-key|example.test|Maya Chen/,
+  );
   assert.throws(() => suggestedCommand("Respuesta de prueba"));
 });

@@ -1,5 +1,16 @@
 # iClare Mail
 
+## Automatizaciones de correo conectado · rama en desarrollo
+
+1. Usa Node 24, instala con `npm ci` y ejecuta `npm run local` con `ICLARE_MAIL_HOSTS` configurado para tu servidor de prueba. Consulta las opciones de almacenamiento cifrado en SECURITY.md. En Windows empaquetado puedes guardar la cuenta en el equipo. La web informativa y los ejemplos funcionan por separado.
+2. Conecta el buzón y sincronízalo. En **Automatizaciones** elige la cuenta y escribe un asunto de prueba único. Empieza por **Crear seguimiento local**. Con un modelo configurado puedes pedir una sugerencia editable tras revisar el texto que recibirá.
+3. Pulsa **Revisar regla** y comprueba acción, alcance y si se guardará cifrada o solo para la sesión. Pulsa **Autorizar y activar**. Envía desde otra cuenta un mensaje nuevo con ese asunto. Sincroniza o deja abierto el servicio local dos minutos. Revisa **Actividad** y la marca en la bandeja.
+4. En **Reglas** puedes pausar, reanudar o eliminar la regla y su historial. Desconectar elimina todas sus reglas. Los cambios hechos en el servidor se revierten manualmente en el proveedor.
+
+Los seguimientos y etiquetas son locales. Solo IMAP admite marcar como leído, destacar y proponer traslados. Cada traslado y cada operación de un lote necesitan confirmación individual en Actividad. POP3, Gmail y Microsoft por OAuth conservan permisos de lectura. No hay envíos ni borrados automáticos.
+
+El servicio local debe seguir en ejecución. Las cuentas guardadas en un almacén cifrado recuperan sus reglas al reiniciar. Con OAuth o cuentas sin guardar duran lo que la sesión. Se revisan hasta 100 encabezados recientes por cuenta activa. Si entran más de 100 mensajes entre sincronizaciones, algunos pueden quedar fuera. No se descarga el buzón completo.
+
 **The Agentic Email Platform** · INNOVALY BUSINESS
 
 The desktop client connects to existing mailboxes. Windows opens your inbox or shows account setup on first use. Email works independently of AI and iClare 360. The public website and browser examples are separate from desktop mail.
@@ -12,7 +23,7 @@ Use **Accounts → your address → Email signature** to save a multiline signat
 
 Find available installers in [GitHub Releases](https://github.com/davidk2yoyo/iclare_mail/releases). For Windows x64, open **iClare-Mail-Setup.exe** and start **iClare Mail**. No command line or system Node installation is needed. The installer remains unsigned. Stop if Windows blocks it.
 
-Use **Accounts** to add IMAP or POP3 and optional SMTP. The app shows the 20 most recent headers per inbox. Message bodies and incoming files load on request. **Keep this account on this device until I disconnect it** saves the credentials encrypted under your Windows user. Clear it on shared devices. A saved account checks for mail on reopening. A provider may require a new password or revoke access. Each outgoing message requires review.
+Use **Accounts** to add IMAP or POP3 and optional SMTP. The app shows by default the 20 most recent headers per inbox. Message bodies and incoming files load on request. **Keep this account on this device until I disconnect it** saves the credentials encrypted under your Windows user. Clear it on shared devices. A saved account checks for mail on reopening. A provider may require a new password or revoke access. Each outgoing message requires review.
 
 See [instructions in Spanish](CONEXIONES.md), [current coverage and priorities](ROADMAP.md) and [security](SECURITY.md).
 
@@ -90,7 +101,7 @@ Use Node 24, npm and zip on a trusted single-user machine. Run `npm ci`. Set the
 - **Ollama local** needs an installed model and the native API on 127.0.0.1 port 11434. Start Ollama with OLLAMA_NO_CLOUD=1 for offline use. Choose the exact ID from `ollama list` in AI settings, under **Writing → Ollama local**, save and check the model. Model licensing and downloads are separate. Ollama Cloud and Nebius use personal keys and work on the hosted Site.
 - **IMAP, POP3, SMTP** on a standalone development server require ICLARE_MAIL_HOSTS set to a comma-separated allowlist of verified provider hostnames. Select a host and use an app-specific password on the loopback page. IMAP uses implicit TLS on 993, POP3 on 995 and SMTP on 465. The optional outgoing section enables reviewed sending. Setup never sends a test message. Use a dedicated test account. POP3 requires UIDL and TOP.
 - **Gmail** requires ICLARE_GOOGLE_ID and ICLARE_GOOGLE_SECRET for a registered Google desktop client with Gmail API enabled. **Microsoft 365** requires ICLARE_MICROSOFT_ID for a registered public desktop client. Configure the loopback redirect `http://127.0.0.1:4198/api/mail/callback`. Choose Sign in, then return and select the account. Google uses gmail.metadata. Microsoft uses delegated User.Read and Mail.ReadBasic. Choosing message access instead requests gmail.readonly or Mail.Read plus User.Read. No refresh tokens are requested.
-- **Sync headers** reads a bounded INBOX window of up to 20 recent entries. Open Unified mail to combine accounts, filter by sender or subject, choose a color or enable foreground checks every two minutes per account. Leaving the view stops polling. Disconnect clears the local session and its cached window. Revoke at the provider separately. See [security](SECURITY.md) for the optional encrypted cache.
+- **Sync headers** reads a bounded INBOX window of up to 20 recent entries by default, 100 for active rules. Open Unified mail to combine accounts, filter by sender or subject, choose a color or enable foreground checks every two minutes per account. Leaving the view stops polling. Disconnect clears the local session and its cached window. Revoke at the provider separately. See [security](SECURITY.md) for the optional encrypted cache.
 
 The hosted Site has a fictional preview and setup guide. It never opens email sockets, stores mailbox passwords or reaches into your machine. The shared demo inbox, sending and agents stay simulated.
 
@@ -108,7 +119,7 @@ Install Node.js 24 before opening the macOS Apple Silicon .pkg or Ubuntu 24.04 x
 
 Choose **Unified mail → Inbox agent**. Select one account, choose Read only or Copilot, then grant access. A model key is optional. For the fictional preview choose Copilot on the first account, enter **Follow up on unread**, preview, deselect one result and approve. Check Follow-ups and Activity. Undo is per batch.
 
-Try **Watch subject Atlas**, review and activate. Close the panel, refresh mail and reopen Follow-ups. The demo adds a fictional Atlas update on refresh. In the local app the rule observes subsequent header syncs for that account. It creates at most five tasks within the 15-minute grant. Pause, resume, stop or revoke any time. Download an optional generic calendar reminder. Session rules end on restart.
+Try **Watch subject Atlas**, review and activate. Close the panel, refresh mail and reopen Follow-ups. The demo adds a fictional Atlas update on refresh. The following session limits apply to the example. It creates at most five tasks within the 15-minute grant. Pause, resume, stop or revoke any time. Download an optional generic calendar reminder. Session rules end on restart. In connected mail, Watch opens the independent automation editor for explicit authorization.
 
 A configured provider can interpret your instruction after a one-request review. Only your command is sent for planning. The result is an editable suggestion. For a message you open manually, Summarize and Suggest reply are separate writing tools. Check the selected engine, destination and text before authorizing. Dictation and Write with AI also work in the unified composer. AI output never bypasses the SMTP review. No live mailbox or paid model access was used for automated testing.
 

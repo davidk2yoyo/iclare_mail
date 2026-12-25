@@ -158,7 +158,7 @@ export async function imapContent(client, { message, epoch, part }) {
 export async function popContent(client, { message, part }) {
   const total = Number(String(await client.STAT()).split(" ")[0]);
   if (!Number.isSafeInteger(total)) throw Error("invalid");
-  for (let i = total; i > Math.max(0, total - 20); i--) {
+  for (let i = total; i > Math.max(0, total - 100); i--) {
     const [n, id] = await client.UIDL(i);
     if (id !== message || Number(n) !== i) continue;
     const [index, length] = await client.LIST(i);
