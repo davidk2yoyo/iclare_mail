@@ -57,6 +57,8 @@ try {
         $app.Refresh()
     }
     if (!$ready) { throw 'Desktop window or mailbox service failed to start' }
+    $status = Invoke-RestMethod -Uri http://127.0.0.1:4198/api/mail/status -Headers @{ 'x-iclare' = '1' } -TimeoutSec 5
+    if (!$status.rememberManual) { throw 'Windows protected session storage unavailable' }
     if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) { throw 'Desktop shutdown failed' }
 } finally {
     if (!$app.HasExited) { $app.Kill() }

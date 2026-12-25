@@ -5,6 +5,8 @@ use std::{
     sync::Mutex,
 };
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+#[cfg(windows)]
+mod vault;
 
 struct Backend(Child);
 impl Drop for Backend {
@@ -26,10 +28,23 @@ fn main() {
                 use std::os::windows::process::CommandExt;
                 cmd.creation_flags(0x08000000);
             }
+            cmd.env_remove("ICLARE_WINDOWS_SESSIONS");
+            #[cfg(windows)]
+            let vault_key = app.path().app_local_data_dir().ok().and_then(|dir| {
+                let key = vault::open(&dir).ok()?;
+                cmd.env("ICLARE_WINDOWS_SESSIONS", dir.join("mail-sessions.sqlite"));
+                Some(key)
+            });
             let mut backend = Backend(cmd.current_dir(dir).arg("server/local.mjs")
                 .env("ICLARE_DESKTOP", "1")
                 .env_remove("NODE_OPTIONS")
                 .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()?);
+            #[cfg(windows)]
+            if let Some(mut key) = vault_key {
+                use std::io::Write;
+                backend.0.stdin.as_mut().ok_or("Missing private pipe")?.write_all(&key)?;
+                key.fill(0);
+            }
             // Do not navigate to another process if the port was already in use.
             let mut ready = String::new();
             BufReader::new(backend.0.stdout.take().ok_or("Missing pipe")?).read_line(&mut ready)?;

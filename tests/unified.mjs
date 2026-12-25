@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { mailGateway } from "../server/mail/gateway.mjs";
+import { checkpoints } from "../server/mail/cache.mjs";
 import {
   imapContent,
   popContent,
@@ -28,7 +29,7 @@ const draft = {
   subject: "Fiction",
   text: "Test only",
 };
-function client(t, settings = {}, transport) {
+function client(t, settings = {}, transport, vault) {
   const calls = [];
   const gateway = mailGateway(
     { ICLARE_MAIL_HOSTS: host, ...settings },
@@ -51,6 +52,7 @@ function client(t, settings = {}, transport) {
         ],
       };
     },
+    vault,
   );
   let closed = false;
   const close = () => {
@@ -463,6 +465,43 @@ test("Manual servers require desktop consent, secure ports and no administrator 
     assert.equal((await other.run("sync", data)).error, "invalid");
     assert.equal(other.calls.length, 0);
   }
+});
+test("Windows sessions restore both protocols only after opt-in, without retaining headers", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "desktop-session-"));
+  const path = join(dir, "session.sqlite");
+  const key = randomBytes(32).toString("base64");
+  const config = { ICLARE_DESKTOP: "1", ICLARE_MAIL_HOSTS: "" };
+  const start = () => client(t, config, undefined, checkpoints(path, key));
+  const inbox = { ...imap, approvedHost: host + ":993", remember: true };
+  const outgoing = { ...smtp, approvedHost: host + ":465", remember: true };
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  assert.equal((await client(t, config).run("sync", inbox)).error, "config");
+  const first = start();
+  assert.equal((await first.run("status")).rememberManual, true);
+  const { selected: receive } = await first.run("sync", inbox);
+  const { selected: send } = await first.run("sync", outgoing);
+  await first.run("sync", { ...inbox, login: "temporary", remember: false });
+  first.close();
+  const raw = readFileSync(path);
+  for (const value of [password, address, host, "Fictitious"])
+    assert.ok(!raw.includes(value));
+  const second = start();
+  const restored = await second.run("inbox");
+  assert.deepEqual(restored.windows, {});
+  assert.deepEqual(
+    new Set(restored.accounts.map((a) => a.id)),
+    new Set([receive, send]),
+  );
+  assert.equal(second.calls.length, 0);
+  assert.ok(!JSON.stringify(restored).includes(password));
+  await second.run("disconnect", { id: send });
+  second.close();
+  const third = start();
+  assert.deepEqual(
+    (await third.run("status")).accounts.map((a) => a.kind),
+    ["imap"],
+  );
+  third.close();
 });
 test("A public name cannot resolve to a local or mixed destination", async () => {
   const resolve =

@@ -15,7 +15,12 @@ const result = (value, status = 200) =>
   Response.json(value, { status, headers });
 const ports = { imap: 993, pop: 995, smtp: 465 };
 const origin = "http://127.0.0.1:4198";
-export function mailGateway(config, send = fetch, socket = readSocket) {
+export function mailGateway(
+  config,
+  send = fetch,
+  socket = readSocket,
+  desktopVault,
+) {
   const cache = checkpoints(config.ICLARE_CACHE_PATH, config.ICLARE_CACHE_KEY);
   const auth = oauth(config, send);
   const accounts = new Map(),
@@ -28,21 +33,23 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
     throw Error("Invalid ICLARE_MAIL_HOSTS");
   // An operator-supplied host list always takes priority, including on desktop.
   const manual = config.ICLARE_DESKTOP === "1" && !hosts.length;
+  const sessions = manual && desktopVault ? desktopVault : cache;
+  const rememberManual = manual && !!desktopVault;
   const agents = new Map();
   const outbox = delivery();
   const remembered = !!(
     config.ICLARE_CACHE_PATH && config.ICLARE_CACHE_PATH !== ":memory:"
   );
-  for (const [id, a] of cache.sessions()) {
+  for (const [id, a] of sessions.sessions()) {
     if (
       a?.remember &&
       a.password &&
       identity(a) === id &&
-      hosts.includes(a.host) &&
+      (a.manual ? rememberManual : hosts.includes(a.host)) &&
       a.until > Date.now()
     )
       accounts.set(id, a);
-    else cache.forget(id);
+    else sessions.forget(id);
   }
   const purge = () => {
     outbox.expire(Date.now());
@@ -50,7 +57,7 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
       if (a.until <= Date.now()) {
         accounts.delete(id);
         agents.delete(id);
-        cache.forget(id);
+        sessions.forget(id);
         outbox.forget(id);
       }
   };
@@ -60,6 +67,7 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
     hosts,
     oauth: auth.enabled,
     persistent: remembered,
+    rememberManual,
     desktop: config.ICLARE_DESKTOP === "1",
     accounts: [...accounts].map(
       ([
@@ -149,7 +157,7 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
       agents.delete(b.id);
       cache.drop("agent:" + b.id);
       cache.drop(b.id);
-      cache.forget(b.id);
+      sessions.forget(b.id);
       outbox.forget(b.id);
       accounts.delete(b.id);
       return result(state());
@@ -230,7 +238,8 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
       )
         throw Error("invalid");
       const remember = b.remember === true;
-      if (remember && (manual || !remembered)) throw Error("config");
+      if (remember && !(manual ? rememberManual : remembered))
+        throw Error("config");
       const port = b.port ?? ports[kind];
       const login = b.login ?? address;
       if (manual) {
@@ -284,8 +293,8 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
         if (!b.id) {
           agents.delete(id);
           outbox.forget(id);
-          if (account.remember) cache.remember(id, account);
-          else cache.forget(id);
+          if (account.remember) sessions.remember(id, account);
+          else sessions.forget(id);
         }
         accounts.set(id, account);
         agents.get(id)?.onSync(snap);
@@ -306,6 +315,7 @@ export function mailGateway(config, send = fetch, socket = readSocket) {
       clearInterval(timer);
       accounts.clear();
       cache.close();
+      desktopVault?.close();
     },
     async request(req) {
       try {

@@ -1,4 +1,4 @@
-// Single-user development only. No proxy identity, public listener or key on disk.
+// Single-user local runtime. No public listener or plaintext key on disk.
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
@@ -20,7 +20,34 @@ const env = {
   },
 };
 import { mailGateway } from "./mail/gateway.mjs";
-const mail = mailGateway(process.env);
+import { once } from "node:events";
+import { checkpoints } from "./mail/cache.mjs";
+async function windowsSessions() {
+  const path = process.env.ICLARE_WINDOWS_SESSIONS;
+  if (
+    process.platform !== "win32" ||
+    !path ||
+    process.env.ICLARE_DESKTOP !== "1"
+  )
+    return;
+  // The native parent provides exactly one 32-byte key over its private pipe.
+  let key;
+  while (!(key = process.stdin.read(32))) {
+    if (process.stdin.readableEnded) throw Error("Missing session key");
+    await once(process.stdin, "readable");
+  }
+  try {
+    return checkpoints(path, key.toString("base64"));
+  } finally {
+    key.fill(0);
+  }
+}
+const mail = mailGateway(
+  process.env,
+  undefined,
+  undefined,
+  await windowsSessions(),
+);
 const origin = "http://127.0.0.1:4198";
 createServer(async (req, res) => {
   try {
