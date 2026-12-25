@@ -1,5 +1,10 @@
 # 0.1.0 · Prototype
 
+## Windows account setup
+
+Added incoming and optional outgoing mail settings on one screen and a single save action. SMTP setup now enables a reviewed sender. Windows users can explicitly remember both connections for seven days. Failed SMTP setup can be retried independently.
+
+
 First fictional agent workflow, bilingual responsive shell, mailbox, notes, drafts, local history and export, provisional branding, storage migrations and tests, reuse evaluation, security plan, notices and verification workflow. No production integrations.
 
 ## Phase 2 · account workspaces

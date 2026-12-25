@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { checkpoints } from "../server/mail/cache.mjs";
 import { mailGateway } from "../server/mail/gateway.mjs";
 import { aiRequest } from "../server/api.ts";
 import { gateway } from "../tests/helpers/gateway.mjs";
@@ -14,10 +16,13 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
   const { env } = gateway();
   env.localRuntime = true;
   const deliveries = [];
+  let rejectOutgoing = false;
+  let expectSaved = false;
   const desktop = mailGateway(
     { ICLARE_DESKTOP: "1" },
     undefined,
     async (account) => {
+      assert.equal(account.remember, expectSaved);
       if (account.kind === "smtp") {
         assert.equal(account.host, "smtp.example.test");
         assert.equal(account.port, 587);
@@ -25,6 +30,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
         assert.equal(account.login, account.address);
         assert.equal(account.password, "fake-smtp-secret");
         calls.push(account.kind);
+        if (rejectOutgoing) throw Error("connection");
         return { epoch: "verify", rows: [] };
       }
       assert.equal(account.host, "imap.example.test");
@@ -38,6 +44,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
         ],
       };
     },
+    checkpoints(":memory:", randomBytes(32).toString("base64")),
   );
   let setupMode = true;
   const app = mailGateway(
@@ -122,8 +129,8 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await page.locator(".mailTabs").getByText("IMAP").click();
     const setup = page.locator(".mailFields");
     const tabs = page.locator(".mailTabs");
-    const port = setup.locator("[type=number]");
-    const host = setup.locator("[type=text]");
+    const port = setup.locator("[type=number]").first();
+    const host = setup.locator("[type=text]").first();
     await host.waitFor();
     assert.equal(await page.getByText(/npm ci|ICLARE_MAIL_HOSTS/).count(), 0);
     assert.equal(await port.inputValue(), "993");
@@ -139,7 +146,12 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await tabs.getByText("IMAP").click();
     await host.fill("imap.example.test");
     await port.fill("1993");
-    await setup.locator("input[autocomplete=off]").last().fill("pilot");
+    await setup
+      .locator(".mailServer")
+      .first()
+      .locator("input[autocomplete=off]")
+      .last()
+      .fill("pilot");
     await setup.locator("[type=email]").fill("pilot@example.test");
     const consent = page.locator(".mailDetail input[type=checkbox]").first();
     await consent.check();
@@ -149,7 +161,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await consent.check();
     await setup.locator("[type=password]").fill("test-setup-fake");
     assert.equal(calls.length, 0);
-    await by("Conectar y leer encabezados").click();
+    await by("Guardar recepción").click();
     await page.locator(".mailHeaders").waitFor();
     assert.deepEqual(calls, ["imap"]);
     await by("Continuar").click();
@@ -193,21 +205,13 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await port.fill("587");
     await consent.check();
     await setup.locator("[type=password]").fill("fake-smtp-secret");
-    await by("Verificar SMTP").click();
-    await page.getByText(/SMTP verificado/).waitFor();
-    assert.equal(await pair.count(), 0);
-    assert.equal(
-      await page.getByLabel("Habilitar envío con revisión").isChecked(),
-      false,
-    );
-    await page.getByLabel("Habilitar envío con revisión").check();
-    await setup.locator("[type=password]").fill("fake-smtp-secret");
-    await by("Conectar SMTP").click();
+    assert.equal(await by("Verificar SMTP").count(), 0);
+    await by("Guardar y habilitar SMTP").click();
     await pair.getByText(/Recepción y envío/).waitFor();
     assert.equal(await pair.count(), 1);
     assert.equal(await configure.count(), 0);
     assert.equal(deliveries.length, 0);
-    assert.deepEqual(calls, ["imap", "smtp", "smtp"]);
+    assert.deepEqual(calls, ["imap", "smtp"]);
     await page.reload();
     await pair.getByText(/Recepción y envío/).waitFor();
     assert.doesNotMatch(
@@ -219,7 +223,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await by("Continuar").click();
     await by("Abrir bandeja unificada").click();
     await page.locator(".liveRow").first().waitFor();
-    assert.deepEqual(calls, ["imap", "smtp", "smtp"]);
+    assert.deepEqual(calls, ["imap", "smtp"]);
     const scope = page.locator(".liveScope").getByText("pilot@example.test");
     await scope.click();
     await page.locator(".livePrefs input[type=color]").waitFor();
@@ -241,6 +245,65 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await page.locator(".linkedMail button").first().click();
     page.once("dialog", (d) => d.accept());
     await by("Desconectar").click();
+    await setup.waitFor();
+    await page.locator(".linkedMail button").first().click();
+    page.once("dialog", (d) => d.accept());
+    await by("Desconectar").click();
+    await setup.waitFor();
+    async function fillPair() {
+      await tabs.getByText("IMAP").click();
+      await setup.locator("[type=email]").fill("pilot@example.test");
+      await host.fill("imap.example.test");
+      await port.fill("1993");
+      const input = setup.locator(".mailServer").first();
+      const output = setup.locator(".mailServer").last();
+      await input.locator("input[autocomplete=off]").last().fill("pilot");
+      await input.locator("[type=password]").fill("test-setup-fake");
+      await consent.check();
+      await page.getByLabel("Configurar envío (opcional)").check();
+      await output.locator("[type=text]").fill("smtp.example.test");
+      await output.locator("[type=number]").fill("587");
+      const share = output.getByLabel("Usar usuario y contraseña de entrada");
+      await share.check();
+      assert.equal(await output.locator("[type=password]").count(), 0);
+      await output.locator("[type=number]").fill("465");
+      assert.equal(await share.isChecked(), false);
+      await output.locator("[type=number]").fill("587");
+      await output.locator("[type=password]").fill("fake-smtp-secret");
+      assert.ok(await by("Guardar recepción y envío").isDisabled());
+      await output.getByLabel(/Autorizo la conexión/).check();
+    }
+    calls.length = 0;
+    await fillPair();
+    expectSaved = true;
+    await page.getByLabel(/Recordar credenciales cifradas/).check();
+    await by("Guardar recepción y envío").click();
+    await page.getByText(/Recepción y envío guardados/).waitFor();
+    assert.deepEqual(calls, ["imap", "smtp"]);
+    assert.equal(await page.locator(".linkedMail button").count(), 2);
+    await by("Administrar envío (SMTP)").click();
+    page.once("dialog", (d) => d.accept());
+    await by("Desconectar").click();
+    await setup.waitFor();
+    expectSaved = false;
+    rejectOutgoing = true;
+    await fillPair();
+    await by("Guardar recepción y envío").click();
+    await page.getByText(/No se pudo guardar SMTP/).waitFor();
+    assert.equal(await host.inputValue(), "smtp.example.test");
+    assert.equal(await setup.locator("[type=password]").inputValue(), "");
+    assert.equal(await consent.isChecked(), false);
+    assert.equal(await page.locator(".linkedMail button").count(), 1);
+    rejectOutgoing = false;
+    await consent.check();
+    await setup.locator("[type=password]").fill("fake-smtp-secret");
+    await by("Guardar y habilitar SMTP").click();
+    await page.getByText(/SMTP guardado/).waitFor();
+    assert.deepEqual(calls, ["imap", "smtp", "imap", "smtp", "smtp"]);
+    assert.equal(deliveries.length, 0);
+    page.once("dialog", (d) => d.accept());
+    await by("Desconectar").click();
+    await setup.waitFor();
     setupMode = false;
     await setup.waitFor();
     calls.length = 0;
@@ -261,7 +324,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await form.locator("[type=email]").fill("a@example.test");
     await form.locator("[type=password]").fill("fake-test-only");
     assert.equal(calls.length, 0);
-    await by("Conectar y leer encabezados").click();
+    await by("Guardar recepción").click();
     await page
       .locator(".mailHeaders")
       .getByText("Test <img onerror=bad>")
@@ -276,10 +339,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
       "a@example.test",
     );
     assert.equal(await form.locator("[type=password]").inputValue(), "");
-    assert.equal(
-      await page.getByLabel("Habilitar envío con revisión").isChecked(),
-      false,
-    );
+    assert.ok(await by("Guardar y habilitar SMTP").isVisible());
     assert.equal(calls.length, 2);
     await page.locator(".linkedMail button").first().click();
     page.once("dialog", (d) => d.accept());
@@ -289,12 +349,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await page.locator(".mailTabs").getByText("SMTP").click();
     await form.locator("[type=email]").fill("a@example.test");
     await form.locator("[type=password]").fill("fake-test-only");
-    await by("Verificar SMTP").click();
-    await page.getByText(/SMTP verificado/).waitFor();
-    assert.deepEqual(calls, ["imap", "imap", "smtp"]);
-    await page.getByLabel("Habilitar envío con revisión").check();
-    await form.locator("[type=password]").fill("fake-test-only");
-    await by("Conectar SMTP").click();
+    await by("Guardar y habilitar SMTP").click();
     await page.getByText(/Envío habilitado/).waitFor();
     await page.locator(".mailTabs").getByText("IMAP").click();
     await page.locator(".mailWizard input").fill("a@example.test");
@@ -304,7 +359,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
       "a@example.test",
     );
     await form.locator("[type=password]").fill("fake-test-only");
-    await by("Conectar y leer encabezados").click();
+    await by("Guardar recepción").click();
     await by("Abrir bandeja unificada").click();
     await page.locator(".liveScope").getByText("a@example.test").click();
     await page.locator(".livePrefs input[type=color]").fill("#336699");

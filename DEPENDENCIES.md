@@ -127,3 +127,7 @@ tinyglobby | 0.2.17 | MIT | Development
 typescript | 7.1.2 | Apache-2.0 | Development
 vite | 8.4.5 | MIT | Development
 w3c-keyname | 2.2.8 | MIT | Runtime / peer
+
+## Windows session storage
+
+The launcher directly uses windows-sys 0.61.2, already in the locked Rust inventory, under its MIT option. The Foundation and Security Cryptography features expose the Windows system RNG and current-user DPAPI. No additional binary or JavaScript dependency is bundled.

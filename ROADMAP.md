@@ -32,3 +32,7 @@ Manual SMTP pairing is available for IMAP and POP3 during onboarding. Provider-s
 ## Inbox colors and optional sending
 
 The inbox color preview and optional SMTP setup are available during and after onboarding. Cross-device color synchronization remains out of scope.
+
+## Manual mail setup
+
+Available in the Windows test build are paired setup, optional outgoing mail, independent retry and opt-in encrypted sessions for seven days. Pending work includes native secret stores on macOS and Linux and acceptance with authorized providers.

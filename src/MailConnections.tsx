@@ -1,6 +1,11 @@
 import { useState, useEffect } from "react";
 import { Brand, SymbolIcon as Icon } from "./Icons";
 import { useAi, type Tr } from "./AiSession";
+import {
+  MailAccountForm,
+  type Connection,
+  type Endpoint,
+} from "./MailAccountForm";
 import "./mail-connections.css";
 
 const kinds = ["gmail", "microsoft", "imap", "pop", "smtp"] as const;
@@ -44,6 +49,7 @@ export type Status = {
   oauth: Kind[];
   accounts: Account[];
   persistent: boolean;
+  rememberManual?: boolean;
 };
 type Sync = Status & {
   selected: string;
@@ -87,21 +93,15 @@ export function MailConnections({
   const [state, set] = useState<Status>();
   const [kind, choose] = useState<Kind>(outgoingFor ? "smtp" : "imap");
   const [active, pick] = useState("");
-  const [port, changePort] = useState(outgoingFor ? "465" : "993");
-  const [login, changeLogin] = useState("");
-  const [approved, approve] = useState(false);
-  const [host, select] = useState("");
+  const [seed, preset] = useState<Endpoint & { remember?: boolean }>();
+  const [version, restart] = useState(0);
   const [address, user] = useState(outgoingFor ?? "");
-  const [password, secret] = useState("");
   const [busy, wait] = useState(false);
   const [error, warn] = useState("");
   const [note, notify] = useState("");
   const [list, display] = useState<Header[]>();
   const [example, demo] = useState(false);
-  const [remember, save] = useState(false),
-    [full, read] = useState(false),
-    [enable, allow] = useState(false),
-    [hint, suggest] = useState("");
+  const [full, read] = useState(false);
   useEffect(() => onStatus?.(state, busy), [onStatus, state, busy]);
   const account = state?.accounts.find((a) => a.id === active);
   const sender =
@@ -118,16 +118,13 @@ export function MailConnections({
   const ready =
     state &&
     (web ? state.oauth.includes(kind) : manual || state.hosts.length > 0);
-  const server = manual
-    ? host.trim().toLowerCase()
-    : host || (state?.hosts.length === 1 ? state.hosts[0] : "");
   const datetime = (at: number) =>
     new Date(at).toLocaleString(tr("en-US", "es-ES"), {
       dateStyle: "short",
       timeStyle: "short",
     });
   useEffect(() => {
-    if (!local) return;
+    if (!local || busy) return;
     let live = true;
     const refresh = () =>
       request<Status>("status")
@@ -157,27 +154,26 @@ export function MailConnections({
       clearInterval(interval);
       window.removeEventListener("focus", refresh);
     };
-  }, [local, active]);
+  }, [local, active, busy]);
   function reset(next: Kind, id = "") {
     choose(next);
-    changePort(next === "pop" ? "995" : next === "smtp" ? "465" : "993");
-    changeLogin("");
-    approve(false);
-    save(false);
+    preset(undefined);
+    restart((v) => v + 1);
     read(false);
-    allow(false);
     pick(id);
     notify("");
     warn("");
-    secret("");
     user("");
-    select("");
     display(undefined);
     demo(false);
   }
-  async function action(type: "authorize" | "sync" | "disconnect") {
+  async function action(
+    type: "authorize" | "sync" | "disconnect",
+    first?: Connection,
+    second?: Connection,
+  ) {
     if (busy || !local) return;
-    if (type === "sync" && !account && manual && !approved) return;
+    if (type === "sync" && !account && !first) return;
     if (
       type === "disconnect" &&
       !confirm(
@@ -223,46 +219,68 @@ export function MailConnections({
         set(await request<Status>("disconnect", { id: active }));
         reset(kind);
       } else {
-        const payload = account
-          ? { id: account.id }
-          : {
-              kind,
-              host: server,
-              ...(manual && {
-                port: Number(port),
-                login: login.trim() || address.trim(),
-                approvedHost: approved ? server + ":" + Number(port) : "",
-              }),
-              address: address.trim(),
-              password,
-              remember,
-              enable: smtp && enable,
-            };
-        secret("");
-        const res = await request<Sync>("sync", payload);
-        set({
-          desktop: res.desktop,
-          oauth: res.oauth,
-          hosts: res.hosts,
-          accounts: res.accounts,
-          persistent: res.persistent,
-        });
+        const res = await request<Sync>(
+          "sync",
+          account ? { id: account.id } : first,
+        );
+        let latest = res;
+        if (second) {
+          try {
+            latest = await request<Sync>("sync", second);
+            if (
+              !latest.accounts.some(
+                (a) => a.id === latest.selected && a.kind === "smtp",
+              )
+            )
+              throw Error("connection");
+          } catch {
+            set(res);
+            reset("smtp");
+            user(second.address);
+            preset({
+              host: second.host,
+              port: String(second.port ?? 465),
+              login: second.login ?? "",
+              remember: second.remember,
+            });
+            warn(
+              tr(
+                "Incoming mail is connected. SMTP could not be saved. Check the outgoing settings and retry, or continue with incoming mail only.",
+                "Recepción conectada. No se pudo guardar SMTP. Revisa la salida y vuelve a intentarlo o continúa solo con recepción.",
+              ),
+            );
+            return;
+          }
+        }
+        if (
+          smtp &&
+          !res.accounts.some((a) => a.id === res.selected && a.kind === "smtp")
+        )
+          throw Error("connection");
+        const { desktop, oauth, hosts, accounts, persistent, rememberManual } =
+          latest;
+        set({ desktop, oauth, hosts, accounts, persistent, rememberManual });
         if (smtp) {
-          if (enable) pick(res.selected);
+          pick(res.selected);
           notify(
             tr(
-              enable
-                ? "SMTP connected. Sending requires review."
-                : "SMTP verified. No message sent.",
-              enable
-                ? "SMTP conectado. Cada envío requiere revisión."
-                : "SMTP verificado. No se envió ningún mensaje.",
+              "SMTP saved. Review each message before sending.",
+              "SMTP guardado. Revisarás cada mensaje antes de enviarlo.",
             ),
           );
           return;
         }
         pick(res.selected);
         display(res.rows);
+        if (second) {
+          notify(
+            tr(
+              "Incoming and outgoing mail saved. No message sent.",
+              "Recepción y envío guardados. No se envió ningún mensaje.",
+            ),
+          );
+          return;
+        }
         notify(
           tr("Headers", "Encabezados") +
             " · " +
@@ -315,6 +333,29 @@ export function MailConnections({
       .then(set)
       .catch(() => {});
   }
+  function detect(value: string) {
+    const address = value.trim(),
+      domain = address.split("@")[1]?.toLowerCase();
+    const suggested = ["gmail.com", "googlemail.com"].includes(domain)
+      ? "gmail"
+      : ["outlook.com", "live.com", "hotmail.com", "outlook.es"].includes(
+            domain,
+          )
+        ? "microsoft"
+        : "imap";
+    reset(suggested);
+    user(address);
+    const host = state?.hosts.find(
+      (h) => h === "imap." + domain || h === "mail." + domain,
+    );
+    if (host) preset({ host, port: "993", login: "" });
+    notify(
+      tr(
+        "Suggested provider. Check the server or choose another option.",
+        "Proveedor sugerido. Revisa el servidor o elige otra opción.",
+      ),
+    );
+  }
   const description = {
     gmail: tr(
       "Google grants access to message metadata only.",
@@ -351,47 +392,23 @@ export function MailConnections({
           </button>
         )}
       </div>
-      {local && !outgoingFor && !account && (
+      {local && !outgoingFor && !account && (web || !ready) && (
         <form
           className="mailWizard"
           onSubmit={(e) => {
             e.preventDefault();
-            const address = hint.trim(),
-              domain = address.split("@")[1]?.toLowerCase();
-            const suggested = ["gmail.com", "googlemail.com"].includes(domain)
-              ? "gmail"
-              : [
-                    "outlook.com",
-                    "live.com",
-                    "hotmail.com",
-                    "outlook.es",
-                  ].includes(domain)
-                ? "microsoft"
-                : "imap";
-            reset(suggested);
-            user(address);
-            select(
-              state?.hosts.find(
-                (h) => h === "imap." + domain || h === "mail." + domain,
-              ) || "",
-            );
-            notify(
-              tr(
-                "Suggested provider. Check the server or choose another option.",
-                "Proveedor sugerido. Revisa el servidor o elige otra opción.",
-              ),
-            );
+            detect(address);
           }}
         >
           <label>
             {tr("Add an account", "Añadir cuenta")}
             <input
               type="email"
-              value={hint}
+              value={address}
               required
               disabled={busy}
               placeholder="alex@example.com"
-              onChange={(e) => suggest(e.target.value)}
+              onChange={(e) => user(e.target.value)}
             />
           </label>
           <button className="outline" disabled={busy}>
@@ -431,7 +448,7 @@ export function MailConnections({
               onClick={() => {
                 if (kind === id && !account) return;
                 reset(id);
-                user(address || hint.trim());
+                user(address);
               }}
             >
               <Brand id={id} />
@@ -457,8 +474,13 @@ export function MailConnections({
                 : smtp
                   ? outgoingFor
                     ? "SMTP · " + outgoingFor
-                    : tr("Connection test", "Prueba de conexión")
-                  : tr("Read-only inbox", "Bandeja de solo lectura")}
+                    : tr("Outgoing mail", "Correo de salida")
+                  : !web && !account
+                    ? tr(
+                        "Incoming mail and optional sending",
+                        "Recepción y envío opcional",
+                      )
+                    : tr("Read-only inbox", "Bandeja de solo lectura")}
             </strong>
             <p>
               {web && (account ? account.full : full)
@@ -517,6 +539,12 @@ export function MailConnections({
                     onClick={() => {
                       reset("smtp", sender?.id);
                       user(account.address);
+                      if (!sender)
+                        preset({
+                          host: state?.hosts.length === 1 ? state.hosts[0] : "",
+                          port: "465",
+                          login: "",
+                        });
                     }}
                   >
                     <Icon name="send" />
@@ -572,220 +600,19 @@ export function MailConnections({
               </button>
             </>
           ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void action("sync");
-              }}
-            >
-              {manual && (
-                <p className="manualGuide">
-                  <Icon name="shield-check" size={17} />
-                  <b>
-                    {tr("Manual setup", "Configuración manual")} ·{" "}
-                    {smtp && port === "587" ? "STARTTLS" : "TLS"}
-                  </b>
-                  <span>
-                    {tr(
-                      "Use the server and port supplied by your mail provider.",
-                      "Usa el servidor y el puerto que te indicó tu proveedor de correo.",
-                    )}
-                  </span>
-                </p>
-              )}
-              <div
-                className={manual ? "mailFields manualFields" : "mailFields"}
-              >
-                <label>
-                  {manual ? (
-                    <>
-                      {tr("Mail server", "Servidor de correo")}
-                      <input
-                        type="text"
-                        autoComplete="off"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        placeholder={
-                          smtp
-                            ? "smtp.example.com"
-                            : kind === "pop"
-                              ? "pop.example.com"
-                              : "imap.example.com"
-                        }
-                        value={host}
-                        required
-                        maxLength={253}
-                        disabled={busy}
-                        onChange={(e) => {
-                          select(e.target.value);
-                          approve(false);
-                          secret("");
-                        }}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      {tr("Approved server", "Servidor autorizado")}
-                      <select
-                        value={server}
-                        required
-                        disabled={busy}
-                        onChange={(e) => {
-                          select(e.target.value);
-                          secret("");
-                        }}
-                      >
-                        {state.hosts.length > 1 && (
-                          <option value="">
-                            {tr("Choose server", "Elige servidor")}
-                          </option>
-                        )}
-                        {state.hosts.map((h) => (
-                          <option key={h}>{h}</option>
-                        ))}
-                      </select>
-                    </>
-                  )}
-                </label>
-                {manual && (
-                  <label>
-                    {tr("Port", "Puerto")}
-                    <input
-                      type="number"
-                      required
-                      min={1}
-                      max={65535}
-                      value={port}
-                      disabled={busy}
-                      onChange={(e) => {
-                        changePort(e.target.value);
-                        approve(false);
-                        secret("");
-                      }}
-                    />
-                  </label>
-                )}
-                <label>
-                  {tr("Email", "Correo")}
-                  <input
-                    type="email"
-                    value={address}
-                    readOnly={!!outgoingFor}
-                    required
-                    disabled={busy}
-                    onChange={(e) => {
-                      user(e.target.value);
-                      secret("");
-                    }}
-                  />
-                </label>
-                {manual && (
-                  <label>
-                    {tr("Username (optional)", "Usuario (opcional)")}
-                    <input
-                      autoComplete="off"
-                      placeholder={
-                        address || tr("Same as email", "Igual al correo")
-                      }
-                      maxLength={254}
-                      value={login}
-                      disabled={busy}
-                      onChange={(e) => {
-                        changeLogin(e.target.value);
-                        secret("");
-                      }}
-                    />
-                  </label>
-                )}
-                <label>
-                  {manual
-                    ? tr("Password", "Contraseña")
-                    : tr("App password", "Contraseña de aplicación")}
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    value={password}
-                    required
-                    maxLength={512}
-                    disabled={busy}
-                    onChange={(e) => secret(e.target.value)}
-                  />
-                </label>
-              </div>
-              <div>
-                {manual && (
-                  <label className="mailOpt">
-                    <input
-                      type="checkbox"
-                      required
-                      checked={approved}
-                      disabled={busy || !server || !port}
-                      onChange={(e) => approve(e.target.checked)}
-                    />
-                    {tr(
-                      "I authorize this connection to ",
-                      "Autorizo la conexión a ",
-                    )}
-                    {server || tr("my server", "mi servidor")} · {port}
-                  </label>
-                )}
-                {smtp && (
-                  <label className="mailOpt">
-                    <input
-                      type="checkbox"
-                      disabled={busy}
-                      checked={enable}
-                      onChange={(e) => {
-                        allow(e.target.checked);
-                        save(false);
-                      }}
-                    />
-                    {tr(
-                      "Enable sending after review",
-                      "Habilitar envío con revisión",
-                    )}
-                  </label>
-                )}
-                {!manual && state.persistent && (!smtp || enable) && (
-                  <label className="mailOpt">
-                    <input
-                      type="checkbox"
-                      disabled={busy}
-                      checked={remember}
-                      onChange={(e) => save(e.target.checked)}
-                    />
-                    {tr(
-                      "Remember encrypted credentials on this device for 7 days",
-                      "Recordar credenciales cifradas en este equipo durante 7 días",
-                    )}
-                  </label>
-                )}
-                {!remember && (
-                  <p>
-                    {smtp && !enable
-                      ? tr("One-time verification.", "Verificación única.")
-                      : tr(
-                          "Credentials stay in the local process for 15 minutes.",
-                          "Las credenciales quedan en el proceso local durante 15 minutos.",
-                        )}
-                  </p>
-                )}
-              </div>
-              <button
-                className="primary"
-                disabled={busy || (!!manual && !approved)}
-              >
-                <Icon name={smtp ? "shield-check" : "refresh"} />
-                {smtp
-                  ? enable
-                    ? tr("Connect SMTP", "Conectar SMTP")
-                    : tr("Verify SMTP", "Verificar SMTP")
-                  : tr(
-                      "Connect and read headers",
-                      "Conectar y leer encabezados",
-                    )}
-              </button>
-            </form>
+            <MailAccountForm
+              key={version}
+              tr={tr}
+              state={state}
+              kind={kind}
+              address={address}
+              onAddress={user}
+              detect={detect}
+              locked={!!outgoingFor || (smtp && !!seed)}
+              seed={seed}
+              busy={busy}
+              onSave={(first, second) => action("sync", first, second)}
+            />
           )
         ) : (
           <div className="mailSetup">
@@ -812,7 +639,7 @@ export function MailConnections({
                   disabled={busy}
                   onClick={() => {
                     reset("imap");
-                    user(address || hint.trim());
+                    user(address);
                   }}
                 >
                   <Icon name="settings" />

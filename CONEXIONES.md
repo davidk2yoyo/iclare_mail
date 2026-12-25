@@ -25,15 +25,18 @@ Abre http://127.0.0.1:4198 en el mismo equipo. El servidor es de un solo usuario
 
 ### IMAP, POP3 y SMTP
 
-En la aplicación de escritorio, elige **Conectar mi correo** y luego **IMAP**, **POP3** o **SMTP**. También puedes entrar desde **Integraciones → Conexiones de correo**. Elige el protocolo aunque no hayas usado **Detectar proveedor**. Introduce el servidor que te dio tu proveedor (sin https://), el puerto, tu correo y la contraseña de aplicación. Si el usuario de acceso coincide con tu correo, deja **Usuario** vacío. Revisa el destino, marca la autorización y pulsa **Conectar y leer encabezados** o **Verificar SMTP**.
+En la aplicación de escritorio elige **Conectar mi correo** y selecciona **IMAP** o **POP3**. También puedes entrar desde **Integraciones → Conexiones de correo**.
 
-En el paso **Tus cuentas**, IMAP y POP3 muestran **Solo recepción**. Si solo necesitas leer el correo, pulsa **Continuar**. Para enviar desde la misma dirección, elige **Configurar envío (SMTP)** en esa bandeja. Escribe el servidor de salida y el puerto indicados por tu proveedor. La dirección ya aparece seleccionada. Escribe de nuevo la contraseña y autoriza el destino. **Verificar SMTP** comprueba la conexión sin enviar mensajes. Para activar el remitente, marca **Habilitar envío con revisión** y pulsa **Conectar SMTP**. La misma fila mostrará **Recepción y envío (SMTP)**.
+1. Escribe la dirección una vez. En **Correo de entrada** escribe el servidor sin https://, el puerto y la contraseña de aplicación. Si el usuario coincide con tu correo, deja **Usuario** vacío.
+2. Para recibir únicamente, autoriza la entrada y pulsa **Guardar recepción**. Para enviar también, marca **Configurar envío (opcional)** y completa **Correo de salida · SMTP**. Puedes indicar otro usuario y contraseña o elegir **Usar usuario y contraseña de entrada** si tu proveedor usa los mismos datos. Revisa y autoriza cada destino.
+3. En Windows puedes marcar **Recordar credenciales cifradas en este equipo durante 7 días** antes de guardar. Sin esa opción la sesión dura hasta 15 minutos o hasta cerrar la aplicación. Al volver a abrirla, sincroniza la bandeja para leer los encabezados.
+4. Pulsa **Guardar recepción y envío**. No se envía ningún correo. Si la salida falla, la entrada queda conectada. Corrige la salida, vuelve a autorizar el destino y pulsa **Guardar y habilitar SMTP**. En **Tus cuentas** comprueba que la misma dirección muestre **Recepción y envío (SMTP)**.
 
 También puedes activarlo más tarde. En **Integraciones → Conexiones de correo**, selecciona la cuenta IMAP o POP3 y pulsa **Configurar envío (SMTP)**. Si ya está conectado, **Administrar envío (SMTP)** abre la conexión de salida. Al desconectar únicamente SMTP conservas la cuenta de entrada.
 
 Elige **Color** junto a cada cuenta para identificarla en la bandeja unificada. La muestra y el borde cambian al seleccionar un color. Para cambiarlo después, abre la bandeja unificada y selecciona una dirección. El color se guarda en este dispositivo.
 
-IMAP usa TLS en 993 y POP3 en 995. SMTP usa TLS en 465 y exige STARTTLS en 587. Los puertos personalizados entre 1024 y 65535 requieren TLS desde el inicio. Se necesita un nombre público con IPv4 y certificado válido. La autorización manual dura hasta 15 minutos en memoria. El servidor de salida se configura por separado y la verificación SMTP no envía mensajes. Si el proveedor exige OAuth, usa la opción correspondiente cuando esté habilitada.
+IMAP usa TLS en 993 y POP3 en 995. SMTP usa TLS en 465 y exige STARTTLS en 587. Los puertos personalizados entre 1024 y 65535 requieren TLS desde el inicio. Se necesita un nombre público con IPv4 y certificado válido. Si el proveedor exige OAuth, usa la opción correspondiente cuando esté habilitada.
 
 En instalaciones administradas, la lista ICLARE_MAIL_HOSTS tiene prioridad. El servidor local iniciado por separado requiere esa lista. La demo web solo usa ejemplos ficticios.
 
@@ -52,7 +55,7 @@ Carga los valores mediante un gestor de secretos local. No los incluyas en el re
 
 - La lista de conexiones admite varias cuentas. Cada cuenta muestra hasta 20 encabezados recientes separados de la bandeja ficticia y de los asistentes. El contenido se obtiene bajo demanda y no se guarda en la caché. Los cambios en el proveedor pueden modificar qué mensajes aparecen.
 - Por defecto la caché dura la sesión. Para conservarla tras reiniciar, configura juntas ICLARE_CACHE_PATH con una ruta privada fuera del proyecto e ICLARE_CACHE_KEY con 32 bytes aleatorios en base64 mantenidos en un gestor de secretos. Se cifra cada ventana con AES-GCM. Los registros vencen a las 24 horas y se purgan al abrir o consultar la caché. Conserva la clave o elimina de forma segura la caché antes de reemplazarla.
-- Desconectar borra la sesión y el registro de caché activo. Revoca también el permiso o la contraseña de aplicación en el proveedor. Las sesiones de IMAP, POP3 y SMTP duran 15 minutos por defecto. Con la caché cifrada habilitada, la casilla de recordar permite conservar una contraseña de aplicación cifrada hasta 7 días. La mera verificación SMTP no guarda la contraseña.
+- Desconectar borra la sesión y el registro de caché activo. Revoca también el permiso o la contraseña de aplicación en el proveedor. Las sesiones de IMAP, POP3 y SMTP duran 15 minutos por defecto. Con la caché cifrada habilitada, la casilla de recordar permite conservar una contraseña de aplicación cifrada hasta 7 días. Para olvidar los datos de entrada y salida, desconecta ambos protocolos.
 - Este piloto no sustituye una copia de seguridad ni una bandeja completa. Usa cuentas de prueba autorizadas. Si hay un error de cuota, espera antes de reintentar. No se hacen reintentos automáticos.
 
 ## Correo unificado
@@ -61,7 +64,7 @@ Carga los valores mediante un gestor de secretos local. No los incluyas en el re
 2. En OAuth, activa el permiso de lectura bajo demanda solo si quieres abrir mensajes. Google usará gmail.readonly y Microsoft Mail.Read junto con User.Read. Sin ese permiso se mantienen los metadatos. Tras autorizar, selecciona la cuenta y sincroniza.
 3. Pulsa **Abrir bandeja unificada**. Elige una cuenta para cambiar su color y activar la consulta de encabezados cada dos minutos mientras la vista permanezca abierta y visible. Al salir se desactiva. La flecha de actualización respeta el filtro de cuenta.
 4. Abre un mensaje para leer texto y formato básico. Se bloquean las imágenes, enlaces activos, estilos y scripts. El límite de texto es 1 MiB. Pulsa cada adjunto para descargarlo, hasta 8 MiB. Puede contener material peligroso. Comprueba su origen antes de abrirlo. Gmail puede incluir partes pequeñas en la respuesta al abrir el mensaje. POP3 requiere descargar de nuevo el mensaje entero en cada operación y solicita confirmación. Se rechazan mensajes POP3 mayores de 8 MiB.
-5. Para enviar, conecta SMTP por separado. Usa **Redactar**, **Responder** o **Reenviar**. Revisa la cuenta, Para, Cc, Cco, asunto y texto. El reenvío copia solo texto. Los mensajes no incorporan adjuntos ni notas privadas. **Confirmar y enviar** es una acción real en local, irreversible. Una revisión caduca al cabo de dos minutos. Si el resultado es incierto o parcial, comprueba la entrega con el proveedor antes de repetir. No se crea una copia en Enviados.
+5. Para enviar, activa SMTP al crear la cuenta o desde Integraciones. Usa **Redactar**, **Responder** o **Reenviar**. Revisa la cuenta, Para, Cc, Cco, asunto y texto. El reenvío copia solo texto. Los mensajes no incorporan adjuntos ni notas privadas. **Confirmar y enviar** es una acción real en local, irreversible. Una revisión caduca al cabo de dos minutos. Si el resultado es incierto o parcial, comprueba la entrega con el proveedor antes de repetir. No se crea una copia en Enviados.
 
 En el sitio privado, **Correo unificado** contiene dos cuentas ficticias. La confirmación simula el envío y no llama a ningún servicio de correo.
 
@@ -94,6 +97,6 @@ Los seguimientos no cambian el buzón del proveedor. La demo los conserva mientr
 
 ## Primera apertura · 0.10.0
 
-Pulsa **Empezar**. En el paso 3 elige **Usar cuentas de prueba** para probar todos los pasos sin credenciales o **Conectar mi correo** para vincular un buzón existente. La segunda opción necesita la configuración previa de servidores u OAuth indicada arriba. La conexión inicial a IMAP o POP3 lee encabezados tras pulsar el botón de conexión. En OAuth puedes elegir la cuenta autorizada y sincronizar los encabezados. Una verificación SMTP por sí sola no crea una bandeja.
+Pulsa **Empezar**. En el paso 3 elige **Usar cuentas de prueba** para probar todos los pasos sin credenciales o **Conectar mi correo** para vincular un buzón existente. En escritorio puedes configurar los servidores en ese mismo paso. La conexión inicial a IMAP o POP3 lee encabezados tras pulsar el botón de conexión. En OAuth puedes elegir la cuenta autorizada y sincronizar los encabezados. Una verificación SMTP por sí sola no crea una bandeja.
 
 El asistente recuerda el paso actual al cerrar. **Explorar demo** y **Omitir configuración** abren el centro de comandos. Puedes repetir el recorrido desde **Ajustes → Asistente de bienvenida**. Se conservan los cambios ya aplicados. El color y logo de la demo se asocian a la vista activa. Las cuentas conectadas tienen colores independientes. Ocultar asuntos solo afecta a las listas. En el paso de IA pulsa **Guardar cambios** antes de continuar si modificaste el modelo o el dictado.

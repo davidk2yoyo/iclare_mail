@@ -112,3 +112,7 @@ The onboarding account list projects live inboxes and matches active SMTP sender
 ## Inbox colors and optional sending
 
 The setup wizard and unified inbox use the same reactive color picker keyed by mailbox ID. The existing mail.color preference remains compatible across upgrades. The connections screen offers a separate SMTP action for IMAP and POP3. It resets the destination approval, password and send permission before opening a form, and selects an existing live sender for the same address when available.
+
+## Paired manual mail setup
+
+One address drives the IMAP or POP3 form and an optional SMTP section. Each approved host and port uses its own validated sync call. Only an explicit request for sending submits enable=true. A rejected second request keeps the incoming session and reopens just the outgoing fields, without its secret or consent. The Windows launcher uses the existing locked windows-sys bindings to protect a per-user key with DPAPI. Only opted-in manual sessions use the separate encrypted SQLite store. The default cache remains in memory.

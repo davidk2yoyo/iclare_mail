@@ -58,7 +58,7 @@ Run the Node and browser suites. The desktop mock covers manual server, login, c
 
 ## SMTP onboarding
 
-Browser coverage uses a fictional IMAP session and a separate SMTP gateway. Check that the sender address is locked, secrets and host approval start empty, verification alone grants no sending, enabling requires explicit consent, the linked state survives reload only with a live session, and no test message leaves setup.
+Use a fictional gateway to check receive-only setup, adding SMTP later, paired setup and retry of a failed SMTP connection without reconnecting IMAP. Check both host approvals, no automatic password copying and no message delivery. The gateway test reopens an encrypted vault, verifies opt-in and disconnect, and checks that neither plaintext secrets nor headers persist. Windows CI checks availability of the native protected store after installation. For manual acceptance, explicitly remember a fictional pair and reopen the native app before expiry.
 
 ## Inbox colors and optional sending
 
