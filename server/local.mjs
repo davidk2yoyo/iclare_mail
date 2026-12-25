@@ -37,7 +37,17 @@ async function windowsSessions() {
     await once(process.stdin, "readable");
   }
   try {
-    return checkpoints(path, key.toString("base64"));
+    const store = checkpoints(path, key.toString("base64"));
+    try {
+      // Validate existing ciphertext before offering to overwrite any records.
+      store.sessions();
+      return store;
+    } catch {
+      store.close();
+    }
+  } catch {
+    // The UI explicitly reports unavailable storage and offers session-only use.
+    return;
   } finally {
     key.fill(0);
   }
@@ -70,7 +80,7 @@ createServer(async (req, res) => {
     }
     if (
       launch &&
-      req.url.startsWith("/api/") &&
+      path.startsWith("/api/") &&
       !(req.method === "GET" && path === "/api/mail/callback") &&
       req.headers["x-iclare-launch"] !== launch
     ) {
@@ -82,9 +92,9 @@ createServer(async (req, res) => {
       headers: req.headers,
       ...(req.method === "POST" ? { body: req, duplex: "half" } : {}),
     });
-    const response = req.url.startsWith("/api/mail/")
+    const response = path.startsWith("/api/mail/")
       ? await mail.request(request)
-      : req.url.startsWith("/api/ai/")
+      : path.startsWith("/api/ai/")
         ? await aiRequest(request, env, "local-single-user")
         : await worker.fetch(request, env);
     if (path === "/api/mail/status" && response.ok) connected = true;

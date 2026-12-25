@@ -115,4 +115,10 @@ The setup wizard and unified inbox use the same reactive color picker keyed by m
 
 ## Paired manual mail setup
 
-One address drives the IMAP or POP3 form and an optional SMTP section. Each approved host and port uses its own validated sync call. Only an explicit request for sending submits enable=true. A rejected second request keeps the incoming session and reopens just the outgoing fields, without its secret or consent. The Windows launcher uses the existing locked windows-sys bindings to protect a per-user key with DPAPI. Only opted-in manual sessions use the separate encrypted SQLite store. The default cache remains in memory.
+One address drives the IMAP or POP3 form and an optional SMTP section. Each approved host and port uses its own validated sync call. Only an explicit request for sending submits enable=true. A rejected second request keeps the incoming session and reopens just the outgoing fields, without its secret or consent. The Windows launcher uses the existing locked windows-sys bindings to protect a per-user key with DPAPI. Windows uses a separate encrypted SQLite store for saved connections. The default cache remains in memory.
+
+## Native application boundary · 0.11.0
+
+The desktop build selects src/desktop.tsx before Vite resolves the entry graph. It opens Accounts or Inbox from authenticated mail status and does not initialize the browser example store. The account service works independently of the AI profile. The native WebView receives a one-launch capability from its parent. Mail and AI require this capability in desktop mode, except the PKCE callback.
+
+A saved password account has no until field. On launch, the foreground inbox refreshes saved incoming connections without a cached window. SMTP never sends during restore. The user can opt out of persistence and disconnect either protocol. Legacy leases retain their original expiry until explicitly upgraded. Account retention does not extend agent or delivery approval.

@@ -57,6 +57,15 @@ jobs:
           }
       - run: node scripts/check-desktop.mjs
       - if: runner.os == 'Windows'
+        name: Isolate cached installers from the current build
+        shell: powershell
+        run: |
+          $bundle = Join-Path $env:GITHUB_WORKSPACE 'src-tauri\target\release\bundle'
+          if (Test-Path -LiteralPath $bundle) {
+            if ((Resolve-Path -LiteralPath $bundle).Path -ne $bundle) { throw 'Unexpected bundle path' }
+            Move-Item -LiteralPath $bundle -Destination (Join-Path $env:RUNNER_TEMP 'previous-desktop-bundle')
+          }
+      - if: runner.os == 'Windows'
         run: npx --yes @tauri-apps/cli@2.13.1 bundle --bundles nsis --config src-tauri/installer.json
       - if: runner.os == 'Windows'
         shell: powershell

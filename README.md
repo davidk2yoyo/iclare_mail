@@ -2,9 +2,17 @@
 
 **The Agentic Email Platform** · INNOVALY BUSINESS
 
-Fictional mailbox prototype with optional, billable AI calls. A separate local pilot can read approved test accounts and send real mail through explicitly enabled SMTP. The web demo simulates delivery. Use a single browser tab and fictional examples. AI starts in local demo mode.
+The desktop client connects to existing mailboxes. Windows opens your inbox or shows account setup on first use. Email works independently of AI and iClare 360. The public website and browser examples are separate from desktop mail.
 
-## First launch · desktop 0.10.0 and web
+## Desktop 0.11.0
+
+Download the Windows x64 installer from the approved GitHub Actions run. Extract the ZIP, open **iClare-Mail-Setup.exe** and start **iClare Mail**. No command line or system Node installation is needed. The installer remains unsigned. Stop if Windows blocks it.
+
+Use **Accounts** to add IMAP or POP3 and optional SMTP. The app shows the 20 most recent headers per inbox. Message bodies and incoming files load on request. **Keep this account on this device until I disconnect it** saves the credentials encrypted under your Windows user. Clear it on shared devices. A saved account checks for mail on reopening. A provider may require a new password or revoke access. Each outgoing message requires review.
+
+See [instructions in Spanish](CONEXIONES.md), [current coverage and priorities](ROADMAP.md) and [security](SECURITY.md).
+
+## Browser examples and development
 
 Choose **Get started** for the seven-step setup or **Explore demo** to enter the Command Center immediately. In Spanish, use **Empezar → Continuar → Usar cuentas de prueba** to walk through the fictional mailbox path. Closing the window preserves the current step. Finishing or skipping stops automatic welcome on this browser profile. Open **Settings → Welcome tour** (**Ajustes → Asistente de bienvenida**) to run it again. Users upgrading from the previous build see it once. Existing demo data is preserved.
 
@@ -65,7 +73,7 @@ For the complete app, run `npm run local` after `npm ci`. Open http://127.0.0.1:
 
 **Integraciones → Descargar complemento** includes [setup in Spanish and English](plugins/README.md) for a text-only skill for compatible ChatGPT desktop and Claude Code clients. It never connects to a mailbox. Local plugin availability depends on the client and admin settings.
 
-## Phase 3 local mail pilot
+## Development service for mail and AI
 
 [Guía en español de Ollama, Nebius y correo](CONEXIONES.md)
 
@@ -82,9 +90,9 @@ The hosted Site has a fictional preview and setup guide. It never opens email so
 
 Open **Unified mail → Set up accounts**. Detection looks at the typed domain locally. Review the proposed provider or switch protocols manually. Select an approved server before entering credentials. On a configured account choose **Open unified inbox**. A message click retrieves content, with remote resources blocked. POP3 must retrieve the full message, including its parts, after consent. Some small Gmail parts arrive inline. Review downloaded files as untrusted before opening.
 
-In the desktop app, select IMAP or POP3 and fill in the incoming server. To send from the same address, select **Set up sending (optional)**, enter the SMTP server and approve both destinations. Choose **Save incoming and outgoing mail**. On Windows you can opt in to encrypted credentials for seven days before saving. Otherwise the session ends after 15 minutes or at shutdown. You can also add SMTP later. Verify To, Cc, Bcc and content in the second step. The confirmation sends the exact reviewed plain text once. Check uncertain or partial outcomes directly with the provider. There is no automatic retry, Sent copy, outgoing attachment or cloud-agent access to connected mail.
+In the desktop app, select IMAP or POP3 and fill in the incoming server. To send from the same address, select **Set up sending (optional)**, enter the SMTP server and approve both destinations. Choose **Save incoming and outgoing mail**. On Windows, saved connections stay encrypted until disconnected. Unsaved connections end on shutdown. You can also add SMTP later. Verify To, Cc, Bcc and content in the second step. The confirmation sends the exact reviewed plain text once. Check uncertain or partial outcomes directly with the provider. There is no automatic retry, Sent copy, outgoing attachment or cloud-agent access to connected mail.
 
-For Windows x64, download **iClare-Mail-Windows-x64** from the approved Desktop Actions run. Extract the ZIP and double-click **iClare-Mail-Setup.exe**. Setup installs for the current user, includes its own Node runtime and can download WebView2 if missing. Open **iClare Mail** from Start. This internal preview is unsigned. Stop if Windows blocks it. [Instrucciones en español](CONEXIONES.md#escritorio-experimental).
+For Windows x64, download **iClare-Mail-Windows-x64** from the approved Desktop Actions run. Extract the ZIP and double-click **iClare-Mail-Setup.exe**. Setup installs for the current user, includes its own Node runtime and can download WebView2 if missing. Open **iClare Mail** from Start. The installer is unsigned. Stop if Windows blocks it. [Instrucciones en español](CONEXIONES.md#escritorio).
 
 macOS and Linux use portable archives. Extract the entire desktop-out directory, install Node 24 on PATH and the system webview (WebKitGTK 4.1 on Linux), then launch iclare-mail. Keep port 4198 free. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for native build steps.
 

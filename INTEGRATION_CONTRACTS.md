@@ -59,3 +59,7 @@ All paths below are relative to /api/mail. Responses are no-store. POST requires
 - POST /api/mail/agent accepts an account id and a discriminated action. See AgentCall and AgentView in src/inbox-agent.ts. Server state supplies headers, account, expiry and current mailbox epoch. The web preview never calls this endpoint.
 - POST /api/ai/write with task plan uses the configured provider and quota. Interpret the response as a single JSON command object. Reject additional fields, unsupported verbs and malformed results before display. No automatic execution or model retry.
 - Calendar export is a local iCalendar VEVENT for tomorrow at 09:00 in the current device time zone, serialized as UTC, with a 15-minute duration and generic summary. It does not invite anyone or connect to a calendar provider.
+
+## Local account lifetime · 0.11.0
+
+In native mode, API requests require the launch header except for the OAuth callback. Status exposes canSave. A password connection with remember=true is stored only if encrypted storage is available. With remember=false it ends on shutdown. POST /api/mail/keep accepts an active password connection ID and keep=true to upgrade a previous session. OAuth deadlines are provider-bound. POST /api/mail/disconnect forgets one protocol, cached headers and pending approvals. No password is returned by these routes.

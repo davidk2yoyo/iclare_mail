@@ -5,6 +5,9 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
 }
 $builds = @(Get-ChildItem 'src-tauri/target/release/bundle/nsis/*-setup.exe')
 if ($builds.Count -ne 1) { throw 'Expected one Windows setup executable' }
+$config = Get-Content -LiteralPath 'src-tauri/tauri.conf.json' -Raw | ConvertFrom-Json
+$expected = "$($config.productName)_$($config.version)_x64-setup.exe"
+if ($builds[0].Name -ne $expected) { throw "Expected current setup $expected" }
 New-Item -ItemType Directory -Path windows-installer | Out-Null
 $setup = Join-Path $PWD 'windows-installer\iClare-Mail-Setup.exe'
 Copy-Item -LiteralPath $builds[0].FullName -Destination $setup

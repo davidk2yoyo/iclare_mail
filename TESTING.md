@@ -63,3 +63,9 @@ Use a fictional gateway to check receive-only setup, adding SMTP later, paired s
 ## Inbox colors and optional sending
 
 In the mocked mail flow, select a custom color and check the actual swatch and account border before reload, then verify the color on the unified inbox and message row. Check that Integrations opens the matching SMTP session or a new form with the inbox address, blank password and unchecked permission. Inspect the setup card in light and dark themes at 1230, 390 and 320 px.
+
+## Native account acceptance · 0.11.0
+
+Build with npm run build:desktop, then run node scripts/desktop-mail.mjs with CHROME set. Set MAIL_SHOTS=1 to inspect the desktop, 390 px and 320 px layouts. The harness routes all requests to the embedded Worker, a temporary encrypted SQLite store and fictional transports. It covers first launch, save, restart, automatic refresh, Compose, password update and SMTP removal. Use npm test for the 400-day clock jump, legacy opt-in, session-only shutdown, agent and send deadlines and disconnect. Rebuild with npm run build:worker before exercising the separate browser workspace.
+
+The staged desktop check rejects unauthenticated mail and AI requests. Windows installer CI also requires a successful native authenticated status read and available encrypted storage. This does not perform a real provider login or validate publisher reputation.
