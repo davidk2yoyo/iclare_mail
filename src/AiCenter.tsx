@@ -112,8 +112,8 @@ export function AiCenter({
           remove
             ? tr("Key removed from iClare.", "Clave eliminada de iClare.")
             : tr(
-                "Saved. Test the model before using it.",
-                "Guardado. Prueba el modelo antes de usarlo.",
+                "Saved. Check the connection before using the model.",
+                "Guardado. Verifica la conexión antes de usar el modelo.",
               ),
         );
       }
@@ -128,7 +128,7 @@ export function AiCenter({
     isProvider(v)
       ? names[v]
       : v === "demo"
-        ? tr("Local demo", "Demo local")
+        ? tr("Local templates", "Plantillas locales")
         : tr("On-device AI", "IA del dispositivo");
   const dirty = !!(changes || key);
   useEffect(() => onEdit?.(dirty, busy), [onEdit, dirty, busy]);
@@ -199,8 +199,8 @@ export function AiCenter({
             />
             <p>
               {tr(
-                "Requests, including tests and failed attempts. Resets at midnight UTC.",
-                "Solicitudes, incluidas pruebas e intentos fallidos. Se reinicia a medianoche UTC.",
+                "Requests, including connection checks and failed attempts. Resets at midnight UTC.",
+                "Solicitudes, incluidas verificaciones e intentos fallidos. Se reinicia a medianoche UTC.",
               )}
             </p>
           </section>
@@ -226,7 +226,7 @@ export function AiCenter({
               {pending
                 ? tr("Loading profile…", "Cargando perfil…")
                 : tr(
-                    "AI settings require the private site or the local AI server. No key can be saved on this preview.",
+                    "The AI service is unavailable. Check the connection before saving a key.",
                     "La configuración requiere el sitio privado o el servidor local de IA. No se pueden guardar claves aquí.",
                   )}
               {!pending && (
@@ -477,13 +477,13 @@ export function AiCenter({
                 <p>
                   {decision === "test" && onMachine
                     ? tr(
-                        "Test the installed model without email content?",
-                        "¿Probar el modelo instalado sin enviar correos?",
+                        "Check the installed model without email content?",
+                        "¿Verificar el modelo instalado sin enviar correos?",
                       )
                     : decision === "test"
                       ? tr(
-                          "Send a short test to ",
-                          "¿Enviar una prueba breve a ",
+                          "Send a short verification request to ",
+                          "¿Enviar una solicitud de verificación a ",
                         ) +
                         prefs.models[id] +
                         tr(
@@ -502,7 +502,7 @@ export function AiCenter({
                 <button className="primary" onClick={() => submit(decision)}>
                   <I name={decision === "test" ? "test-pipe" : "trash"} />
                   {decision === "test"
-                    ? tr("Run test", "Ejecutar prueba")
+                    ? tr("Check connection", "Verificar conexión")
                     : tr("Confirm removal", "Confirmar eliminación")}
                 </button>
               </div>
@@ -518,7 +518,7 @@ export function AiCenter({
                   (onMachine && local && profile?.revision !== "new")) && (
                   <button disabled={dirty} onClick={() => ask("test")}>
                     <I name="test-pipe" />
-                    {tr("Test model", "Probar modelo")}
+                    {tr("Check model", "Verificar modelo")}
                   </button>
                 )}
                 <button

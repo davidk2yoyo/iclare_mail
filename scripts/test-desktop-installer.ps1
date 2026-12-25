@@ -46,7 +46,8 @@ try {
         if ($app.HasExited) { throw "Native app exited: $($app.ExitCode)" }
         try {
             $response = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:4198/ -TimeoutSec 2
-            if ($response.Content -match 'iClare' -and $app.MainWindowHandle -ne 0) {
+            $status = Invoke-RestMethod -Uri http://127.0.0.1:4198/desktop-ready -TimeoutSec 2
+            if ($response.Content -match 'iClare' -and $app.MainWindowHandle -ne 0 -and $status.connected) {
                 $ready = $true
                 break
             }
@@ -57,8 +58,7 @@ try {
         $app.Refresh()
     }
     if (!$ready) { throw 'Desktop window or mailbox service failed to start' }
-    $status = Invoke-RestMethod -Uri http://127.0.0.1:4198/api/mail/status -Headers @{ 'x-iclare' = '1' } -TimeoutSec 5
-    if (!$status.rememberManual) { throw 'Windows protected session storage unavailable' }
+    if (!$status.vault) { throw 'Windows protected session storage unavailable' }
     if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) { throw 'Desktop shutdown failed' }
 } finally {
     if (!$app.HasExited) { $app.Kill() }

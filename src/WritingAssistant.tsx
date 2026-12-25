@@ -129,7 +129,7 @@ function useAssistant(tr: Tr) {
           "IA del dispositivo no disponible. Solo plantillas locales.",
         )}
       >
-        {tr("Local demo", "Demo local")}
+        {tr("Local templates", "Plantillas locales")}
       </small>
     ) : (
       <select
@@ -140,7 +140,9 @@ function useAssistant(tr: Tr) {
           select(e.target.value);
         }}
       >
-        <option value="demo">{tr("Local demo", "Demo local")}</option>
+        <option value="demo">
+          {tr("Local templates", "Plantillas locales")}
+        </option>
         {profile && isProvider(profile.writer) && (
           <option value={profile.writer}>
             {names[profile.writer]} · {profile.models[profile.writer]}
@@ -202,8 +204,8 @@ function useAssistant(tr: Tr) {
     ) : failed ? (
       <p role="alert">
         {tr(
-          "Try a shorter text (up to 6,000 characters) or select Local demo.",
-          "Prueba un texto más corto (hasta 6000 caracteres) o elige Demo local.",
+          "Try a shorter text (up to 6,000 characters) or select Local templates.",
+          "Prueba un texto más corto (hasta 6000 caracteres) o elige Plantillas locales.",
         )}
       </p>
     ) : local && status !== "available" ? (

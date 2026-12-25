@@ -1,6 +1,6 @@
 [package]
 name = "iclare-mail"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2021"
 license = "Apache-2.0"
 
@@ -13,6 +13,6 @@ tauri = "=2.13.1"
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
 
-# Internal preview launchers favor compilation speed.
+# Optimize the launcher for compilation speed.
 [profile.release]
 opt-level = 1

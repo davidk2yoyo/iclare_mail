@@ -7,6 +7,7 @@ import {
 } from "react";
 import type { Profile, Preferences, ProviderId } from "./ai-contract";
 import type { Brief } from "./assistant";
+import { nativeHeaders } from "./launch";
 export type Tr = (en: string, es: string) => string;
 export function errorText(error: unknown, tr: Tr) {
   const code = error instanceof Error ? error.message : "";
@@ -71,7 +72,7 @@ async function request<T>(
   lang?: string,
 ) {
   if (location.protocol === "file:") throw Error("unavailable");
-  const headers: Record<string, string> = { "x-iclare": "1" };
+  const headers: Record<string, string> = { ...nativeHeaders, "x-iclare": "1" };
   if (p) {
     headers["x-iclare-viewer"] = p.viewer;
     headers["x-iclare-revision"] = p.revision;

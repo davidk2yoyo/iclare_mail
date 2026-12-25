@@ -30,7 +30,9 @@ jobs:
         run: choco install zip -y
       - run: npm ci --ignore-scripts && npm run licenses && git diff --exit-code
       - run: npm audit --audit-level=high && npm audit signatures
-      - run: npm run build:worker
+      - run: npm run build:desktop
+      - if: runner.os == 'Linux'
+        run: CHROME="$(command -v google-chrome)" node scripts/desktop-mail.mjs
       - run: npx --yes @tauri-apps/cli@2.13.1 icon public/brand/app-512.png
       - run: cd src-tauri && cargo metadata --locked --format-version 1 > metadata.json
       - uses: actions/cache@v4

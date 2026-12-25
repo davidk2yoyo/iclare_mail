@@ -4,7 +4,13 @@ import type { Status } from "./MailConnections";
 import { SymbolIcon as Icon } from "./Icons";
 
 type Protocol = "imap" | "pop" | "smtp";
-export type Endpoint = { host: string; login: string; port: string };
+export type Endpoint = {
+  host: string;
+  login: string;
+  port: string;
+  remember?: boolean;
+  update?: boolean;
+};
 type Fields = Endpoint & { password: string; approved: boolean };
 export type Connection = {
   kind: Protocol;
@@ -39,7 +45,7 @@ export function MailAccountForm({
   onAddress: (address: string) => void;
   detect: (address: string) => void;
   locked: boolean;
-  seed?: Endpoint & { remember?: boolean };
+  seed?: Endpoint;
   busy: boolean;
   onSave: (first: Connection, second?: Connection) => Promise<void>;
 }) {
@@ -59,7 +65,10 @@ export function MailAccountForm({
   const [outgoing, send] = useState<Fields>(() => initial("smtp"));
   const [paired, pair] = useState(false);
   const [same, reuse] = useState(false);
-  const [remember, persist] = useState(seed?.remember ?? false);
+  const canSave = !!state.canSave;
+  const [remember, persist] = useState(
+    seed?.remember ?? (canSave && !!state.desktop),
+  );
   const server = (fields: Fields) => fields.host.trim().toLowerCase();
   function payload(
     protocol: Protocol,
@@ -128,7 +137,7 @@ export function MailAccountForm({
                   (protocol === "pop" ? "pop" : protocol) + ".example.com"
                 }
                 value={fields.host}
-                disabled={optional && !paired}
+                disabled={!!seed?.update || (optional && !paired)}
                 required
                 maxLength={253}
                 onChange={(e) => change({ host: e.target.value })}
@@ -137,7 +146,7 @@ export function MailAccountForm({
               <select
                 value={fields.host}
                 required
-                disabled={optional && !paired}
+                disabled={!!seed?.update || (optional && !paired)}
                 onChange={(e) => change({ host: e.target.value })}
               >
                 {state.hosts.length > 1 && (
@@ -160,7 +169,7 @@ export function MailAccountForm({
                 min={1}
                 max={65535}
                 value={fields.port}
-                disabled={optional && !paired}
+                disabled={!!seed?.update || (optional && !paired)}
                 onChange={(e) => change({ port: e.target.value })}
               />
             </label>
@@ -197,6 +206,7 @@ export function MailAccountForm({
                   }
                   maxLength={254}
                   value={fields.login}
+                  readOnly={!!seed?.update}
                   onChange={(e) => change({ login: e.target.value })}
                 />
               </label>
@@ -287,7 +297,7 @@ export function MailAccountForm({
               }}
             />
           </label>
-          {!smtpOnly && (
+          {!smtpOnly && !seed?.update && (
             <button
               type="button"
               className="outline"
@@ -301,11 +311,11 @@ export function MailAccountForm({
         </div>
         <div className="serverPair">
           {section(kind, incoming, receive)}
-          {!smtpOnly && section("smtp", outgoing, send, true)}
+          {!smtpOnly && !seed?.update && section("smtp", outgoing, send, true)}
         </div>
       </div>
       <div>
-        {(manual ? state.rememberManual : state.persistent) && (
+        {canSave && (
           <label className="mailOpt">
             <input
               type="checkbox"
@@ -314,19 +324,27 @@ export function MailAccountForm({
               onChange={(e) => persist(e.target.checked)}
             />
             {tr(
-              "Remember encrypted credentials on this device for 7 days",
-              "Recordar credenciales cifradas en este equipo durante 7 días",
+              "Keep this account on this device until I disconnect it",
+              "Guardar la cuenta en este equipo hasta que la desconecte",
             )}
           </label>
         )}
-        {!remember && (
-          <p>
-            {tr(
-              "Temporary session · 15 minutes or until you close the app.",
-              "Sesión temporal · 15 minutos o hasta cerrar la aplicación.",
-            )}
-          </p>
-        )}
+        <p role={state.desktop && !canSave ? "alert" : undefined}>
+          {remember
+            ? tr(
+                "Credentials are encrypted. The inbox will refresh when you reopen the app.",
+                "Las credenciales se guardan cifradas. La bandeja se actualizará al abrir la aplicación.",
+              )
+            : state.desktop && !canSave
+              ? tr(
+                  "Secure storage is unavailable. This connection ends when you close the app.",
+                  "El almacenamiento seguro no está disponible. La conexión se cerrará al salir de la aplicación.",
+                )
+              : tr(
+                  "Use this account until the local service closes.",
+                  "La cuenta permanecerá conectada hasta cerrar el servicio local.",
+                )}
+        </p>
       </div>
       <button
         className="primary"
@@ -336,11 +354,16 @@ export function MailAccountForm({
         }
       >
         <Icon name="shield-check" />
-        {smtpOnly
-          ? tr("Save and enable SMTP", "Guardar y habilitar SMTP")
-          : paired
-            ? tr("Save incoming and outgoing mail", "Guardar recepción y envío")
-            : tr("Save incoming mail", "Guardar recepción")}
+        {seed?.update
+          ? tr("Update password", "Actualizar contraseña")
+          : smtpOnly
+            ? tr("Save and enable SMTP", "Guardar y habilitar SMTP")
+            : paired
+              ? tr(
+                  "Save incoming and outgoing mail",
+                  "Guardar recepción y envío",
+                )
+              : tr("Save incoming mail", "Guardar recepción")}
       </button>
     </form>
   );

@@ -28,8 +28,11 @@ export function checkpoints(path, secret) {
   db.exec(
     "CREATE TABLE IF NOT EXISTS inbox_window_v1 (id TEXT PRIMARY KEY, payload BLOB NOT NULL, expires INTEGER NOT NULL)",
   );
+  // Zero is reserved for an explicitly saved connection with no local expiry.
   const purge = () =>
-    db.prepare("DELETE FROM inbox_window_v1 WHERE expires<=?").run(Date.now());
+    db
+      .prepare("DELETE FROM inbox_window_v1 WHERE expires <> 0 AND expires<=?")
+      .run(Date.now());
   function save(id, snapshot, expires) {
     const iv = randomBytes(12);
     const cipher = createCipheriv("aes-256-gcm", key, iv);
@@ -53,7 +56,7 @@ export function checkpoints(path, secret) {
     },
     remember(id, a) {
       if (!path || !a.password || !a.remember) throw Error("config");
-      save("session:" + id, a, a.until);
+      save("session:" + id, a, a.until ?? 0);
     },
     forget(id) {
       this.drop("session:" + id);

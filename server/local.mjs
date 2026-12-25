@@ -42,18 +42,37 @@ async function windowsSessions() {
     key.fill(0);
   }
 }
-const mail = mailGateway(
-  process.env,
-  undefined,
-  undefined,
-  await windowsSessions(),
-);
+const vault = await windowsSessions();
+const mail = mailGateway(process.env, undefined, undefined, vault);
 const origin = "http://127.0.0.1:4198";
+// Sent once to the native parent via its private stdout pipe, never via a URL.
+const launch =
+  process.env.ICLARE_DESKTOP === "1" ? randomBytes(32).toString("hex") : "";
+let connected = false;
 createServer(async (req, res) => {
   try {
     if (
       req.headers.host !== "127.0.0.1:4198" ||
       (req.headers.origin && req.headers.origin !== origin)
+    ) {
+      res.writeHead(403).end();
+      return;
+    }
+    const path = new URL(origin + req.url).pathname;
+    if (launch && path === "/desktop-ready") {
+      res
+        .writeHead(200, {
+          "content-type": "application/json",
+          "cache-control": "no-store",
+        })
+        .end(JSON.stringify({ connected, vault: !!vault }));
+      return;
+    }
+    if (
+      launch &&
+      req.url.startsWith("/api/") &&
+      !(req.method === "GET" && path === "/api/mail/callback") &&
+      req.headers["x-iclare-launch"] !== launch
     ) {
       res.writeHead(403).end();
       return;
@@ -68,6 +87,7 @@ createServer(async (req, res) => {
       : req.url.startsWith("/api/ai/")
         ? await aiRequest(request, env, "local-single-user")
         : await worker.fetch(request, env);
+    if (path === "/api/mail/status" && response.ok) connected = true;
     res.writeHead(response.status, {
       ...Object.fromEntries(response.headers),
       "x-frame-options": "DENY",
@@ -76,7 +96,9 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(500).end();
   }
-}).listen(4198, "127.0.0.1", () => console.log(origin));
+}).listen(4198, "127.0.0.1", () =>
+  console.log(launch ? origin + " " + launch : origin),
+);
 // Exit if the desktop parent disappears, including an unexpected termination.
 if (process.env.ICLARE_DESKTOP === "1")
   process.stdin.resume().on("end", () => process.exit());

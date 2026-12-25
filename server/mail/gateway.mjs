@@ -15,6 +15,9 @@ const result = (value, status = 200) =>
   Response.json(value, { status, headers });
 const ports = { imap: 993, pop: 995, smtp: 465 };
 const origin = "http://127.0.0.1:4198";
+// OAuth and previously authorized timed sessions keep their original deadline.
+const expired = (a) =>
+  a.until !== undefined && (!Number.isFinite(a.until) || a.until <= Date.now());
 export function mailGateway(
   config,
   send = fetch,
@@ -33,7 +36,7 @@ export function mailGateway(
     throw Error("Invalid ICLARE_MAIL_HOSTS");
   // An operator-supplied host list always takes priority, including on desktop.
   const manual = config.ICLARE_DESKTOP === "1" && !hosts.length;
-  const sessions = manual && desktopVault ? desktopVault : cache;
+  const sessions = desktopVault ?? cache;
   const rememberManual = manual && !!desktopVault;
   const agents = new Map();
   const outbox = delivery();
@@ -46,7 +49,7 @@ export function mailGateway(
       a.password &&
       identity(a) === id &&
       (a.manual ? rememberManual : hosts.includes(a.host)) &&
-      a.until > Date.now()
+      !expired(a)
     )
       accounts.set(id, a);
     else sessions.forget(id);
@@ -54,7 +57,7 @@ export function mailGateway(
   const purge = () => {
     outbox.expire(Date.now());
     for (const [id, a] of accounts)
-      if (a.until <= Date.now()) {
+      if (expired(a)) {
         accounts.delete(id);
         agents.delete(id);
         sessions.forget(id);
@@ -67,18 +70,20 @@ export function mailGateway(
     hosts,
     oauth: auth.enabled,
     persistent: remembered,
+    canSave: manual ? rememberManual : !!desktopVault || remembered,
     rememberManual,
     desktop: config.ICLARE_DESKTOP === "1",
     accounts: [...accounts].map(
       ([
         id,
-        { kind, address, host, port, at, delta, full, remember, until },
+        { kind, address, host, port, login, at, delta, full, remember, until },
       ]) => ({
         id,
         kind,
         address,
         host,
         port,
+        login,
         full,
         remember,
         until,
@@ -152,6 +157,22 @@ export function mailGateway(
       }
       return result({ url });
     }
+    if (u.pathname === "/api/mail/keep") {
+      const account = accounts.get(b.id);
+      if (
+        !account?.password ||
+        locks.has(b.id) ||
+        b.keep !== true ||
+        !(manual ? rememberManual : desktopVault || remembered)
+      )
+        throw Error("config");
+      const saved = { ...account, remember: true };
+      delete saved.until;
+      sessions.remember(b.id, saved);
+      outbox.forget(b.id);
+      accounts.set(b.id, saved);
+      return result(state());
+    }
     if (u.pathname === "/api/mail/disconnect") {
       if (!accounts.has(b.id) || locks.has(b.id)) throw Error("expired");
       agents.delete(b.id);
@@ -210,8 +231,7 @@ export function mailGateway(
         const data = a.token
           ? await webContent(a, op, send)
           : await socket(a, null, op);
-        if (accounts.get(b.id) !== a || a.until <= Date.now())
-          throw Error("expired");
+        if (accounts.get(b.id) !== a || expired(a)) throw Error("expired");
         return result(data);
       } finally {
         locks.delete(b.id);
@@ -238,7 +258,7 @@ export function mailGateway(
       )
         throw Error("invalid");
       const remember = b.remember === true;
-      if (remember && !(manual ? rememberManual : remembered))
+      if (remember && !(manual ? rememberManual : desktopVault || remembered))
         throw Error("config");
       const port = b.port ?? ports[kind];
       const login = b.login ?? address;
@@ -270,7 +290,6 @@ export function mailGateway(
         address: mailbox(address),
         password,
         remember,
-        until: Date.now() + (remember ? 7 * 86400000 : 900000),
       };
     }
     const id = identity(account);
@@ -281,7 +300,7 @@ export function mailGateway(
       const data = account.token
         ? await readWeb(account, previous, send)
         : await socket(account, previous);
-      if (account.until <= Date.now() || (b.id && accounts.get(id) !== account))
+      if (expired(account) || (b.id && accounts.get(id) !== account))
         throw Error("expired");
       const snap =
         account.kind === "smtp"

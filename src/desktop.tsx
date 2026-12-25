@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { Moon, Sun, Inbox, Settings, MailPlus, Sparkles } from "lucide-react";
+import "./style.css";
+import "./account.css";
+import "./assistant.css";
+import "./composer.css";
+import { AiSession, type Tr } from "./AiSession";
+import { AiCenter } from "./AiCenter";
+import { MailConnections, request, type Status } from "./MailConnections";
+import { LiveMail } from "./LiveMail";
+import "./desktop.css";
+
+type Page = "inbox" | "accounts" | "settings" | "ai";
+
+function Desktop() {
+  const [lang, language] = useState(
+    localStorage.lang ?? (navigator.language.startsWith("es") ? "es" : "en"),
+  );
+  const [dark, theme] = useState(localStorage.theme === "dark");
+  const [privacy, hide] = useState(localStorage.privateList === "yes");
+  const [page, show] = useState<Page>();
+  const [failed, error] = useState(false);
+  const [attempt, retry] = useState(0);
+  const [busy, wait] = useState(false);
+  const [dirty, mark] = useState(false);
+  const tr: Tr = (en, es) => (lang === "es" ? es : en);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    localStorage.lang = lang;
+    localStorage.theme = dark ? "dark" : "light";
+    localStorage.privateList = privacy ? "yes" : "no";
+  }, [lang, dark, privacy]);
+  useEffect(() => {
+    let active = true;
+    error(false);
+    request<Status>("status")
+      .then((status) => {
+        if (active)
+          show(
+            status.accounts.some((a) => a.kind !== "smtp")
+              ? "inbox"
+              : "accounts",
+          );
+      })
+      .catch(() => {
+        if (active) error(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+  const onStatus = useCallback(
+    (_: Status | undefined, pending: boolean) => wait(pending),
+    [],
+  );
+  const onEdit = useCallback((changed: boolean, pending: boolean) => {
+    wait(pending);
+    mark(changed);
+  }, []);
+  function go(next: Page) {
+    if (busy || next === page) return;
+    if (
+      dirty &&
+      !confirm(
+        tr("Discard unsaved settings?", "¿Descartar los ajustes sin guardar?"),
+      )
+    )
+      return;
+    mark(false);
+    show(next);
+  }
+  const sections = [
+    ["inbox", Inbox, tr("Inbox", "Bandeja")],
+    ["accounts", MailPlus, tr("Accounts", "Cuentas")],
+    ["ai", Sparkles, tr("Writing and AI", "Redacción e IA")],
+    ["settings", Settings, tr("Settings", "Ajustes")],
+  ] as const;
+  return (
+    <div className={"app nativeMail" + (dark ? " dark" : "")}>
+      <main>
+        <header className="nativeHeader">
+          <div className="nativeBrand">
+            <img src="/brand/mark.svg" alt="" />
+            iClare<span>Mail</span>
+          </div>
+          {page && (
+            <div role="navigation" aria-label={tr("Main", "Principal")}>
+              {sections.map(([id, Icon, label]) => (
+                <button
+                  key={id}
+                  disabled={busy}
+                  aria-current={page === id ? "page" : undefined}
+                  aria-label={label}
+                  onClick={() => go(id)}
+                >
+                  <Icon />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="nativeOptions">
+            <select
+              aria-label={tr("Language", "Idioma")}
+              value={lang}
+              onChange={(e) => language(e.target.value)}
+            >
+              <option value="es">Español</option>
+              <option value="en">English</option>
+            </select>
+            <button
+              aria-label={
+                dark
+                  ? tr("Light mode", "Modo claro")
+                  : tr("Dark mode", "Modo oscuro")
+              }
+              onClick={() => theme(!dark)}
+            >
+              {dark ? <Sun /> : <Moon />}
+            </button>
+          </div>
+        </header>
+        {!page && (
+          <div className="nativeStart" role="status">
+            <img src="/brand/mark.svg" alt="" width={56} />
+            {failed ? (
+              <>
+                <p>
+                  {tr(
+                    "The local mail service is unavailable.",
+                    "El servicio de correo local no está disponible.",
+                  )}
+                </p>
+                <button className="primary" onClick={() => retry(attempt + 1)}>
+                  {tr("Retry", "Reintentar")}
+                </button>
+              </>
+            ) : (
+              tr("Opening your mail…", "Abriendo tu correo…")
+            )}
+          </div>
+        )}
+        {page === "inbox" && (
+          <LiveMail
+            local
+            restore
+            tr={tr}
+            privateList={privacy}
+            startAgent={false}
+            setup={() => go("accounts")}
+          />
+        )}
+        {page === "accounts" && (
+          <div className="history studio nativeAccounts">
+            <MailConnections
+              tr={tr}
+              native
+              onStatus={onStatus}
+              openInbox={() => go("inbox")}
+            />
+          </div>
+        )}
+        {page === "settings" && (
+          <div className="history nativeSettings">
+            <section className="glass">
+              <h2>
+                <Settings />
+                {tr("Privacy and display", "Privacidad y presentación")}
+              </h2>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={privacy}
+                  onChange={(e) => hide(e.target.checked)}
+                />
+                {tr(
+                  "Hide subjects in message lists",
+                  "Ocultar asuntos en las listas de correo",
+                )}
+              </label>
+              <p>
+                {tr(
+                  "Messages open on demand. Remote images are blocked. Choose a mailbox in the inbox to change its color or enable periodic sync.",
+                  "Los mensajes se abren al seleccionarlos. Las imágenes remotas están bloqueadas. Elige una cuenta en la bandeja para cambiar su color o activar la sincronización periódica.",
+                )}
+              </p>
+              <button className="outline" onClick={() => go("accounts")}>
+                <MailPlus />
+                {tr("Manage accounts", "Administrar cuentas")}
+              </button>
+              <small>iClare Mail · 0.11.0</small>
+            </section>
+          </div>
+        )}
+        {page === "ai" && <AiCenter tr={tr} onEdit={onEdit} />}
+      </main>
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <AiSession>
+    <Desktop />
+  </AiSession>,
+);

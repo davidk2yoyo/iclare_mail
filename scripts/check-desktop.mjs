@@ -26,12 +26,17 @@ try {
     once(server.stdout, "data"),
     once(server, "exit"),
   ]);
-  assert.equal(String(line[0]).trim(), "http://127.0.0.1:4198");
+  const [origin, launch] = String(line[0]).trim().split(" ");
+  assert.equal(origin, "http://127.0.0.1:4198");
+  assert.match(launch, /^[0-9a-f]{64}$/);
   const url = "http://127.0.0.1:4198";
-  assert.match(await (await fetch(url)).text(), /iClare/);
+  assert.match(await (await fetch(url)).text(), /assets\/desktop-/);
+  for (const path of ["/api/mail/status", "/api/ai/profile"]) {
+    assert.equal((await fetch(url + path, {headers: {"x-iclare":"1"}})).status, 403);
+  }
   const mail = await (
     await fetch(url + "/api/mail/status", {
-      headers: { "x-iclare": "1", "sec-fetch-site": "same-origin" },
+      headers: { "x-iclare": "1", "sec-fetch-site": "same-origin", "x-iclare-launch": launch },
     })
   ).json();
   assert.equal(mail.desktop, true);
