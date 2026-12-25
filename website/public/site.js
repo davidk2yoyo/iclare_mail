@@ -33,23 +33,8 @@
           "Our first free release is in the works.",
         );
         setLabel(pending);
-        // A repository may exist before it has a stable release.
-        const list = await fetch(api + "releases?per_page=1", options);
-        if (list.status === 404) return;
-        if (!list.ok) throw Error();
+        return;
       }
-      for (const link of document.querySelectorAll(".gitMark")) {
-        link.href = github;
-        link.title = repo;
-        link.querySelector("span").textContent = t(
-          "Ver proyecto",
-          "View project",
-        );
-      }
-      const notes = $("#releaseNotes");
-      notes.href = github + "/releases";
-      notes.hidden = false;
-      if (missing) return;
       const data = await response.json();
       if (
         data.draft !== false ||

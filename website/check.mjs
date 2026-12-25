@@ -42,9 +42,9 @@ try {
       colorScheme: width === 390 ? "dark" : "light",
     });
     const errors = [];
-    const repo = "https://github.com/davidk2yoyo/iclare-mail";
+    const repo = "https://github.com/davidk2yoyo/iclare-mail-free";
     const api =
-      "https://api.github.com/repos/davidk2yoyo/iclare-mail/releases/latest";
+      "https://api.github.com/repos/davidk2yoyo/iclare-mail-free/releases/latest";
     const files = [
       "iClare-Mail-Setup.exe",
       "iClare-Mail-macOS.tar.gz",
@@ -61,19 +61,11 @@ try {
       (url) => url.href === api,
       (route) => route.fulfill({ status, json: release }),
     );
-    await p.route(
-      (url) => url.href === api.replace("/latest", "?per_page=1"),
-      (route) => route.fulfill({ json: [] }),
-    );
     const external = (url) => !url.startsWith(api.split("/latest")[0]);
     p.setDefaultTimeout(6500);
     p.on("pageerror", (err) => errors.push(err.message));
     p.on("request", (r) => {
-      if (
-        !r.url().startsWith(root) &&
-        ![api, api.replace("/latest", "?per_page=1")].includes(r.url())
-      )
-        errors.push(r.url());
+      if (!r.url().startsWith(root) && r.url() !== api) errors.push(r.url());
     });
     p.on("response", (r) => {
       if (external(r.url()) && r.status() >= 400) errors.push(r.url());
@@ -174,9 +166,15 @@ try {
       status = Number(state) || 200;
       await p.reload();
       await p.waitForSelector(
-        state === "404" ? "#releaseNotes" : "#releaseStatus button",
+        state === "404"
+          ? ".action:text-is('Coming soon')"
+          : "#releaseStatus button",
       );
       assert.equal(await p.locator(".package[href]").count(), 0);
+      assert.equal(
+        await p.locator("#releaseNotes").getAttribute("href"),
+        repo + "/releases",
+      );
     }
     status = 200;
     await click("#releaseStatus button");

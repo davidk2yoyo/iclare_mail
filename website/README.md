@@ -63,7 +63,7 @@ La web lee GitHub Releases al abrir cada página. Solo habilita archivos publica
 
 ### Primera publicación y actualizaciones
 
-1. Crear el repositorio público vacío davidk2yoyo/iclare-mail. Mantener privado iclare_mail. Subir únicamente el código revisado en un historial independiente. Comprobar que corresponde a la compilación. No copiar secretos ni referencias internas.
+1. Usar el repositorio público davidk2yoyo/iclare-mail-free. Mantener privado iclare_mail. Subir únicamente el código revisado en un historial independiente. Comprobar que corresponde a la compilación. No copiar secretos ni referencias internas.
 2. Desde la raíz privada, con Node 24 y GitHub CLI autenticado, elegir una ejecución exitosa de Desktop en main. Si cambió la aplicación, ejecutar Desktop de nuevo. Sustituir el número del ejemplo por la ejecución elegida.
 
 ```sh

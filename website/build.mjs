@@ -32,7 +32,7 @@ for (const lang of ["es", "en"]) {
     ["updates", t("Novedades", "Updates")],
     ["community", t("Comunidad", "Community")],
   ];
-  const github = `<a class="gitMark" href="#downloads" title="${t("Disponibilidad en GitHub", "GitHub availability")}"><img src="assets/github.svg" width="24" height="24" alt="GitHub"><span>${t("Ver descargas", "View downloads")}</span></a>`;
+  const github = `<a class="gitMark" href="https://github.com/${release.repository}" title="${release.repository}"><img src="assets/github.svg" width="24" height="24" alt="GitHub"><span>${t("Ver proyecto", "View project")}</span></a>`;
   const download = t("Descargas", "Downloads");
   const heading = t("Tu correo,", "Your email,");
   const twist = t("tus agentes.", "your agents.");
@@ -270,7 +270,7 @@ for (const lang of ["es", "en"]) {
    <div class="eyebrow">iClare Mail · ${t("Escritorio", "Desktop")}</div>
    <h2>${t("Elige tu", "Choose your")} <em>${t("sistema.", "platform.")}</em></h2>
    <p id="releaseStatus" role="status">${t("Activa JavaScript para consultar las descargas.", "Enable JavaScript to check downloads.")}</p>
-   <a id="releaseNotes" hidden>${t("Versiones y notas en GitHub", "Releases and notes on GitHub")}</a>
+   <a id="releaseNotes" href="https://github.com/${release.repository}/releases">${t("Versiones y notas en GitHub", "Releases and notes on GitHub")}</a>
    <div class="systems">${[
      [
        "windows",
