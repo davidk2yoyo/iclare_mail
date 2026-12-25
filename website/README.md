@@ -75,7 +75,7 @@ node website/prepare-release.mjs stage ID_DE_EJECUCION
 ```
 
 3. El comando deja tres paquetes internos en una carpeta temporal. Guardarlos fuera de Git y del sitio. Comprobar sistema, arquitectura, instalación y avisos de licencia, revisar la redistribución según LICENSE_POLICY.md y validar la firma de los paquetes finales. El script no firma ni certifica binarios. Si al firmar cambian los archivos, conservar los nombres exactos. Escribir notas públicas en notas.md sin datos internos.
-4. Crear en el repositorio público la etiqueta estable de la versión de src-tauri/tauri.conf.json en el commit público correspondiente (por ejemplo v0.10.0). Para futuras versiones incrementar la versión antes de compilar. Reemplazar CARPETA por la ruta de los paquetes revisados.
+4. Crear en el repositorio público la etiqueta estable de la versión de src-tauri/tauri.conf.json en el commit público correspondiente (por ejemplo v0.11.0). Para futuras versiones incrementar la versión antes de compilar. Reemplazar CARPETA por la ruta de los paquetes revisados.
 
 ```sh
 node website/prepare-release.mjs check CARPETA

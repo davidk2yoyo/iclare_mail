@@ -122,3 +122,7 @@ One address drives the IMAP or POP3 form and an optional SMTP section. Each appr
 The desktop build selects src/desktop.tsx before Vite resolves the entry graph. It opens Accounts or Inbox from authenticated mail status and does not initialize the browser example store. The account service works independently of the AI profile. The native WebView receives a one-launch capability from its parent. Mail and AI require this capability in desktop mode, except the PKCE callback.
 
 A saved password account has no until field. On launch, the foreground inbox refreshes saved incoming connections without a cached window. SMTP never sends during restore. The user can opt out of persistence and disconnect either protocol. Legacy leases retain their original expiry until explicitly upgraded. Account retention does not extend agent or delivery approval.
+
+## Distribution boundary
+
+Version tags authorize exporting a file list from a reviewed private commit into a fresh public clone. The two Git histories remain independent. Community updates enter as proposed patches. The public website resolves the latest stable asset names from GitHub without a token. See distribution/README.md for the release process and required permissions.

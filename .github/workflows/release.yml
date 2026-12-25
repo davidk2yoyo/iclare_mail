@@ -32,7 +32,12 @@ jobs:
             git merge-base --is-ancestor HEAD origin/main
             test "$HAS_TOKEN" = true || { echo 'Missing PUBLIC_RELEASE_TOKEN'; exit 1; }
           fi
+      - name: Check release boundaries against the current public tree
+        run: |
+          git clone -q --branch main https://github.com/davidk2yoyo/iclare-mail-free.git "$RUNNER_TEMP/reference"
+          bash distribution/test.sh "$RUNNER_TEMP/reference"
       - run: npm ci && npm run licenses && git diff --exit-code
+      - run: node website/build.mjs && git diff --exit-code && CHROME="$(command -v google-chrome)" node website/check.mjs
       - run: npm audit --audit-level=high && npm run build:worker && npm test
       - run: CHROME="$(command -v google-chrome)" npm run browser
   build:
