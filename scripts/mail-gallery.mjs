@@ -1,0 +1,278 @@
+// Test the packaged UI and real SQLite session store with a fictional transport.
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import worker from "../site-build/server/index.js";
+import { mailGateway } from "../server/mail/gateway.mjs";
+import { checkpoints } from "../server/mail/cache.mjs";
+import { localAi } from "../server/ai-store.mjs";
+import { gateway, fake } from "../tests/helpers/gateway.mjs";
+import { aiRequest } from "../server/api.ts";
+
+const root = mkdtempSync(join(tmpdir(), "native-ui-"));
+const key = randomBytes(32).toString("base64");
+const calls = [];
+const deliveries = [];
+let readAttempts = 0;
+import { mailLayout } from "../server/mail/layout.mjs";
+const newsletter =
+  '<table><tr><td style="padding:16px"><h1>Una nueva colección para diciembre</h1><p>Conoce los proyectos que seleccionó nuestro equipo esta semana.</p><a href="https://example.test/cards" style="display:block;text-align:center;background:#1f59dc;color:#fff;padding:14px;border-radius:22px;font-weight:700">Ver la colección</a><img src="https://tracker.invalid/open"><h2>Arquitectura y diseño</h2><p>El nuevo estudio aprovecha la luz natural con grandes ventanales y espacios abiertos.</p></td></tr></table>' +
+  "<p>Contenido adicional de la selección semanal.</p>".repeat(16);
+
+const start = () =>
+  mailGateway(
+    { ICLARE_DESKTOP: "1" },
+    undefined,
+    async (account, previous, operation) => {
+      if (operation?.folderOp && operation.kind === "folders")
+        return [
+          "Inbox",
+          "Sent",
+          "Drafts",
+          "Archive",
+          "Junk",
+          "Trash",
+          "Clientes",
+        ].map((path) => ({
+          role: path.toLowerCase(),
+          path: path === "Inbox" ? "INBOX" : path,
+        }));
+      if (operation?.folderOp && operation.kind === "edit") return null;
+      if (operation?.draft) {
+        deliveries.push(operation.draft);
+        return { accepted: operation.draft.to, rejected: [] };
+      }
+      if (operation?.before)
+        return {
+          epoch: "123",
+          hasMore: false,
+          rows: [
+            {
+              id: "4",
+              from: "Anterior",
+              subject: "Archivo de abril",
+              date: Date.UTC(2026, 3, 12),
+            },
+          ],
+        };
+      if (operation?.message && readAttempts++ === 0) throw Error("busy");
+      if (operation?.message)
+        return {
+          reply: "editor@example.test",
+          fromAddress: "studio@example.test",
+          to: ["alex@example.test"],
+          cc: ["team@example.test", "TEAM@example.test"],
+          messageId: "<123@example.test>",
+          runs: [{ text: "Texto de la colección" }],
+          files: [],
+          ...mailLayout(newsletter),
+        };
+      assert.equal(account.address, "alex@example.test");
+      assert.equal(account.host, account.kind + ".example.test");
+      calls.push(account.kind);
+      return {
+        epoch: "123",
+        hasMore: true,
+        rows:
+          account.kind === "smtp"
+            ? []
+            : [
+                {
+                  id: "51",
+                  from: "Estudio Norte",
+                  subject: "Selección semanal de diseño",
+                  date: Date.UTC(2026, 11, 24, 18, 30),
+                  unread: true,
+                },
+              ],
+      };
+    },
+    checkpoints(join(root, "sessions.sqlite"), key),
+  );
+let mail = start();
+const openAiStore = () => {
+  const store = localAi(
+    join(root, "ai-profiles.sqlite"),
+    Buffer.from(key, "base64"),
+  );
+  store.env.dictate = async (pcm, lang) => {
+    assert.equal(lang, "es");
+    assert.ok(pcm.length >= 4800);
+    return "texto dictado";
+  };
+  return store;
+};
+let store = openAiStore();
+// Chromium fetches AudioWorklet modules outside Playwright page.route.
+const assets = createServer(async (req, res) => {
+  if (req.url !== "/voice-processor.js" || req.method !== "GET") {
+    res.writeHead(404).end();
+    return;
+  }
+  const response = await worker.fetch(
+    new Request("http://127.0.0.1:4198/voice-processor.js"),
+    {},
+  );
+  res.writeHead(response.status, Object.fromEntries(response.headers));
+  res.end(Buffer.from(await response.arrayBuffer()));
+});
+assets.listen(0, "127.0.0.1");
+await once(assets, "listening");
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME,
+  args: [
+    "--host-resolver-rules=MAP 127.0.0.1:4198 127.0.0.1:" +
+      assets.address().port,
+    "--use-fake-device-for-media-stream",
+    "--use-fake-ui-for-media-stream",
+  ],
+});
+try {
+  const page = await browser.newPage({
+    locale: "es-CO",
+    viewport: { width: 1260, height: 820 },
+  });
+  const failures = [];
+  page.on("pageerror", (e) => failures.push(e.message));
+  const { send, calls: aiCalls } = gateway();
+  const origin = "http://127.0.0.1:4198";
+  const launch = randomBytes(32).toString("hex");
+  await page.context().addInitScript((value) => {
+    window.__iclareLaunch = value;
+  }, launch);
+  await page.context().route("**/*", async (route) => {
+    const r = route.request(),
+      url = new URL(r.url());
+    if (url.origin !== origin) {
+      failures.push("Unexpected network request");
+      return route.abort();
+    }
+    const headers = new Headers(await r.allHeaders());
+    if (
+      url.pathname.startsWith("/api/") &&
+      headers.get("x-iclare-launch") !== launch
+    ) {
+      failures.push("Missing desktop authorization");
+      return route.abort();
+    }
+    const body = r.postDataBuffer();
+    if (body) headers.set("content-length", String(body.length));
+    const req = new Request(url, {
+      method: r.method(),
+      headers,
+      body: body ?? undefined,
+    });
+    const res = url.pathname.startsWith("/api/mail/")
+      ? await mail.request(req)
+      : url.pathname.startsWith("/api/ai/")
+        ? await aiRequest(req, store.env, "native", (url, opts) =>
+            url.endsWith("/tags")
+              ? Response.json({
+                  models: [{ name: "fiction:3b" }, { name: "model:custom" }],
+                })
+              : send(url, opts),
+          )
+        : await worker.fetch(req, store.env);
+    await route.fulfill({
+      status: res.status,
+      headers: Object.fromEntries(res.headers),
+      body: Buffer.from(await res.arrayBuffer()),
+    });
+  });
+  page.setDefaultTimeout(9000);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  async function check(name) {
+    assert.doesNotMatch(
+      await page.locator("body").innerText(),
+      /\bdemo\b|ficticios|cuentas de prueba|prototipo|7 días|7 days|sesión temporal/i,
+    );
+    assert.ok(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= innerWidth &&
+          Array.from(
+            document.querySelectorAll(
+              ".nativeHeader,.nativeAccounts,.accountSetup,.liveMail,.flowModal,.aiCenter,.providerOptions,.aiCenter .setup",
+            ),
+          ).every((el) => el.scrollWidth <= el.clientWidth + 1),
+      ),
+    );
+    if (process.env.MAIL_SHOTS) {
+      mkdirSync("screens", { recursive: true });
+      await page.mouse.move(0, 0);
+      await page.evaluate(() =>
+        document.querySelector(".aiCenter")?.scrollTo(0, 0),
+      );
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: "screens/native-" + name + ".png" });
+    }
+  }
+  await page.goto(origin);
+  const fields = page.locator(".mailServer");
+  await fields.first().waitFor();
+  assert.ok(
+    await page.getByLabel(/Guardar la cuenta en este equipo/).isChecked(),
+  );
+  await page.locator("input[type=email]").fill("alex@example.test");
+  await fields.first().locator("input[type=text]").fill("imap.example.test");
+  await page.getByLabel("Configurar envío (opcional)").check();
+  await fields.last().locator("input[type=text]").fill("smtp.example.test");
+  await page.getByLabel("Usar usuario y contraseña de entrada").check();
+  await fields
+    .first()
+    .locator("input[type=password]")
+    .fill("fictional-password");
+  for (const f of await fields.all())
+    await f.getByLabel(/Autorizo la conexión/).check();
+  await check("accounts");
+  await button("Modo oscuro").click();
+  await page.setViewportSize({ width: 390, height: 850 });
+  await check("phone");
+  await page.setViewportSize({ width: 320, height: 780 });
+  await check("small");
+  await page.setViewportSize({ width: 1260, height: 820 });
+  await button("Guardar recepción y envío").click();
+  await page.getByText(/Recepción y envío guardados/).waitFor();
+  assert.deepEqual(calls, ["imap", "smtp"]);
+  await button("Abrir bandeja unificada").click();
+  await page.locator(".liveRow").waitFor();
+
+  const dest = process.env.GALLERY || "after";
+  mkdirSync("screens/" + dest, { recursive: true });
+  await page.locator(".liveRow").first().click();
+  const retry = page.getByRole("button", { name: /Reintentar/ });
+  await page.waitForTimeout(300);
+  if (await retry.first().isVisible()) await retry.first().click();
+  for (const lang of ["es", "en"]) {
+    await page.locator(".nativeOptions select").selectOption(lang);
+    for (const theme of ["dark", "light"]) {
+      if (
+        (await page
+          .locator(".app")
+          .evaluate((el) => el.classList.contains("dark"))) !==
+        (theme === "dark")
+      )
+        await page.locator(".nativeOptions button").click();
+      for (const width of [390, 820, 1280, 1600]) {
+        await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
+        await page.waitForTimeout(160);
+        await page.screenshot({
+          path:
+            "screens/" + dest + "/" + lang + "-" + theme + "-" + width + ".png",
+        });
+      }
+    }
+  }
+  assert.deepEqual(failures, []);
+} finally {
+  assets.close();
+  store.close();
+  await browser.close();
+  mail.close();
+  rmSync(root, { recursive: true, force: true });
+}

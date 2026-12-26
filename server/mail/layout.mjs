@@ -64,6 +64,7 @@ export function concealed(tag, attrs) {
   );
 }
 export function mailLayout(value) {
+  const urls = [];
   const tree = [],
     stack = [{ children: tree }];
   let count = 0,
@@ -89,6 +90,16 @@ export function mailLayout(value) {
       }
       if (tag === "img") {
         if (a.src || a.srcset) blocked = true;
+        if (
+          a.src?.startsWith("https://") &&
+          a.src.length <= 2048 &&
+          a.width !== "1" &&
+          a.height !== "1" &&
+          urls.length < 10
+        ) {
+          add({ tag: "remote", index: urls.length, children: [], style: {} });
+          urls.push(a.src);
+        }
         if (a.alt?.trim() && a.width !== "1" && a.height !== "1")
           add(a.alt.trim().slice(0, 140));
         stack.push(null);
@@ -117,5 +128,11 @@ export function mailLayout(value) {
     },
   });
   parser.end(value);
-  return { blocked, tree: overflow ? undefined : tree };
+  const out = { blocked, tree: overflow ? undefined : tree };
+  if (urls.length && !overflow)
+    Object.defineProperty(out, Symbol.for("iclare.media"), {
+      value: urls,
+      enumerable: true,
+    });
+  return out;
 }

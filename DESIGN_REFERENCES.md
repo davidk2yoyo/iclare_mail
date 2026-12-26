@@ -70,3 +70,9 @@ The public [Front composition reference](https://mobbin.com/explore/screens/b3c2
 ## Desktop writing and dictation · 0.18.0
 
 Public Mobbin references [Perplexity audio input](https://mobbin.com/explore/screens/96e64257-d426-472d-98bb-e29bbb551086), [ChatGPT voice input](https://mobbin.com/explore/screens/5612d3c4-3190-4847-aa95-4954a428b542) and [Front composer](https://mobbin.com/explore/screens/b3c29b26-9e7e-4dcb-9fe3-c90e1e3078c6) informed visible recording feedback and keeping writing tools near the draft. Original local UI with a microphone-driven level history, reduced motion, an inline transcript and a compact instruction field. No reference artwork is bundled.
+
+## 1 · Bandeja
+
+- [Superhuman Mail](https://mobbin.com/screens/f6e204ca-c4b1-4e29-af53-c71495ffc080?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Las fechas ocupan el extremo de cada fila. Separamos la fecha y el estado de lectura del asunto.
+- [Notion Mail](https://mobbin.com/screens/6cbf9d6c-b0d2-4d89-9ee5-57bbd6fec0cf?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Carpetas, bandeja y mensaje permanecen visibles a la vez. Adoptamos esa estructura en ventanas anchas.
+- [Mailchimp](https://mobbin.com/screens/4f60d2cd-f5c5-4d5b-aa75-03b7b5157710?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). La búsqueda se mantiene sobre la lista. Separamos el filtro local de las consultas en el servidor.

@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import {
   createHash,
+  hkdfSync,
   createCipheriv,
   createDecipheriv,
   randomBytes,
@@ -33,9 +34,13 @@ export function checkpoints(path, secret) {
     db
       .prepare("DELETE FROM inbox_window_v1 WHERE expires <> 0 AND expires<=?")
       .run(Date.now());
+  const featureKey = (id) =>
+    id.startsWith("v2:")
+      ? hkdfSync("sha256", key, "iClare", id.split(":")[1], 32)
+      : key;
   function save(id, snapshot, expires) {
     const iv = randomBytes(12);
-    const cipher = createCipheriv("aes-256-gcm", key, iv);
+    const cipher = createCipheriv("aes-256-gcm", featureKey(id), iv);
     cipher.setAAD(Buffer.from(id));
     const data = Buffer.concat([
       cipher.update(JSON.stringify(snapshot)),
@@ -47,6 +52,17 @@ export function checkpoints(path, secret) {
   }
   purge();
   return {
+    writeFeature(feature, id, value, ttl = 0) {
+      save("v2:" + feature + ":" + id, value, ttl ? Date.now() + ttl : 0);
+    },
+    feature(feature, id) {
+      return this.load("v2:" + feature + ":" + id);
+    },
+    clearFeatures(id) {
+      db.prepare("DELETE FROM inbox_window_v1 WHERE id LIKE 'v2:%:'||?").run(
+        id,
+      );
+    },
     persistent: !!path && path !== ":memory:",
     saveRules: (id, data, until) => save("rules:" + id, data, until ?? 0),
     journal(id) {
@@ -79,7 +95,11 @@ export function checkpoints(path, secret) {
         .get(id);
       if (!row) return;
       const data = Buffer.from(row.payload);
-      const cipher = createDecipheriv("aes-256-gcm", key, data.subarray(0, 12));
+      const cipher = createDecipheriv(
+        "aes-256-gcm",
+        featureKey(id),
+        data.subarray(0, 12),
+      );
       cipher.setAAD(Buffer.from(id));
       cipher.setAuthTag(data.subarray(12, 28));
       return JSON.parse(

@@ -102,8 +102,11 @@ function body(reply, value, html, files, headers) {
     ...(html && mailLayout(value)),
   };
 }
-export async function imapContent(client, { message, epoch, part }) {
-  const box = await client.mailboxOpen("INBOX", { readOnly: true });
+export async function imapContent(
+  client,
+  { message, epoch, part, folder = "INBOX" },
+) {
+  const box = await client.mailboxOpen(folder, { readOnly: true });
   if (
     !box.readOnly ||
     String(box.uidValidity) !== epoch ||

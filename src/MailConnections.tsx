@@ -41,6 +41,10 @@ export type Account = {
   delta?: number;
 };
 export type Header = {
+  sender?: string;
+  messageId?: string;
+  refs?: string[];
+  robot?: boolean;
   flagged?: boolean;
   follow?: boolean;
   automationLabels?: string[];

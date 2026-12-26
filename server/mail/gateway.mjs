@@ -1,3 +1,5 @@
+import { imageAccess } from "./media.mjs";
+import { folderService } from "./folders.mjs";
 import { automations } from "./automations.mjs";
 import { inboxAgent } from "../../src/inbox-agent.ts";
 import { webContent } from "./content.mjs";
@@ -40,7 +42,9 @@ export function mailGateway(
   const sessions = desktopVault ?? cache;
   const rememberManual = manual && !!desktopVault;
   const agents = new Map();
+  const images = imageAccess(sessions);
   const history = new Map();
+  const folders = folderService(socket, cache, history);
   const rules = automations(sessions, async (a, op) => {
     const id = identity(a);
     if (accounts.get(id) !== a || expired(a)) throw Error("expired");
@@ -102,9 +106,11 @@ export function mailGateway(
       identity(a) === id &&
       (a.manual ? rememberManual : hosts.includes(a.host)) &&
       !expired(a)
-    )
+    ) {
       accounts.set(id, a);
-    else sessions.forget(id);
+      const recent = sessions.feature("recent", id);
+      if (recent && !cache.load(id)) cache.commit(id, recent, recent);
+    } else sessions.forget(id);
   }
   const purge = () => {
     outbox.expire(Date.now());
@@ -261,6 +267,9 @@ export function mailGateway(
     }
     if (u.pathname === "/api/mail/disconnect") {
       if (!accounts.has(b.id) || locks.has(b.id)) throw Error("expired");
+      images.drop(b.id);
+      folders.drop(b.id);
+      sessions.clearFeatures(b.id);
       rules.drop(b.id);
       agents.delete(b.id);
       cache.drop("agent:" + b.id);
@@ -270,6 +279,52 @@ export function mailGateway(
       history.delete(b.id);
       accounts.delete(b.id);
       return result(state());
+    }
+    if (u.pathname === "/api/mail/images" && manual && accounts.has(b.id))
+      return result(await images.read(b));
+    if (u.pathname === "/api/mail/watch") {
+      const a = accounts.get(b.id);
+      if (!a || a.kind !== "imap" || !manual || socket !== readSocket)
+        return result({ available: false });
+      return result(await socket(a, null, { watch: true, signal: req.signal }));
+    }
+    if (u.pathname === "/api/mail/defer") {
+      const a = accounts.get(b.id);
+      if (!a || a.kind === "smtp") throw Error("expired");
+      let list = (sessions.feature("defer", b.id) ?? []).filter(
+        (x) => x.at > Date.now(),
+      );
+      if (b.message) {
+        if (
+          !Number.isFinite(b.at) ||
+          b.at <= Date.now() ||
+          typeof b.epoch !== "string" ||
+          typeof b.message !== "string"
+        )
+          throw Error("invalid");
+        list = [
+          ...list.filter((x) => x.message !== b.message || x.epoch !== b.epoch),
+          { message: b.message, epoch: b.epoch, at: b.at },
+        ].slice(-500);
+        sessions.writeFeature(
+          "defer",
+          b.id,
+          list,
+          Math.max(...list.map((x) => x.at)) - Date.now() + 86400000,
+        );
+      }
+      return result(list);
+    }
+    if (u.pathname === "/api/mail/folder") {
+      const a = accounts.get(b.id);
+      if (!a || !manual) throw Error("expired");
+      if (locks.has(b.id)) throw Error("busy");
+      locks.add(b.id);
+      try {
+        return result(images.bind(b.id, await folders.run(a, b)));
+      } finally {
+        locks.delete(b.id);
+      }
     }
     if (u.pathname === "/api/mail/automations") {
       const id = b.id,
@@ -365,7 +420,7 @@ export function mailGateway(
           ? await webContent(a, op, send)
           : await socket(a, null, op);
         if (accounts.get(b.id) !== a || expired(a)) throw Error("expired");
-        return result(data);
+        return result(manual ? images.bind(b.id, data) : data);
       } finally {
         locks.delete(b.id);
       }
@@ -468,6 +523,8 @@ export function mailGateway(
           else sessions.forget(id);
         }
         accounts.set(id, account);
+        if (account.kind === "imap" && account.remember)
+          sessions.writeFeature("recent", id, snap, 86400000);
         agents.get(id)?.onSync(snap);
       }
       return result({

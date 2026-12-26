@@ -29,6 +29,20 @@ const start = () =>
     { ICLARE_DESKTOP: "1" },
     undefined,
     async (account, previous, operation) => {
+      if (operation?.folderOp && operation.kind === "folders")
+        return [
+          "Inbox",
+          "Sent",
+          "Drafts",
+          "Archive",
+          "Junk",
+          "Trash",
+          "Clientes",
+        ].map((path) => ({
+          role: path.toLowerCase(),
+          path: path === "Inbox" ? "INBOX" : path,
+        }));
+      if (operation?.folderOp && operation.kind === "edit") return null;
       if (operation?.draft) {
         deliveries.push(operation.draft);
         return { accepted: operation.draft.to, rejected: [] };
@@ -288,7 +302,7 @@ try {
   mail = start();
   await page.reload();
   await page.locator(".liveRow").waitFor();
-  assert.deepEqual(calls, ["imap", "smtp", "imap", "imap"]);
+  assert.deepEqual(calls, ["imap", "smtp", "imap"]);
   await button("Automatizaciones").click();
   await button("Pausar").click();
   await button("Reanudar").waitFor();

@@ -1,3 +1,4 @@
+import { folderOperation, threadFields, threadHeaders } from "./folders.mjs";
 import { publicServer } from "./endpoint.mjs";
 import { imapContent, popContent } from "./content.mjs";
 // Desktop-only transports. A sync reads a rolling INBOX window, never bodies.
@@ -83,7 +84,7 @@ export async function imapWindow(client, previous, limit = 20, cursor) {
   if (missing.length) {
     const items = await client.fetchAll(
       missing.join(","),
-      { uid: true, envelope: true },
+      { uid: true, envelope: true, headers: threadHeaders },
       { uid: true },
     );
     for (const m of items) {
@@ -91,6 +92,7 @@ export async function imapWindow(client, previous, limit = 20, cursor) {
       const e = m.envelope ?? {},
         id = String(m.uid);
       old.set(id, {
+        ...threadFields(m),
         ...header(
           id,
           e.from?.[0]?.name || e.from?.[0]?.address,
@@ -156,11 +158,30 @@ export async function readSocket(
       ...options,
       port: port ?? 993,
       disableAutoIdle: true,
+      socketTimeout: operation?.watch ? 75000 : 15000,
       disableCompression: true,
     });
     client.on("error", () => client.close());
     try {
       await client.connect();
+      if (operation?.watch) {
+        if (!client.capabilities.has("IDLE")) return { available: false };
+        await client.mailboxOpen("INBOX", { readOnly: true });
+        return await new Promise((resolve) => {
+          const done = (changed) => {
+            clearTimeout(timer);
+            resolve({ available: true, changed });
+          };
+          const timer = setTimeout(() => done(false), 55000);
+          client.once("exists", () => done(true));
+          client.once("close", () => done(false));
+          operation.signal?.addEventListener("abort", () => done(false), {
+            once: true,
+          });
+          client.idle().catch(() => done(false));
+        });
+      }
+      if (operation?.folderOp) return await folderOperation(client, operation);
       if (operation?.before)
         return await imapWindow(client, undefined, limit, operation);
       if (operation?.change) return await changeImap(client, operation);

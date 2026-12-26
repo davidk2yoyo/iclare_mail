@@ -18,6 +18,8 @@ import { AiCenter } from "./AiCenter";
 import { MailConnections, request, type Status } from "./MailConnections";
 import { LiveMail } from "./LiveMail";
 import "./desktop.css";
+import { AlertSettings } from "./MailAlerts";
+import "./super.css";
 import { DraftWindow, detached } from "./DraftWindow";
 import "./draft.css";
 
@@ -230,6 +232,7 @@ function Desktop() {
                   "Los mensajes se abren al seleccionarlos. Las imágenes remotas están bloqueadas. Elige una cuenta en la bandeja para cambiar su color o pausar la sincronización periódica.",
                 )}
               </p>
+              <AlertSettings tr={tr} />
               <small>iClare Mail · 0.18.0</small>
             </section>
           </div>

@@ -1,0 +1,219 @@
+import { useState, useEffect, useRef } from "react";
+import { request, type Header, type Account } from "./MailConnections";
+import { quiet } from "./mail-tools";
+import type { Tr } from "./AiSession";
+type ReminderItem = { message: string; epoch: string; at: number };
+function notify(tr: Tr, description?: string) {
+  if (
+    typeof Notification === "undefined" ||
+    Notification.permission !== "granted" ||
+    localStorage.alerts !== "yes" ||
+    quiet(
+      new Date().getHours(),
+      Number(localStorage.quietFrom ?? 22),
+      Number(localStorage.quietTo ?? 7),
+    )
+  )
+    return;
+  new Notification("iClare Mail", {
+    body:
+      description && localStorage.previewAlerts === "yes"
+        ? description
+        : tr("Check your inbox", "Revisa tu bandeja"),
+  });
+}
+export function useMailAlerts(
+  auto: string[],
+  rows: (Header & { a: Account; epoch: string })[],
+  tr: Tr,
+  note: (s: string) => void,
+  sync: (id: string) => Promise<void>,
+) {
+  const [items, set] = useState<Record<string, ReminderItem[]>>({});
+  const latest = useRef(sync);
+  latest.current = sync;
+  const [time, tick] = useState(Date.now);
+  const last = useRef(new Map<string, string>());
+  const accounts = [...new Set(rows.map((r) => r.a.id))].join(",");
+  useEffect(() => {
+    for (const id of accounts.split(",").filter(Boolean)) {
+      void request<ReminderItem[]>("defer", { id })
+        .then((r) => set((old) => ({ ...old, [id]: r })))
+        .catch(() => {});
+    }
+  }, [accounts]);
+  useEffect(() => {
+    for (const id of auto) {
+      const first = rows.find((m) => m.a.id === id);
+      if (!first) continue;
+      const prior = last.current.get(id);
+      if (prior && Number(first.id) > Number(prior) && first.unread)
+        notify(tr, first.subject);
+      last.current.set(id, first.id);
+    }
+  }, [rows, auto]);
+  useEffect(() => {
+    const t = setInterval(() => {
+      const now = Date.now();
+      if (
+        Object.values(items)
+          .flat()
+          .some((x) => x.at > time && x.at <= now)
+      ) {
+        notify(tr);
+        note(tr("A reminder is due", "Tienes un recordatorio pendiente"));
+      }
+      tick(now);
+    }, 15000);
+    return () => clearInterval(t);
+  }, [items, time]);
+  useEffect(() => {
+    let stop = false;
+    const timers: number[] = [];
+    async function watch(id: string) {
+      let delay = 15000;
+      try {
+        const res = await request<{ changed: boolean; available: boolean }>(
+          "watch",
+          { id },
+        );
+        if (stop || !res.available) return;
+        if (res.changed) await latest.current(id);
+        delay = 1500;
+      } catch {}
+      if (!stop) timers.push(window.setTimeout(() => void watch(id), delay));
+    }
+    auto.slice(0, 4).forEach((id) => void watch(id));
+    return () => {
+      stop = true;
+      timers.forEach(clearTimeout);
+    };
+  }, [auto.join(",")]);
+  return {
+    hidden: (id: string, epoch: string, message: string) =>
+      items[id]?.some(
+        (x) => x.message === message && x.epoch === epoch && x.at > time,
+      ),
+    async defer(id: string, epoch: string, message: string, at: number) {
+      try {
+        const list = await request<ReminderItem[]>("defer", {
+          id,
+          message,
+          epoch,
+          at,
+        });
+        set((old) => ({ ...old, [id]: list }));
+        note(tr("Reminder set", "Recordatorio guardado"));
+      } catch {
+        note(
+          tr("Could not set reminder", "No se pudo guardar el recordatorio"),
+        );
+      }
+    },
+  };
+}
+export function Reminder({
+  tr,
+  onClose,
+  onSave,
+}: {
+  tr: Tr;
+  onClose: () => void;
+  onSave: (n: number) => void;
+}) {
+  const d = useRef<HTMLDialogElement>(null);
+  useEffect(() => d.current?.showModal(), []);
+  return (
+    <dialog ref={d} className="commandList" onCancel={onClose}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const t = +new Date(
+            String(new FormData(e.currentTarget).get("time")),
+          );
+          if (t > Date.now()) onSave(t);
+        }}
+      >
+        <label>
+          {tr("Remind me", "Recordarme")}
+          <input name="time" type="datetime-local" required />
+        </label>
+        <button className="primary">{tr("Save", "Guardar")}</button>
+        <button type="button" onClick={onClose}>
+          {tr("Cancel", "Cancelar")}
+        </button>
+      </form>
+    </dialog>
+  );
+}
+export function AlertSettings({ tr }: { tr: Tr }) {
+  const [error, warn] = useState(false);
+  return (
+    <>
+      {(
+        [
+          [
+            "autoRead",
+            "Mark messages read on open",
+            "Marcar como leído al abrir",
+          ],
+          ["alerts", "Notify me about new mail", "Avisar al recibir correo"],
+          [
+            "previewAlerts",
+            "Include subject in notifications",
+            "Mostrar asunto en avisos",
+          ],
+        ] as const
+      ).map(([id, en, es]) => (
+        <label key={id}>
+          <input
+            type="checkbox"
+            defaultChecked={
+              id === "autoRead"
+                ? localStorage[id] !== "off"
+                : localStorage[id] === "yes"
+            }
+            onChange={async (e) => {
+              const input = e.currentTarget;
+              if (
+                id === "alerts" &&
+                input.checked &&
+                (!window.Notification ||
+                  (await Notification.requestPermission()) !== "granted")
+              ) {
+                warn(true);
+                input.checked = false;
+              }
+              localStorage[id] = input.checked ? "yes" : "off";
+            }}
+          />
+          {tr(en, es)}
+        </label>
+      ))}
+      {error && (
+        <p role="alert">
+          {tr(
+            "Allow notifications in Windows settings.",
+            "Permite las notificaciones en Windows.",
+          )}
+        </p>
+      )}
+      <label>
+        {tr("Quiet hours", "Horario de silencio")}
+        {["quietFrom", "quietTo"].map((id, i) => (
+          <input
+            key={id}
+            aria-label={i ? tr("End", "Fin") : tr("Start", "Inicio")}
+            type="number"
+            min="0"
+            max="23"
+            defaultValue={localStorage[id] ?? (i ? 7 : 22)}
+            onChange={(e) => {
+              if (e.target.validity.valid) localStorage[id] = e.target.value;
+            }}
+          />
+        ))}
+      </label>
+    </>
+  );
+}

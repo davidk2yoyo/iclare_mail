@@ -1,0 +1,13 @@
+# iClare Mail · Seguimiento
+
+Rama de revisión fix/desktop-super-mail desde 23e1f05. El documento vigente es PROMPT_MAESTRO.md. Se conserva el archivo anterior local sin usarlo. Sin cuentas reales ni publicación.
+
+## 1 · Correo
+En curso. Acceso comprobado a Mobbin con capturas reales. Referencias y decisiones en DESIGN_REFERENCES.md. Se capturó la interfaz inicial con un buzón ficticio.
+
+## Pendiente
+Comprobar las acciones, redacción y entrega, Mis respuestas, motor de IA, agentes y primer uso. La verificación con servicios externos queda fuera de la ejecución automática.
+
+## 1 · Bandeja
+
+Implementado en escritorio para una cuenta IMAP seleccionada. Carpetas, selección y acciones, fecha contextual, búsqueda con filtros, conversaciones por identificador de la página activa, atajos, avisos y posponer. La vista móvil alterna lista y lectura. IMAP IDLE se combina con la actualización periódica. La caché cifrada de los últimos 100 mensajes expira en 24 horas. Se verificaron las 82 pruebas previas y dos nuevas con transporte ficticio. Deshacer movimientos depende de MOVE y la correspondencia de identificadores devuelta por el servidor. Pendiente validar avisos de WebView2, filtros y cortes con servidores reales. La búsqueda de archivos comprueba la estructura de mensajes multipart por página.

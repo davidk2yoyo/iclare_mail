@@ -1,14 +1,22 @@
 import {
   createElement,
+  useEffect,
   useState,
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { request } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import { Copy, X, ShieldCheck } from "lucide-react";
 export type MailNode =
   | string
-  | { tag: string; style: CSSProperties; link?: string; children: MailNode[] };
+  | {
+      tag: string;
+      index?: number;
+      style: CSSProperties;
+      link?: string;
+      children: MailNode[];
+    };
 const supported = new Set(
   "div section article p span strong b em i u s small h1 h2 h3 h4 h5 h6 br hr ul ol li blockquote pre code".split(
     " ",
@@ -26,17 +34,49 @@ const cells: Record<string, string> = {
 export function MailLayout({
   tree,
   blocked,
+  imageKey,
+  id,
+  trusted,
   tr,
 }: {
   tree: MailNode[];
   blocked?: boolean;
+  imageKey?: string;
+  id?: string;
+  trusted?: boolean;
   tr: Tr;
 }) {
+  const [images, display] = useState<string[]>([]),
+    [allowed, allow] = useState(!!trusted),
+    [failed, fail] = useState(false);
+  async function load(trust?: boolean) {
+    try {
+      const list = await request<string[]>("images", {
+        id,
+        key: imageKey,
+        trust,
+      });
+      display(list);
+      if (trust !== undefined) allow(trust);
+      fail(trust !== false && !list.some(Boolean));
+    } catch {
+      fail(true);
+    }
+  }
+  useEffect(() => {
+    if (trusted && imageKey) void load();
+  }, [imageKey]);
   const [link, reveal] = useState("");
   const [copied, report] = useState(false);
   function render(item: MailNode, key: number): ReactNode {
     if (typeof item === "string") return item;
     const { tag, children, style } = item;
+    if (tag === "remote") {
+      const src = images[item.index ?? -1];
+      return src ? (
+        <img key={key} src={src} alt="" style={{ maxWidth: "100%" }} />
+      ) : null;
+    }
     if (tag === "br" || tag === "hr") return createElement(tag, { key });
     const content = children.map(render);
     if (tag === "a" && item.link) {
@@ -89,9 +129,26 @@ export function MailLayout({
       {blocked && (
         <div className="blockedMedia">
           <ShieldCheck size={16} />
-          {tr(
-            "Remote images blocked to protect your privacy.",
-            "Imágenes remotas bloqueadas para proteger tu privacidad.",
+          {images.some(Boolean)
+            ? tr("Remote images shown", "Imágenes visibles")
+            : tr(
+                "Remote images blocked to protect your privacy.",
+                "Imágenes remotas bloqueadas para proteger tu privacidad.",
+              )}
+          {imageKey && (
+            <>
+              {!images.some(Boolean) && (
+                <button onClick={() => void load()}>
+                  {tr("Show once", "Mostrar esta vez")}
+                </button>
+              )}
+              <button onClick={() => void load(!allowed)}>
+                {allowed
+                  ? tr("Stop trusting", "Dejar de confiar")
+                  : tr("Trust this sender", "Confiar en este remitente")}
+              </button>
+              {failed && tr("Images unavailable", "Imágenes no disponibles")}
+            </>
           )}
         </div>
       )}
