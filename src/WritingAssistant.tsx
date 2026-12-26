@@ -1,3 +1,5 @@
+import { request as mailRequest } from "./MailConnections";
+import { useReplies } from "./MyReplies";
 import { useEffect, useState, useRef } from "react";
 import {
   Sparkles,
@@ -47,6 +49,8 @@ function useAssistant(tr: Tr, reading = false, inbox?: string, guide?: string) {
     : [];
   const local = mode === "device";
   const remote = isProvider(mode);
+  const [remember, rememberGrant] = useState(false);
+  const optionsForMail = useReplies(reading ? inbox : undefined);
   const [review, ask] = useState<Brief>();
   const [problem, setProblem] = useState("");
   const [result, show] = useState<{ task: Task; text: string }>();
@@ -104,7 +108,7 @@ function useAssistant(tr: Tr, reading = false, inbox?: string, guide?: string) {
     const controller = new AbortController();
     request.current = controller;
     const brief = {
-      guide,
+      guide: guide ?? optionsForMail?.current.rules[task],
       task,
       context,
       provider: isProvider(mode) ? mode : undefined,
@@ -113,9 +117,36 @@ function useAssistant(tr: Tr, reading = false, inbox?: string, guide?: string) {
       first:
         task === "reply" || task === "write" ? first?.slice(0, 120) : undefined,
     };
-    if (remote && !confirmed) {
-      ask(brief);
-      return;
+    if (remote) {
+      const key = JSON.stringify([
+        mode,
+        profile?.models[mode],
+        profile?.revision,
+        task,
+        reading,
+      ]);
+      let allowed = false;
+      if (inbox && (!confirmed || remember)) {
+        wait(true);
+        try {
+          allowed = (
+            await mailRequest<{ allowed: boolean }>("permissions", {
+              id: inbox,
+              key,
+              op: confirmed ? "allow" : "check",
+            })
+          ).allowed;
+        } catch {
+          /* default to a single confirmation */
+        }
+        if (controller.signal.aborted) return;
+        wait(false);
+      }
+      if (!confirmed && !allowed) {
+        rememberGrant(false);
+        ask(brief);
+        return;
+      }
     }
     wait(true);
     try {
@@ -190,10 +221,10 @@ function useAssistant(tr: Tr, reading = false, inbox?: string, guide?: string) {
         <div className="reviewText">
           {review.first && <b>{review.first} · </b>}
           {review.text}
-          {guide && (
+          {review.guide && (
             <details>
               <summary>{tr("Profile details", "Datos del perfil")}</summary>
-              {guide}
+              {review.guide}
             </details>
           )}
           {review.context && (
@@ -211,6 +242,19 @@ function useAssistant(tr: Tr, reading = false, inbox?: string, guide?: string) {
             </p>
           )}
         </div>
+        {inbox && (
+          <label>
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(e) => rememberGrant(e.target.checked)}
+            />
+            {tr(
+              "Remember for this account, model and task. Revoke in My replies.",
+              "Recordar para esta cuenta, modelo y función. Revoca en Mis respuestas.",
+            )}
+          </label>
+        )}
         <div className="aiActions">
           <button onClick={clear}>
             <SymbolIcon name="x" />
@@ -223,7 +267,9 @@ function useAssistant(tr: Tr, reading = false, inbox?: string, guide?: string) {
             }
           >
             <SymbolIcon name="check" />
-            {tr("Authorize once", "Autorizar una vez")}
+            {remember
+              ? tr("Allow", "Autorizar")
+              : tr("Authorize once", "Autorizar una vez")}
           </button>
         </div>
       </div>
@@ -499,15 +545,17 @@ export function WritingAssistant({
   );
 }
 export function ReadingAssistant({
+  inbox,
   message,
   tr,
   reply,
 }: {
+  inbox?: string;
   message: Pick<Mail, "from" | "body">;
   tr: Tr;
   reply: (text: string) => void;
 }) {
-  const a = useAssistant(tr, true);
+  const a = useAssistant(tr, true, inbox);
   const first = message.from.split(/[ ,@]/)[0];
   return (
     <section

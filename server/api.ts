@@ -1,3 +1,4 @@
+import { runTask, structured } from "./tasks.ts";
 import {
   defaults,
   providers,
@@ -377,25 +378,34 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
       await box.seal(vault),
     ).run();
   }
-  const count = id === "ollamaLocal" ? used : await reserve();
+  let count = id === "ollamaLocal" ? used : await reserve();
   const generate = (delta?: (s: string) => void) =>
-    writeText(
-      id,
-      credential ?? "",
-      model,
-      test ? null : { task, text, language, first, context },
-      task === "plan" || task === "rule"
-        ? ""
-        : [
-            prefs.style,
-            typeof body.guide === "string" ? body.guide.slice(0, 3500) : "",
-          ]
-            .filter(Boolean)
-            .join("\n"),
-      send,
-      req.signal,
-      delta,
-    );
+    runTask({
+      task,
+      input: text,
+      schema: rule && !test ? structured(task) : undefined,
+      budget: async () => {
+        if (id !== "ollamaLocal") count = await reserve();
+      },
+      generate: (text) =>
+        writeText(
+          id,
+          credential ?? "",
+          model,
+          test ? null : { task, text, language, first, context },
+          task === "plan" || task === "rule"
+            ? ""
+            : [
+                prefs.style,
+                typeof body.guide === "string" ? body.guide.slice(0, 3500) : "",
+              ]
+                .filter(Boolean)
+                .join("\n"),
+          send,
+          req.signal,
+          delta,
+        ),
+    });
   if (!test && !rule && req.headers.get("accept") === "application/x-ndjson") {
     return new Response(
       new ReadableStream({

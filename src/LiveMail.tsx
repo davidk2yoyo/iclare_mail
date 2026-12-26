@@ -1,3 +1,5 @@
+import { readMailbox, reason } from "./mail-read";
+import { Attention } from "./Attention";
 import { ReplyIdeas } from "./ReplyIdeas";
 import { DraftList } from "./LiveOutbox";
 import {
@@ -55,72 +57,6 @@ type Content = {
 };
 const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
 
-async function readMailbox<T>(
-  route: "open" | "older" | "sync",
-  args: object,
-  current = () => true,
-) {
-  for (const delay of [250, 500, 1000, 1500, 2000, 3000]) {
-    try {
-      return await request<T>(route, args);
-    } catch (err) {
-      if (!(err instanceof Error) || err.message !== "busy" || !current())
-        throw err;
-      await new Promise((resolve) => setTimeout(resolve, delay));
-      if (!current()) throw err;
-    }
-  }
-  return request<T>(route, args);
-}
-function reason(e: unknown, tr: Tr) {
-  switch (e instanceof Error ? e.message : "") {
-    case "auth":
-      return tr(
-        "Sign-in failed. Check the username and password in Settings.",
-        "El servidor rechazó el acceso. Revisa el usuario y la contraseña en Ajustes.",
-      );
-    case "dns":
-      return tr(
-        "Mail server not found. Check the server name and network.",
-        "No se encontró el servidor de correo. Revisa el nombre del servidor y la red.",
-      );
-    case "timeout":
-      return tr(
-        "The mail server took too long to respond.",
-        "El servidor de correo tardó demasiado en responder.",
-      );
-    case "busy":
-      return tr(
-        "This account is syncing. Retry in a moment.",
-        "La cuenta se está sincronizando. Vuelve a intentarlo en un momento.",
-      );
-    case "scope":
-      return tr(
-        "Reconnect with permission to read messages.",
-        "Vuelve a conectar la cuenta con permiso para leer mensajes.",
-      );
-    case "size":
-      return tr(
-        "Exceeds the local size limit.",
-        "Supera el límite de tamaño local.",
-      );
-    case "expired":
-      return tr(
-        "Session expired. Reconnect the account.",
-        "Sesión caducada. Vuelve a conectar la cuenta.",
-      );
-    case "changed":
-      return tr(
-        "The mailbox changed. Sync and try again.",
-        "La bandeja cambió. Sincroniza e inténtalo otra vez.",
-      );
-    default:
-      return tr(
-        "Could not complete the request. Check the connection.",
-        "No se pudo completar la solicitud. Revisa la conexión.",
-      );
-  }
-}
 export function LiveMail({
   privateList,
   startAgent,
@@ -140,6 +76,7 @@ export function LiveMail({
   setup: () => void;
   addAccount?: () => void;
 }) {
+  const [attachment, extract] = useState("");
   const [page, browse] = useState<Omit<WindowData, "at"> & { id: string }>();
   const [paging, fetching] = useState(false);
   const [source, original] = useState<string>();
@@ -362,6 +299,7 @@ export function LiveMail({
       return;
     const seq = ++generation.current;
     if (!part) {
+      extract("");
       pick(key(row));
       show(undefined);
     }
@@ -1125,15 +1063,112 @@ export function LiveMail({
                         reply={(text, p) => compose("reply", text, p)}
                       />
                     )}
-                    <ReadingAssistant
-                      key={active}
-                      tr={tr}
-                      message={{
-                        from: selected.from,
-                        body: body.runs.map((r) => r.text).join(""),
-                      }}
-                      reply={(text) => compose("reply", text)}
-                    />
+                    {restore &&
+                      !folders.page &&
+                      selected.a.kind === "imap" &&
+                      body.files
+                        .filter((f) => /\.pdf$/i.test(f.name))
+                        .map((f) => (
+                          <button
+                            className="outline"
+                            key={"pdf" + f.id}
+                            onClick={async () => {
+                              const seq = generation.current;
+                              try {
+                                const result = await request<{ text: string }>(
+                                  "file",
+                                  {
+                                    id: selected.a.id,
+                                    message: selected.id,
+                                    epoch: selected.epoch,
+                                    part: f.id,
+                                    extract: true,
+                                  },
+                                );
+                                if (seq === generation.current) {
+                                  if (!result.text.trim()) throw Error();
+                                  extract(result.text);
+                                }
+                              } catch {
+                                if (seq === generation.current)
+                                  warn(
+                                    tr(
+                                      "Cannot read this PDF. It may need OCR.",
+                                      "No se pudo leer el PDF. Puede requerir OCR.",
+                                    ),
+                                  );
+                              }
+                            }}
+                          >
+                            {tr("Review PDF", "Revisar PDF")} · {f.name}
+                          </button>
+                        ))}
+                    {restore ? (
+                      <Attention
+                        key={active + attachment.length}
+                        tr={tr}
+                        id={selected.a.id}
+                        uid={JSON.stringify([
+                          folders.folder,
+                          selected.epoch,
+                          selected.id,
+                        ])}
+                        from={selected.from}
+                        body={
+                          attachment || body.runs.map((r) => r.text).join("")
+                        }
+                        reply={(text) => compose("reply", text)}
+                        conversation={
+                          !folders.page &&
+                          selected.a.kind === "imap" &&
+                          thread(
+                            visible.filter((r) => r.a.id === selected.a.id),
+                            selected,
+                          ).length
+                            ? async () => {
+                                const items = [
+                                  selected,
+                                  ...thread(
+                                    visible.filter(
+                                      (r) => r.a.id === selected.a.id,
+                                    ),
+                                    selected,
+                                  ).slice(0, 7),
+                                ].sort((a, b) => (a.date ?? 0) - (b.date ?? 0));
+                                const lines: string[] = [];
+                                for (const r of items) {
+                                  const data =
+                                    r === selected
+                                      ? body
+                                      : await readMailbox<Content>("open", {
+                                          id: r.a.id,
+                                          message: r.id,
+                                          epoch: r.epoch,
+                                        });
+                                  lines.push(
+                                    (
+                                      r.from +
+                                      " · " +
+                                      data.runs.map((t) => t.text).join("")
+                                    ).slice(0, 740),
+                                  );
+                                }
+                                return lines.join("\n");
+                              }
+                            : undefined
+                        }
+                      />
+                    ) : (
+                      <ReadingAssistant
+                        key={active}
+                        tr={tr}
+                        message={{
+                          from: selected.from,
+                          body: body.runs.map((r) => r.text).join(""),
+                        }}
+                        reply={(text) => compose("reply", text)}
+                      />
+                    )}
                   </>
                 )}
               </>

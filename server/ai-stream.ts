@@ -8,6 +8,7 @@ export async function streamText(
 ) {
   if (!response.body) throw Error();
   const decoder = new TextDecoder();
+  let suppress = false;
   let pending = "",
     text = "",
     finished = false,
@@ -35,7 +36,8 @@ export async function streamText(
     if (typeof token === "string" && token && text.length < 12000) {
       const part = token.slice(0, 12000 - text.length);
       text += part;
-      delta(part);
+      if (part.includes("<")) suppress = true;
+      if (!suppress) delta(part);
     }
   }
   try {

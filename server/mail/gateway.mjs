@@ -1,3 +1,5 @@
+import { pdfText } from "./pdf.mjs";
+import { permission } from "./permissions.mjs";
 import { replySettings } from "./replies.mjs";
 import { outgoing } from "./outgoing.mjs";
 import { imageAccess } from "./media.mjs";
@@ -238,6 +240,21 @@ export function mailGateway(
     )
       return result({ error: "invalid" }, 400);
     const b = await req.json();
+    if (u.pathname === "/api/mail/attention" && manual && accounts.has(b.id)) {
+      if (typeof b.uid !== "string" || b.uid.length > 600)
+        throw Error("invalid");
+      let rows = sessions.feature("attention", b.id) ?? [];
+      if (typeof b.value === "boolean") {
+        rows = [
+          { uid: b.uid, value: b.value },
+          ...rows.filter((r) => r.uid !== b.uid),
+        ].slice(0, 500);
+        sessions.writeFeature("attention", b.id, rows);
+      }
+      return result({ value: rows.find((r) => r.uid === b.uid)?.value });
+    }
+    if (u.pathname === "/api/mail/permissions" && manual && accounts.has(b.id))
+      return result(permission(sessions, b));
     if (u.pathname === "/api/mail/replies" && manual)
       return result(replies.run(b));
     if (u.pathname === "/api/mail/outgoing" && manual)
@@ -442,6 +459,8 @@ export function mailGateway(
           ? await webContent(a, op, send)
           : await socket(a, null, op);
         if (accounts.get(b.id) !== a || expired(a)) throw Error("expired");
+        if (manual && op.part && b.extract === true)
+          return result({ text: await pdfText(data) });
         return result(manual ? images.bind(b.id, data) : data);
       } finally {
         locks.delete(b.id);

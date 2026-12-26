@@ -21,10 +21,7 @@ export const models = {
   openai: ["gpt-5.4-mini", "gpt-6-luna", "gpt-6.2-sol"],
   anthropic: ["claude-sonnet-5-6", "claude-haiku-5-5", "claude-opus-5-6"],
   gemini: ["gemini-3.5-flash-lite", "gemini-3.8-flash"],
-  nebius: [
-    "meta-llama/Meta-Llama-3.1-70B-Instruct",
-    "deepseek-ai/DeepSeek-R1-0528",
-  ],
+  nebius: ["nvidia/Nemotron-3_5-Lightning", "nvidia/Nemotron-3.5-Super-VL"],
   ollama: ["gemma4:31b", "gpt-oss:20b"],
   ollamaLocal: ["gemma3:4b", "llama3.2:3b", "qwen3:4b"],
   openrouter: ["openai/gpt-5.4-mini", "anthropic/claude-sonnet-4.6"],

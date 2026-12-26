@@ -274,6 +274,18 @@ export function AiCenter({
           "Elige cómo redactar y transcribir en todos los buzones de tu perfil.",
         )}
       </p>
+      {profile && profile.writer === "demo" && !dictation && !dirty && (
+        <div className="aiChips">
+          {local && (
+            <button onClick={() => choose("ollamaLocal")}>
+              {tr("On this computer", "En este equipo")} · Ollama
+            </button>
+          )}
+          <button onClick={() => choose("openai")}>
+            {tr("Connect a provider", "Conectar un proveedor")}
+          </button>
+        </div>
+      )}
       <div className="centerGrid">
         <div className="providerRail">
           <section className="glass">

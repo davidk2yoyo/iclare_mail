@@ -12,6 +12,7 @@ import { dirname, join, relative, sep } from "node:path";
 // Browser libraries are already compiled into the worker. Only the local
 // server needs Node packages. Let npm resolve nested and shared dependencies.
 const roots = [
+  "unpdf",
   "htmlparser2",
   "imapflow",
   "libmime",
@@ -113,6 +114,10 @@ export function stageRuntime(runtime) {
     "server/speech.mjs",
     "server/ai-store.mjs",
     "server/api.ts",
+    "server/tasks.ts",
+    "server/mail/pdf.mjs",
+    "src/evidence.ts",
+    "server/mail/permissions.mjs",
     "server/ai-stream.ts",
     "server/providers.ts",
     "server/0001_ai.sql",

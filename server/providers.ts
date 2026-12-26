@@ -181,9 +181,9 @@ export async function writeText(
     : brief.task === "subject"
       ? 128
       : ["summary", "plan", "rule"].includes(brief.task)
-        ? 512
+        ? 1800
         : ["write", "reply"].includes(brief.task)
-          ? 900
+          ? 2048
           : 2400;
   const auth = { Authorization: "Bearer " + key };
   switch (provider) {

@@ -88,3 +88,9 @@ Public Mobbin references [Perplexity audio input](https://mobbin.com/explore/scr
 - [Outseta](https://mobbin.com/screens/0933d48a-4fe1-411a-9509-3cbe186a7bcf?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Las plantillas tienen su propia lista. Añadimos nombre, carpeta y atajo.
 - [HoneyBook](https://mobbin.com/screens/5c6c3313-c6ff-42fd-ad31-b7a664f7d30b?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). La respuesta de ausencia se lee antes de activarla. Mostramos texto y fechas junto a la configuración.
 - [Superhuman Mail](https://mobbin.com/screens/d03d0bfe-fc54-4bf2-829f-69b4b8464c1d?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Las fechas limitan la respuesta de ausencia. El texto de vacaciones exige confirmación específica.
+
+## 4 · IA
+
+- [Linktree](https://mobbin.com/screens/c50e888f-46d4-4962-838e-4a1dc80abfa9?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Vista previa junto a la configuración y acciones de prueba.
+- [Delphi](https://mobbin.com/screens/8a7bfb60-8400-4ee9-808e-72488812036c?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Separar preferencias de escritura del selector de proveedor.
+- [Linear](https://mobbin.com/screens/c95251bf-9126-4817-8d30-934fe1bc59f0?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Instrucciones editables y versiones recuperables.

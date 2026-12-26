@@ -260,6 +260,10 @@ try {
       .locator(".ProseMirror")
       .fill("Gracias por compartir la colección.");
   }
+  if (dest === "phase4") {
+    await button("Ajustes").click();
+    await button("Redacción e IA").click();
+  }
   for (const lang of ["es", "en"]) {
     await page.locator(".nativeOptions select").selectOption(lang);
     for (const theme of ["dark", "light"]) {

@@ -64,6 +64,10 @@ for (const c of JSON.parse(readFileSync("licenses/providers.cdx.json"))
   );
 }
 text +=
+  "\n## PDF.js 6.5.438 (bundled in unpdf)\n\nCopyright Mozilla Foundation. Apache License 2.0\n\n" +
+  readFileSync("LICENSE", "utf8").trimEnd() +
+  "\n";
+text +=
   "\n## Provider marks\n\n```\n" +
   readFileSync("licenses/provider-marks.txt", "utf8") +
   "\n```\n";

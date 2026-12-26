@@ -301,6 +301,19 @@ function Settings({ id, tr }: { id: string; tr: Tr }) {
   }
   return (
     <>
+      <button
+        className="outline"
+        onClick={() =>
+          void request("permissions", { op: "reset", id })
+            .then(() => note(tr("Permissions revoked", "Permisos revocados")))
+            .catch(() => note(tr("Try again", "Inténtalo de nuevo")))
+        }
+      >
+        {tr(
+          "AI permissions · Always ask",
+          "Permisos de IA · Preguntar siempre",
+        )}
+      </button>
       <div className="replyTabs">
         {tabs.map((t, i) => (
           <button

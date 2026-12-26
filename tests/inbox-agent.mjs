@@ -170,7 +170,13 @@ test("Revoke, stop and epoch change block further automatic actions", () => {
   }
 });
 test("User-approved model planning excludes style, account, message and credentials and cannot execute", async (t) => {
-  const g = gateway();
+  const g = gateway((n) =>
+    JSON.stringify(
+      n === 1
+        ? { command: "unread" }
+        : { from: "", subject: "facturas", action: "star", target: "" },
+    ),
+  );
   t.after(() => g.db.close());
   const first = await (await g.api("profile")).json();
   const prefs = { ...defaults, writer: "openai", style: "private-style" };

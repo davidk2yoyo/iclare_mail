@@ -238,3 +238,38 @@ test("Profiles, variable safety, instruction revision and vacation stop rules", 
   assert.equal(calls[0].draft.headers["Auto-Submitted"], "auto-replied");
   assert.equal(canReply(away, row, [], Date.now() - 2 * 86400000), false);
 });
+
+import { runTask, structured } from "../server/tasks.ts";
+import { evidence } from "../src/evidence.ts";
+import { permission } from "../server/mail/permissions.mjs";
+test("Structured tasks hide reasoning, repair once, reject extra authority and respect revocation", async () => {
+  let n = 0,
+    b = 0;
+  const job = {
+    input: "hi",
+    task: "plan",
+    schema: structured("plan"),
+    budget: async () => {
+      b++;
+    },
+    generate: async () =>
+      ++n === 2 ? '<think>secret</think>{"command":"unread"}' : '{"send":"to"}',
+  };
+  assert.equal(await runTask(job), '{"command":"unread"}');
+  assert.equal(b, 1);
+  await assert.rejects(runTask(job));
+  assert.equal(n, 4);
+  const data = new Map(),
+    store = {
+      feature: (_, id) => data.get(id),
+      writeFeature: (_, id, v) => data.set(id, v),
+    };
+  const grant = { id: "account", key: "provider and function" };
+  permission(store, { ...grant, op: "allow" });
+  assert.ok(permission(store, grant).allowed);
+  assert.ok(!permission(store, { ...grant, id: "another" }).allowed);
+  permission(store, { ...grant, op: "reset" });
+  assert.ok(!permission(store, grant).allowed);
+  assert.equal(evidence("Due date 2025-02-29").due, "");
+  assert.equal(evidence("Total: COP 1.350,20").total, "1350.20");
+});

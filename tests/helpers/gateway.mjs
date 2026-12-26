@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { aiRequest } from "../../server/api.ts";
 export const fake = "fictional-key-for-testing-only";
-export function gateway() {
+export function gateway(answer) {
   const db = new DatabaseSync(":memory:");
   db.exec(
     readFileSync(new URL("../../server/0001_ai.sql", import.meta.url), "utf8"),
@@ -24,7 +24,14 @@ export function gateway() {
     calls.push({ url, ...options });
     return Response.json({
       output: [
-        { content: [{ type: "output_text", text: "Respuesta de prueba" }] },
+        {
+          content: [
+            {
+              type: "output_text",
+              text: answer?.(calls.length) ?? "Respuesta de prueba",
+            },
+          ],
+        },
       ],
       text: "Texto dictado",
     });

@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:43902686-273a-4fb4-afff-f7d2dd1eb890",
+  "serialNumber": "urn:uuid:559b4e4a-99c5-41df-80d8-53c7b0627b77",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-24T05:01:49.207Z",
+    "timestamp": "2026-12-26T20:56:47.878Z",
     "lifecycles": [
       {
         "phase": "pre-build"
@@ -15,7 +15,7 @@
       {
         "vendor": "npm",
         "name": "cli",
-        "version": "11.19.1"
+        "version": "11.21.3"
       }
     ],
     "component": {
@@ -3849,6 +3849,34 @@
       ]
     },
     {
+      "bom-ref": "unpdf@3.1.0",
+      "type": "library",
+      "name": "unpdf",
+      "version": "3.1.0",
+      "scope": "required",
+      "purl": "pkg:npm/unpdf@3.1.0",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/unpdf/-/unpdf-3.1.0.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "411f1411f4af7caa23e9d27de29f40a3dd68cdcc86425507c18b37fdebf47d85d6fbe58c068eca150610f5502f9c3cdbc7e58779a7ff66c69c51a52a9d67e162"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
       "bom-ref": "vite@8.4.5",
       "type": "library",
       "name": "vite",
@@ -3931,6 +3959,7 @@
         "prosemirror-view@1.45.0",
         "react@19.3.1",
         "react-dom@19.3.1",
+        "unpdf@3.1.0",
         "@electric-sql/pglite@0.6.4",
         "@electric-sql/pglite-pgvector@0.2.0",
         "@iconify-json/tabler@1.2.54",
@@ -4597,6 +4626,10 @@
         "@typescript/typescript-win32-arm64@7.1.2",
         "@typescript/typescript-win32-x64@7.1.2"
       ]
+    },
+    {
+      "ref": "unpdf@3.1.0",
+      "dependsOn": []
     },
     {
       "ref": "vite@8.4.5",
