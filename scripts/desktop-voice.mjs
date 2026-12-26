@@ -34,7 +34,7 @@ function download(part, file) {
 mkdirSync(dest);
 const archive = join(root, "whisper.tgz");
 download(source, archive);
-execFileSync("tar", ["-xf", archive, "-C", root]);
+execFileSync("tar", ["-xf", "whisper.tgz"],{cwd:root});
 const src = join(root, "whisper.cpp-" + source.version);
 const build = join(root, "build");
 execFileSync(
