@@ -1,3 +1,4 @@
+import { validateFilters } from "./searches.mjs";
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
 import { imapContent } from "./content.mjs";
@@ -127,6 +128,7 @@ export async function folderOperation(client, op) {
   if (q.since) where.since = new Date(q.since + "T00:00:00Z");
   if (q.before) where.before = new Date(q.before + "T00:00:00Z");
   if (q.star) where.flagged = true;
+  if (q.unread) where.seen = false;
   if (q.file) where.header = { "Content-Type": "multipart/" };
   const ids = box.exists
     ? await client.search(Object.keys(where).length ? where : { all: true }, {
@@ -194,18 +196,7 @@ export function folderService(socket, cache, history) {
     check(allowed(folder));
     if (kind === "view") {
       const filters = b.filters ?? {};
-      for (const [k, v] of Object.entries(filters))
-        check(
-          ["star", "file"].includes(k)
-            ? typeof v === "boolean"
-            : ["subject", "body", "person", "since", "before"].includes(k) &&
-                typeof v === "string" &&
-                v.length <= 240 &&
-                !/[\x00-\x1f]/.test(v) &&
-                (!v ||
-                  !["since", "before"].includes(k) ||
-                  /^\d{4}-\d{2}-\d{2}$/.test(v)),
-        );
+      validateFilters(filters);
       if (b.before)
         check(
           views.get(id)?.folder === folder &&

@@ -1,13 +1,8 @@
+import { SearchMail } from "./SearchMail";
 import { AgentDesk } from "./AgentDesk";
 import { readMailbox, reason } from "./mail-read";
 import { DraftList } from "./LiveOutbox";
-import {
-  FolderRail,
-  FilterForm,
-  MailTools,
-  Commands,
-  useFolders,
-} from "./MailFolders";
+import { FolderRail, MailTools, Commands, useFolders } from "./MailFolders";
 import { humanDate } from "./mail-tools";
 import { Reminder, useMailAlerts } from "./MailAlerts";
 
@@ -660,7 +655,9 @@ export function LiveMail({
                 }}
               />
             </label>
-            {folders.id && <FilterForm state={folders} tr={tr} />}
+            {folders.id && (
+              <SearchMail key={folders.id} state={folders} tr={tr} />
+            )}
             {folders.checked.length > 0 && visible[0] && (
               <MailTools
                 state={folders}

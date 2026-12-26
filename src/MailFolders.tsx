@@ -10,7 +10,6 @@ import {
   FilePen,
   MailOpen,
   Mail,
-  SlidersHorizontal,
   FolderInput,
   Clock,
   Command,
@@ -232,65 +231,6 @@ export function FolderRail({ state: s, tr }: { state: State; tr: Tr }) {
         );
       })}
     </nav>
-  );
-}
-export function FilterForm({ state: s, tr }: { state: State; tr: Tr }) {
-  const [open, toggle] = useState(false);
-  return (
-    <>
-      <button
-        className="filterBtn"
-        aria-expanded={open}
-        onClick={() => toggle(!open)}
-      >
-        <SlidersHorizontal size={15} />
-        {tr("Search server", "Buscar en servidor")}
-      </button>
-      {open && (
-        <form
-          className="mailFilters"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const q = Object.fromEntries(
-              new FormData(e.currentTarget),
-            ) as Filters;
-            if (q.file) q.file = true;
-            void s.visit(s.folder, q);
-          }}
-        >
-          {(
-            [
-              ["person", "From or to", "De o para"],
-              ["subject", "Subject", "Asunto"],
-              ["body", "Contains", "Contiene"],
-              ["since", "From date", "Desde"],
-              ["before", "Before", "Antes"],
-            ] as const
-          ).map(([k, en, es], i) => (
-            <label key={k}>
-              {tr(en, es)}
-              <input name={k} maxLength={240} type={i >= 3 ? "date" : "text"} />
-            </label>
-          ))}
-          <label>
-            <input type="checkbox" name="file" />
-            {tr("Has attachment", "Con adjunto")}
-          </label>
-          <button className="primary" disabled={s.busy}>
-            {tr("Search", "Buscar")}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              toggle(false);
-              void s.visit("INBOX");
-            }}
-          >
-            {tr("Clear", "Limpiar")}
-          </button>
-        </form>
-      )}
-    </>
   );
 }
 export function MailTools({

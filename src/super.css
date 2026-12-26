@@ -234,3 +234,60 @@
 .liveEditor input[type="file"][hidden] {
   display: none;
 }
+
+.searchHead,
+.savedFinds > div,
+.searchChoices {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  justify-content: space-between;
+}
+.searchHead {
+  padding-inline-end: 10px;
+  flex: none;
+}
+.searchHead .filterBtn,
+.savedFinds button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.searchHead [aria-expanded="true"],
+.savedFinds button:first-child {
+  color: var(--accent);
+}
+.searchChoices {
+  flex-wrap: wrap;
+  padding-block: 3px;
+}
+.searchChoices button,
+.savedFinds button {
+  font-size: 13px;
+  padding: 6px;
+}
+.searchPanel {
+  border-bottom: 1px solid var(--line);
+  background: var(--solid);
+  max-height: min(470px, 56dvh);
+}
+.searchPanel input:not([type="checkbox"]) {
+  min-width: 0;
+  width: 64%;
+}
+.searchPanel .searchChoices input {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+}
+.savedFinds {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+.savedFinds strong {
+  font-size: 12px;
+  color: var(--mid);
+}
+.savedFinds svg {
+  flex: none;
+}

@@ -125,6 +125,7 @@ export function stageRuntime(runtime) {
     "server/0001_ai.sql",
     "server/mail/cache.mjs",
     "server/mail/folders.mjs",
+    "server/mail/searches.mjs",
     "server/mail/outgoing.mjs",
     "server/mail/replies.mjs",
     "src/replies.ts",

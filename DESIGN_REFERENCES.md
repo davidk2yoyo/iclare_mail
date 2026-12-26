@@ -106,3 +106,9 @@ Public Mobbin references [Perplexity audio input](https://mobbin.com/explore/scr
 - [Zoho CRM](https://mobbin.com/screens/af2e3783-f284-4f8b-be98-dcc10c7ca2e1?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Mostrar la cuenta y el estado antes de los ajustes detallados.
 - [ClickUp](https://mobbin.com/screens/066eba12-b8bb-47a9-9ad5-29557d2ed03b?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Identificar al proveedor sin ofrecer un acceso OAuth sin configurar.
 - [Klaviyo](https://mobbin.com/screens/17e9b47c-7480-4686-8486-560d2edd97be?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Separar entrada y salida opcional con controles de verificación.
+
+## 7 · Búsquedas guardadas
+
+- [Mailchimp](https://mobbin.com/screens/ac68d596-acfc-427f-96ea-0b574e1380ce?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Filtros próximos a la lista de conversaciones.
+- [Teachable](https://mobbin.com/screens/75af12bd-c36b-45e8-8c02-08968330badd?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Separar asunto y remitente con una opción para limpiar.
+- [Superhuman Mail](https://mobbin.com/screens/e8be3d78-8d40-44fd-81aa-6e4700d6d8c3?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Recuperar una consulta sin perder la carpeta y limitar el espacio de los controles.

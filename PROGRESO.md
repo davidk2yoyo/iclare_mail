@@ -51,3 +51,7 @@ Se descargó el artefacto 17936296018 y se comprobaron los dos SHA-256 anteriore
 - screens/Comparar.html
 - screens/Resultados.txt
 - screens/Capturas-y-pruebas-0.19.0.zip
+
+## 7 · Búsquedas guardadas
+
+Se amplió la fase de correo de uso diario con búsquedas cifradas por cuenta y carpeta. Verificados el reinicio, aislamiento, borrado, validación de fechas y 16 capturas en screens/search. La consulta se ejecuta al seleccionarla y no guarda resultados ni cuerpos.

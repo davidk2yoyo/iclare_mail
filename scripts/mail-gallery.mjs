@@ -329,6 +329,19 @@ try {
       await button("Detectar proveedor").click();
       await page.getByLabel("Configurar envío (opcional)").check();
     }
+    if (dest === "search") {
+      await page.setViewportSize({ width: 820, height: 900 });
+      await button("Volver").click();
+      await button("Buscar en servidor").click();
+      await page.locator(".searchPanel input[name=subject]").fill("Factura");
+      await page.locator(".searchPanel input[name=file]").check();
+      await button("Guardar búsqueda").click();
+      await page
+        .locator(".searchPanel input[required]")
+        .fill("Facturas del mes");
+      await button("Guardar").click();
+      await page.locator(".savedFinds").waitFor();
+    }
     if (dest === "phase3") {
       await button("Ajustes").click();
       await button("Mis respuestas").click();

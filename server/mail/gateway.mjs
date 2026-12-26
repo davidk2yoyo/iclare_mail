@@ -1,3 +1,4 @@
+import { savedSearches } from "./searches.mjs";
 import { workflows } from "./workflows.mjs";
 import { pdfText } from "./pdf.mjs";
 import { permission } from "./permissions.mjs";
@@ -292,6 +293,12 @@ export function mailGateway(
     )
       return result({ error: "invalid" }, 400);
     const b = await req.json();
+    if (
+      u.pathname === "/api/mail/searches" &&
+      manual &&
+      accounts.get(b.id)?.kind === "imap"
+    )
+      return result(savedSearches(sessions, b));
     if (u.pathname === "/api/mail/workflows" && manual) {
       if (b.op !== "approve") return result(await flows.run(b));
       if (locks.has(b.id)) throw Error("busy");
