@@ -96,7 +96,12 @@ export function useFolders(
         kind: "view",
         folder: path,
         filters,
-        ...(older ? { before: page?.rows.at(-1)?.id, epoch: page?.epoch } : {}),
+        ...(older
+          ? {
+              before: page?.cursor ?? page?.rows.at(-1)?.id,
+              epoch: page?.epoch,
+            }
+          : {}),
       });
       if (seq.current === token) put({ ...data, id });
     } catch {

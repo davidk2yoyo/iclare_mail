@@ -43,6 +43,7 @@ export type FolderPage = {
   id: string;
   folder: string;
   view: string;
+  cursor?: string;
   rows: Header[];
   epoch: string;
   hasMore?: boolean;

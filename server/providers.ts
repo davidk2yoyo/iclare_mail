@@ -180,7 +180,7 @@ export async function writeText(
     ? 512
     : brief.task === "subject"
       ? 128
-      : ["summary", "plan", "rule"].includes(brief.task)
+      : ["summary", "plan", "rule", "workflow"].includes(brief.task)
         ? 1800
         : ["write", "reply"].includes(brief.task)
           ? 2048
@@ -303,7 +303,7 @@ export async function writeText(
           stream: !!delta,
           ...(fast ? { think: false } : {}),
           ...(local ? { keep_alive: "10m" } : {}),
-          ...(brief && ["rule", "plan"].includes(brief.task)
+          ...(brief && ["rule", "plan", "workflow"].includes(brief.task)
             ? { format: "json" }
             : {}),
           messages: [{ role: "user", content: prompt }],

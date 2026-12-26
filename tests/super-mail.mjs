@@ -405,3 +405,77 @@ test("Desktop-only Google and Microsoft refresh uses rotation and explicit revoc
     assert.equal(await auth.revoke(account), kind === "gmail");
   }
 });
+
+import { validProposal } from "../src/agent-contract.ts";
+test("Workflow proposals use a closed vocabulary and cannot add recipients or hidden operations", () => {
+  const p = {
+    match: "invoice",
+    target: "",
+    trigger: "arrival",
+    steps: ["extract", "remind", "reply"],
+  };
+  assert.ok(validProposal(p));
+  for (const data of [
+    { to: "another@example.test" },
+    { steps: ["send"] },
+    { steps: ["move"] },
+    { steps: ["read", "read"] },
+    { steps: ["remove"] },
+    { trigger: "always" },
+  ])
+    assert.equal(validProposal({ ...p, ...data }), false);
+});
+test("Five-day follow-up respects IMAP Answered, replies sent here, robot exclusions, and account pause", async () => {
+  const id = "i",
+    a = { kind: "imap", address: "a@example.test" },
+    smtp = { ...a, kind: "smtp" };
+  const data = new Map([
+    ["answered", [{ message: "local", until: Date.now() + 60000 }]],
+  ]);
+  const store = {
+    feature: (k) => structuredClone(data.get(k)),
+    writeFeature: (k, id, v) => data.set(k, structuredClone(v)),
+  };
+  const snap = {
+    epoch: "e",
+    rows: [{ answered: true }, { messageId: "local" }, { robot: true }, {}].map(
+      (r, i) => ({
+        ...r,
+        id: String(i + 1),
+        from: "x",
+        subject: "Budget",
+        date: Date.now() - 6 * 86400000,
+      }),
+    ),
+  };
+  const engine = workflows(
+    store,
+    new Map([
+      [id, a],
+      ["s", smtp],
+    ]),
+    { load: () => snap },
+    null,
+    { get: () => ({ current: { levels: {}, profiles: [] } }) },
+    { pauseAll() {} },
+  );
+  await engine.run({
+    id,
+    op: "create",
+    plan: {
+      es: true,
+      match: "",
+      steps: ["remind"],
+      trigger: "delay",
+      target: "",
+    },
+    confirm: true,
+  });
+  await engine.receive(id, a, snap, snap);
+  assert.deepEqual(
+    engine.list(id).events.map((e) => e.message),
+    ["4"],
+  );
+  await engine.run({ op: "pause", id });
+  assert.equal(engine.active(id), false);
+});

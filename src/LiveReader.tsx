@@ -1,0 +1,376 @@
+// SPDX-License-Identifier: Apache-2.0
+import { useState, useRef, useEffect, type ReactNode } from "react";
+import { ReplyIdeas } from "./ReplyIdeas";
+import { Attention } from "./Attention";
+import { Avatar } from "./ui";
+import { SymbolIcon as Icon } from "./Icons";
+import { ReadingAssistant } from "./WritingAssistant";
+import { request, type Account, type Header } from "./MailConnections";
+import type { Tr } from "./AiSession";
+import type { useFolders } from "./MailFolders";
+import { thread } from "./mail-tools";
+import { readMailbox } from "./mail-read";
+import {
+  ReplyAll,
+  Reply,
+  Forward,
+  FileText,
+  PanelsTopLeft,
+} from "lucide-react";
+import { MailLayout, type MailNode } from "./MailLayout";
+type Row = Header & { a: Account; epoch: string };
+export type Content = {
+  imageKey?: string;
+  trusted?: boolean;
+  tree?: MailNode[];
+  blocked?: boolean;
+  reply: string;
+  to?: string[];
+  cc?: string[];
+  fromAddress?: string;
+  messageId?: string;
+  runs: { text: string; bold?: boolean }[];
+  files: { name: string; id: string; size: number }[];
+};
+const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
+
+export function LiveReader({
+  visible,
+  selected,
+  load,
+  date,
+  clear,
+  senders,
+  body,
+  compose,
+  copies,
+  setup,
+  inline,
+  composer,
+  color,
+  loading,
+  issue,
+  restore,
+  folders,
+  tr,
+  active,
+}: {
+  visible: Row[];
+  selected: Row;
+  load: (r: Row, part?: string) => void;
+  date: (n: number | null, long?: boolean) => string;
+  clear: () => void;
+  senders: Account[];
+  body?: Content;
+  compose: (
+    mode?: "reply" | "all" | "forward",
+    text?: string,
+    profile?: string,
+  ) => void;
+  copies: string[];
+  setup: () => void;
+  inline: boolean;
+  composer: ReactNode;
+  color: (a: Account) => string;
+  loading: boolean;
+  issue: string;
+  restore: boolean;
+  folders: ReturnType<typeof useFolders>;
+  tr: Tr;
+  active: string;
+}) {
+  const [plain, plainView] = useState(false),
+    [attachment, extract] = useState(""),
+    [problem, warn] = useState("");
+  const generation = useRef(0);
+  useEffect(
+    () => () => {
+      generation.current++;
+    },
+    [],
+  );
+  return (
+    <>
+      {problem && <p role="alert">{problem}</p>}{" "}
+      {thread(
+        visible.filter((r) => r.a.id === selected.a.id),
+        selected,
+      ).map((m) => (
+        <button key={key(m)} className="threadItem" onClick={() => load(m)}>
+          {m.from} · {date(m.date)} · {m.subject}
+        </button>
+      ))}
+      <div className="readerCommands">
+        <button className="liveBack" onClick={clear}>
+          <Icon name="chevron-right" />
+          {tr("Back", "Volver")}
+        </button>
+        {senders.length ? (
+          <>
+            <button
+              className="primary"
+              disabled={!body}
+              onClick={() => compose("reply")}
+            >
+              <Reply size={17} />
+              {tr("Reply", "Responder")}
+            </button>
+            {body?.reply && copies.length > 0 && copies.length < 25 && (
+              <button
+                className="outline replyGroup"
+                aria-label={tr("Reply all", "Responder a todos")}
+                title={tr("Reply all", "Responder a todos")}
+                onClick={() => compose("all")}
+              >
+                <ReplyAll size={17} />
+                <span>{tr("Reply all", "Responder a todos")}</span>
+              </button>
+            )}
+            <button
+              className="outline"
+              disabled={!body}
+              onClick={() => compose("forward")}
+            >
+              <Forward size={17} />
+              {tr("Forward", "Reenviar")}
+            </button>
+          </>
+        ) : (
+          <button className="outline" onClick={setup}>
+            <Reply size={17} />
+            {tr("Set up sending to reply", "Configurar envío para responder")}
+          </button>
+        )}
+        {body?.tree?.length ? (
+          <button
+            className="layoutToggle"
+            onClick={() => plainView(!plain)}
+            aria-label={
+              plain
+                ? tr("Formatted view", "Ver con formato")
+                : tr("Plain text", "Texto plano")
+            }
+          >
+            {plain ? <PanelsTopLeft size={17} /> : <FileText size={17} />}
+            <span>
+              {plain
+                ? tr("Formatted view", "Ver con formato")
+                : tr("Plain text", "Texto plano")}
+            </span>
+          </button>
+        ) : null}
+      </div>
+      {inline && composer}
+      <div className="liveMeta">
+        <small>
+          <i style={{ background: color(selected.a) }} />
+          {selected.a.address}
+        </small>
+        <small
+          title={tr("Remote images blocked", "Imágenes remotas bloqueadas")}
+        >
+          <Icon name="shield-check" />
+          {tr("Protected view", "Vista protegida")}
+        </small>
+      </div>
+      <h2 dir="auto">{selected.subject || tr("No subject", "Sin asunto")}</h2>
+      <div className="liveSender">
+        <Avatar name={selected.from || "?"} />
+        <div>
+          <b dir="auto">{selected.from}</b>
+          {body?.fromAddress && !selected.from.includes(body.fromAddress) && (
+            <small dir="auto">{body.fromAddress}</small>
+          )}
+          {body?.reply && body.reply !== body.fromAddress && (
+            <small>
+              {tr("Reply to ", "Responder a ")}
+              {body.reply}
+            </small>
+          )}
+        </div>
+        <time>{date(selected.date, true)}</time>
+      </div>
+      {!!body?.to?.length && (
+        <details className="recipientInfo">
+          <summary>
+            {tr("Recipients", "Destinatarios")} ·{" "}
+            {body.to.length + (body.cc?.length ?? 0)}
+          </summary>
+          <p>
+            {tr("To", "Para")} · {body.to.join(", ")}
+          </p>
+          {!!body.cc?.length && <p>Cc · {body.cc.join(", ")}</p>}
+        </details>
+      )}
+      {loading && <p role="status">{tr("Loading…", "Cargando…")}</p>}
+      {issue && (
+        <p role="alert">
+          {issue}{" "}
+          {!body && (
+            <button className="outline" onClick={() => load(selected)}>
+              {tr("Retry", "Reintentar")}
+            </button>
+          )}
+        </p>
+      )}
+      {body && (
+        <>
+          {!plain && body.tree?.length ? (
+            <MailLayout
+              tree={body.tree}
+              key={body.imageKey}
+              id={selected.a.id}
+              imageKey={body.imageKey}
+              trusted={body.trusted}
+              blocked={body.blocked}
+              tr={tr}
+            />
+          ) : (
+            <div className="liveBody" dir="auto">
+              {body.runs.map((r, i) =>
+                r.bold ? <strong key={i}>{r.text}</strong> : r.text,
+              )}
+            </div>
+          )}
+          {body.files.map((f) => (
+            <button
+              className="liveFile"
+              disabled={loading}
+              key={f.id}
+              onClick={() => load(selected, f.id)}
+            >
+              <Icon name="file-text" />
+              <span>
+                {f.name}
+                <small>
+                  {(f.size / 1024).toLocaleString(tr("en", "es"), {
+                    maximumFractionDigits: 1,
+                  })}{" "}
+                  KB
+                </small>
+              </span>
+              <Icon name="download" />
+            </button>
+          ))}
+          {restore && (
+            <ReplyIdeas
+              key={"idea" + active}
+              row={selected}
+              sent={folders.boxes.some(
+                (f) => f.path === folders.folder && f.role === "sent",
+              )}
+              body={body.runs.map((r) => r.text).join("")}
+              tr={tr}
+              reply={(text, p) => compose("reply", text, p)}
+            />
+          )}
+          {restore &&
+            !folders.page &&
+            selected.a.kind === "imap" &&
+            body.files
+              .filter((f) => /\.pdf$/i.test(f.name))
+              .map((f) => (
+                <button
+                  className="outline"
+                  key={"pdf" + f.id}
+                  onClick={async () => {
+                    const seq = generation.current;
+                    try {
+                      const result = await request<{ text: string }>("file", {
+                        id: selected.a.id,
+                        message: selected.id,
+                        epoch: selected.epoch,
+                        part: f.id,
+                        extract: true,
+                      });
+                      if (seq === generation.current) {
+                        if (!result.text.trim()) throw Error();
+                        extract(result.text);
+                      }
+                    } catch {
+                      if (seq === generation.current)
+                        warn(
+                          tr(
+                            "Cannot read this PDF. It may need OCR.",
+                            "No se pudo leer el PDF. Puede requerir OCR.",
+                          ),
+                        );
+                    }
+                  }}
+                >
+                  {tr("Review PDF", "Revisar PDF")} · {f.name}
+                </button>
+              ))}
+          {restore ? (
+            <Attention
+              key={active + attachment.length}
+              tr={tr}
+              id={selected.a.id}
+              uid={JSON.stringify([
+                folders.folder,
+                selected.epoch,
+                selected.id,
+              ])}
+              from={selected.from}
+              body={
+                attachment.slice(0, 6000) ||
+                body.runs
+                  .map((r) => r.text)
+                  .join("")
+                  .slice(0, 6000)
+              }
+              reply={(text) => compose("reply", text)}
+              conversation={
+                !folders.page &&
+                selected.a.kind === "imap" &&
+                thread(
+                  visible.filter((r) => r.a.id === selected.a.id),
+                  selected,
+                ).length
+                  ? async () => {
+                      const items = [
+                        selected,
+                        ...thread(
+                          visible.filter((r) => r.a.id === selected.a.id),
+                          selected,
+                        ).slice(0, 7),
+                      ].sort((a, b) => (a.date ?? 0) - (b.date ?? 0));
+                      const lines: string[] = [];
+                      for (const r of items) {
+                        const data =
+                          r === selected
+                            ? body
+                            : await readMailbox<Content>("open", {
+                                id: r.a.id,
+                                message: r.id,
+                                epoch: r.epoch,
+                              });
+                        lines.push(
+                          (
+                            r.from +
+                            " · " +
+                            data.runs.map((t) => t.text).join("")
+                          ).slice(0, 740),
+                        );
+                      }
+                      return lines.join("\n");
+                    }
+                  : undefined
+              }
+            />
+          ) : (
+            <ReadingAssistant
+              key={active}
+              tr={tr}
+              message={{
+                from: selected.from,
+                body: body.runs.map((r) => r.text).join(""),
+              }}
+              reply={(text) => compose("reply", text)}
+            />
+          )}
+        </>
+      )}
+    </>
+  );
+}

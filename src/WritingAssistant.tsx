@@ -480,6 +480,7 @@ export function WritingAssistant({
                         reply: "mail-forward",
                         plan: "brain-ai",
                         rule: "automation",
+                        workflow: "automation",
                         polish: "wand",
                         shorten: "text-size",
                         formal: "writing",

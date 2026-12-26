@@ -160,6 +160,10 @@ export function ProfileTools({
 }) {
   const data = useReplies(form.inbox);
   const settings = data?.current;
+  const rule =
+    form.mode === "reply" || form.mode === "all"
+      ? settings?.rules.reply || settings?.rules.write
+      : settings?.rules.write;
   const p =
     settings &&
     choose(
@@ -189,10 +193,17 @@ export function ProfileTools({
         p.signature ||
         p.always ||
         p.learned ||
-        settings.rules.write) &&
+        rule ||
+        p.hello ||
+        p.bye ||
+        p.never ||
+        p.length ||
+        p.lang ||
+        p.emoji ||
+        p.address) &&
       (!form.guide || p.name !== form.profile)
     )
-      change(p.name, stylePrompt(p, settings.rules.write), p.signature);
+      change(p.name, stylePrompt(p, rule), p.signature);
   }, [p?.name, settings]);
   if (
     !settings ||
@@ -216,11 +227,7 @@ export function ProfileTools({
             const style = settings.profiles.find(
               (x) => x.name === e.target.value,
             )!;
-            change(
-              style.name,
-              stylePrompt(style, settings.rules.write),
-              style.signature,
-            );
+            change(style.name, stylePrompt(style, rule), style.signature);
           }}
         >
           {settings.profiles.map((x) => (

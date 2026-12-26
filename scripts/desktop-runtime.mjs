@@ -118,6 +118,7 @@ export function stageRuntime(runtime) {
     "server/mail/pdf.mjs",
     "server/mail/workflows.mjs",
     "src/evidence.ts",
+    "src/agent-contract.ts",
     "server/mail/permissions.mjs",
     "server/ai-stream.ts",
     "server/providers.ts",

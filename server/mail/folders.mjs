@@ -152,6 +152,7 @@ export async function folderOperation(client, op) {
     : [];
   return {
     epoch,
+    cursor: hits.length ? String(hits[0]) : undefined,
     hasMore: ids.some((id) => id < hits[0]),
     rows: msgs
       .filter((m) => !q.file || attachment(m.bodyStructure))
@@ -208,7 +209,8 @@ export function folderService(socket, cache, history) {
       if (b.before)
         check(
           views.get(id)?.folder === folder &&
-            views.get(id)?.rows.at(-1)?.id === b.before &&
+            (views.get(id)?.cursor ?? views.get(id)?.rows.at(-1)?.id) ===
+              b.before &&
             b.epoch === views.get(id)?.epoch,
         );
       const data = await call({

@@ -1,3 +1,4 @@
+import { validProposal } from "../src/agent-contract.ts";
 // SPDX-License-Identifier: Apache-2.0
 export function cleanAnswer(s: string) {
   return s
@@ -12,6 +13,8 @@ export function structured(task: string) {
       const o: unknown = JSON.parse(answer);
       if (!o || typeof o !== "object" || Array.isArray(o)) return false;
       const v = o as Record<string, unknown>;
+      if (task === "workflow")
+        return !Object.keys(v).length || validProposal(v);
       const keys =
         task === "plan" ? ["command"] : ["from", "subject", "action", "target"];
       return (

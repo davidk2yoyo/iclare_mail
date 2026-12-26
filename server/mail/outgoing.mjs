@@ -190,6 +190,21 @@ export function outgoing(store, accounts, socket) {
         const done = latest.items.find((i) => i.key === item.key);
         if (!done) continue;
         done.state = "sent";
+        if (draft.inReplyTo) {
+          done.repliedTo = draft.inReplyTo;
+          const recent = (store.feature("answered", id) ?? []).filter(
+            (v) => v.until > now,
+          );
+          store.writeFeature(
+            "answered",
+            id,
+            [
+              { message: draft.inReplyTo, until: now + 14 * day },
+              ...recent,
+            ].slice(0, 500),
+            14 * day,
+          );
+        }
         latest.contacts = [
           ...new Set([...draft.to, ...draft.cc, ...latest.contacts]),
         ].slice(0, 160);

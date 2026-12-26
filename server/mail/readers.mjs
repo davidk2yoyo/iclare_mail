@@ -113,10 +113,11 @@ export async function imapWindow(client, previous, limit = 20, cursor) {
       .filter((m) => old.has(String(m.uid)))
       .map((m) => {
         const row = old.get(String(m.uid));
-        const { flagged, ...rest } = row;
+        const { flagged, answered, ...rest } = row;
         return {
           ...rest,
           ...(m.flags?.has("\\Flagged") ? { flagged: true } : {}),
+          ...(m.flags?.has("\\Answered") ? { answered: true } : {}),
           unread: !m.flags?.has("\\Seen"),
         };
       }),

@@ -3,46 +3,17 @@ import { randomUUID } from "node:crypto";
 import { category, choose, renderReply } from "../../src/replies.ts";
 import { evidence } from "../../src/evidence.ts";
 import { pdfText } from "./pdf.mjs";
-const steps = [
-  "classify",
-  "summary",
-  "extract",
-  "label",
-  "star",
-  "read",
-  "move",
-  "remind",
-  "reply",
-  "report",
-];
+import { validProposal } from "../../src/agent-contract.ts";
 const changes = ["star", "read", "move"];
 const day = 86400000;
 function check(x) {
   if (!x) throw Error("invalid");
 }
 function validate(p) {
-  check(
-    p &&
-      typeof p.match === "string" &&
-      p.match.length <= 120 &&
-      ["arrival", "friday", "delay"].includes(p.trigger) &&
-      Array.isArray(p.steps) &&
-      p.steps.length > 0 &&
-      p.steps.length <= 10 &&
-      new Set(p.steps).size === p.steps.length &&
-      p.steps.every((x) => steps.includes(x)) &&
-      typeof p.target === "string" &&
-      p.target.length <= 120 &&
-      !/[\r\n\x00]/.test(p.target) &&
-      (!p.steps.some((x) => x === "label" || x === "move") || p.target.trim()),
-  );
-  return {
-    trigger: p.trigger,
-    match: p.match.trim(),
-    steps: p.steps,
-    target: p.target.trim(),
-    es: p.es === true,
-  };
+  check(p && typeof p.es === "boolean");
+  const { es, ...proposal } = p;
+  check(validProposal(proposal));
+  return { ...proposal, match: p.match.trim(), target: p.target.trim(), es };
 }
 function matches(p, row) {
   const s = (
@@ -73,6 +44,7 @@ export function workflows(
     store.feature("workflows", id) ?? { jobs: [], events: [], paused: false };
   const save = (id, state) => store.writeFeature("workflows", id, state);
   const running = new Set();
+  const paused = (id) => get(id).paused;
   const active = (id) => {
     const s = get(id);
     return (
@@ -212,6 +184,17 @@ export function workflows(
     const latest = Math.max(0, ...before.rows.map((x) => Number(x.id)));
     const date = new Date();
     const s = get(id);
+    const replied = new Set(
+      s.jobs.some((p) => p.trigger === "delay")
+        ? [...accounts.entries()]
+            .filter(([, v]) => v.kind === "smtp" && v.address === a.address)
+            .flatMap(([key]) =>
+              (store.feature("answered", key) ?? [])
+                .filter((v) => v.until > Date.now())
+                .map((v) => v.message),
+            )
+        : [],
+    );
     const jobs = [
       ...s.jobs,
       {
@@ -225,16 +208,74 @@ export function workflows(
     ];
     for (const p of jobs) {
       if (p.trigger === "friday" && date.getDay() !== 5) continue;
+      if (
+        p.trigger === "friday" &&
+        p.steps.includes("report") &&
+        p.steps.every((x) => ["summary", "report", "classify"].includes(x))
+      ) {
+        const state = list(id),
+          key = p.id + ":" + date.toDateString();
+        const selected = snap.rows
+          .filter(
+            (r) => matches(p, r) && r.date && Date.now() - r.date < 7 * day,
+          )
+          .slice(0, 100);
+        if (
+          !state.paused &&
+          selected.length &&
+          !state.events.some((e) => e.key === key) &&
+          state.events.length < 250
+        ) {
+          const unread = selected.filter((r) => r.unread).length,
+            invoices = selected.filter(
+              (r) => category(r.subject) === "invoice",
+            ).length;
+          state.events.unshift({
+            key,
+            status: "done",
+            created: Date.now(),
+            epoch: snap.epoch,
+            message: selected[0].id,
+            subject: p.es ? "Resumen del viernes" : "Friday digest",
+            steps: p.steps,
+            summary: p.es
+              ? selected.length +
+                " mensajes · " +
+                unread +
+                " sin leer · " +
+                invoices +
+                " facturas"
+              : selected.length +
+                " messages · " +
+                unread +
+                " unread · " +
+                invoices +
+                " invoices",
+            sources: selected.map((r) => ({
+              id: r.id,
+              subject: r.subject.slice(0, 150),
+            })),
+          });
+          save(id, state);
+        }
+        continue;
+      }
       const rows = snap.rows.filter(
         (r) =>
           matches(p, r) &&
           (p.trigger === "friday" ||
             (p.trigger === "delay"
-              ? r.unread && r.date && Date.now() - r.date >= day * 5
+              ? !r.robot &&
+                !r.answered &&
+                !replied.has(r.messageId) &&
+                r.date &&
+                Date.now() - r.date >= day * 5 &&
+                Date.now() - r.date <= day * 14
               : Number(r.id) > latest)),
       );
       for (const row of rows.slice(0, 20)) {
         if (accounts.get(id) !== a || get(id).paused) return;
+        if (p.id !== "auto" && !get(id).jobs.some((j) => j.id === p.id)) break;
         if (
           p.id === "auto" &&
           (row.robot ||
@@ -335,5 +376,5 @@ export function workflows(
     }
     return list(id);
   }
-  return { receive, run, active, list };
+  return { receive, run, active, list, paused };
 }

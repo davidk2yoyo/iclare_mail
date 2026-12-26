@@ -1,3 +1,7 @@
+import { validProposal } from "./agent-contract";
+import { useAi, errorText } from "./AiSession";
+import { useReplies } from "./MyReplies";
+import { isProvider, names } from "./ai-contract";
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState, useRef } from "react";
 import { X, Sparkles, ArrowUp, Pause, Play, ChevronRight } from "lucide-react";
@@ -20,6 +24,7 @@ type Event = {
   status: string;
   steps: string[];
   draft?: string;
+  sources?: { id: string; subject: string }[];
   changes?: string[];
   target: string;
   at?: number;
@@ -120,7 +125,12 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
       ["star", "reply"],
       "arrival",
     ],
-    [t("Unread for 5 days", "Sin leer en 5 días"), "", ["remind"], "delay"],
+    [
+      t("No reply for 5 days", "Sin respuesta en 5 días"),
+      "",
+      ["remind"],
+      "delay",
+    ],
     [
       t("Newsletters", "Boletines"),
       "newsletter|boletín",
@@ -143,6 +153,80 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
     [hits, answer] = useState<typeof list>(),
     [uid, pick] = useState(list[0]?.id),
     [tab, select] = useState(0);
+  const { profile, invoke } = useAi();
+  const provider = profile?.routes?.automation ?? profile?.writer;
+  const guide = useReplies(id)?.current.rules.rule;
+  const [consent, remember] = useState(false);
+  async function propose() {
+    if (!isProvider(provider) || !profile || !q.trim()) return;
+    const key = JSON.stringify([
+      provider,
+      profile.models[provider],
+      profile.revision,
+      "workflow",
+    ]);
+    wait(true);
+    say("");
+    try {
+      const { allowed } = await request<{ allowed: boolean }>("permissions", {
+        id,
+        key,
+        op: "check",
+      });
+      if (!allowed) {
+        if (
+          !confirm(
+            t(
+              "Share only these instructions with ",
+              "¿Compartir solo estas instrucciones con ",
+            ) +
+              names[provider] +
+              " · " +
+              profile.models[provider] +
+              "?\n" +
+              q +
+              "\n" +
+              (guide || "") +
+              "\n" +
+              t(
+                "Up to two API calls. No mail included.",
+                "Hasta dos solicitudes. Sin correos.",
+              ),
+          )
+        )
+          return;
+        if (consent) await request("permissions", { id, key, op: "allow" });
+      }
+      const v: unknown = JSON.parse(
+        await invoke("write", {
+          task: "workflow",
+          text: q,
+          guide,
+          language: es ? "es" : "en",
+        }),
+      );
+      if (!validProposal(v)) {
+        say(
+          t(
+            "No safe proposal. Choose a template.",
+            "Sin propuesta válida. Elige una plantilla.",
+          ),
+        );
+        return;
+      }
+      edit({ ...v, es });
+      say(
+        t(
+          "Review the steps before enabling.",
+          "Revisa los pasos antes de activar.",
+        ),
+      );
+    } catch (e) {
+      say(errorText(e, t));
+    } finally {
+      wait(false);
+    }
+  }
   const row = list.find((r) => r.id === uid);
   const pending = view.events.filter((e) => e.status === "pending");
   const state: Record<string, string> = {
@@ -380,6 +464,24 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
               <ArrowUp />
             </button>
           </form>
+          {isProvider(provider) && q.trim() && (
+            <div className="deskLine">
+              <button disabled={busy} onClick={propose}>
+                <Sparkles />
+                {t("Plan with ", "Planear con ")}
+                {names[provider]}
+              </button>
+              <label>
+                <input
+                  type="checkbox"
+                  style={{ display: "inline", width: "auto" }}
+                  checked={consent}
+                  onChange={(e) => remember(e.target.checked)}
+                />
+                {t("Remember permission", "Recordar permiso")}
+              </label>
+            </div>
+          )}
           <div className="deskLine">
             {samples.map(([name], i) => (
               <button key={name} onClick={() => template(i)}>
@@ -539,6 +641,21 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
                 <ChevronRight />
               </button>
               {details(e)}
+              {e.sources && (
+                <details>
+                  <summary>{t("Source messages", "Correos incluidos")}</summary>
+                  {e.sources.map((r) => (
+                    <button
+                      className="deskLink"
+                      key={r.id}
+                      onClick={() => open(id, r.id, e.epoch)}
+                    >
+                      {r.subject}
+                      <ChevronRight />
+                    </button>
+                  ))}
+                </details>
+              )}
               {e.at && (
                 <button onClick={() => calendar(t, crypto.randomUUID(), e.at)}>
                   {t("Export", "Exportar")} .ics

@@ -326,7 +326,8 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
   }
   const test = url.pathname === "/api/ai/test";
   insist(test || url.pathname === "/api/ai/write");
-  const rule = body.task === "rule" || body.task === "plan";
+  const rule =
+    body.task === "rule" || body.task === "plan" || body.task === "workflow";
   const reading = body.task === "summary" || body.task === "reply";
   const target = rule
     ? prefs.routes?.automation
@@ -393,8 +394,10 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
           credential ?? "",
           model,
           test ? null : { task, text, language, first, context },
-          task === "plan" || task === "rule"
-            ? ""
+          rule
+            ? task === "workflow" && typeof body.guide === "string"
+              ? body.guide.slice(0, 1600)
+              : ""
             : [
                 prefs.style,
                 typeof body.guide === "string" ? body.guide.slice(0, 3500) : "",

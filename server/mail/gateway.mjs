@@ -100,9 +100,12 @@ export function mailGateway(
     const snap = cache.commit(id, previous, data);
     a.at = snap.at;
     a.delta = snap.delta;
-    await rules.sync(id, a, snap);
+    if (!manual || !flows.paused(id)) await rules.sync(id, a, snap);
+    if (manual && a.kind === "imap" && a.remember)
+      sessions.writeFeature("recent", id, cache.load(id) ?? snap, 86400000);
     if (manual) void flows.receive(id, a, previous, snap).catch(() => {});
-    void replies.receive(id, a, previous, snap).catch(() => {});
+    if (!manual || !flows.paused(id))
+      void replies.receive(id, a, previous, snap).catch(() => {});
     const updated = cache.load(id);
     agents.get(id)?.onSync(updated);
     return updated;
@@ -113,6 +116,7 @@ export function mailGateway(
       if (
         locks.has(id) ||
         a.kind === "smtp" ||
+        (manual && flows.paused(id)) ||
         (!rules.active(id, a) &&
           !replies.get(id).current.away.active &&
           !(manual && flows.active(id)))
@@ -245,7 +249,27 @@ export function mailGateway(
       for (const [id, a] of accounts) {
         if (a.kind === "smtp") continue;
         const snap = cache.load(id);
-        if (snap) windows[id] = rules.badges(id, a, snap);
+        if (snap) {
+          windows[id] = rules.badges(id, a, snap);
+          if (manual && a.kind === "imap") {
+            const events = flows.list(id).events;
+            for (const row of windows[id].rows) {
+              const labels = events
+                .filter(
+                  (e) =>
+                    e.message === row.id &&
+                    e.epoch === snap.epoch &&
+                    e.steps.includes("label") &&
+                    ["pending", "done"].includes(e.status),
+                )
+                .map((e) => e.target);
+              if (labels.length)
+                row.automationLabels = [
+                  ...new Set([...(row.automationLabels ?? []), ...labels]),
+                ];
+            }
+          }
+        }
       }
       return result({ ...state(), windows });
     }
@@ -610,7 +634,7 @@ export function mailGateway(
         accounts.set(id, account);
         if (b.id && manual)
           void flows.receive(id, account, previous, snap).catch(() => {});
-        if (b.id)
+        if (b.id && (!manual || !flows.paused(id)))
           void replies.receive(id, account, previous, snap).catch(() => {});
         if (account.kind === "imap" && account.remember)
           sessions.writeFeature("recent", id, snap, 86400000);

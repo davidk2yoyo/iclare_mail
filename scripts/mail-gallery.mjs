@@ -14,6 +14,9 @@ import { localAi } from "../server/ai-store.mjs";
 import { gateway, fake } from "../tests/helpers/gateway.mjs";
 import { aiRequest } from "../server/api.ts";
 
+import { cpus, release, totalmem } from "node:os";
+import { writeFileSync } from "node:fs";
+const performanceTest = process.env.GALLERY === "performance";
 const root = mkdtempSync(join(tmpdir(), "native-ui-"));
 const key = randomBytes(32).toString("base64");
 const calls = [];
@@ -46,6 +49,21 @@ const start = () =>
       if (operation?.draft) {
         deliveries.push(operation.draft);
         return { accepted: operation.draft.to, rejected: [] };
+      }
+      if (performanceTest && account.kind === "imap" && !operation?.message) {
+        if (!operation?.before) calls.push(account.kind);
+        const first = Number(operation?.before ?? 5001) - 1;
+        return {
+          epoch: "123",
+          hasMore: first > 100,
+          rows: Array.from({ length: 100 }, (_, i) => ({
+            id: String(first - i),
+            from: "Estudio Norte",
+            subject: "Aviso de proyecto " + (first - i),
+            date: Date.UTC(2026, 11, 22) - i * 3600000,
+            unread: true,
+          })),
+        };
       }
       if (operation?.before)
         return {
@@ -244,65 +262,129 @@ try {
   await page.getByText(/Recepción y envío guardados/).waitFor();
   assert.deepEqual(calls, ["imap", "smtp"]);
   await button("Abrir bandeja unificada").click();
-  await page.locator(".liveRow").waitFor();
-
-  const dest = process.env.GALLERY || "after";
-  mkdirSync("screens/" + dest, { recursive: true });
-  await page.locator(".liveRow").first().click();
-  const retry = page.getByRole("button", { name: /Reintentar/ });
-  await page.waitForTimeout(300);
-  if (await retry.first().isVisible()) await retry.first().click();
-  await page.locator(".mailDocument h1").waitFor();
-  if (dest === "phase6") {
-    await button("Añadir cuenta").click();
-    await page.locator("input[type=email]").fill("alex@gmail.com");
-    await button("Detectar proveedor").click();
-    await page.getByLabel("Configurar envío (opcional)").check();
-  }
-  if (dest === "phase3") {
-    await button("Ajustes").click();
-    await button("Mis respuestas").click();
-    await page.locator(".replyColumns").waitFor();
-  }
-  if (dest === "phase2") {
-    await button("Responder").click();
-    await page
-      .locator(".ProseMirror")
-      .fill("Gracias por compartir la colección.");
-  }
-  if (dest === "phase4") {
-    await button("Ajustes").click();
-    await button("Redacción e IA").click();
-  }
-  for (const lang of ["es", "en"]) {
-    await page.locator(".nativeOptions select").selectOption(lang);
-    for (const theme of ["dark", "light"]) {
-      if (
-        (await page
-          .locator(".app")
-          .evaluate((el) => el.classList.contains("dark"))) !==
-        (theme === "dark")
-      )
-        await page.locator(".nativeOptions button").click();
-      if (dest === "phase5") {
-        await button(
-          lang === "es" ? "Agente de correo" : "Inbox agent",
-        ).click();
-        await button(lang === "es" ? "Facturas" : "Invoices").click();
+  await page.locator(".liveRow").first().waitFor();
+  if (performanceTest) {
+    mail.close();
+    mail = start();
+    const then = performance.now();
+    await page.reload();
+    await page.locator(".liveRow").first().waitFor();
+    const openMs = Math.round(performance.now() - then);
+    const frames = [],
+      times = [];
+    for (let i = 0; i < 50; i++) {
+      const start = performance.now();
+      if (i) await button("Mensajes anteriores").click();
+      await page
+        .locator(".liveRow")
+        .first()
+        .getByText("Aviso de proyecto " + (5000 - i * 100), { exact: true })
+        .waitFor();
+      assert.equal(await page.locator(".liveRow").count(), 100);
+      times.push(Math.round(performance.now() - start));
+      frames.push(
+        ...(await page.locator(".liveRows").evaluate(async (el) => {
+          const d = [];
+          let last = 0;
+          for (let step = 0; step <= 12; step++) {
+            const t = await new Promise(requestAnimationFrame);
+            if (last) d.push(t - last);
+            last = t;
+            el.scrollTop = ((el.scrollHeight - el.clientHeight) * step) / 12;
+          }
+          return d;
+        })),
+      );
+    }
+    const percentile = (v, p) =>
+      Math.round(v.sort((a, b) => a - b)[Math.floor(v.length * p)] * 10) / 10;
+    const result = {
+      cpu: cpus()[0].model,
+      ramGiB: Math.round(totalmem() / 2 ** 30),
+      os: process.platform + " " + release(),
+      browser: browser.version(),
+      openMs,
+      rows: 5000,
+      pages: 50,
+      pageMsP95: percentile(times, 0.95),
+      frameMsP95: percentile(frames, 0.95),
+      over50ms: frames.filter((n) => n > 50).length,
+      frames: frames.length,
+    };
+    console.log(result);
+    mkdirSync("screens", { recursive: true });
+    writeFileSync("screens/performance.json", JSON.stringify(result, null, 2));
+    assert.ok(openMs < 2000);
+  } else {
+    const dest = process.env.GALLERY || "after";
+    mkdirSync("screens/" + dest, { recursive: true });
+    await page.locator(".liveRow").first().click();
+    const retry = page.getByRole("button", { name: /Reintentar/ });
+    await page.waitForTimeout(300);
+    if (await retry.first().isVisible()) await retry.first().click();
+    await page.locator(".mailDocument h1").waitFor();
+    if (dest === "phase6") {
+      await button("Añadir cuenta").click();
+      await page.locator("input[type=email]").fill("alex@gmail.com");
+      await button("Detectar proveedor").click();
+      await page.getByLabel("Configurar envío (opcional)").check();
+    }
+    if (dest === "phase3") {
+      await button("Ajustes").click();
+      await button("Mis respuestas").click();
+      await page.locator(".replyColumns").waitFor();
+    }
+    if (dest === "phase2") {
+      await button("Responder").click();
+      await page
+        .locator(".ProseMirror")
+        .fill("Gracias por compartir la colección.");
+    }
+    if (dest === "phase4") {
+      await button("Ajustes").click();
+      await button("Redacción e IA").click();
+    }
+    for (const lang of ["es", "en"]) {
+      await page.locator(".nativeOptions select").selectOption(lang);
+      for (const theme of ["dark", "light"]) {
+        if (
+          (await page
+            .locator(".app")
+            .evaluate((el) => el.classList.contains("dark"))) !==
+          (theme === "dark")
+        )
+          await page.locator(".nativeOptions button").click();
+        if (dest === "phase5") {
+          await button(
+            lang === "es" ? "Agente de correo" : "Inbox agent",
+          ).click();
+          await button(lang === "es" ? "Facturas" : "Invoices").click();
+        }
+        for (const width of [390, 820, 1280, 1600]) {
+          await page.setViewportSize({
+            width,
+            height: width < 500 ? 844 : 900,
+          });
+          if (dest === "phase2")
+            await page
+              .locator(".inlineReply")
+              .evaluate((el) => el.scrollIntoView({ block: "center" }));
+          await page.waitForTimeout(160);
+          await page.screenshot({
+            path:
+              "screens/" +
+              dest +
+              "/" +
+              lang +
+              "-" +
+              theme +
+              "-" +
+              width +
+              ".png",
+          });
+        }
+        if (dest === "phase5") await page.keyboard.press("Escape");
       }
-      for (const width of [390, 820, 1280, 1600]) {
-        await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
-        if (dest === "phase2")
-          await page
-            .locator(".inlineReply")
-            .evaluate((el) => el.scrollIntoView({ block: "center" }));
-        await page.waitForTimeout(160);
-        await page.screenshot({
-          path:
-            "screens/" + dest + "/" + lang + "-" + theme + "-" + width + ".png",
-        });
-      }
-      if (dest === "phase5") await page.keyboard.press("Escape");
     }
   }
   assert.deepEqual(failures, []);
