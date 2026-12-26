@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "fix/desktop-*"]
-    paths: ["src-tauri/**", "scripts/*desktop*", "distribution/package.sh", "server/**", "src/**", "package*.json", ".github/workflows/desktop.yml"]
+    paths: ["native-voice/**", "licenses/voice.cdx.json", "src-tauri/**", "scripts/*desktop*", "distribution/package.sh", "server/**", "src/**", "package*.json", ".github/workflows/desktop.yml"]
 permissions:
   contents: read
 jobs:
@@ -43,6 +43,8 @@ jobs:
           restore-keys: native-${{ matrix.os }}-
       - run: cd src-tauri && cargo build --release --locked
       - run: npm run desktop:stage
+      - if: runner.os == 'Windows'
+        run: node scripts/desktop-voice.mjs
       - if: runner.os == 'Windows'
         shell: powershell
         run: |

@@ -25,3 +25,7 @@ The launcher directly uses windows-sys 0.61.2, already in the locked Rust invent
 ## Provider marks
 
 The offline subset in public/providers uses Iconify SVG Logos 1.2.21 (CC0-1.0) for openai-icon, claude-icon, google-gemini-icon, openrouter-icon, ollama, google-gmail-2020 and microsoft-icon. Nebius comes from LobeHub Icons 1.107.0 (MIT). See licenses/providers.cdx.json for package integrity and licenses/provider-marks.txt for notices reproduced by scripts/licenses.mjs. Marks identify compatibility. All trademark rights remain with their owners.
+
+## Windows dictation
+
+Windows x64 builds link the MIT CPU library whisper.cpp 1.9.6 statically with examples, optional accelerators, OpenMP and llamafile disabled. The multilingual Whisper base weights are distributed under OpenAI's MIT terms in GGML format. The pinned archive and model hashes are in licenses/voice.cdx.json. Ship both MIT notices with the helper. The reference recording is used only in CI. No runtime download or hosted speech service is required.
