@@ -313,3 +313,49 @@ test("Ollama checks load before the prompt, disables Qwen thinking and separates
     }
   }
 });
+
+test("Nebius catalog, denied access and a new model can be checked before saving", async () => {
+  const { api } = gateway();
+  const profile = await (await api("profile")).json();
+  const input = { provider: "nebius", key: fake };
+  const model = "fiction/model-v1";
+  let count = 0;
+  const send = async (url, options) => {
+    count++;
+    assert.equal(options.headers.Authorization, "Bearer " + fake);
+    assert.equal(options.redirect, "error");
+    if (url === "https://api.tokenfactory.nebius.com/v1/models") {
+      assert.equal(options.method, "GET");
+      return Response.json({ data: [{ id: model }] });
+    }
+    assert.equal(
+      url,
+      "https://api.tokenfactory.nebius.com/v1/chat/completions",
+    );
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, model);
+    assert.deepEqual(body.messages, [
+      { role: "user", content: "Reply with only OK." },
+    ]);
+    if (count === 2)
+      return new Response("sensitive upstream details", { status: 401 });
+    return Response.json({ choices: [{ message: { content: "OK" } }] });
+  };
+  const catalog = await api("catalog", profile, input, "alice", send);
+  assert.deepEqual(await catalog.json(), { models: [model] });
+  const check = () =>
+    api(
+      "test",
+      profile,
+      { ...input, model, text: "must stay local" },
+      "alice",
+      send,
+    );
+  assert.deepEqual(await (await check()).json(), { error: "credential" });
+  assert.equal((await check()).ok, true);
+  assert.equal(count, 3);
+  assert.deepEqual(await (await api("profile")).json(), {
+    ...profile,
+    used: 2,
+  });
+});

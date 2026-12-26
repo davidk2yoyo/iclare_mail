@@ -103,7 +103,18 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
             return Response.json({ models: [{ name: "gemma3:4b" }] });
           if (url.endsWith("/show"))
             return Response.json({ details: { family: "llama" } });
-          const input = JSON.parse(options.body).messages[0].content;
+          const payload = JSON.parse(options.body);
+          if (!payload.messages) {
+            assert.equal(url, "http://127.0.0.1:11434/api/chat");
+            assert.deepEqual(Object.keys(payload).sort(), [
+              "keep_alive",
+              "model",
+              "options",
+              "stream",
+            ]);
+            return Response.json({ done: true, done_reason: "load" });
+          }
+          const input = payload.messages[0].content;
           prompts.push(input);
           return Response.json({
             message: {
