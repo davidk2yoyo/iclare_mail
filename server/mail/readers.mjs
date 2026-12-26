@@ -164,6 +164,21 @@ export async function readSocket(
     client.on("error", () => client.close());
     try {
       await client.connect();
+      if (operation?.sent) {
+        const sent = (await client.list()).find(
+          (f) => f.specialUse === "\\Sent",
+        );
+        if (!sent) throw Error("scope");
+        await client.mailboxOpen(sent.path, { readOnly: true });
+        const existing = await client.search(
+          { header: { "Message-ID": operation.messageId } },
+          { uid: true },
+        );
+        if (!Array.isArray(existing)) throw Error("changed");
+        if (!existing.length)
+          await client.append(sent.path, operation.raw, ["\\Seen"]);
+        return {};
+      }
       if (operation?.watch) {
         if (!client.capabilities.has("IDLE")) return { available: false };
         await client.mailboxOpen("INBOX", { readOnly: true });
@@ -223,6 +238,34 @@ export async function readSocket(
     });
     try {
       if (operation?.draft) {
+        if (operation.draft.messageId) {
+          const composer = nodemailer.createTransport({
+            streamTransport: true,
+            buffer: true,
+            newline: "windows",
+            disableFileAccess: true,
+            disableUrlAccess: true,
+          });
+          const { bcc, ...content } = operation.draft;
+          const { message: raw } = await composer.sendMail({
+            ...content,
+            from: address,
+            disableFileAccess: true,
+            disableUrlAccess: true,
+          });
+          const receipt = await transport.sendMail({
+            raw,
+            envelope: {
+              from: address,
+              to: [...content.to, ...content.cc, ...(bcc || [])],
+            },
+          });
+          return {
+            accepted: receipt.accepted,
+            rejected: receipt.rejected,
+            raw,
+          };
+        }
         const receipt = await transport.sendMail({
           ...operation.draft,
           from: address,

@@ -1,3 +1,4 @@
+import { DraftList } from "./LiveOutbox";
 import {
   FolderRail,
   FilterForm,
@@ -468,6 +469,13 @@ export function LiveMail({
         : undefined;
     const initial: Draft = {
       mode,
+      ...(context
+        ? {
+            quote: context,
+            refs: selected?.refs,
+            mismatch: !!body?.fromAddress && body.reply !== body.fromAddress,
+          }
+        : {}),
       id: sender?.id ?? "",
       to: mode === "reply" || mode === "all" ? (body?.reply ?? "") : "",
       inReplyTo:
@@ -493,6 +501,7 @@ export function LiveMail({
     };
     if (
       restore &&
+      (!mode || mode === "forward") &&
       openDraft(
         {
           initial,
@@ -519,6 +528,46 @@ export function LiveMail({
     original(context);
     write(initial);
   }
+  const inline = !!(
+    restore &&
+    draft?.mode &&
+    draft.mode !== "forward" &&
+    selected &&
+    body &&
+    draft.inReplyTo === body.messageId
+  );
+  const composer = draft && (
+    <LiveComposer
+      key={draft.composeId || "draft"}
+      native={restore}
+      source={source}
+      initial={draft}
+      local={local}
+      accounts={senders}
+      tr={tr}
+      popout={
+        inline
+          ? (v) => {
+              if (
+                openDraft(
+                  { initial: v, accounts: senders, source },
+                  () => {
+                    write(v);
+                  },
+                  note,
+                )
+              )
+                write(undefined);
+            }
+          : undefined
+      }
+      close={(s) => {
+        original(undefined);
+        write(undefined);
+        if (s) note(s);
+      }}
+    />
+  );
   const all = tr("All accounts", "Todas las cuentas");
   const targets = (account ? [account] : accounts).map((a) => a.id);
   const last = Math.max(0, ...targets.map((id) => box?.windows[id]?.at || 0));
@@ -557,6 +606,25 @@ export function LiveMail({
           ))}
         </div>
         <div className="liveTools">
+          {restore && !!senders.length && (
+            <DraftList
+              senders={senders}
+              tr={tr}
+              open={(v) => {
+                if (
+                  !openDraft(
+                    { initial: v, accounts: senders },
+                    () =>
+                      note(
+                        tr("Reopen the draft", "Vuelve a abrir el borrador"),
+                      ),
+                    note,
+                  )
+                )
+                  write(v);
+              }}
+            />
+          )}
           {restore && <Commands tr={tr} compose={() => compose()} />}
           <small>
             <Icon name={local ? "device-desktop" : "eye"} />
@@ -935,6 +1003,7 @@ export function LiveMail({
                     </button>
                   ) : null}
                 </div>
+                {inline && composer}
                 <div className="liveMeta">
                   <small>
                     <i style={{ background: color(selected.a) }} />
@@ -1116,20 +1185,7 @@ export function LiveMail({
           }}
         />
       )}
-      {draft && (
-        <LiveComposer
-          source={source}
-          initial={draft}
-          local={local}
-          accounts={senders}
-          tr={tr}
-          close={(s) => {
-            original(undefined);
-            write(undefined);
-            if (s) note(s);
-          }}
-        />
-      )}
+      {draft && !inline && composer}
     </div>
   );
 }

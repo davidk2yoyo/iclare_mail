@@ -478,19 +478,19 @@ try {
   assert.match(aiCalls.at(-1).body, /Texto de la colección/);
   assert.doesNotMatch(aiCalls.at(-1).body, /Alex Torres|editor@example/);
   await button("Cerrar asistente").click();
-  await button("Revisar").click();
-  await editor.locator(".outgoingPreview").waitFor();
-  assert.match(
-    await editor.locator(".outgoingPreview").innerText(),
-    /Alex Torres/,
-  );
   assert.equal(deliveries.length, 0);
-  await check("review");
-  await button("Editar").click();
+  await page.evaluate(() => (localStorage.undoSeconds = "3"));
+  page.once("dialog", (d) => d.accept());
+  await button("Enviar").click();
+  await editor
+    .locator(".outFiles")
+    .getByText("Deshacer", { exact: true })
+    .click();
   await editor.locator(".ProseMirror strong").waitFor();
-  await button("Revisar").click();
-  await button("Confirmar y enviar").click();
-  await page.getByText("Mensaje aceptado por SMTP").waitFor();
+  assert.equal(deliveries.length, 0);
+  page.once("dialog", (d) => d.accept());
+  await button("Enviar").click();
+  await page.getByText("Enviado", { exact: true }).waitFor();
   assert.equal(deliveries.length, 1);
   assert.equal(deliveries[0].inReplyTo, "<123@example.test>");
   assert.match(deliveries[0].html, /font-family:Georgia;font-size:18px/);

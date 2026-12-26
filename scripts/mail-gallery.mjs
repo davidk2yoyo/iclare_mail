@@ -248,6 +248,13 @@ try {
   const retry = page.getByRole("button", { name: /Reintentar/ });
   await page.waitForTimeout(300);
   if (await retry.first().isVisible()) await retry.first().click();
+  await page.locator(".mailDocument h1").waitFor();
+  if (dest === "phase2") {
+    await button("Responder").click();
+    await page
+      .locator(".ProseMirror")
+      .fill("Gracias por compartir la colección.");
+  }
   for (const lang of ["es", "en"]) {
     await page.locator(".nativeOptions select").selectOption(lang);
     for (const theme of ["dark", "light"]) {
@@ -260,6 +267,10 @@ try {
         await page.locator(".nativeOptions button").click();
       for (const width of [390, 820, 1280, 1600]) {
         await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
+        if (dest === "phase2")
+          await page
+            .locator(".inlineReply")
+            .evaluate((el) => el.scrollIntoView({ block: "center" }));
         await page.waitForTimeout(160);
         await page.screenshot({
           path:

@@ -76,3 +76,9 @@ Public Mobbin references [Perplexity audio input](https://mobbin.com/explore/scr
 - [Superhuman Mail](https://mobbin.com/screens/f6e204ca-c4b1-4e29-af53-c71495ffc080?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Las fechas ocupan el extremo de cada fila. Separamos la fecha y el estado de lectura del asunto.
 - [Notion Mail](https://mobbin.com/screens/6cbf9d6c-b0d2-4d89-9ee5-57bbd6fec0cf?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Carpetas, bandeja y mensaje permanecen visibles a la vez. Adoptamos esa estructura en ventanas anchas.
 - [Mailchimp](https://mobbin.com/screens/4f60d2cd-f5c5-4d5b-aa75-03b7b5157710?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). La búsqueda se mantiene sobre la lista. Separamos el filtro local de las consultas en el servidor.
+
+## 2 · Redacción
+
+- [Plain](https://mobbin.com/screens/afdef86e-17c2-435d-b3ae-576cd8b5d704?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Los destinatarios y adjuntos se mantienen junto al editor. Integramos los archivos en la respuesta.
+- [Superhuman Mail](https://mobbin.com/screens/924681d4-6798-4199-8f93-7abe8f17b0bc?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). El hilo queda sobre el texto editable y la programación junto a enviar. Ofrecemos también abrir en ventana.
+- [Lightfield](https://mobbin.com/screens/55e8b7b9-d906-4aaf-b61c-d81238d81223?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). El contexto del mensaje permanece visible. La cita se conserva plegada y se puede retirar.

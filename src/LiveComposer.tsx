@@ -1,3 +1,5 @@
+import { useOutbox } from "./LiveOutbox";
+import { ExternalLink } from "lucide-react";
 import { WritingArea, type Writing, type TextRange } from "./RichBody";
 import { MessageBody } from "./MessageBody";
 import type { Run } from "./core";
@@ -10,6 +12,12 @@ import { SymbolIcon as Icon } from "./Icons";
 import type { Tr } from "./AiSession";
 
 export type Draft = {
+  composeId?: string;
+  quote?: string;
+  refs?: string[];
+  mismatch?: boolean;
+  attachments?: { name: string; data: string }[];
+  includeSignature?: boolean;
   mode?: "reply" | "forward" | "all";
   inReplyTo?: string;
   lines?: Run[][];
@@ -40,6 +48,8 @@ export function LiveComposer({
   local,
   close,
   detached = false,
+  native = detached,
+  popout,
 }: {
   initial: Draft;
   source?: string;
@@ -47,9 +57,13 @@ export function LiveComposer({
   tr: Tr;
   local: boolean;
   detached?: boolean;
+  native?: boolean;
+  popout?: (v: Draft) => void;
   close: (status?: string) => void;
 }) {
-  const [composeId] = useState(() => crypto.randomUUID().replaceAll("-", ""));
+  const [composeId] = useState(
+    () => initial.composeId ?? crypto.randomUUID().replaceAll("-", ""),
+  );
   const [dictating, record] = useState(false);
   const [range, selectRange] = useState<TextRange>();
   const [assistant, assist] = useState(false);
@@ -61,8 +75,19 @@ export function LiveComposer({
     [blocked, block] = useState(false);
   const writer = useRef<Writing>(null);
   const [copies, showCopies] = useState(!!(initial.cc || initial.bcc));
-  const [include, sign] = useState(true);
+  const [include, sign] = useState(initial.includeSignature ?? true);
   const signature = accounts.find((a) => a.id === form.id)?.signature;
+  const out = useOutbox(
+    native,
+    form,
+    edit,
+    composeId,
+    tr,
+    fail,
+    close,
+    include,
+    signature,
+  );
   const labels = {
     to: tr("To", "Para"),
     cc: "Cc",
@@ -71,7 +96,10 @@ export function LiveComposer({
   };
   const fields = Object.keys(labels) as (keyof typeof labels)[];
   useEffect(() => {
-    ref.current?.showModal();
+    if (popout) {
+      ref.current?.show();
+      ref.current?.scrollIntoView({ block: "nearest" });
+    } else ref.current?.showModal();
   }, []);
   useEffect(() => {
     if (!detached) return;
@@ -82,18 +110,28 @@ export function LiveComposer({
   });
   function cancel() {
     if (busy) return;
+    if (out.at) {
+      close();
+      return;
+    }
     if (
       blocked ||
       JSON.stringify(form) === JSON.stringify(initial) ||
       confirm(tr("Discard changes?", "¿Descartar cambios?"))
-    )
+    ) {
+      void out.discard();
       close();
+    }
   }
   async function submit() {
     if (busy || blocked || dictating) return;
     lock(true);
     fail("");
     try {
+      if (native) {
+        await out.send();
+        return;
+      }
       if (!preview) {
         if (!form.text.trim() || form.text.length > 32000) {
           fail(
@@ -208,7 +246,30 @@ export function LiveComposer({
           : tr("New message", "Nuevo mensaje");
   return (
     <dialog
-      className={detached ? "liveEditor detached" : "liveEditor"}
+      onDragOver={(e) => {
+        if (native) e.preventDefault();
+      }}
+      onDropCapture={(e) => {
+        if (native && e.dataTransfer.files.length) {
+          e.preventDefault();
+          e.stopPropagation();
+          void out.attach(e.dataTransfer.files);
+        }
+      }}
+      onPasteCapture={(e) => {
+        if (native && e.clipboardData.files.length) {
+          e.preventDefault();
+          e.stopPropagation();
+          void out.attach(e.clipboardData.files);
+        }
+      }}
+      className={
+        popout
+          ? "liveEditor inlineReply"
+          : detached
+            ? "liveEditor detached"
+            : "liveEditor"
+      }
       ref={ref}
       aria-label={title}
       onCancel={(e) => {
@@ -220,6 +281,15 @@ export function LiveComposer({
         <div className="liveHead">
           <img src="/brand/envelope.svg" width="30" alt="" />
           <h2>{title}</h2>
+          {popout && !out.at && (
+            <button
+              type="button"
+              aria-label={tr("Open in window", "Abrir en ventana")}
+              onClick={() => popout(out.value)}
+            >
+              <ExternalLink size={17} />
+            </button>
+          )}
           <button
             type="button"
             aria-label={tr("Close", "Cerrar")}
@@ -230,6 +300,7 @@ export function LiveComposer({
           </button>
         </div>
         <form
+          inert={!!out.at || busy}
           className="liveFields"
           id="mailForm"
           onSubmit={(e) => {
@@ -301,6 +372,11 @@ export function LiveComposer({
                           )
                         : ""
                     }
+                    list={
+                      native && key !== "subject"
+                        ? "people" + composeId
+                        : undefined
+                    }
                     value={form[key]}
                     onChange={(e) => edit({ ...form, [key]: e.target.value })}
                   />
@@ -329,6 +405,7 @@ export function LiveComposer({
                   edit((f) => ({ ...f, lines: v.lines, text: v.body }));
                 }}
               />
+              {native && out.fields}
               {signature && (
                 <div className="signaturePreview">
                   <button
@@ -373,66 +450,74 @@ export function LiveComposer({
             }
           />
         )}
-        <div className="liveFoot">
-          {!preview && (
-            <>
+        {out.at ? (
+          out.undo
+        ) : (
+          <div className="liveFoot">
+            {!preview && (
+              <>
+                <button
+                  disabled={busy || dictating}
+                  aria-expanded={assistant}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    selectRange(
+                      assistant ? undefined : writer.current?.selection(),
+                    );
+                    assist(!assistant);
+                  }}
+                  className="agentLaunch"
+                >
+                  <Icon name="sparkles" />
+                  {tr("Write with AI", "Escribir con IA")}
+                </button>
+                <Dictation
+                  tr={tr}
+                  label={tr("Dictate message", "Dictar mensaje")}
+                  onActive={record}
+                  insert={(text) => writer.current?.insert(text)}
+                />
+              </>
+            )}
+            <small>
+              {native
+                ? null
+                : local
+                  ? tr("Review before sending", "Revisa antes de enviar")
+                  : tr("Demo · No delivery", "Demo · Sin envío")}
+            </small>
+            {preview && !blocked && (
               <button
-                disabled={busy || dictating}
-                aria-expanded={assistant}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  selectRange(
-                    assistant ? undefined : writer.current?.selection(),
-                  );
-                  assist(!assistant);
-                }}
-                className="agentLaunch"
+                type="button"
+                disabled={busy}
+                onClick={() => review(undefined)}
               >
-                <Icon name="sparkles" />
-                {tr("Write with AI", "Escribir con IA")}
+                {tr("Edit", "Editar")}
               </button>
-              <Dictation
-                tr={tr}
-                label={tr("Dictate message", "Dictar mensaje")}
-                onActive={record}
-                insert={(text) => writer.current?.insert(text)}
-              />
-            </>
-          )}
-          <small>
-            {local
-              ? tr("Review before sending", "Revisa antes de enviar")
-              : tr("Demo · No delivery", "Demo · Sin envío")}
-          </small>
-          {preview && !blocked && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => review(undefined)}
-            >
-              {tr("Edit", "Editar")}
-            </button>
-          )}
-          {!blocked && (
-            <button
-              form="mailForm"
-              type={preview ? "button" : "submit"}
-              onClick={preview ? () => void submit() : undefined}
-              key={String(!!preview)}
-              className="primary"
-              disabled={busy || assistant || dictating}
-            >
-              <Icon name={preview ? "send" : "eye"} />
-              {busy
-                ? "…"
-                : !preview
-                  ? tr("Review", "Revisar")
-                  : local
-                    ? tr("Confirm and send", "Confirmar y enviar")
-                    : tr("Simulate send", "Simular envío")}
-            </button>
-          )}
-        </div>
+            )}
+            {!blocked && (
+              <button
+                form="mailForm"
+                type={preview ? "button" : "submit"}
+                onClick={preview ? () => void submit() : undefined}
+                key={String(!!preview)}
+                className="primary"
+                disabled={busy || assistant || dictating}
+              >
+                <Icon name={native || preview ? "send" : "eye"} />
+                {busy
+                  ? "…"
+                  : native
+                    ? out.label
+                    : !preview
+                      ? tr("Review", "Revisar")
+                      : local
+                        ? tr("Confirm and send", "Confirmar y enviar")
+                        : tr("Simulate send", "Simular envío")}
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </dialog>
   );

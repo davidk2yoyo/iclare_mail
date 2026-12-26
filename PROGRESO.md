@@ -11,3 +11,7 @@ Comprobar las acciones, redacción y entrega, Mis respuestas, motor de IA, agent
 ## 1 · Bandeja
 
 Implementado en escritorio para una cuenta IMAP seleccionada. Carpetas, selección y acciones, fecha contextual, búsqueda con filtros, conversaciones por identificador de la página activa, atajos, avisos y posponer. La vista móvil alterna lista y lectura. IMAP IDLE se combina con la actualización periódica. La caché cifrada de los últimos 100 mensajes expira en 24 horas. Se verificaron las 82 pruebas previas y dos nuevas con transporte ficticio. Deshacer movimientos depende de MOVE y la correspondencia de identificadores devuelta por el servidor. Pendiente validar avisos de WebView2, filtros y cortes con servidores reales. La búsqueda de archivos comprueba la estructura de mensajes multipart por página.
+
+## 2 · Redacción
+
+Ficticio y verificado. Recuperación de borrador en SQLite cifrado, referencias, adjuntos, cancelar antes de salir y una sola entrega incluso ante incertidumbre. La acción principal pasó de dos confirmaciones a Enviar y Deshacer, con confirmación ante riesgo. Guardado a los 500 ms, borradores hasta 14 días. Programar requiere la app abierta. Tras más de un minuto de retraso se recupera como borrador. Pendiente comprobar las políticas de copia en Enviados y límites de cada proveedor.

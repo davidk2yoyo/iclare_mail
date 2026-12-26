@@ -1,3 +1,4 @@
+import { outgoing } from "./outgoing.mjs";
 import { imageAccess } from "./media.mjs";
 import { folderService } from "./folders.mjs";
 import { automations } from "./automations.mjs";
@@ -96,6 +97,9 @@ export function mailGateway(
   }, 120000);
   scheduler.unref();
   const outbox = delivery();
+  const queue = outgoing(sessions, accounts, socket);
+  const deliveries = setInterval(() => void queue.tick().catch(() => {}), 1000);
+  deliveries.unref();
   const remembered = !!(
     config.ICLARE_CACHE_PATH && config.ICLARE_CACHE_PATH !== ":memory:"
   );
@@ -215,11 +219,17 @@ export function mailGateway(
       !(
         Number(req.headers.get("content-length")) > 0 &&
         Number(req.headers.get("content-length")) <=
-          (u.pathname === "/api/mail/prepare" ? 160000 : 8192)
+          (u.pathname === "/api/mail/outgoing"
+            ? 18000000
+            : u.pathname === "/api/mail/prepare"
+              ? 160000
+              : 8192)
       )
     )
       return result({ error: "invalid" }, 400);
     const b = await req.json();
+    if (u.pathname === "/api/mail/outgoing" && manual)
+      return result(queue.run(b));
     if (u.pathname === "/api/mail/authorize") {
       const url = auth.start(b.kind, b.full === true);
       if (config.ICLARE_DESKTOP === "1") {
@@ -541,6 +551,7 @@ export function mailGateway(
   return {
     poll,
     close: () => {
+      clearInterval(deliveries);
       clearInterval(scheduler);
       clearInterval(timer);
       history.clear();

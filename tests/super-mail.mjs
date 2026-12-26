@@ -61,3 +61,71 @@ test("Date boundaries and reply graph ignore unrelated matching subjects", () =>
     c = { refs: ["b"] };
   assert.deepEqual(thread([a, b, c, { subject: "X" }], a), [b, c]);
 });
+
+import { outgoing } from "../server/mail/outgoing.mjs";
+import { checkpoints } from "../server/mail/cache.mjs";
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+test("Encrypted draft survives restart, undo sends nothing, accepted or ambiguous submission never repeats", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "draft-"));
+  const path = join(dir, "data.sqlite"),
+    secret = randomBytes(32).toString("base64");
+  let store = checkpoints(path, secret);
+  t.after(() => {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const calls = [];
+  const accounts = new Map([
+    ["a", { kind: "smtp", address: "a@example.test" }],
+  ]);
+  function start() {
+    return outgoing(store, accounts, async (a, p, { draft }) => {
+      calls.push(draft);
+      if (calls.length > 1) throw Error();
+      return { accepted: draft.to, rejected: [] };
+    });
+  }
+  let q = start();
+  const form = {
+    id: "a",
+    subject: "Hidden subject",
+    text: "secret letter",
+    to: "b@example.test",
+    quote: "Hello",
+    refs: ["<0@example.test>"],
+    inReplyTo: "<1@example.test>",
+    attachments: [{ name: "hello.txt", data: "SGk=" }],
+  };
+  const cmd = (op, composeId = "a".repeat(32), v = form) =>
+    q.run({ id: "a", op, composeId, form: v, at: 0, delay: 10 });
+  cmd("save");
+  store.close();
+  assert.equal(readFileSync(path).includes("secret letter"), false);
+  store = checkpoints(path, secret);
+  q = start();
+  assert.deepEqual(cmd("get"), form);
+  assert.throws(() =>
+    cmd("send", undefined, { ...form, text: "Hola {{nombre}}" }),
+  );
+  const at = cmd("send").at;
+  await q.tick(at - 10);
+  cmd("undo");
+  await q.tick(at + 100);
+  assert.equal(calls.length, 0);
+  const next = cmd("send");
+  await Promise.all([q.tick(next.at), q.tick(next.at)]);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].references, "<0@example.test> <1@example.test>");
+  assert.match(calls[0].text, /> Hello/);
+  assert.equal(calls[0].attachments[0].content, "SGk=");
+  assert.ok(calls[0].messageId);
+  const uncertain = cmd("send", "b".repeat(32));
+  await q.tick(uncertain.at);
+  q = start();
+  await q.tick(uncertain.at + 1);
+  assert.equal(calls.length, 2);
+  assert.equal(cmd("list").items[0].state, "verify");
+});

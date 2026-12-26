@@ -232,6 +232,19 @@ function Desktop() {
                   "Los mensajes se abren al seleccionarlos. Las imágenes remotas están bloqueadas. Elige una cuenta en la bandeja para cambiar su color o pausar la sincronización periódica.",
                 )}
               </p>
+              <label>
+                {tr("Undo send (seconds)", "Deshacer envío (segundos)")}
+                <input
+                  type="number"
+                  min="1"
+                  max="120"
+                  defaultValue={localStorage.undoSeconds ?? 10}
+                  onChange={(e) => {
+                    if (e.target.validity.valid)
+                      localStorage.undoSeconds = e.target.value;
+                  }}
+                />
+              </label>
               <AlertSettings tr={tr} />
               <small>iClare Mail · 0.18.0</small>
             </section>

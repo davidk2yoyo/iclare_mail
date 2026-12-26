@@ -118,6 +118,7 @@ export function stageRuntime(runtime) {
     "server/0001_ai.sql",
     "server/mail/cache.mjs",
     "server/mail/folders.mjs",
+    "server/mail/outgoing.mjs",
     "server/mail/media.mjs",
     "server/mail/automations.mjs",
     "server/mail/content.mjs",

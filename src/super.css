@@ -18,11 +18,9 @@
   backdrop-filter: none;
 }
 .nativeMail .livePanes.withRail {
-  grid-template-columns: clamp(168px, 15vw, 238px) clamp(
-      305px,
-      28vw,
-      425px
-    ) minmax(0, 1fr);
+  grid-template-columns:
+    clamp(168px, 15vw, 238px) clamp(305px, 28vw, 425px)
+    minmax(0, 1fr);
 }
 .folderRail {
   display: flex;
@@ -189,4 +187,50 @@
   .mailTools select {
     max-width: 78px;
   }
+}
+
+.nativeMail .liveEditor.inlineReply {
+  position: static;
+  margin: 8px 0 16px;
+  width: 100%;
+  max-width: 100%;
+  max-height: none;
+  box-shadow: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.inlineReply .liveHead {
+  padding: 7px 14px;
+}
+.outFiles,
+.outFiles summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+.outFiles,
+.quote {
+  padding: 8px 12px;
+}
+.outFiles button,
+.outFiles summary,
+.quote summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.quote blockquote {
+  white-space: pre-wrap;
+  max-height: 145px;
+  overflow: auto;
+}
+.outFiles small {
+  margin-left: auto;
+}
+.liveEditor input[type="file"][hidden] {
+  display: none;
 }
