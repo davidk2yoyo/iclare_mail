@@ -1,3 +1,4 @@
+import { Backup } from "./Backup";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -249,7 +250,14 @@ function Desktop() {
                 />
               </label>
               <AlertSettings tr={tr} />
-              <small>iClare Mail · 0.18.0</small>
+              <Backup tr={tr} />
+              <p>
+                {tr(
+                  "Windows · Use the tray icon to hide the app or start it at login.",
+                  "Windows · Desde el icono junto al reloj puedes ocultar la aplicación o iniciar con Windows.",
+                )}
+              </p>
+              <small>iClare Mail · 0.19.0</small>
             </section>
           </div>
         )}

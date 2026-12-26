@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "",
   "scripts": {
+    "check:mail": "npm run build:desktop && npm test && node scripts/desktop-mail.mjs && node scripts/mail-gallery.mjs",
     "test": "node --test tests/*.mjs",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",

@@ -7,6 +7,8 @@ use std::{
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 #[cfg(windows)]
 mod vault;
+#[cfg(windows)]
+mod tray;
 
 struct Backend(Child);
 impl Drop for Backend {
@@ -98,6 +100,8 @@ fn main() {
                     url.origin().ascii_serialization() == "http://127.0.0.1:4198"
                 })
                 .build()?;
+            #[cfg(windows)]
+            tray::setup(app)?;
             Ok(())
         })
         .build(tauri::generate_context!())

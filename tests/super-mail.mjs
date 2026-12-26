@@ -370,3 +370,38 @@ test("Invoice PDF creates one scoped reminder and draft. Instructions in mail do
   assert.equal(writes, 1);
   assert.equal(state.events[0].status, "uncertain");
 });
+
+import { oauth } from "../server/mail/oauth.mjs";
+test("Desktop-only Google and Microsoft refresh uses rotation and explicit revocation", async () => {
+  for (const kind of ["gmail", "microsoft"]) {
+    const auth = oauth(
+      {
+        ICLARE_GOOGLE_ID: "fake",
+        ICLARE_GOOGLE_SECRET: "fake",
+        ICLARE_MICROSOFT_ID: "fake",
+      },
+      async (url, { body }) => {
+        if (url.endsWith("revoke")) return Response.json({});
+        if (!body)
+          return Response.json({
+            emailAddress: "test@example.test",
+            mail: "test@example.test",
+          });
+        return Response.json({
+          access_token: "test",
+          expires_in: 3600,
+          refresh_token: body.get("refresh_token") ? "second" : "first",
+        });
+      },
+      true,
+    );
+    const params = new URL(auth.start(kind, true)).searchParams;
+    if (kind === "gmail") assert.equal(params.get("access_type"), "offline");
+    else assert.match(params.get("scope"), /offline_access/);
+    params.set("code", "fictional");
+    const account = await auth.finish(params);
+    assert.equal(account.refresh, "first");
+    assert.equal((await auth.renew(account)).refresh, "second");
+    assert.equal(await auth.revoke(account), kind === "gmail");
+  }
+});

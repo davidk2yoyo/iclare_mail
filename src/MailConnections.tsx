@@ -5,6 +5,7 @@ import {
   MailAccountForm,
   type Connection,
   type Endpoint,
+  knownServers,
 } from "./MailAccountForm";
 import "./mail-connections.css";
 import { nativeHeaders } from "./launch";
@@ -266,8 +267,19 @@ export function MailConnections({
           ),
         );
       } else if (type === "disconnect") {
-        set(await request<Status>("disconnect", { id: active }));
+        const res = await request<Status & { revoked?: boolean }>(
+          "disconnect",
+          { id: active },
+        );
+        set(res);
         reset(native && smtp ? "imap" : kind);
+        if (res.revoked === false)
+          notify(
+            tr(
+              "Removed locally. Revoke access in your provider’s account permissions.",
+              "Cuenta eliminada de este equipo. Revoca el acceso en los permisos de tu proveedor.",
+            ),
+          );
       } else {
         const res = await request<Sync>(
           "sync",
@@ -414,6 +426,10 @@ export function MailConnections({
       (h) => h === "imap." + domain || h === "mail." + domain,
     );
     if (host) preset({ host, port: "993", login: "" });
+    else if (native && !state?.hosts.length && domain) {
+      const known = knownServers(domain);
+      if (known) preset({ host: known[0], port: "993", login: "" });
+    }
     notify(
       tr(
         "Suggested provider. Check the server or choose another option.",

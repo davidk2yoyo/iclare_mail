@@ -73,7 +73,8 @@ export function checkpoints(path, secret) {
       };
     },
     remember(id, a) {
-      if (!path || !a.password || !a.remember) throw Error("config");
+      if (!path || (!a.password && !a.refresh) || !a.remember)
+        throw Error("config");
       save("session:" + id, a, a.until ?? 0);
     },
     forget(id) {

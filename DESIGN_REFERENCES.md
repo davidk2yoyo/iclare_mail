@@ -100,3 +100,9 @@ Public Mobbin references [Perplexity audio input](https://mobbin.com/explore/scr
 - [Stripe](https://mobbin.com/screens/a8c1b956-d526-4027-a1e0-4a30dcd4e385?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Orden de pasos visible y acciones delimitadas.
 - [Productboard](https://mobbin.com/screens/7ec4d796-1533-4106-8fca-aca5c3a1ff80?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Separar cuándo, filtro y efectos para poder revisarlos.
 - [Trello](https://mobbin.com/screens/f43cc89d-357c-4399-bde6-d7e53129f611?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Catálogo de acciones con selección y vista previa.
+
+## 6 · Primer uso y Windows
+
+- [Zoho CRM](https://mobbin.com/screens/af2e3783-f284-4f8b-be98-dcc10c7ca2e1?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Mostrar la cuenta y el estado antes de los ajustes detallados.
+- [ClickUp](https://mobbin.com/screens/066eba12-b8bb-47a9-9ad5-29557d2ed03b?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Identificar al proveedor sin ofrecer un acceso OAuth sin configurar.
+- [Klaviyo](https://mobbin.com/screens/17e9b47c-7480-4686-8486-560d2edd97be?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Separar entrada y salida opcional con controles de verificación.

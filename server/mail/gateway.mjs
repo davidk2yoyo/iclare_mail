@@ -33,7 +33,11 @@ export function mailGateway(
   desktopVault,
 ) {
   const cache = checkpoints(config.ICLARE_CACHE_PATH, config.ICLARE_CACHE_KEY);
-  const auth = oauth(config, send);
+  const auth = oauth(
+    config,
+    send,
+    !!desktopVault && config.ICLARE_DESKTOP === "1",
+  );
   const accounts = new Map(),
     locks = new Set();
   const hosts = (config.ICLARE_MAIL_HOSTS ?? "")
@@ -79,7 +83,15 @@ export function mailGateway(
     rules,
     writeAction,
   );
+  async function ensureToken(id, a) {
+    if (!a.refresh || a.renewAt > Date.now() + 60000) return;
+    const value = await auth.renew(a);
+    if (accounts.get(id) !== a) throw Error("expired");
+    Object.assign(a, value);
+    sessions.remember(id, a);
+  }
   async function refreshRules(id, a) {
+    await ensureToken(id, a);
     const previous = cache.load(id);
     const data = a.token
       ? await readWeb(a, previous, send, 100)
@@ -130,9 +142,9 @@ export function mailGateway(
   for (const [id, a] of sessions.sessions()) {
     if (
       a?.remember &&
-      a.password &&
       identity(a) === id &&
-      (a.manual ? rememberManual : hosts.includes(a.host)) &&
+      ((a.password && (a.manual ? rememberManual : hosts.includes(a.host))) ||
+        (desktopVault && a.refresh && auth.enabled.includes(a.kind))) &&
       !expired(a)
     ) {
       accounts.set(id, a);
@@ -204,6 +216,8 @@ export function mailGateway(
         if (locks.has(identity(a))) throw Error("busy");
         rules.drop(identity(a));
         agents.delete(identity(a));
+        if (a.refresh) sessions.remember(identity(a), a);
+        else sessions.forget(identity(a));
         accounts.set(identity(a), a);
         return new Response(
           "Account authorized. Return to iClare Mail to review and sync. / Cuenta autorizada. Vuelve a iClare Mail para revisar y sincronizar.",
@@ -330,6 +344,7 @@ export function mailGateway(
     }
     if (u.pathname === "/api/mail/disconnect") {
       if (!accounts.has(b.id) || locks.has(b.id)) throw Error("expired");
+      const prior = accounts.get(b.id);
       images.drop(b.id);
       folders.drop(b.id);
       sessions.clearFeatures(b.id);
@@ -341,7 +356,10 @@ export function mailGateway(
       outbox.forget(b.id);
       history.delete(b.id);
       accounts.delete(b.id);
-      return result(state());
+      const revoked = prior.refresh
+        ? await auth.revoke(prior).catch(() => false)
+        : undefined;
+      return result({ ...state(), revoked });
     }
     if (u.pathname === "/api/mail/images" && manual && accounts.has(b.id))
       return result(await images.read(b));
@@ -479,6 +497,7 @@ export function mailGateway(
             throw Error("invalid");
           op.part = b.part;
         }
+        await ensureToken(b.id, a);
         const data = a.token
           ? await webContent(a, op, send)
           : await socket(a, null, op);
@@ -549,6 +568,7 @@ export function mailGateway(
     if (locks.has(id)) throw Error("busy");
     locks.add(id);
     try {
+      if (b.id) await ensureToken(id, account);
       if (b.id && rules.active(id, account)) {
         const snap = await refreshRules(id, account);
         return result({

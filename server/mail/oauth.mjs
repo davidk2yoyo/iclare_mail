@@ -1,9 +1,9 @@
-// OAuth code flow for a trusted desktop installation. No persistent tokens.
+// OAuth code flow for a trusted desktop installation. Only the desktop vault enables refresh.
 import { randomBytes, createHash } from "node:crypto";
 import { json } from "./readers.mjs";
 const random = () => randomBytes(32).toString("base64url");
 export const redirect = "http://127.0.0.1:4198/api/mail/callback";
-export function oauth(config, send = fetch) {
+export function oauth(config, send = fetch, offline = false) {
   const pending = new Map();
   const microsoft = "https://login.microsoftonline.com/common/oauth2/v2.0/";
   const specs = {
@@ -29,6 +29,42 @@ export function oauth(config, send = fetch) {
   );
   return {
     enabled,
+    async renew(a) {
+      const s = specs[a.kind];
+      if (!offline || !enabled.includes(a.kind) || !a.refresh)
+        throw Error("expired");
+      const body = new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id: s.id,
+        refresh_token: a.refresh,
+        ...(s.secret ? { client_secret: s.secret } : {}),
+      });
+      const r = await json(s.token, send, { method: "POST", body });
+      if (
+        typeof r.access_token !== "string" ||
+        !r.access_token ||
+        !(Number(r.expires_in) > 0)
+      )
+        throw Error("expired");
+      return {
+        token: r.access_token,
+        refresh:
+          typeof r.refresh_token === "string" && r.refresh_token
+            ? r.refresh_token
+            : a.refresh,
+        renewAt: Date.now() + Math.min(3600, Number(r.expires_in)) * 1000,
+      };
+    },
+    async revoke(a) {
+      if (a?.kind !== "gmail" || !a.refresh) return false;
+      const res = await send("https://oauth2.googleapis.com/revoke", {
+        method: "POST",
+        body: new URLSearchParams({ token: a.refresh }),
+        redirect: "error",
+        signal: AbortSignal.timeout(8000),
+      });
+      return res.ok;
+    },
     start(kind, full = false) {
       if (!enabled.includes(kind)) throw Error("config");
       const s = specs[kind];
@@ -50,6 +86,12 @@ export function oauth(config, send = fetch) {
           .update(verifier)
           .digest("base64url"),
       });
+      if (offline) {
+        if (kind === "gmail") {
+          params.set("access_type", "offline");
+          params.set("prompt", "select_account consent");
+        } else params.set("scope", params.get("scope") + " offline_access");
+      }
       pending.clear();
       pending.set(state, { kind, verifier, full, until: Date.now() + 300000 });
       return s.auth + "?" + params;
@@ -91,7 +133,15 @@ export function oauth(config, send = fetch) {
         address,
         token,
         full: flow.full,
-        until: Date.now() + Math.min(3600, Number(r.expires_in)) * 1000,
+        ...(offline && typeof r.refresh_token === "string" && r.refresh_token
+          ? {
+              refresh: r.refresh_token,
+              renewAt: Date.now() + Math.min(3600, Number(r.expires_in)) * 1000,
+              remember: true,
+            }
+          : {
+              until: Date.now() + Math.min(3600, Number(r.expires_in)) * 1000,
+            }),
       };
     },
   };

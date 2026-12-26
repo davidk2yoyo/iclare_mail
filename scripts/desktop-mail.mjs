@@ -124,7 +124,11 @@ const assets = createServer(async (req, res) => {
 assets.listen(0, "127.0.0.1");
 await once(assets, "listening");
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME,
+  executablePath:
+    process.env.CHROME ||
+    (process.platform === "win32"
+      ? String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`
+      : undefined),
   args: [
     "--host-resolver-rules=MAP 127.0.0.1:4198 127.0.0.1:" +
       assets.address().port,
@@ -287,6 +291,11 @@ try {
   assert.equal(await page.locator("input[type=email]").inputValue(), "");
   await button("Bandeja").click();
   await page.locator(".liveRow").waitFor();
+  await button("Agente de correo").click();
+  await button("Facturas").click();
+  await button("Probar ahora").click();
+  await page.getByText("Vista previa · sin cambios").waitFor();
+  await page.keyboard.press("Escape");
   await button("Agente de correo").click();
   await button("Reglas e historial").click();
   await page.getByLabel("Asunto contiene").fill("diseño");

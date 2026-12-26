@@ -3,6 +3,16 @@ import type { Tr } from "./AiSession";
 import type { Status } from "./MailConnections";
 import { SymbolIcon as Icon } from "./Icons";
 
+export function knownServers(domain: string) {
+  if (["gmail.com", "googlemail.com"].includes(domain))
+    return ["imap.gmail.com", "smtp.gmail.com"];
+  if (["icloud.com", "me.com", "mac.com"].includes(domain))
+    return ["imap.mail.me.com", "smtp.mail.me.com"];
+  if (["yahoo.com", "ymail.com"].includes(domain))
+    return ["imap.mail.yahoo.com", "smtp.mail.yahoo.com"];
+  if (["outlook.com", "hotmail.com", "live.com", "outlook.es"].includes(domain))
+    return ["outlook.office365.com", "smtp-mail.outlook.com"];
+}
 type Protocol = "imap" | "pop" | "smtp";
 export type Endpoint = {
   host: string;
@@ -62,7 +72,20 @@ export function MailAccountForm({
     ...initial(kind),
     ...seed,
   }));
-  const [outgoing, send] = useState<Fields>(() => initial("smtp"));
+  const known = knownServers(address.split("@")[1]?.toLowerCase() ?? "");
+  const [outgoing, send] = useState<Fields>(() => ({
+    ...initial("smtp"),
+    ...(manual && known && seed?.host === known[0]
+      ? {
+          host: known[1],
+          port:
+            known[0] === "imap.mail.me.com" ||
+            known[0] === "outlook.office365.com"
+              ? "587"
+              : "465",
+        }
+      : {}),
+  }));
   const [paired, pair] = useState(false);
   const [same, reuse] = useState(false);
   const canSave = !!state.canSave;
@@ -309,6 +332,37 @@ export function MailAccountForm({
             </button>
           )}
         </div>
+        {manual && !smtpOnly && (
+          <details className="mailProof" open={!!known}>
+            <summary>{tr("How to sign in", "Cómo iniciar sesión")}</summary>
+            <p>
+              {known?.[0] === "imap.gmail.com"
+                ? tr(
+                    "Google Account → Security → 2-Step Verification → App passwords. Create one for iClare Mail and paste it below.",
+                    "Cuenta de Google → Seguridad → Verificación en dos pasos → Contraseñas de aplicaciones. Crea una para iClare Mail y pégala abajo.",
+                  )
+                : known?.[0] === "imap.mail.me.com"
+                  ? tr(
+                      "Apple Account → Sign-In and Security → App-Specific Passwords → Generate.",
+                      "Cuenta de Apple → Inicio de sesión y seguridad → Contraseñas específicas de apps → Generar.",
+                    )
+                  : known?.[0] === "imap.mail.yahoo.com"
+                    ? tr(
+                        "Yahoo Account Security → Generate app password. Choose iClare Mail.",
+                        "Seguridad de la cuenta de Yahoo → Generar contraseña de aplicación. Elige iClare Mail.",
+                      )
+                    : known?.[0] === "outlook.office365.com"
+                      ? tr(
+                          "Outlook requires modern sign-in. Use Microsoft if available. Basic password login may be blocked.",
+                          "Outlook requiere autenticación moderna. Usa Microsoft si está disponible. Puede bloquear el acceso con contraseña.",
+                        )
+                      : tr(
+                          "Enter the IMAP and SMTP settings from your provider. If it requires an app password, create one under Security.",
+                          "Introduce los servidores IMAP y SMTP de tu proveedor. Si necesitas contraseña de aplicación, créala en Seguridad.",
+                        )}
+            </p>
+          </details>
+        )}
         <div className="serverPair">
           {section(kind, incoming, receive)}
           {!smtpOnly && !seed?.update && section("smtp", outgoing, send, true)}

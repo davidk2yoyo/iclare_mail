@@ -69,11 +69,18 @@ export function envelope(id, a, data) {
   return draft;
 }
 export function outgoing(store, accounts, socket) {
-  const active = new Set();
+  const active = new Set(),
+    wake = new Map();
+  const nextTime = (s) =>
+    Math.min(
+      ...s.items.filter((i) => i.state === "scheduled").map((i) => i.at),
+    );
   const load = (id) =>
     store.feature("outgoing", id) ?? { items: [], contacts: [] };
-  const save = (id, state) =>
+  const save = (id, state) => {
     store.writeFeature("outgoing", id, state, 30 * day);
+    wake.set(id, nextTime(state));
+  };
   function run(b) {
     const { id, op, composeId: key } = b,
       a = accounts.get(id);
@@ -112,7 +119,7 @@ export function outgoing(store, accounts, socket) {
     requireValid(
       ["save", "send"].includes(op) &&
         (!item || item.state === "draft") &&
-        (item || s.items.length < 50),
+        (item || s.items.filter((i) => i.state !== "sent").length < 50),
     );
     const form = b.form;
     requireValid(
@@ -149,10 +156,14 @@ export function outgoing(store, accounts, socket) {
   }
   async function tick(now = Date.now()) {
     for (const [id, a] of accounts) {
-      if (a.kind !== "smtp" || active.has(id)) continue;
+      if (a.kind !== "smtp" || active.has(id) || (wake.get(id) ?? 0) > now)
+        continue;
       const s = load(id);
       const item = s.items.find((i) => i.state === "scheduled" && i.at <= now);
-      if (!item) continue;
+      if (!item) {
+        wake.set(id, nextTime(s));
+        continue;
+      }
       if (now > item.at + 60000) {
         item.state = "draft";
         delete item.draft;

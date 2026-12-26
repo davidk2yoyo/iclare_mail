@@ -124,7 +124,11 @@ const assets = createServer(async (req, res) => {
 assets.listen(0, "127.0.0.1");
 await once(assets, "listening");
 const browser = await chromium.launch({
-  executablePath: process.env.CHROME,
+  executablePath:
+    process.env.CHROME ||
+    (process.platform === "win32"
+      ? String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`
+      : undefined),
   args: [
     "--host-resolver-rules=MAP 127.0.0.1:4198 127.0.0.1:" +
       assets.address().port,
@@ -249,6 +253,12 @@ try {
   await page.waitForTimeout(300);
   if (await retry.first().isVisible()) await retry.first().click();
   await page.locator(".mailDocument h1").waitFor();
+  if (dest === "phase6") {
+    await button("Añadir cuenta").click();
+    await page.locator("input[type=email]").fill("alex@gmail.com");
+    await button("Detectar proveedor").click();
+    await page.getByLabel("Configurar envío (opcional)").check();
+  }
   if (dest === "phase3") {
     await button("Ajustes").click();
     await button("Mis respuestas").click();

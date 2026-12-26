@@ -27,3 +27,7 @@ runTask valida propuestas y limita la reparación a un intento. Permisos cifrado
 ## 5 · Agentes
 
 Una entrada en la bandeja de escritorio. Las reglas y seguimientos anteriores conservan su almacenamiento y siguen accesibles. Flujos IMAP cifrados, revisión individual de cambios, extracción de PDF y recordatorio con exportación. El simulador produjo un solo borrador y un recordatorio, rechazó la instrucción en el correo y no repitió una escritura incierta. El disparador de cinco días comprueba mensajes sin leer, todavía no demuestra ausencia de respuesta. Los informes de viernes se muestran por correo. La actividad conserva un máximo de 250 registros por 14 días.
+
+## 6 · Primer uso y Windows
+
+Detección local de Gmail, iCloud, Yahoo y Outlook. OAuth con renovación y giro del token solo en el almacén cifrado de escritorio. Microsoft requiere retirada del consentimiento desde su portal. Icono de bandeja e inicio con Windows voluntario en el menú nativo. Copia limitada a ajustes de presentación. Sin instalación sobre el equipo del propietario. Pendiente CI del instalador y prueba con cuentas reales.
