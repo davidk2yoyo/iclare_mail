@@ -1,0 +1,179 @@
+.replySettings {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  max-width: 1220px;
+  width: 100%;
+  margin: auto;
+  padding: 16px clamp(12px, 3vw, 38px);
+  color: var(--text);
+}
+.replyTitle,
+.replyTabs,
+.replySettings .replySave,
+.replySettings h3,
+.profileTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.replyTitle,
+.replySettings .replySave {
+  justify-content: space-between;
+}
+.replyTitle h2 {
+  font-size: 23px;
+  margin: 6px 0;
+}
+.replyTitle select {
+  max-width: 100%;
+}
+.replyTabs {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+}
+.replyTabs button,
+.profileTools,
+.ideas button,
+.replySettings label {
+  font-size: 13px;
+}
+.replyTabs button[aria-pressed="true"],
+.ideas button {
+  background: var(--hover);
+  color: var(--accent);
+}
+.replyColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(290px, 1fr);
+  gap: 24px;
+  overflow: auto;
+  align-items: start;
+  flex: 1;
+  padding: 16px 3px;
+}
+.replyColumns section,
+.replyColumns label,
+.replyColumns .replyPreview,
+.replyColumns fieldset {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.replyColumns section {
+  gap: 16px;
+}
+.replyColumns .replyPreview {
+  position: sticky;
+  top: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  background: var(--solid);
+  border-radius: 14px;
+}
+.replyColumns :is(h3, h4, p) {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.replyColumns h4 {
+  margin-top: 12px;
+  color: var(--mid);
+  font-size: 12px;
+}
+.replyColumns p {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.replyColumns summary,
+.ideas summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 14px;
+  padding: 8px 0;
+}
+.replyColumns :is(input:not([type="checkbox"]), textarea, select),
+.ideas input {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.replyColumns textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+.replyPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.replySettings .replySave {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.ideas,
+.profileTools {
+  margin: 6px 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.ideas button {
+  margin: 3px 4px;
+  padding: 7px;
+}
+.profileTools select,
+.ideas select {
+  font-size: 13px;
+  max-width: 170px;
+  padding: 5px;
+}
+@media (max-width: 760px) {
+  .replyColumns {
+    grid-template-columns: 100%;
+  }
+  .replyColumns .replyPreview {
+    position: static;
+  }
+  .replyTabs {
+    gap: 2px;
+  }
+  .replyTabs button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .nativeMail .settingsTabs {
+    flex-wrap: wrap;
+  }
+  .replySettings {
+    padding: 8px;
+  }
+  .replyTitle h2 {
+    font-size: 18px;
+  }
+}
+
+.replyPreview {
+  width: 100%;
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+}
+.replySave button {
+  margin-left: auto;
+}
+.replySettings .replySave {
+  flex: none;
+}
+.replyColumns section {
+  background: none;
+}

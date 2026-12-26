@@ -119,6 +119,8 @@ export function stageRuntime(runtime) {
     "server/mail/cache.mjs",
     "server/mail/folders.mjs",
     "server/mail/outgoing.mjs",
+    "server/mail/replies.mjs",
+    "src/replies.ts",
     "server/mail/media.mjs",
     "server/mail/automations.mjs",
     "server/mail/content.mjs",

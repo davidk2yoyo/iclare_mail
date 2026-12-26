@@ -26,7 +26,7 @@ import {
 import type { Mail } from "./core";
 type Tr = (a: string, b: string) => string;
 const language = (tr: Tr) => tr("en", "es") as Brief["language"];
-function useAssistant(tr: Tr, reading = false) {
+function useAssistant(tr: Tr, reading = false, inbox?: string, guide?: string) {
   const lang = language(tr);
   const api = (window as Window & { LanguageModel?: DeviceModel })
     .LanguageModel;
@@ -104,6 +104,7 @@ function useAssistant(tr: Tr, reading = false) {
     const controller = new AbortController();
     request.current = controller;
     const brief = {
+      guide,
       task,
       context,
       provider: isProvider(mode) ? mode : undefined,
@@ -189,6 +190,12 @@ function useAssistant(tr: Tr, reading = false) {
         <div className="reviewText">
           {review.first && <b>{review.first} · </b>}
           {review.text}
+          {guide && (
+            <details>
+              <summary>{tr("Profile details", "Datos del perfil")}</summary>
+              {guide}
+            </details>
+          )}
           {review.context && (
             <details>
               <summary>
@@ -257,6 +264,8 @@ function useAssistant(tr: Tr, reading = false) {
   return { local, remote, review, engine, notice, result, run, busy, clear };
 }
 export function WritingAssistant({
+  inbox,
+  guide,
   body,
   selected = false,
   first,
@@ -266,6 +275,8 @@ export function WritingAssistant({
   apply,
 }: {
   body: string;
+  inbox?: string;
+  guide?: string;
   selected?: boolean;
   first: string;
   reply?: string;
@@ -273,7 +284,7 @@ export function WritingAssistant({
   close: () => void;
   apply: (text: string, subject: boolean) => void;
 }) {
-  const a = useAssistant(tr);
+  const a = useAssistant(tr, false, inbox, guide);
   useEffect(() => a.clear(), [body, first, reply]);
   const [idea, type] = useState("");
   const [include, includeReply] = useState(true);

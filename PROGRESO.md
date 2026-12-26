@@ -15,3 +15,7 @@ Implementado en escritorio para una cuenta IMAP seleccionada. Carpetas, selecci�
 ## 2 · Redacción
 
 Ficticio y verificado. Recuperación de borrador en SQLite cifrado, referencias, adjuntos, cancelar antes de salir y una sola entrega incluso ante incertidumbre. La acción principal pasó de dos confirmaciones a Enviar y Deshacer, con confirmación ante riesgo. Guardado a los 500 ms, borradores hasta 14 días. Programar requiere la app abierta. Tras más de un minuto de retraso se recupera como borrador. Pendiente comprobar las políticas de copia en Enviados y límites de cada proveedor.
+
+## 3 · Mis respuestas
+
+Perfiles por cuenta, contacto, dominio y tipo. Ajustes cifrados y ocho versiones restaurables. Se verificó la prioridad, las variables, la restauración y una respuesta de vacaciones por remitente con bloqueo de listas y robots en simulación. Las sugerencias deterministas se pueden editar antes de usar la IA. La interpretación del estilo con modelos reales sigue pendiente. El borrador por aprobar se integra en la fase 5.

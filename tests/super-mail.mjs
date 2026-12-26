@@ -129,3 +129,112 @@ test("Encrypted draft survives restart, undo sends nothing, accepted or ambiguou
   assert.equal(calls.length, 2);
   assert.equal(cmd("list").items[0].state, "verify");
 });
+
+import {
+  choose,
+  renderReply,
+  baseStyle,
+  empty,
+  expand,
+  canReply,
+} from "../src/replies.ts";
+import { replySettings } from "../server/mail/replies.mjs";
+test("Profiles, variable safety, instruction revision and vacation stop rules", async (t) => {
+  const customer = {
+    ...baseStyle,
+    match: "domain",
+    target: "example.test",
+    name: "Client",
+    hello: "Hello",
+  };
+  const personal = {
+    ...baseStyle,
+    match: "contact",
+    target: "a@example.test",
+    name: "Personal",
+    hello: "Hi",
+  };
+  const profiles = [baseStyle, customer, personal];
+  const selected = choose(profiles, "a@example.test", "client", "x");
+  assert.equal(selected.name, "Personal");
+  assert.equal(
+    choose(profiles, "a@example.test", "client", "x", "Client").name,
+    "Client",
+  );
+  assert.notEqual(
+    renderReply(customer, "OK", false),
+    renderReply(personal, "OK", false),
+  );
+  assert.equal(
+    expand("{{nombre}} {{empresa}}", { nombre: "Ann" }),
+    "Ann {{empresa}}",
+  );
+  const store = checkpoints();
+  t.after(() => store.close());
+  const a = { kind: "imap", address: "self@example.test" };
+  const calls = [];
+  const service = replySettings(
+    store,
+    new Map([
+      ["a", a],
+      ["b", { ...a, kind: "smtp" }],
+    ]),
+    async (a, p, op) => calls.push(op),
+  );
+  const away = {
+    text: "Away",
+    active: true,
+    start: "2020-01-01",
+    end: "2099-01-01",
+  };
+  const v = {
+    ...empty,
+    profiles,
+    away,
+    levels: { general: "auto" },
+    rules: { reply: "be brief" },
+  };
+  const rev = service.run({
+    id: "a",
+    op: "save",
+    value: v,
+    revision: "new",
+    approved: true,
+  });
+  const edit = service.run({
+    id: "a",
+    op: "save",
+    value: { ...v, rules: { reply: "long" } },
+    revision: rev.revision,
+  });
+  const restored = service.run({
+    id: "a",
+    op: "save",
+    value: edit.versions[0].value,
+    revision: edit.revision,
+  });
+  assert.equal(restored.current.rules.reply, "be brief");
+  const row = {
+    id: "2",
+    sender: "ann@example.test",
+    subject: "Hi",
+    date: Date.now() + 1000,
+    messageId: "<2@example.test>",
+  };
+  const batch = [
+    row,
+    { ...row, id: "3" },
+    { ...row, id: "4", sender: "list@example.test", robot: true },
+    { ...row, id: "5", sender: a.address },
+    { ...row, id: "6", sender: "no-reply@example.test" },
+  ];
+  await service.receive(
+    "a",
+    a,
+    { epoch: 1, rows: [] },
+    { epoch: 1, rows: batch },
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].draft.headers["Auto-Submitted"], "auto-replied");
+  assert.equal(canReply(away, row, [], Date.now() - 2 * 86400000), false);
+});

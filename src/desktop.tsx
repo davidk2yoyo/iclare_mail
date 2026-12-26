@@ -23,7 +23,9 @@ import "./super.css";
 import { DraftWindow, detached } from "./DraftWindow";
 import "./draft.css";
 
-type Page = "inbox" | "accounts" | "settings" | "ai";
+import { MyReplies } from "./MyReplies";
+import { MessagesSquare } from "lucide-react";
+type Page = "replies" | "inbox" | "accounts" | "settings" | "ai";
 
 function Desktop() {
   const [lang, language] = useState(
@@ -90,6 +92,7 @@ function Desktop() {
   ] as const;
   const tabs = [
     ["accounts", MailPlus, tr("Accounts", "Cuentas")],
+    ["replies", MessagesSquare, tr("My replies", "Mis respuestas")],
     ["ai", Sparkles, tr("Writing and AI", "Redacción e IA")],
     ["settings", ShieldCheck, tr("Privacy", "Privacidad")],
   ] as const;
@@ -250,6 +253,7 @@ function Desktop() {
             </section>
           </div>
         )}
+        {page === "replies" && <MyReplies tr={tr} />}
         {page === "ai" && <AiCenter tr={tr} onEdit={onEdit} />}
       </main>
     </div>

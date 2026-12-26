@@ -82,3 +82,9 @@ Public Mobbin references [Perplexity audio input](https://mobbin.com/explore/scr
 - [Plain](https://mobbin.com/screens/afdef86e-17c2-435d-b3ae-576cd8b5d704?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Los destinatarios y adjuntos se mantienen junto al editor. Integramos los archivos en la respuesta.
 - [Superhuman Mail](https://mobbin.com/screens/924681d4-6798-4199-8f93-7abe8f17b0bc?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). El hilo queda sobre el texto editable y la programación junto a enviar. Ofrecemos también abrir en ventana.
 - [Lightfield](https://mobbin.com/screens/55e8b7b9-d906-4aaf-b61c-d81238d81223?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). El contexto del mensaje permanece visible. La cita se conserva plegada y se puede retirar.
+
+## 3 · Mis respuestas
+
+- [Outseta](https://mobbin.com/screens/0933d48a-4fe1-411a-9509-3cbe186a7bcf?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Las plantillas tienen su propia lista. Añadimos nombre, carpeta y atajo.
+- [HoneyBook](https://mobbin.com/screens/5c6c3313-c6ff-42fd-ad31-b7a664f7d30b?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). La respuesta de ausencia se lee antes de activarla. Mostramos texto y fechas junto a la configuración.
+- [Superhuman Mail](https://mobbin.com/screens/d03d0bfe-fc54-4bf2-829f-69b4b8464c1d?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Las fechas limitan la respuesta de ausencia. El texto de vacaciones exige confirmación específica.

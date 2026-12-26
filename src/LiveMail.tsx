@@ -1,3 +1,4 @@
+import { ReplyIdeas } from "./ReplyIdeas";
 import { DraftList } from "./LiveOutbox";
 import {
   FolderRail,
@@ -445,7 +446,11 @@ export function LiveMail({
       return true;
     },
   );
-  function compose(mode?: "reply" | "forward" | "all", suggested = "") {
+  function compose(
+    mode?: "reply" | "forward" | "all",
+    suggested = "",
+    profile?: string,
+  ) {
     if (!senders.length) {
       note(
         tr(
@@ -468,6 +473,10 @@ export function LiveMail({
           ).slice(0, 4001)
         : undefined;
     const initial: Draft = {
+      inbox: origin?.id ?? single?.id,
+      account: origin?.address ?? single?.address,
+      contact: selected?.from,
+      profile,
       mode,
       ...(context
         ? {
@@ -1104,6 +1113,18 @@ export function LiveMail({
                         <Icon name="download" />
                       </button>
                     ))}
+                    {restore && (
+                      <ReplyIdeas
+                        key={"idea" + active}
+                        row={selected}
+                        sent={folders.boxes.some(
+                          (f) => f.path === folders.folder && f.role === "sent",
+                        )}
+                        body={body.runs.map((r) => r.text).join("")}
+                        tr={tr}
+                        reply={(text, p) => compose("reply", text, p)}
+                      />
+                    )}
                     <ReadingAssistant
                       key={active}
                       tr={tr}

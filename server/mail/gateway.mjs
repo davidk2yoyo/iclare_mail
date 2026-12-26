@@ -1,3 +1,4 @@
+import { replySettings } from "./replies.mjs";
 import { outgoing } from "./outgoing.mjs";
 import { imageAccess } from "./media.mjs";
 import { folderService } from "./folders.mjs";
@@ -41,6 +42,7 @@ export function mailGateway(
   // An operator-supplied host list always takes priority, including on desktop.
   const manual = config.ICLARE_DESKTOP === "1" && !hosts.length;
   const sessions = desktopVault ?? cache;
+  const replies = replySettings(sessions, accounts, socket);
   const rememberManual = manual && !!desktopVault;
   const agents = new Map();
   const images = imageAccess(sessions);
@@ -74,6 +76,7 @@ export function mailGateway(
     a.at = snap.at;
     a.delta = snap.delta;
     await rules.sync(id, a, snap);
+    void replies.receive(id, a, previous, snap).catch(() => {});
     const updated = cache.load(id);
     agents.get(id)?.onSync(updated);
     return updated;
@@ -81,7 +84,12 @@ export function mailGateway(
   async function poll() {
     purge();
     for (const [id, a] of accounts) {
-      if (locks.has(id) || a.kind === "smtp" || !rules.active(id, a)) continue;
+      if (
+        locks.has(id) ||
+        a.kind === "smtp" ||
+        (!rules.active(id, a) && !replies.get(id).current.away.active)
+      )
+        continue;
       locks.add(id);
       try {
         await refreshRules(id, a);
@@ -221,13 +229,17 @@ export function mailGateway(
         Number(req.headers.get("content-length")) <=
           (u.pathname === "/api/mail/outgoing"
             ? 18000000
-            : u.pathname === "/api/mail/prepare"
-              ? 160000
-              : 8192)
+            : u.pathname === "/api/mail/replies"
+              ? 200000
+              : u.pathname === "/api/mail/prepare"
+                ? 160000
+                : 8192)
       )
     )
       return result({ error: "invalid" }, 400);
     const b = await req.json();
+    if (u.pathname === "/api/mail/replies" && manual)
+      return result(replies.run(b));
     if (u.pathname === "/api/mail/outgoing" && manual)
       return result(queue.run(b));
     if (u.pathname === "/api/mail/authorize") {
@@ -533,6 +545,8 @@ export function mailGateway(
           else sessions.forget(id);
         }
         accounts.set(id, account);
+        if (b.id)
+          void replies.receive(id, account, previous, snap).catch(() => {});
         if (account.kind === "imap" && account.remember)
           sessions.writeFeature("recent", id, snap, 86400000);
         agents.get(id)?.onSync(snap);

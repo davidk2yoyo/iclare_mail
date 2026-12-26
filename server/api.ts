@@ -384,7 +384,14 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
       credential ?? "",
       model,
       test ? null : { task, text, language, first, context },
-      task === "plan" || task === "rule" ? "" : prefs.style,
+      task === "plan" || task === "rule"
+        ? ""
+        : [
+            prefs.style,
+            typeof body.guide === "string" ? body.guide.slice(0, 3500) : "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
       send,
       req.signal,
       delta,

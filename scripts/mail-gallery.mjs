@@ -249,6 +249,11 @@ try {
   await page.waitForTimeout(300);
   if (await retry.first().isVisible()) await retry.first().click();
   await page.locator(".mailDocument h1").waitFor();
+  if (dest === "phase3") {
+    await button("Ajustes").click();
+    await button("Mis respuestas").click();
+    await page.locator(".replyColumns").waitFor();
+  }
   if (dest === "phase2") {
     await button("Responder").click();
     await page

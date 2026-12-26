@@ -13,7 +13,15 @@ export function envelope(id, a, data) {
         data.text + "\n" + data.subject,
       ),
   );
-  const { draft } = delivery().prepare(id, a, data);
+  const { draft } = delivery().prepare(
+    id,
+    data.personalSignature &&
+      typeof data.personalSignature === "string" &&
+      data.personalSignature.length <= 1000
+      ? { ...a, signature: data.personalSignature }
+      : a,
+    data,
+  );
   const refs = data.refs ?? [];
   requireValid(
     Array.isArray(refs) &&

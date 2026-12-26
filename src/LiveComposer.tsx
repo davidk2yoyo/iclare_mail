@@ -11,7 +11,14 @@ import { request, type Account } from "./MailConnections";
 import { SymbolIcon as Icon } from "./Icons";
 import type { Tr } from "./AiSession";
 
+import { ProfileTools } from "./ReplyIdeas";
 export type Draft = {
+  inbox?: string;
+  account?: string;
+  contact?: string;
+  profile?: string;
+  guide?: string;
+  personalSignature?: string;
   composeId?: string;
   quote?: string;
   refs?: string[];
@@ -76,7 +83,8 @@ export function LiveComposer({
   const writer = useRef<Writing>(null);
   const [copies, showCopies] = useState(!!(initial.cc || initial.bcc));
   const [include, sign] = useState(initial.includeSignature ?? true);
-  const signature = accounts.find((a) => a.id === form.id)?.signature;
+  const signature =
+    form.personalSignature || accounts.find((a) => a.id === form.id)?.signature;
   const out = useOutbox(
     native,
     form,
@@ -393,6 +401,21 @@ export function LiveComposer({
             </div>
           ) : (
             <>
+              {native && (
+                <ProfileTools
+                  form={form}
+                  tr={tr}
+                  writer={writer}
+                  change={(profile, guide, personalSignature) =>
+                    edit((old) => ({
+                      ...old,
+                      guide,
+                      profile,
+                      personalSignature,
+                    }))
+                  }
+                />
+              )}
               <WritingArea
                 ref={writer}
                 value={{ body: form.text, lines: form.lines }}
@@ -432,6 +455,8 @@ export function LiveComposer({
         {error && <p role="alert">{error}</p>}
         {!preview && assistant && (
           <WritingAssistant
+            inbox={form.inbox}
+            guide={form.guide}
             body={range?.text ?? form.text}
             selected={!!range}
             reply={range ? undefined : source}

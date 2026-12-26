@@ -12,6 +12,7 @@ export type Task =
   | "summary"
   | "translate";
 export type Brief = {
+  guide?: string;
   provider?: import("./ai-contract").ProviderId;
   context?: string;
   task: Task;
