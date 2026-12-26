@@ -1,5 +1,19 @@
 # Conexiones de correo e IA en iClare Mail
 
+## Windows 0.19.0
+
+El inicio con Windows se activa en el menú del icono de iClare Mail junto al reloj. Elige **Ocultar** para que continúen los agentes. **Salir** interrumpe los procesos. Desactiva el inicio automático antes de desinstalar si lo habías habilitado. Las preferencias de presentación se exportan en **Ajustes → Privacidad**. En **Mis respuestas → Historial y copia** puedes exportar los perfiles y plantillas por separado. El archivo puede contener datos de negocio.
+
+### Configuración del propietario para OAuth
+
+1. Registra una aplicación de escritorio en Google Cloud y un cliente público en Microsoft Entra. Configura el retorno de bucle local en `http://127.0.0.1:4198/api/mail/callback`. Si el portal de la aplicación de escritorio administra el retorno de forma automática, comprueba que admita esa dirección y el puerto.
+2. En Google habilita Gmail API, configura consentimiento, usuarios permitidos y verificación de ámbitos. Proporciona `ICLARE_GOOGLE_ID` e `ICLARE_GOOGLE_SECRET` en el entorno del proceso que lanza la aplicación. En Microsoft configura permisos delegados User.Read y Mail.ReadBasic o Mail.Read. Proporciona `ICLARE_MICROSOFT_ID`. No subas credenciales al repositorio ni a Vercel.
+3. Con el almacén protegido activo se solicita acceso sin conexión. Se usa PKCE y se conserva el token de renovación cifrado si el proveedor lo devuelve. La aplicación oculta las opciones que no estén configuradas. OAuth permite leer. El envío necesita una conexión de salida admitida por el proveedor.
+4. Desconectar elimina el acceso local. Para retirar el consentimiento en el proveedor revisa los permisos de aplicaciones de Google o Microsoft. Si el proveedor bloquea el inicio con contraseña, no desactives sus medidas de seguridad.
+
+Referencias del propietario en [Google para aplicaciones instaladas](https://developers.google.com/identity/protocols/oauth2/native-app) y [Microsoft para el flujo de autorización](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow).
+
+
 ## Escritorio
 
 ### Windows 10 y 11 de 64 bits (x64)

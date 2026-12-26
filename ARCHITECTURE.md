@@ -1,5 +1,16 @@
 # Architecture and storage decision
 
+## Desktop 0.19.0
+
+LiveMail coordinates account windows, LiveReader renders a selected message and MailFolders manages server views. Each message is bound to an account, mailbox, epoch and provider identifier. Readers fetch at most 100 recent records or a page of older mail. The display groups related IDs in the current page. MIME data loads on demand.
+
+The local gateway owns the mail store. Existing account records retain their encryption format. Feature rows derive different keys from the protected root. The outgoing queue freezes the approved envelope and records an uncertain result before calling SMTP. A background tick only decrypts a scheduled queue once its next item becomes due. The optional Sent copy uses the original MIME message. A failed copy never triggers SMTP again.
+
+The workflow planner accepts only the vocabulary in src/agent-contract.ts. The server validates proposals and approval targets independently. A user can create workflows without AI. Local evidence, fixed drafts and reports run outside the account sync lock. PDF extraction operates on downloaded bytes in a worker with memory, page, size and elapsed time limits. Approval writes acquire the account lock. Rules created in earlier versions retain their original storage and consent boundaries. The previous query interface is available within the agent dialog.
+
+Windows uses the existing DPAPI-protected vault. The optional tray setting changes only the current user's startup entry. Quitting stops synchronization, reminders and scheduled delivery. The hosted demo does not run these desktop workflows.
+
+
 Start with a single React/TypeScript package and explicit provider, command, UI and persistence boundaries. Extract shared packages once a desktop host or authenticated API exists. Production topology below is a proposal. The demo mailbox stays in the browser. The optional Phase 3 local reader runs in Node.
 
 ## Authority and modes

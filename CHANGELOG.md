@@ -1,5 +1,14 @@
 # iClare Mail
 
+## 0.19.0 · Desktop review build
+
+- IMAP folders, actions, short-lived undo when the server returns a mapping, search, related messages, encrypted recent mail and snooze.
+- Inline replies, folding quoted text, multiple compose windows, attachments and persistent drafts. Send now starts an undo timer. An uncertain delivery requires manual verification.
+- Per-account writing profiles, reusable replies, instructions, revision history and opt-in fixed vacation text.
+- Scoped AI choices, validated workflow proposals, local PDF text extraction, reminders and per-item approvals. Existing rules and follow-ups remain available from the same entry.
+- Provider hints, optional OAuth renewal through the encrypted desktop store, Windows tray and opt-in startup. No production deployment.
+
+
 ## 0.18.0 · Independent drafts and live dictation
 
 Desktop compose windows keep inbox access and separate review tickets. Local dictation previews speech with a reactive meter. The compact assistant keeps the draft visible. Test pasted provider keys and edited models before saving. Ollama separates model loading from generation and tracks stream activity.

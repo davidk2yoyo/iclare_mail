@@ -1,5 +1,12 @@
 # Verification
 
+## Desktop 0.19.0
+
+Use Node 24, the locked dependencies, Chrome and zip. With the prerequisites already installed, npm run check:mail builds the desktop app, runs the Node tests and executes the packaged UI against disposable databases, fake transports and synthetic speech. CHROME may specify the browser executable. No account, microphone or paid service is needed. The previous SMTP review test now clicks Send, cancels during the undo interval and verifies exactly one later delivery. The model fixture returns valid JSON for successful plans. Separate tests reject malformed and unsafe proposals.
+
+The gallery script accepts GALLERY values phase2 through phase6 for individual views, or performance for a 5,000-row paged fixture. The default produces the current inbox in English and Spanish, light and dark themes, at widths 390, 820, 1280 and 1600. The performance run measures a browser reload using restored encrypted mail. It excludes native process startup, real network time and external providers. Separate checks cover licensing, dependency signatures and native packaging. See PROGRESO.md for results.
+
+
 Use Node 24. Run npm ci, npm run licenses, npm audit, npm test and npm run build. The four Node tests cover mock attachment isolation, scope and replay, SQLite and PGlite with vector. No services or environment variables required.
 
 Install Chromium via npx playwright install chromium and run npm run browser. For a system browser use CHROME=/usr/bin/chromium npm run browser. This starts a private preview on 4197 and tests command input, selective approval, persistence, history, undo, palette, private notes, resizing, theme, mobile navigation and Spanish. It includes button-name and viewport geometry checks. It does not replace a screen-reader audit or pixel baselines.

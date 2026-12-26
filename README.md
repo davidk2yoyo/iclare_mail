@@ -1,5 +1,17 @@
 # iClare Mail
 
+## Windows 0.19.0 · Rama de revisión
+
+En GitHub Actions abre la ejecución **Desktop** de la rama `fix/desktop-super-mail`, baja **desktop-Windows** y extrae el ZIP. Abre **iClare-Mail-Setup.exe**. Consulta [Conexiones](CONEXIONES.md) para la instalación y [Progreso](PROGRESO.md) para las verificaciones y límites de esta versión.
+
+1. En **Ajustes → Cuentas** escribe la dirección, pulsa **Detectar proveedor** y revisa los servidores. Activa el envío solo si quieres responder desde esa cuenta.
+2. Abre la bandeja y usa **Buscar en servidor** para buscar fuera de la lista reciente. Las carpetas y sus acciones corresponden a la cuenta IMAP elegida.
+3. En **Ajustes → Mis respuestas** configura el estilo, las plantillas y las ausencias. **Responder** abre el editor dentro del hilo. **Redactar** abre una ventana aparte. Al enviar dispones de diez segundos para deshacer de forma predeterminada.
+4. En **Agente de correo** elige una plantilla, revisa qué mensajes incluye y pulsa **Probar ahora**. Si la activas, deja abierta la aplicación. Revisa **Por aprobar** y **Actividad**. El icono junto al reloj permite ocultar la ventana sin salir.
+
+La web pública, el entorno de desarrollo y las funciones anteriores que se describen a continuación tienen alcances distintos. Las indicaciones anteriores corresponden a la aplicación de Windows 0.19.0.
+
+
 ## Automatizaciones de correo conectado · rama en desarrollo
 
 1. Usa Node 24, instala con `npm ci` y ejecuta `npm run local` con `ICLARE_MAIL_HOSTS` configurado para tu servidor de prueba. Consulta las opciones de almacenamiento cifrado en SECURITY.md. En Windows empaquetado puedes guardar la cuenta en el equipo. La web informativa y los ejemplos funcionan por separado.

@@ -1,5 +1,15 @@
 # Security boundary
 
+## Desktop 0.19.0 exceptions to the historical reader descriptions below
+
+- Desktop account secrets and refresh tokens are persisted only through the encrypted store. The authenticated loopback service never puts a password, API key or token in the displayed account list. Disconnect clears the local account and its feature rows. Disconnect SMTP separately when removing both halves of a mailbox. Google revocation is attempted for a saved refresh token. Microsoft consent and unsuccessful remote revocations must be removed at the provider.
+- Authorization for AI writing, reading and workflow planning can be remembered per account, task, provider, model and profile revision. Reset in My replies. Planning receives the user request and optional planning preferences. A malformed structured result may use one further request within quota. No generated text is automatically sent.
+- Trusting a sender allows remote requests for future images associated with the claimed address. This does not authenticate the sender. Remote servers may infer when an image was displayed. Only the local gateway fetches approved public destinations. Keep images blocked when uncertain.
+- New recurring IMAP workflows may read matching messages and the first PDF for extraction. Treat extracted values as untrusted. The worker reads bytes without enabling scripts. No automatic payment, outbound forwarding, deletion or attachment transmission. Workflow records include bounded excerpts, dates, proposed drafts and message identifiers. Activity is filtered at 14 days and pruned on subsequent writes. Disconnect purges the feature namespace.
+- Vacation messages require the user's own fixed text, explicit confirmation, a date interval and a matching sender account. Automatic replies exclude lists, robot headers, bounce addresses and configured identities. Automatic replies use a four-day per-sender cooldown. Disabling a workflow does not retract an already submitted message.
+- The initial SMTP send click authorizes the exact message after the undo interval. Ambiguous submissions remain marked for verification. A scheduled message overdue by more than a minute becomes a draft. Saved drafts expire after 14 days. Display backups exclude authorizations. Exported reply profiles can contain private instructions and must be kept private.
+
+
 Use fictional inputs for the demo and explicitly authorized test accounts for the separate local reader. The hosted app disables outbound mail, remote images, live CRM, telemetry and persistent agents. Only explicitly enabled local SMTP can send. The optional AI integration sends approved data and requires a dedicated provider key. Message content renders as React text. Hosted samples synthesize attachments on demand. Private notes stay outside draft objects. IndexedDB and exported JSON are plaintext and readable by the browser profile. Reset clears demo state and recreates sample mail. Theme and language remain. Concurrent tabs may overwrite state. Client-side controls cannot authorize real operations.
 
 ## Required before live use

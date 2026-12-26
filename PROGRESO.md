@@ -1,6 +1,6 @@
 # iClare Mail · Seguimiento
 
-Rama de revisión fix/desktop-super-mail desde 23e1f05. El documento vigente es PROMPT_MAESTRO.md. Se conserva el archivo anterior local sin usarlo. Sin cuentas reales ni publicación.
+Rama de revisión fix/desktop-super-mail desde 23e1f05. El documento vigente en el equipo es PROMPT_MAESTRO.md. Se conserva el archivo anterior local sin usarlo. Sin cuentas reales ni publicación.
 
 ## 1 · Bandeja
 
@@ -12,7 +12,7 @@ Ficticio y verificado. Recuperación de borrador en SQLite cifrado, referencias,
 
 ## 3 · Mis respuestas
 
-Perfiles por cuenta, contacto, dominio y tipo. Ajustes cifrados y ocho versiones restaurables. Se verificó la prioridad, las variables, la restauración y una respuesta de vacaciones por remitente con bloqueo de listas y robots en simulación. Las sugerencias deterministas se pueden editar antes de usar la IA. La interpretación del estilo con modelos reales sigue pendiente. El borrador por aprobar se integra en la fase 5.
+Perfiles por cuenta, contacto, dominio y tipo. Ajustes cifrados y ocho versiones restaurables. Se verificó la prioridad, las variables, la restauración y una respuesta de vacaciones por remitente con bloqueo de listas y robots en simulación. Las sugerencias deterministas se pueden editar antes de usar la IA. La interpretación del estilo con modelos reales sigue pendiente. Los borradores preparados localmente pasan a Por aprobar.
 
 ## 4 · IA
 
@@ -24,8 +24,30 @@ Una entrada en la bandeja de escritorio. Las reglas y seguimientos anteriores co
 
 ## 6 · Primer uso y Windows
 
-Detección local de Gmail, iCloud, Yahoo y Outlook. OAuth con renovación y giro del token solo en el almacén cifrado de escritorio. Microsoft requiere retirada del consentimiento desde su portal. Icono de bandeja e inicio con Windows voluntario en el menú nativo. Copia limitada a ajustes de presentación. Sin instalación sobre el equipo del propietario. Pendiente CI del instalador y prueba con cuentas reales.
+Detección local de Gmail, iCloud, Yahoo y Outlook. OAuth con renovación y giro del token solo en el almacén cifrado de escritorio. Microsoft requiere retirada del consentimiento desde su portal. Icono de bandeja e inicio con Windows voluntario en el menú nativo. Copia limitada a ajustes de presentación. Sin instalación sobre el equipo del propietario. Queda pendiente el uso con proveedores reales.
 
 ## Revisión de integración
 
-Se separó la vista de lectura en LiveReader. Las búsquedas con filtro de adjuntos conservan el cursor aun si la página filtrada queda vacía. La planificación asistida propone pasos de un vocabulario cerrado. Una propuesta nunca activa el agente. Pausar todo en una cuenta suspende los agentes, las reglas y la respuesta de ausencia. Las reglas antiguas se reanudan una a una. Se probó check:mail con 91 casos de Node y el recorrido de escritorio en Chrome. Se siguen comprobando los artefactos nativos.
+Se separó la vista de lectura en LiveReader. Las búsquedas con filtro de adjuntos conservan el cursor aun si la página filtrada queda vacía. La planificación asistida propone pasos de un vocabulario cerrado. Una propuesta nunca activa el agente. Pausar todo en una cuenta suspende los agentes, las reglas y la respuesta de ausencia. Las reglas antiguas se reanudan una a una. Se probó check:mail con 91 casos de Node y el recorrido de escritorio en Chrome. El instalador de Windows pasó el recorrido nativo.
+
+## Resultado de Windows · 26 de diciembre de 2026
+
+Código empaquetado en [85fac62](https://github.com/davidk2yoyo/iclare_mail/commit/85fac62193a75991da3a1c1e3d3fdc477132b40f). [Paquete x64](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52009503145/artifacts/17936296018) y [registro del trabajo de Windows](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52009503145/job/160808303111). [Verify](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52009503252) pasó en GitHub.
+
+- Compilación y prueba del instalador, ventana nativa, servicio, cierre y desinstalación correctos. Reconocimiento Whisper con audio de referencia antes y después de instalar en CI. Defender no encontró amenazas en la carpeta preparada, el instalador o los ficheros instalados. SmartScreen depende del equipo y la reputación del editor. El instalador carece de firma de editor verificada.
+- SHA-256 del ZIP `0921e14a0df53c98d3e6369b10fae330a491d1bdc7539cb4da0bc725b5675393`.
+- SHA-256 del ejecutable `5EF0F83A3A0C7A9887AB05AA215792038B217ED2F990C032A60548CADD4A8B27`.
+- Sin vulnerabilidades reportadas por npm audit. 80 firmas del registro y 38 certificaciones verificadas. Se añadió unpdf 3.1.0 MIT, con PDF.js 6.5.438 Apache-2.0. Avisos, inventario y SBOM actualizados. Vite advierte del tamaño del paquete principal, 680 kB antes de gzip.
+- Migración adicional con SQLite temporal generado por el código 23e1f05. La nueva versión leyó los registros de IMAP y SMTP, firma, reglas, diario, clave de IA y selección de modelo. Sin cuentas personales.
+- Teclado en escritorio con la paleta, búsqueda, atajos durante escritura, abrir, responder, guardar, probar la plantilla, salir y cambiar de sección. Galería local de 112 capturas y 18 enlaces a referencias en screens/Comparar.html. No se distribuyen las capturas de Mobbin.
+- Rendimiento de la interfaz empaquetada en Chrome 159 sobre Windows 10.0.26300, Core i5-13500H, 32 GiB. Dos recargas con caché de 198 ms y 258 ms. Última medición con 5.000 filas simuladas, 50 páginas, percentil 95 de 125 ms por página y 7,1 ms entre cuadros. Ninguno de los 600 intervalos superó 50 ms. Esta medición excluye el arranque del ejecutable y la conexión al proveedor.
+- Por validar con autorización real quedan la latencia del modelo, el micrófono del equipo, las alertas, el inicio con Windows y los servidores de cada proveedor. La evaluación automática usa transporte simulado, no servidores públicos ni claves reales. No se certificó conformidad AA completa. El propietario aporta registro y verificación OAuth y certificado de firma. No se instaló en el equipo del propietario, no se publicó ni se fusionó a main.
+
+### Entrega local
+
+Se descargó el artefacto 17936296018 y se comprobaron los dos SHA-256 anteriores. Solo contiene iClare-Mail-Setup.exe. No se ejecutó aquí. Se conservó la identificación de descarga de Internet para las protecciones de Windows. Los archivos locales de entrega se excluyen de Git.
+
+- screens/Windows-0.19.0/iClare-Mail-Windows-0.19.0.zip
+- screens/Comparar.html
+- screens/Resultados.txt
+- screens/Capturas-y-pruebas-0.19.0.zip
