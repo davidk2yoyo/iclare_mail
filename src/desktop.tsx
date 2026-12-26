@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Moon, Sun, Inbox, Settings, MailPlus, Sparkles } from "lucide-react";
+import {
+  Moon,
+  Sun,
+  Inbox,
+  Settings,
+  MailPlus,
+  Sparkles,
+  ShieldCheck,
+} from "lucide-react";
 import "./style.css";
 import "./account.css";
 import "./assistant.css";
@@ -19,6 +27,7 @@ function Desktop() {
   );
   const [dark, theme] = useState(localStorage.theme === "dark");
   const [privacy, hide] = useState(localStorage.privateList === "yes");
+  const [adding, add] = useState(false);
   const [page, show] = useState<Page>();
   const [failed, error] = useState(false);
   const [attempt, retry] = useState(0);
@@ -68,13 +77,17 @@ function Desktop() {
     )
       return;
     mark(false);
+    add(false);
     show(next);
   }
   const sections = [
     ["inbox", Inbox, tr("Inbox", "Bandeja")],
+    ["accounts", Settings, tr("Settings", "Ajustes")],
+  ] as const;
+  const tabs = [
     ["accounts", MailPlus, tr("Accounts", "Cuentas")],
     ["ai", Sparkles, tr("Writing and AI", "Redacción e IA")],
-    ["settings", Settings, tr("Settings", "Ajustes")],
+    ["settings", ShieldCheck, tr("Privacy", "Privacidad")],
   ] as const;
   return (
     <div className={"app nativeMail" + (dark ? " dark" : "")}>
@@ -90,9 +103,15 @@ function Desktop() {
                 <button
                   key={id}
                   disabled={busy}
-                  aria-current={page === id ? "page" : undefined}
+                  aria-current={
+                    (id === "inbox" ? page === "inbox" : page !== "inbox")
+                      ? "page"
+                      : undefined
+                  }
                   aria-label={label}
-                  onClick={() => go(id)}
+                  onClick={() => {
+                    if (page === "inbox" || id === "inbox") go(id);
+                  }}
                 >
                   <Icon />
                   <span>{label}</span>
@@ -149,11 +168,35 @@ function Desktop() {
             privateList={privacy}
             startAgent={false}
             setup={() => go("accounts")}
+            addAccount={() => {
+              go("accounts");
+              add(true);
+            }}
           />
+        )}
+        {page && page !== "inbox" && (
+          <div
+            className="settingsTabs"
+            role="group"
+            aria-label={tr("Settings categories", "Secciones de ajustes")}
+          >
+            {tabs.map(([id, Icon, label]) => (
+              <button
+                key={id}
+                disabled={busy}
+                aria-pressed={page === id}
+                onClick={() => go(id)}
+              >
+                <Icon size={17} />
+                {label}
+              </button>
+            ))}
+          </div>
         )}
         {page === "accounts" && (
           <div className="history studio nativeAccounts">
             <MailConnections
+              startNew={adding}
               tr={tr}
               native
               onStatus={onStatus}
@@ -181,15 +224,11 @@ function Desktop() {
               </label>
               <p>
                 {tr(
-                  "Messages open on demand. Remote images are blocked. Choose a mailbox in the inbox to change its color or enable periodic sync.",
-                  "Los mensajes se abren al seleccionarlos. Las imágenes remotas están bloqueadas. Elige una cuenta en la bandeja para cambiar su color o activar la sincronización periódica.",
+                  "Messages open on demand. Remote images are blocked. Choose a mailbox in the inbox to change its color or pause periodic sync.",
+                  "Los mensajes se abren al seleccionarlos. Las imágenes remotas están bloqueadas. Elige una cuenta en la bandeja para cambiar su color o pausar la sincronización periódica.",
                 )}
               </p>
-              <button className="outline" onClick={() => go("accounts")}>
-                <MailPlus />
-                {tr("Manage accounts", "Administrar cuentas")}
-              </button>
-              <small>iClare Mail · 0.13.0</small>
+              <small>iClare Mail · 0.14.0</small>
             </section>
           </div>
         )}

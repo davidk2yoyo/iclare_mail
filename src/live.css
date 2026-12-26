@@ -914,3 +914,12 @@
   color: inherit;
   background: transparent;
 }
+
+.liveRows .historyPage {
+  width: 100%;
+  justify-content: center;
+  padding: 12px;
+  color: var(--accent);
+  background: var(--hover);
+  margin-block: 6px;
+}

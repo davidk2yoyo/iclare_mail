@@ -146,3 +146,11 @@ The desktop and example editors share ProseMirror. The SMTP service derives text
 The local mail gateway owns one poll timer and per-account locks shared with sync, account replacement, delivery and manual operations. Active inboxes use a 100-header window every 120 seconds while the service runs. A manual sync also evaluates rules. The gateway refreshes the baseline before activation and resume. Only rules active before that refresh can act on those arrivals. Provider truth is fetched again on sync. No new dependency, hosted worker, mail body copy or AI job runs in the timer.
 
 SQLite checkpoints store encrypted rules, a bounded journal and deduplication state under a separate authenticated key namespace for remembered connections. Other connections use a map in process memory. IMAP uses UIDVALIDITY and a UID high-water mark. An epoch change pauses rules and invalidates pending operations. Other providers use up to 4,000 recent IDs and newest-first overlap. A disjoint window cannot distinguish every newly revealed old message from an arrival. A gap larger than the window can miss messages. This is best effort, not a complete provider change feed. Rule storage is per local user and assumes a single gateway process.
+
+## Desktop 0.14.0
+
+Settings owns Accounts, Writing and AI, and Privacy. The inbox plus button requests an empty account form. Foreground IMAP refresh and explicitly approved automation schedules are separate. A failed read keeps the last usable window. Only account-busy responses trigger a delayed retry for opening, paging or sync. Delivery is never retried.
+
+For earlier IMAP mail, validate the cursor against the last UID in a known window. Resolve its sequence position after read-only EXAMINE and matching UIDVALIDITY, then read up to 100 earlier headers. Only one such page per account is held in memory. It is separate from recent cache, agent context and rule execution. An unavailable HTML part can fall back to plain text without fetching an attachment.
+
+The local AI adapter exposes a name-only model list via GET /api/ai/models. Discovery is independent from the approved model check. Hosted requests cannot use loopback. Local inference still validates model metadata before transmitting any text.

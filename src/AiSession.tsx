@@ -64,6 +64,8 @@ export function errorText(error: unknown, tr: Tr) {
       );
   }
 }
+export const localModels = (signal: AbortSignal) =>
+  request<{ models: string[] }>("models", undefined, undefined, signal);
 async function request<T>(
   path: string,
   p?: Profile,

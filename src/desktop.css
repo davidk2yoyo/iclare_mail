@@ -155,3 +155,67 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+.settingsTabs {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--glass);
+}
+.settingsTabs button {
+  color: var(--mid);
+  font-weight: 560;
+}
+.settingsTabs button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--accent);
+}
+.nativeAccounts .mailConnect > .line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.nativeAccounts .mailConnect .addMailbox {
+  width: auto;
+  margin: 0;
+  white-space: nowrap;
+}
+.nativeMail .nativeAccounts.history {
+  padding-block: 20px;
+}
+.nativeMail .nativeSettings section {
+  margin: 0 auto;
+  max-width: 920px;
+  padding: 24px;
+}
+@media (max-width: 540px) {
+  .settingsTabs {
+    gap: 2px;
+    padding: 7px 3px;
+  }
+  .settingsTabs button {
+    font-size: 12px;
+    gap: 4px;
+    padding: 8px 7px;
+  }
+  .settingsTabs svg {
+    display: none;
+  }
+  .nativeAccounts .mailConnect .addMailbox {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .nativeMail .nativeAccounts .line h2 {
+    font-size: 17px;
+  }
+  .nativeMail .nativeAccounts.history {
+    padding-block: 8px;
+  }
+}

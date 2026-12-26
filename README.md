@@ -15,11 +15,13 @@ El servicio local debe seguir en ejecución. Las cuentas guardadas en un almacé
 
 The desktop client connects to existing mailboxes. Windows opens your inbox or shows account setup on first use. Email works independently of AI and iClare 360. The public website and browser examples are separate from desktop mail.
 
-## Desktop 0.13.0
+## Desktop 0.14.0
+
+Use **Settings → Accounts → Add account** for another inbox, with optional outgoing SMTP. The plus button in Inbox opens the same blank form. **Settings** also includes **Writing and AI** and **Privacy**. IMAP checks for updates every two minutes while the inbox is visible. Select your account to turn this off. Use **Older messages** for previous pages and **Back to latest** to return. Search covers the displayed page.
 
 **Inbox** keeps Reply, Reply all (when available) and Forward visible above the message. Switch to Plain text for a simpler view. The formatted reader preserves a safe subset of HTML. Remote images stay blocked. Select an HTTPS link to inspect or copy it.
 
-Use **Accounts → your address → Email signature** to save a multiline signature with your SMTP sender. Its first line is bold. Toggle it off for a single message in the editor. The formatting toolbar supports font, size, text color, bold, italic, underline, clear formatting, undo and redo. Cc and Bcc expand on demand. Review shows the recipients and formatted body before submission.
+Use **Settings → Accounts → your address → Email signature** to save a multiline signature with your SMTP sender. Its first line is bold. Toggle it off for a single message in the editor. The formatting toolbar supports font, size, text color, bold, italic, underline, clear formatting, undo and redo. Cc and Bcc expand on demand. Review shows the recipients and formatted body before submission.
 
 Find available installers in [GitHub Releases](https://github.com/davidk2yoyo/iclare_mail/releases). For Windows x64, open **iClare-Mail-Setup.exe** and start **iClare Mail**. No command line or system Node installation is needed. The installer remains unsigned. Stop if Windows blocks it.
 
@@ -98,10 +100,10 @@ For the single-user development server without the Windows launcher, run `npm ru
 
 Use Node 24, npm and zip on a trusted single-user machine. Run `npm ci`. Set the following environment variables for the desired connection, then run `npm run local` and open **Accounts** at http://127.0.0.1:4198. Restart after changing environment values. No mail provider is configured by default.
 
-- **Ollama local** needs an installed model and the native API on 127.0.0.1 port 11434. Start Ollama with OLLAMA_NO_CLOUD=1 for offline use. Choose the exact ID from `ollama list` in AI settings, under **Writing → Ollama local**, save and check the model. Model licensing and downloads are separate. Ollama Cloud and Nebius use personal keys and work on the hosted Site.
+- **Ollama local** uses the native API at 127.0.0.1 port 11434. Disable Ollama cloud features for offline use. In **Settings → Writing and AI → Writing → Ollama local**, refresh installed models, select one, save and check it. iClare applies no daily quota to this local path. Model licensing and downloads are separate.
 - **IMAP, POP3, SMTP** on a standalone development server require ICLARE_MAIL_HOSTS set to a comma-separated allowlist of verified provider hostnames. Select a host and use an app-specific password on the loopback page. IMAP uses implicit TLS on 993, POP3 on 995 and SMTP on 465. The optional outgoing section enables reviewed sending. Setup never sends a test message. Use a dedicated test account. POP3 requires UIDL and TOP.
 - **Gmail** requires ICLARE_GOOGLE_ID and ICLARE_GOOGLE_SECRET for a registered Google desktop client with Gmail API enabled. **Microsoft 365** requires ICLARE_MICROSOFT_ID for a registered public desktop client. Configure the loopback redirect `http://127.0.0.1:4198/api/mail/callback`. Choose Sign in, then return and select the account. Google uses gmail.metadata. Microsoft uses delegated User.Read and Mail.ReadBasic. Choosing message access instead requests gmail.readonly or Mail.Read plus User.Read. No refresh tokens are requested.
-- **Sync headers** reads a bounded INBOX window of up to 20 recent entries by default, 100 for active rules. Open Unified mail to combine accounts, filter by sender or subject, choose a color or enable foreground checks every two minutes per account. Leaving the view stops polling. Disconnect clears the local session and its cached window. Revoke at the provider separately. See [security](SECURITY.md) for the optional encrypted cache.
+- **Sync headers** reads up to 100 recent IMAP entries, or 20 by default for other providers and up to 100 with active rules. Earlier IMAP pages are read on demand. Disconnect clears local sessions and cached windows. Revoke access at the provider separately. See [security](SECURITY.md) for details.
 
 The hosted Site has a fictional preview and setup guide. It never opens email sockets, stores mailbox passwords or reaches into your machine. The shared demo inbox, sending and agents stay simulated.
 

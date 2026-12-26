@@ -653,3 +653,13 @@
     padding: 5px 12px;
   }
 }
+
+.localGuide button {
+  border: 1px solid var(--line);
+  color: var(--accent);
+  padding: 7px 12px;
+}
+.localGuide small {
+  color: var(--mid);
+  overflow-wrap: anywhere;
+}

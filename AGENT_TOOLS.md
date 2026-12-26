@@ -39,3 +39,7 @@ POST /api/mail/automations requires the existing local review headers, account i
 - list returns persistence, rules, sync health and events. preview accepts from and subject substrings combined with AND, at least one required, plus action and target. Actions are follow, label, read, star and move. Only label and move need a target.
 - activate consumes the account-bound two-minute ticket for the reviewed input and epoch. No backfill. pause, resume and remove take the rule identifier. Resume establishes a fresh baseline.
 - apply consumes an individual pending event for the authorized rule, account, epoch, UID and stored target. The server checks window membership and provider identity again. dismiss resolves a local marker or pending review. Applied changes require manual compensation.
+
+## IMAP history and local models
+
+The earlier-message reader is user-driven. It does not expand agent scope or automation inputs beyond the recent window. Listing installed Ollama names never grants inference consent. Local generation remains subject to per-request approval even though it does not consume the API quota.

@@ -309,3 +309,41 @@ test("Loopback API rejects unknown hosts, requires approval, isolates sync and a
   );
   assert.equal((await post({ id })).ok, false);
 });
+
+test("IMAP pages anchor on a validated UID and never use an unbounded range", async () => {
+  const client = {
+    mailboxOpen: async () => ({ readOnly: true, exists: 500, uidValidity: 7 }),
+    fetchOne: async (id, q, options) => {
+      assert.ok(options.uid);
+      return { uid: Number(id), seq: 401 };
+    },
+    fetchAll: async (range, q) => {
+      if (q.flags) {
+        assert.equal(range, "301:400");
+        return [{ uid: 504 }, { uid: 512 }];
+      }
+      assert.equal(range, "504,512");
+      return [
+        { uid: 504, envelope: { subject: "Earlier" } },
+        { uid: 512, envelope: { subject: "Later" } },
+      ];
+    },
+  };
+  const data = await imapWindow(client, null, 100, {
+    epoch: "7",
+    before: "513",
+  });
+  assert.deepEqual(
+    data.rows.map((r) => r.id),
+    ["512", "504"],
+  );
+  assert.equal(data.hasMore, true);
+  await assert.rejects(
+    imapWindow(client, null, 100, { epoch: "8", before: "513" }),
+    /changed/,
+  );
+  await assert.rejects(
+    imapWindow(client, null, 100, { epoch: "7", before: "1:*" }),
+    /changed/,
+  );
+});

@@ -10,7 +10,7 @@ import {
   type ProviderId,
   type Preferences,
 } from "./ai-contract";
-import { useAi, errorText, type Tr } from "./AiSession";
+import { useAi, localModels, errorText, type Tr } from "./AiSession";
 import "./ai-center.css";
 const links = {
   nebius: "https://tokenfactory.nebius.com/project/api-keys",
@@ -56,6 +56,36 @@ export function AiCenter({
   const onMachine = id === "ollamaLocal";
   const saved = id && profile?.keys.includes(id);
   const local = profile?.localRuntime;
+  const [detected, catalog] = useState<string[] | null>();
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    catalog(undefined);
+    if (!onMachine || !local) return;
+    const controller = new AbortController();
+    localModels(controller.signal).then(
+      ({ models }) => {
+        if (!controller.signal.aborted) catalog(models);
+      },
+      () => {
+        if (!controller.signal.aborted) catalog(null);
+      },
+    );
+    return () => controller.abort();
+  }, [onMachine, local, attempt]);
+  if (
+    onMachine &&
+    base.writer !== "ollamaLocal" &&
+    !changes.models &&
+    (prefs.models.ollamaLocal === defaults.models.ollamaLocal ||
+      (detected?.length && !detected.includes(prefs.models.ollamaLocal)))
+  ) {
+    prefs.models = {
+      ...prefs.models,
+      ollamaLocal: detected?.includes(prefs.models.ollamaLocal)
+        ? prefs.models.ollamaLocal
+        : (detected?.[0] ?? ""),
+    };
+  }
   const changed = Object.keys(changes).length > 0 || !!key;
   const dirty = !!profile && (changed || prefs.writer !== base.writer);
   function reset() {
@@ -187,26 +217,28 @@ export function AiCenter({
               </span>
             </button>
           </section>
-          <section className="glass aiMeter">
-            <h2>
-              <I name="activity" />
-              {tr("Today", "Hoy")}
-            </h2>
-            <b>
-              {profile?.used ?? 0} / {profile?.daily ?? defaults.daily}
-            </b>
-            <progress
-              aria-label={tr("Daily usage", "Uso diario")}
-              max={profile?.daily ?? 30}
-              value={profile?.used ?? 0}
-            />
-            <p>
-              {tr(
-                "Requests, including connection checks and failed attempts. Resets at midnight UTC.",
-                "Solicitudes, incluidas verificaciones e intentos fallidos. Se reinicia a medianoche UTC.",
-              )}
-            </p>
-          </section>
+          {!onMachine && (
+            <section className="glass aiMeter">
+              <h2>
+                <I name="activity" />
+                {tr("Today", "Hoy")}
+              </h2>
+              <b>
+                {profile?.used ?? 0} / {profile?.daily ?? defaults.daily}
+              </b>
+              <progress
+                aria-label={tr("Daily usage", "Uso diario")}
+                max={profile?.daily ?? 30}
+                value={profile?.used ?? 0}
+              />
+              <p>
+                {tr(
+                  "Requests, including connection checks and failed attempts. Resets at midnight UTC.",
+                  "Solicitudes, incluidas verificaciones e intentos fallidos. Se reinicia a medianoche UTC.",
+                )}
+              </p>
+            </section>
+          )}
         </div>
         <section className="glass setup">
           <div className="functionTitle">
@@ -343,20 +375,57 @@ export function AiCenter({
           )}
           {onMachine && (
             <div className="localGuide">
-              <p>
-                {tr(
-                  "Enter the name of a model installed in Ollama on this computer. Disable Ollama cloud features before working with private text.",
-                  "Escribe el nombre de un modelo instalado en Ollama en este equipo. Desactiva la nube de Ollama antes de trabajar con texto privado.",
-                )}
+              <p role="status">
+                {!local
+                  ? tr(
+                      "Open the desktop app to use Ollama.",
+                      "Abre la aplicación de escritorio para usar Ollama.",
+                    )
+                  : detected === undefined
+                    ? tr("Looking for Ollama…", "Buscando Ollama…")
+                    : detected === null
+                      ? tr(
+                          "Ollama is not responding. Open Ollama on this computer and retry.",
+                          "Ollama no responde. Abre Ollama en este equipo y vuelve a intentarlo.",
+                        )
+                      : !detected.length
+                        ? tr(
+                            "Install a local chat model in Ollama and refresh.",
+                            "Instala un modelo de chat local en Ollama y actualiza la lista.",
+                          )
+                        : tr(
+                            "Ollama connected · Select an installed model below.",
+                            "Ollama conectado · Elige un modelo instalado abajo.",
+                          )}
               </p>
-              <a
-                href={links.ollamaLocal}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <I name="download" />
-                {tr("Install Ollama", "Instalar Ollama")}
-              </a>
+              {local && (
+                <button
+                  type="button"
+                  disabled={detected === undefined || busy}
+                  onClick={() => retry((n) => n + 1)}
+                >
+                  {tr("Refresh models", "Actualizar modelos")}
+                </button>
+              )}
+              {local && detected === null && (
+                <a
+                  href={links.ollamaLocal}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <I name="download" />
+                  {tr("Install Ollama", "Instalar Ollama")}
+                </a>
+              )}
+              {local && (
+                <small>
+                  127.0.0.1:11434 ·{" "}
+                  {tr(
+                    "Save your selection, then check the model.",
+                    "Guarda tu selección y pulsa «Verificar modelo».",
+                  )}
+                </small>
+              )}
             </div>
           )}
           <fieldset disabled={!profile || busy || (onMachine && !local)}>
@@ -416,13 +485,23 @@ export function AiCenter({
                     })
                   }
                 />
+                {onMachine &&
+                  !!detected?.length &&
+                  !detected.includes(prefs.models[id]) && (
+                    <p role="status">
+                      {tr(
+                        "This model is not in the installed list.",
+                        "Este modelo no aparece entre los instalados.",
+                      )}
+                    </p>
+                  )}
                 <datalist id="modelChoices">
-                  {models[id].map((m) => (
+                  {(onMachine ? (detected ?? []) : models[id]).map((m) => (
                     <option key={m} value={m} />
                   ))}
                 </datalist>
                 <div className="quickModels">
-                  {models[id].map((m) => (
+                  {(onMachine ? (detected ?? []) : models[id]).map((m) => (
                     <button
                       key={m}
                       aria-pressed={prefs.models[id] === m}
@@ -448,10 +527,12 @@ export function AiCenter({
               <details className="aiMore">
                 <summary>
                   <I name="adjustments-horizontal" />
-                  {tr(
-                    "Writing style and daily limit",
-                    "Estilo de escritura y límite diario",
-                  )}
+                  {onMachine
+                    ? tr("Writing style", "Estilo de escritura")
+                    : tr(
+                        "Writing style and daily limit",
+                        "Estilo de escritura y límite diario",
+                      )}
                 </summary>
                 <label>
                   {tr(
@@ -469,16 +550,23 @@ export function AiCenter({
                     )}
                   />
                 </label>
-                <label>
-                  {tr("Requests per day (1–200)", "Solicitudes al día (1–200)")}
-                  <input
-                    type="number"
-                    min="1"
-                    max="200"
-                    value={prefs.daily || ""}
-                    onChange={(e) => update({ daily: Number(e.target.value) })}
-                  />
-                </label>
+                {!onMachine && (
+                  <label>
+                    {tr(
+                      "Requests per day (1–200)",
+                      "Solicitudes al día (1–200)",
+                    )}
+                    <input
+                      type="number"
+                      min="1"
+                      max="200"
+                      value={prefs.daily || ""}
+                      onChange={(e) =>
+                        update({ daily: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                )}
               </details>
             )}
             {id && !onMachine && (
@@ -531,14 +619,12 @@ export function AiCenter({
                     {tr("Remove", "Quitar")}
                   </button>
                 )}
-                {!dictation &&
-                  (saved ||
-                    (onMachine && local && profile?.revision !== "new")) && (
-                    <button disabled={dirty} onClick={() => ask("test")}>
-                      <I name="test-pipe" />
-                      {tr("Check model", "Verificar modelo")}
-                    </button>
-                  )}
+                {!dictation && (saved || (onMachine && local)) && (
+                  <button disabled={dirty} onClick={() => ask("test")}>
+                    <I name="test-pipe" />
+                    {tr("Check model", "Verificar modelo")}
+                  </button>
+                )}
                 {dirty && (
                   <button onClick={reset}>
                     {tr("Discard changes", "Descartar cambios")}

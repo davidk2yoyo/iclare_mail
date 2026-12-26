@@ -40,6 +40,7 @@ export function mailGateway(
   const sessions = desktopVault ?? cache;
   const rememberManual = manual && !!desktopVault;
   const agents = new Map();
+  const history = new Map();
   const rules = automations(sessions, async (a, op) => {
     const id = identity(a);
     if (accounts.get(id) !== a || expired(a)) throw Error("expired");
@@ -109,6 +110,7 @@ export function mailGateway(
     outbox.expire(Date.now());
     for (const [id, a] of accounts)
       if (expired(a)) {
+        history.delete(id);
         accounts.delete(id);
         agents.delete(id);
         rules.drop(id);
@@ -265,6 +267,7 @@ export function mailGateway(
       cache.drop(b.id);
       sessions.forget(b.id);
       outbox.forget(b.id);
+      history.delete(b.id);
       accounts.delete(b.id);
       return result(state());
     }
@@ -299,6 +302,7 @@ export function mailGateway(
     const route = u.pathname;
     if (
       [
+        "/api/mail/older",
         "/api/mail/open",
         "/api/mail/file",
         "/api/mail/prepare",
@@ -317,13 +321,37 @@ export function mailGateway(
             return result(await outbox.deliver(b.id, a, b, socket));
           throw Error("invalid");
         }
+        const snap = cache.load(b.id);
+        const page = history.get(b.id);
+        const older = page && page.epoch === snap?.epoch ? page : undefined;
+        if (route === "/api/mail/older") {
+          if (
+            a.kind !== "imap" ||
+            !snap ||
+            b.epoch !== snap.epoch ||
+            typeof b.before !== "string" ||
+            ![snap, older].some(
+              (p) => p?.hasMore && p.rows.at(-1)?.id === b.before,
+            )
+          )
+            throw Error("changed");
+          const data = await socket(a, null, {
+            before: b.before,
+            epoch: b.epoch,
+          });
+          if (accounts.get(b.id) !== a || expired(a)) throw Error("expired");
+          if (data.epoch !== b.epoch || data.rows.length > 100)
+            throw Error("changed");
+          history.set(b.id, data);
+          return result(data);
+        }
         if (route !== "/api/mail/open" && route !== "/api/mail/file")
           throw Error("invalid");
-        const snap = cache.load(b.id);
         if (
           !snap ||
           snap.epoch !== b.epoch ||
-          !snap.rows.some((r) => r.id === b.message) ||
+          (!snap.rows.some((r) => r.id === b.message) &&
+            !older?.rows.some((r) => r.id === b.message)) ||
           (a.kind === "pop" && b.retrieve !== true)
         )
           throw Error("changed");
@@ -414,7 +442,12 @@ export function mailGateway(
       const previous = cache.load(id);
       const data = account.token
         ? await readWeb(account, previous, send)
-        : await socket(account, previous);
+        : await socket(
+            account,
+            previous,
+            undefined,
+            account.kind === "imap" ? 100 : 20,
+          );
       if (expired(account) || (b.id && accounts.get(id) !== account))
         throw Error("expired");
       const snap =
@@ -428,6 +461,7 @@ export function mailGateway(
           if (account.kind === "smtp")
             account.signature = accounts.get(id)?.signature;
           if (!account.remember || !accounts.get(id)?.remember) rules.drop(id);
+          history.delete(id);
           agents.delete(id);
           outbox.forget(id);
           if (account.remember) sessions.remember(id, account);
@@ -452,6 +486,7 @@ export function mailGateway(
     close: () => {
       clearInterval(scheduler);
       clearInterval(timer);
+      history.clear();
       accounts.clear();
       cache.close();
       desktopVault?.close();
@@ -460,25 +495,32 @@ export function mailGateway(
       try {
         return await handle(req);
       } catch (e) {
-        const code = [
-          "busy",
-          "command",
-          "quota",
-          "flags",
-          "duplicate",
-          "stale",
-          "size",
-          "changed",
-          "scope",
-          "uncertain",
-          "expired",
-          "limited",
-          "invalid",
-          "endpoint",
-          "config",
-        ].includes(e.message)
-          ? e.message
-          : "connection";
+        const code =
+          e.authenticationFailed || e.code === "EAUTH"
+            ? "auth"
+            : ["ENOTFOUND", "EAI_AGAIN"].includes(e.code)
+              ? "dns"
+              : ["ETIMEDOUT", "ETIMEOUT"].includes(e.code)
+                ? "timeout"
+                : [
+                      "busy",
+                      "command",
+                      "quota",
+                      "flags",
+                      "duplicate",
+                      "stale",
+                      "size",
+                      "changed",
+                      "scope",
+                      "uncertain",
+                      "expired",
+                      "limited",
+                      "invalid",
+                      "endpoint",
+                      "config",
+                    ].includes(e.message)
+                  ? e.message
+                  : "connection";
         return result({ error: code }, code === "limited" ? 429 : 400);
       }
     },

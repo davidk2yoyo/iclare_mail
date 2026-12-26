@@ -40,7 +40,7 @@ function parseTop(id, raw) {
     );
   return header(id, field("from"), field("subject"), field("date"));
 }
-export async function imapWindow(client, previous, limit = 20) {
+export async function imapWindow(client, previous, limit = 20, cursor) {
   const box = await client.mailboxOpen("INBOX", { readOnly: true });
   if (!box.readOnly || !box.uidValidity || !Number.isSafeInteger(box.exists))
     throw Error("mailbox");
@@ -48,13 +48,32 @@ export async function imapWindow(client, previous, limit = 20) {
   const old = new Map(
     (previous?.epoch === epoch ? previous.rows : []).map((r) => [r.id, r]),
   );
-  if (!box.exists) return { epoch, rows: [] };
+  let end = box.exists;
+  if (cursor) {
+    if (cursor.epoch !== epoch || !/^[1-9]\d*$/.test(cursor.before))
+      throw Error("changed");
+    const anchor = await client.fetchOne(
+      cursor.before,
+      { uid: true },
+      { uid: true },
+    );
+    if (
+      String(anchor?.uid) !== cursor.before ||
+      !Number.isSafeInteger(anchor.seq) ||
+      anchor.seq < 1 ||
+      anchor.seq > end
+    )
+      throw Error("changed");
+    end = anchor.seq - 1;
+  }
+  if (!end) return { epoch, rows: [], hasMore: false };
   const recent = await client.fetchAll(
-    Math.max(1, box.exists - limit + 1) + ":" + box.exists,
+    Math.max(1, end - limit + 1) + ":" + end,
     { uid: true, flags: true },
   );
   if (
     recent.length > limit ||
+    (cursor && recent.some((x) => x.uid >= Number(cursor.before))) ||
     recent.some((x) => !Number.isSafeInteger(x.uid) || x.uid < 1)
   )
     throw Error("window");
@@ -68,8 +87,8 @@ export async function imapWindow(client, previous, limit = 20) {
       { uid: true },
     );
     for (const m of items) {
-      if (!m.envelope || !missing.includes(m.uid)) throw Error("envelope");
-      const e = m.envelope,
+      if (!missing.includes(m.uid)) throw Error("envelope");
+      const e = m.envelope ?? {},
         id = String(m.uid);
       old.set(id, {
         ...header(
@@ -86,16 +105,19 @@ export async function imapWindow(client, previous, limit = 20) {
   }
   return {
     epoch,
-    rows: recent.reverse().map((m) => {
-      const row = old.get(String(m.uid));
-      if (!row) throw Error("changed");
-      const { flagged, ...rest } = row;
-      return {
-        ...rest,
-        ...(m.flags?.has("\\Flagged") ? { flagged: true } : {}),
-        unread: !m.flags?.has("\\Seen"),
-      };
-    }),
+    hasMore: end > limit,
+    rows: recent
+      .reverse()
+      .filter((m) => old.has(String(m.uid)))
+      .map((m) => {
+        const row = old.get(String(m.uid));
+        const { flagged, ...rest } = row;
+        return {
+          ...rest,
+          ...(m.flags?.has("\\Flagged") ? { flagged: true } : {}),
+          unread: !m.flags?.has("\\Seen"),
+        };
+      }),
   };
 }
 export async function popWindow(client, previous, limit = 20) {
@@ -139,6 +161,8 @@ export async function readSocket(
     client.on("error", () => client.close());
     try {
       await client.connect();
+      if (operation?.before)
+        return await imapWindow(client, undefined, limit, operation);
       if (operation?.change) return await changeImap(client, operation);
       if (operation) return await imapContent(client, operation);
       return await imapWindow(client, previous, size);

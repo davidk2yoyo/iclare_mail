@@ -19,7 +19,12 @@ import { request, type Account, type Header } from "./MailConnections";
 import { LiveComposer, type Draft } from "./LiveComposer";
 import type { sample } from "./live-sample";
 import "./live.css";
-type WindowData = { at: number; epoch: string; rows: Header[] };
+type WindowData = {
+  hasMore?: boolean;
+  at: number;
+  epoch: string;
+  rows: Header[];
+};
 type Inbox = { accounts: Account[]; windows: Record<string, WindowData> };
 type Row = Header & { a: Account; epoch: string };
 type Content = {
@@ -35,8 +40,45 @@ type Content = {
 };
 const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
 
+async function readMailbox<T>(
+  route: "open" | "older" | "sync",
+  args: object,
+  current = () => true,
+) {
+  for (const delay of [250, 500, 1000, 1500, 2000, 3000]) {
+    try {
+      return await request<T>(route, args);
+    } catch (err) {
+      if (!(err instanceof Error) || err.message !== "busy" || !current())
+        throw err;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      if (!current()) throw err;
+    }
+  }
+  return request<T>(route, args);
+}
 function reason(e: unknown, tr: Tr) {
   switch (e instanceof Error ? e.message : "") {
+    case "auth":
+      return tr(
+        "Sign-in failed. Check the username and password in Settings.",
+        "El servidor rechazó el acceso. Revisa el usuario y la contraseña en Ajustes.",
+      );
+    case "dns":
+      return tr(
+        "Mail server not found. Check the server name and network.",
+        "No se encontró el servidor de correo. Revisa el nombre del servidor y la red.",
+      );
+    case "timeout":
+      return tr(
+        "The mail server took too long to respond.",
+        "El servidor de correo tardó demasiado en responder.",
+      );
+    case "busy":
+      return tr(
+        "This account is syncing. Retry in a moment.",
+        "La cuenta se está sincronizando. Vuelve a intentarlo en un momento.",
+      );
     case "scope":
       return tr(
         "Reconnect with permission to read messages.",
@@ -70,6 +112,7 @@ export function LiveMail({
   local,
   tr,
   setup,
+  addAccount = setup,
   examples,
   restore = false,
 }: {
@@ -80,7 +123,10 @@ export function LiveMail({
   local: boolean;
   tr: Tr;
   setup: () => void;
+  addAccount?: () => void;
 }) {
+  const [page, browse] = useState<Omit<WindowData, "at"> & { id: string }>();
+  const [paging, fetching] = useState(false);
   const [plain, plainView] = useState(false);
   const [now, clock] = useState(Date.now),
     [saved, set] = useState<Inbox>(),
@@ -121,7 +167,19 @@ export function LiveMail({
       return w ? w.rows.map((m) => ({ ...m, a, epoch: w.epoch })) : [];
     })
     .sort((a, b) => (b.date ?? 0) - (a.date ?? 0));
-  const visible = rows.filter(
+  const account = accounts.find((a) => a.id === scope);
+  const single = account ?? (accounts.length === 1 ? accounts[0] : undefined);
+  const recent: WindowData | undefined = single && box?.windows[single.id];
+  const previous =
+    page && single?.id === page.id && recent?.epoch === page.epoch
+      ? page
+      : undefined;
+  const current = previous ?? recent;
+  const list =
+    previous && single
+      ? previous.rows.map((m) => ({ ...m, a: single, epoch: previous.epoch }))
+      : rows;
+  const visible = list.filter(
     (m) =>
       (!scope || scope === m.a.id) &&
       [m.subject, m.from, m.a.address]
@@ -130,7 +188,6 @@ export function LiveMail({
         .includes(query.trim().toLowerCase()),
   );
   const selected = visible.find((m) => key(m) === active);
-  const account = accounts.find((a) => a.id === scope);
   const color = (a: Account) => swatch(a.id, accounts.indexOf(a));
   const date = (n: number | null, long = false) =>
     n
@@ -147,7 +204,33 @@ export function LiveMail({
     note("");
     wait(false);
   }
-  async function refresh(ids: string[] = [], opening = false) {
+  async function older() {
+    const before = current?.rows.at(-1)?.id;
+    if (!single || !current || !before || paging) return;
+    const id = single.id;
+    clear();
+    const seq = generation.current;
+    fetching(true);
+    try {
+      const data = await readMailbox<Omit<WindowData, "at">>(
+        "older",
+        { id, epoch: current.epoch, before },
+        () => generation.current === seq,
+      );
+      if (seq !== generation.current) return;
+      if (!data.rows.length)
+        note(tr("No earlier messages.", "No hay mensajes anteriores."));
+      else {
+        browse({ ...data, id });
+        search("");
+      }
+    } catch (e) {
+      if (seq === generation.current) note(reason(e, tr));
+    } finally {
+      fetching(false);
+    }
+  }
+  async function refresh(ids: string[] = [], opening = false, quiet = false) {
     if (lock.current) return;
     if (!local) {
       clock(Date.now());
@@ -167,29 +250,37 @@ export function LiveMail({
         ids = initial.accounts
           .filter(
             (a) =>
-              a.remember &&
-              !a.until &&
               a.kind !== "smtp" &&
-              !initial.windows[a.id],
+              (!initial.windows[a.id] ||
+                Date.now() - initial.windows[a.id].at >= 120000),
           )
           .map((a) => a.id);
+        enable(
+          initial.accounts
+            .filter(
+              (a) =>
+                a.kind === "imap" &&
+                localStorage.getItem("manualSync:" + a.id) !== "1",
+            )
+            .map((a) => a.id),
+        );
         if (!ids.length) return;
       }
       for (const id of ids) {
         try {
-          await request("sync", { id });
+          await readMailbox("sync", { id });
         } catch (e) {
           const name = sources?.find((a) => a.id === id)?.address;
           errors.push((name ? name + " · " : "") + reason(e, tr));
-          enable((prev) => prev.filter((x) => x !== id));
+          if (e instanceof Error && ["expired", "auth"].includes(e.message))
+            enable((prev) => prev.filter((x) => x !== id));
         }
       }
       const updated = await request<Inbox>("inbox");
       set(updated);
-      if (ids.length)
+      if (ids.length && (!quiet || errors.length))
         note(errors.length ? errors.join(" ") : tr("Up to date", "Al día"));
     } catch (e) {
-      set(undefined);
       note(reason(e, tr));
     } finally {
       lock.current = false;
@@ -198,21 +289,26 @@ export function LiveMail({
   }
   useEffect(() => {
     if (local) void refresh([], true);
-    const timer = window.setInterval(() => {
-      if (local && !document.hidden) void refresh();
-    }, 30000);
     return () => {
-      clearInterval(timer);
       generation.current++;
     };
   }, [local]);
+  const lastCheck = useRef(Date.now());
   useEffect(() => {
-    if (!auto.length) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void refresh(auto);
-    }, 120000);
-    return () => clearInterval(timer);
-  }, [auto]);
+    if (!local) return;
+    function tick() {
+      if (document.hidden || lock.current) return;
+      const due = Date.now() - lastCheck.current >= 120000;
+      if (due) lastCheck.current = Date.now();
+      void refresh(due ? auto : [], false, true);
+    }
+    const timer = window.setInterval(tick, 30000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [auto, local, saved]);
   useEffect(() => {
     if (active && !selected) clear();
     if (scope && !account) filter("");
@@ -247,7 +343,11 @@ export function LiveMail({
       };
       if (!part) {
         const data = local
-          ? await request<Content>("open", args)
+          ? await readMailbox<Content>(
+              "open",
+              args,
+              () => seq === generation.current,
+            )
           : preview?.rows.find((r) => r.id === row.id);
         if (seq === generation.current) show(data);
       } else {
@@ -293,7 +393,7 @@ export function LiveMail({
       note(
         tr(
           "Enable SMTP in account setup to send mail.",
-          "Habilita SMTP en Configurar cuentas para enviar correo.",
+          "Habilita SMTP en Ajustes → Cuentas para enviar correo.",
         ),
       );
       return;
@@ -339,6 +439,7 @@ export function LiveMail({
             aria-pressed={!scope}
             onClick={() => {
               filter("");
+              browse(undefined);
               clear();
             }}
           >
@@ -353,6 +454,7 @@ export function LiveMail({
               aria-pressed={scope === a.id}
               onClick={() => {
                 filter(a.id);
+                browse(undefined);
                 clear();
               }}
             >
@@ -393,7 +495,13 @@ export function LiveMail({
             aria-label={tr("Sync mail", "Sincronizar correo")}
             title={tr("Sync headers", "Sincronizar encabezados")}
             disabled={syncing || !targets.length}
-            onClick={() => refresh(targets)}
+            onClick={() => {
+              if (previous) {
+                browse(undefined);
+                clear();
+              }
+              void refresh(targets);
+            }}
           >
             <Icon name="refresh" />
           </button>
@@ -421,11 +529,11 @@ export function LiveMail({
           </h2>
           <p>
             {tr(
-              "Connect an account to see up to 20 recent messages. Content loads when you open a message.",
-              "Conecta una cuenta para ver hasta 20 mensajes recientes. El contenido se carga al abrir cada mensaje.",
+              "Connect an account to see your recent messages. Content loads when you open a message.",
+              "Conecta una cuenta para ver los mensajes recientes. El contenido se carga al abrir cada mensaje.",
             )}
           </p>
-          <button className="primary" onClick={setup}>
+          <button className="primary" onClick={addAccount}>
             <Icon name="circle-plus" />
             {tr("Add account", "Añadir cuenta")}
           </button>
@@ -470,13 +578,18 @@ export function LiveMail({
                     <input
                       type="checkbox"
                       checked={auto.includes(scope)}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        if (restore && account.kind === "imap") {
+                          if (e.target.checked)
+                            localStorage.removeItem("manualSync:" + scope);
+                          else localStorage.setItem("manualSync:" + scope, "1");
+                        }
                         enable(
                           e.target.checked
                             ? [...auto, scope]
                             : auto.filter((x) => x !== scope),
-                        )
-                      }
+                        );
+                      }}
                     />
                     {tr(
                       "Sync every 2 min while visible",
@@ -486,7 +599,19 @@ export function LiveMail({
                 )}
               </div>
             )}
-            <div className="liveRows">
+            <div className="liveRows" key={previous?.rows[0]?.id ?? "recent"}>
+              {previous && (
+                <button
+                  className="historyPage"
+                  onClick={() => {
+                    clear();
+                    browse(undefined);
+                    search("");
+                  }}
+                >
+                  {tr("Back to latest", "Volver a los más recientes")}
+                </button>
+              )}
               {visible.map((r) => (
                 <button
                   className="liveRow"
@@ -518,14 +643,27 @@ export function LiveMail({
                   </time>
                 </button>
               ))}
+              {local && single?.kind === "imap" && current?.hasMore && (
+                <button
+                  className="historyPage"
+                  disabled={paging || syncing}
+                  onClick={older}
+                >
+                  {paging
+                    ? tr("Loading…", "Cargando…")
+                    : tr("Older messages", "Mensajes anteriores")}
+                </button>
+              )}
               {!visible.length && (
                 <p>
                   {query
                     ? tr("No matches", "Sin resultados")
-                    : tr(
-                        "No headers yet. Sync to check.",
-                        "Sin encabezados. Sincroniza para comprobar.",
-                      )}
+                    : syncing
+                      ? tr("Loading messages…", "Cargando correos…")
+                      : tr(
+                          "No headers yet. Sync to check.",
+                          "Sin encabezados. Sincroniza para comprobar.",
+                        )}
                 </p>
               )}
             </div>
@@ -539,7 +677,7 @@ export function LiveMail({
                   : tr("No recent sync", "Sin sincronizar")}
               </small>
               <button
-                onClick={setup}
+                onClick={addAccount}
                 aria-label={tr("Add account", "Añadir cuenta")}
               >
                 <Icon name="circle-plus" />
@@ -677,7 +815,19 @@ export function LiveMail({
                   </details>
                 )}
                 {loading && <p role="status">{tr("Loading…", "Cargando…")}</p>}
-                {issue && <p role="alert">{issue}</p>}
+                {issue && (
+                  <p role="alert">
+                    {issue}{" "}
+                    {!body && (
+                      <button
+                        className="outline"
+                        onClick={() => load(selected)}
+                      >
+                        {tr("Retry", "Reintentar")}
+                      </button>
+                    )}
+                  </p>
+                )}
                 {body && (
                   <>
                     {!plain && body.tree?.length ? (
@@ -745,6 +895,7 @@ export function LiveMail({
               (r) => r.a.id === id && r.id === message && r.epoch === epoch,
             );
             manage(undefined);
+            browse(undefined);
             if (!row) {
               note(
                 tr(
@@ -781,6 +932,7 @@ export function LiveMail({
               (r) => r.a.id === id && r.id === message && r.epoch === epoch,
             );
             agent(false);
+            browse(undefined);
             if (!row) {
               note(tr("Message no longer available", "Mensaje no disponible"));
               return;

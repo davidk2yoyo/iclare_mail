@@ -198,12 +198,35 @@ for (const id of providers.filter((id) => id !== "ollamaLocal"))
   );
 test("Local Ollama is keyless and never routed from a hosted session", async () => {
   const { api, profile, env } = await setup();
+  assert.equal((await api("models")).status, 403);
   const setting = {
     id: "ollamaLocal",
     prefs: { ...prefs, writer: "ollamaLocal" },
   };
   assert.equal((await api("save", profile, setting)).ok, false);
   env.localRuntime = true;
+  const result = await api(
+    "models",
+    undefined,
+    undefined,
+    "alice",
+    async (url, opts) => {
+      assert.equal(url, "http://127.0.0.1:11434/api/tags");
+      assert.equal(opts.redirect, "error");
+      assert.equal(opts.body, undefined);
+      return Response.json({
+        models: [
+          { name: "org/model:4b", size: 500 },
+          { name: "org/model:4b" },
+          { name: "other:cloud" },
+          { name: "remote", remote_host: "cloud" },
+          { name: "../invalid" },
+        ],
+      });
+    },
+  );
+  assert.deepEqual(await result.json(), { models: ["org/model:4b"] });
+  setting.prefs.models = { ...prefs.models, ollamaLocal: "org/model:4b" };
   const next = await (await api("save", profile, setting)).json();
   assert.equal(next.writer, "ollamaLocal");
   const calls = [];
@@ -215,7 +238,7 @@ test("Local Ollama is keyless and never routed from a hosted session", async () 
     });
   };
   const answer = await api("write", next, brief, "alice", mock);
-  assert.equal((await answer.json()).text, "Draft");
+  assert.deepEqual(await answer.json(), { text: "Draft", used: next.used });
   assert.deepEqual(
     calls.map((c) => c.url),
     ["http://127.0.0.1:11434/api/show", "http://127.0.0.1:11434/api/chat"],

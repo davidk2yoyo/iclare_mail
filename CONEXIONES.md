@@ -11,13 +11,13 @@
 
 Esta compilación interna aún carece de firma digital del editor. Si Windows la bloquea, detén la instalación y conserva el mensaje de seguridad. Mantén libre el puerto 4198 y cierra cualquier servidor local de la aplicación antes de abrirla.
 
-## Windows · 0.13.0
+## Windows · 0.14.0
 
 La primera vez se abre **Cuentas**. Si ya hay una cuenta de entrada guardada, se abre **Bandeja**. Puedes cambiar el idioma y el tema en la barra superior. El correo funciona sin configurar IA.
 
 ### IMAP, POP3 y SMTP
 
-En **Cuentas** elige **IMAP** o **POP3**.
+En **Ajustes → Cuentas** pulsa **Añadir cuenta** y elige **IMAP** o **POP3**. Si todavía no hay cuentas, el formulario ya estará abierto. El botón + de Bandeja también abre el formulario vacío.
 
 1. Escribe la dirección una vez. En **Correo de entrada** escribe el servidor sin https://, el puerto y la contraseña de aplicación. Si el usuario coincide con tu correo, deja **Usuario** vacío.
 2. Para recibir únicamente, autoriza la entrada y pulsa **Guardar recepción**. Para enviar también, marca **Configurar envío (opcional)** y completa **Correo de salida · SMTP**. Puedes indicar otro usuario y contraseña o elegir **Usar usuario y contraseña de entrada** si tu proveedor usa los mismos datos. Revisa y autoriza cada destino.
@@ -82,8 +82,8 @@ Abre http://127.0.0.1:4198 en el mismo equipo. El servidor es de un solo usuario
 ### Ollama en tu equipo
 
 1. [Instala Ollama](https://ollama.com/download), inicia el servidor local y elige un modelo que quepa en tu equipo. Para mantener el procesamiento en el dispositivo, inicia Ollama con `OLLAMA_NO_CLOUD=1`. Revisa la licencia del modelo antes de descargarlo.
-2. Usa `ollama list` para ver los modelos instalados. Puedes instalar uno por separado con `ollama pull` seguido del identificador que elijas. iClare no descarga modelos automáticamente.
-3. En **Redacción e IA → Redacción → Ollama local**, escribe el nombre exacto del modelo instalado y guarda. Pulsa **Verificar modelo**. El servidor local de iClare consulta el modelo en 127.0.0.1, puerto 11434. No necesita clave API.
+2. Abre **Ajustes → Redacción e IA → Redacción → Ollama local**. Si Ollama ya está abierto, pulsa **Actualizar modelos**. iClare consulta los modelos del equipo sin transmitir textos y sin descargar modelos.
+3. Elige un modelo local o escribe su identificador, pulsa **Guardar cambios** y después **Verificar modelo → Verificar conexión**. El servidor local debe responder en 127.0.0.1, puerto 11434. La verificación utiliza una solicitud breve sin correo. Ollama local funciona sin clave API ni cuota diaria de iClare.
 
 ### Gmail y Microsoft 365
 
@@ -98,7 +98,7 @@ Carga los valores mediante un gestor de secretos local. No los incluyas en el re
 
 ## Qué se conserva
 
-- La lista de conexiones admite varias cuentas. Cada cuenta muestra hasta 20 encabezados recientes separados de la bandeja ficticia y de los asistentes. El contenido se obtiene bajo demanda y no se guarda en la caché. Los cambios en el proveedor pueden modificar qué mensajes aparecen.
+- Puedes conectar varias cuentas. IMAP muestra hasta 100 encabezados por página. Selecciona una cuenta y pulsa **Mensajes anteriores** al pie de la lista. **Volver a los más recientes** regresa al inicio. La búsqueda se aplica a la página actual. Los cuerpos se leen a petición y no se guardan en la caché.
 - Por defecto la caché dura la sesión. Para conservarla tras reiniciar, configura juntas ICLARE_CACHE_PATH con una ruta privada fuera del proyecto e ICLARE_CACHE_KEY con 32 bytes aleatorios en base64 mantenidos en un gestor de secretos. Se cifra cada ventana con AES-GCM. Los registros vencen a las 24 horas y se purgan al abrir o consultar la caché. Conserva la clave o elimina de forma segura la caché antes de reemplazarla.
 - Desconectar borra la sesión y el registro de caché activo. Revoca también el permiso o la contraseña de aplicación en el proveedor. Las credenciales guardadas no tienen vencimiento impuesto por la aplicación. Para olvidar los datos de entrada y salida, desconecta ambos protocolos.
 - La ventana de recepción muestra los mensajes recientes y no sirve como copia de seguridad. Si hay un error de cuota, espera antes de reintentar. No se hacen reintentos automáticos.
@@ -107,8 +107,8 @@ Carga los valores mediante un gestor de secretos local. No los incluyas en el re
 
 1. Abre **Cuentas**. Introduce una dirección y pulsa **Detectar proveedor**. El asistente reconoce dominios comunes de Google y Microsoft. Para otros dominios sugiere IMAP. Comprueba siempre el servidor autorizado antes de introducir la contraseña.
 2. En OAuth, activa el permiso de lectura bajo demanda solo si quieres abrir mensajes. Google usará gmail.readonly y Microsoft Mail.Read junto con User.Read. Sin ese permiso se mantienen los metadatos. Tras autorizar, selecciona la cuenta y sincroniza.
-3. Pulsa **Abrir bandeja unificada**. Elige una cuenta para cambiar su color y activar la consulta de encabezados cada dos minutos mientras la vista permanezca abierta y visible. Al salir se desactiva. La flecha de actualización respeta el filtro de cuenta.
-4. Abre un mensaje para leer texto y formato básico. Se bloquean recursos externos, navegación automática, estilos no admitidos y scripts. El límite de texto es 1 MiB. Pulsa cada adjunto para descargarlo, hasta 8 MiB. Puede contener material peligroso. Comprueba su origen antes de abrirlo. Gmail puede incluir partes pequeñas en la respuesta al abrir el mensaje. POP3 requiere descargar de nuevo el mensaje entero en cada operación y solicita confirmación. Se rechazan mensajes POP3 mayores de 8 MiB.
+3. Pulsa **Abrir bandeja unificada**. En Windows, IMAP consulta los encabezados cada dos minutos mientras la bandeja está visible. Selecciona la cuenta para cambiar su color o desactivar la consulta periódica. La flecha de actualización respeta el filtro de cuenta. Las automatizaciones que autorices tienen su propia programación mientras la aplicación esté abierta.
+4. Abre un mensaje para leer texto y formato básico. Se bloquean recursos externos, navegación automática, estilos no admitidos y scripts. Se admiten cuerpos de hasta 8 MiB. Si falla la parte HTML de un mensaje IMAP, se intenta mostrar su alternativa de texto plano. Pulsa cada adjunto para descargarlo, hasta 8 MiB. Puede contener material peligroso. Comprueba su origen antes de abrirlo. Gmail puede incluir partes pequeñas en la respuesta al abrir el mensaje. POP3 requiere descargar de nuevo el mensaje entero en cada operación y solicita confirmación. Se rechazan mensajes POP3 mayores de 8 MiB.
 5. Para enviar, activa SMTP al crear la cuenta o desde Cuentas. Usa **Redactar**, **Responder**, **Responder a todos** o **Reenviar**. Revisa la cuenta, Para, Cc, Cco, asunto y texto. El reenvío copia solo texto. Los mensajes no incorporan adjuntos ni notas privadas. **Confirmar y enviar** es una acción real en local, irreversible. Una revisión caduca al cabo de dos minutos. Si el resultado es incierto o parcial, comprueba la entrega con el proveedor antes de repetir. No se crea una copia en Enviados.
 
 En el sitio privado, **Correo unificado** contiene dos cuentas ficticias. La confirmación simula el envío y no llama a ningún servicio de correo.

@@ -1,6 +1,8 @@
 # iClare Mail
 
-## Unreleased · Connected inbox rules
+## 0.14.0 · Accounts, IMAP, Ollama and inbox rules
+
+Combined account, AI and privacy controls under Settings. Restored direct account creation, improved initial and periodic refresh, added older IMAP pages, temporary lock retries, plain text fallback and an 8 MiB body allowance. Local Ollama now lists installed models and runs independently of paid API quotas.
 
 Added bilingual rule editor, optional model suggestions, per-account local polling, encrypted persistence for saved connections, follow-ups, labels, reviewed moves and verified IMAP flags. The local Watch command opens rule setup. No change to public downloads or provider OAuth scopes.
 

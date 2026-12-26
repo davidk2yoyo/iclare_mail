@@ -14,7 +14,7 @@ async function bytes(stream, cap = max) {
   return Buffer.concat(chunks);
 }
 export function safeBody(value, html = false) {
-  if (typeof value !== "string" || Buffer.byteLength(value) > 1024 * 1024)
+  if (typeof value !== "string" || Buffer.byteLength(value) > max)
     throw Error("size");
   if (!html) return [{ text: value }];
   const runs = [];
@@ -115,17 +115,22 @@ export async function imapContent(client, { message, epoch, part }) {
     { uid: true, envelope: true, bodyStructure: true },
     { uid: true },
   );
-  if (String(m.uid) !== message) throw Error("changed");
+  if (String(m?.uid) !== message) throw Error("changed");
   const files = [],
     texts = [];
   function visit(p) {
+    if (!p) return;
     const name = p.dispositionParameters?.filename || p.parameters?.name;
-    if (p.childNodes?.length && !name && p.disposition !== "attachment")
+    if (
+      p.childNodes?.length &&
+      !name &&
+      p.disposition?.toLowerCase() !== "attachment"
+    )
       return p.childNodes.forEach(visit);
     if (
       !name &&
-      p.disposition !== "attachment" &&
-      /^text\/(html|plain)$/.test(p.type)
+      p.disposition?.toLowerCase() !== "attachment" &&
+      /^text\/(html|plain)$/i.test(p.type)
     )
       texts.push(p);
     else files.push(file(p.part || "1", name, p.size));
@@ -133,27 +138,41 @@ export async function imapContent(client, { message, epoch, part }) {
   visit(m.bodyStructure);
   const f = files.find((x) => x.id === part);
   if (part && !f) throw Error("invalid");
-  const text = texts.find((p) => p.type === "text/html") || texts[0];
-  const reply =
-    m.envelope.replyTo?.[0]?.address || m.envelope.from?.[0]?.address;
-  const headers = envelope(
-    m.envelope.from?.[0]?.address,
-    m.envelope.to,
-    m.envelope.cc,
-    m.envelope.messageId,
+  const e = m.envelope ?? {};
+  const reply = e.replyTo?.[0]?.address || e.from?.[0]?.address;
+  const headers = envelope(e.from?.[0]?.address, e.to, e.cc, e.messageId);
+  async function read(selected) {
+    if (!/^\d+(\.\d+)*$/.test(selected)) throw Error("invalid");
+    const { content: stream } = await client.download(message, selected, {
+      uid: true,
+      maxBytes: max + 1,
+    });
+    return bytes(stream);
+  }
+  if (f) return content(f, await read(f.id));
+  const html = texts.find((p) => p.type.toLowerCase() === "text/html");
+  const plain = texts.find((p) => p.type.toLowerCase() === "text/plain");
+  if (html) {
+    try {
+      const rich = body(
+        reply,
+        (await read(html.part || "1")).toString(),
+        true,
+        files,
+        headers,
+      );
+      if (!plain || rich.runs.some((r) => r.text.trim())) return rich;
+    } catch (err) {
+      if (!plain) throw err;
+    }
+  }
+  return body(
+    reply,
+    plain ? (await read(plain.part || "1")).toString() : "",
+    false,
+    files,
+    headers,
   );
-  if (!part && !text) return body(reply, "", false, files, headers);
-  const limit = part ? max : 1024 * 1024;
-  const selected = f?.id || text.part || "1";
-  if (!/^\d+(\.\d+)*$/.test(selected)) throw Error("invalid");
-  const { content: stream } = await client.download(message, selected, {
-    uid: true,
-    maxBytes: limit + 1,
-  });
-  const buf = await bytes(stream, limit);
-  return f
-    ? content(f, buf)
-    : body(reply, buf.toString(), text.type === "text/html", files, headers);
 }
 export async function popContent(client, { message, part }) {
   const total = Number(String(await client.STAT()).split(" ")[0]);

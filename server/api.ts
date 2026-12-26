@@ -12,6 +12,7 @@ import {
 import { jobs, type Brief } from "../src/assistant.ts";
 import {
   ServiceError,
+  installedOllama,
   transcribe,
   writeText,
   type Transport,
@@ -114,7 +115,8 @@ function validatePrefs(
         /^[a-zA-Z0-9][\w.:/-]{0,119}$/.test(v) &&
         !v.includes("..") &&
         !/^sk-/i.test(v) &&
-        (!v.includes("/") || ["openrouter", "nebius", "ollama"].includes(id)) &&
+        (!v.includes("/") ||
+          ["openrouter", "nebius", "ollama", "ollamaLocal"].includes(id)) &&
         (id !== "ollamaLocal" || !/(?:-|:)cloud$/i.test(v)),
     );
     models[id] = v;
@@ -189,6 +191,10 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
   });
   if (req.method === "GET" && url.pathname === "/api/ai/profile")
     return respond(profile(revision));
+  if (req.method === "GET" && url.pathname === "/api/ai/models")
+    return env.localRuntime === true
+      ? respond(await installedOllama(send))
+      : respond({ error: "scope" }, 403);
   if (req.method !== "POST") return respond({ error: "invalid" }, 405);
   if (
     req.headers.get("x-iclare-viewer") !== viewer ||
@@ -290,7 +296,7 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
         (!first || (typeof first === "string" && first.length <= 120)),
     );
   }
-  const count = await reserve();
+  const count = id === "ollamaLocal" ? used : await reserve();
   const answer = await writeText(
     id,
     secrets[id] ?? "",

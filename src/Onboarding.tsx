@@ -638,8 +638,8 @@ export function Onboarding({
                             {tr("Manual sync", "Sincronización manual")}
                             <small>
                               {tr(
-                                "Up to 20 recent headers per inbox. Attachments load on request. Enable periodic checks separately in the unified inbox.",
-                                "Hasta 20 encabezados recientes por buzón. Los adjuntos se cargan a petición. Puedes activar revisiones periódicas en la bandeja unificada.",
+                                "IMAP shows 100 headers per page. Attachments load on request. Enable periodic checks separately in the unified inbox.",
+                                "IMAP muestra 100 encabezados por página. Los adjuntos se cargan a petición. Puedes activar revisiones periódicas en la bandeja unificada.",
                               )}
                             </small>
                           </span>

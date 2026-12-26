@@ -16,6 +16,7 @@ const root = mkdtempSync(join(tmpdir(), "native-ui-"));
 const key = randomBytes(32).toString("base64");
 const calls = [];
 const deliveries = [];
+let readAttempts = 0;
 import { mailLayout } from "../server/mail/layout.mjs";
 const newsletter =
   '<table><tr><td style="padding:16px"><h1>Una nueva colección para diciembre</h1><p>Conoce los proyectos que seleccionó nuestro equipo esta semana.</p><a href="https://example.test/cards" style="display:block;text-align:center;background:#1f59dc;color:#fff;padding:14px;border-radius:22px;font-weight:700">Ver la colección</a><img src="https://tracker.invalid/open"><h2>Arquitectura y diseño</h2><p>El nuevo estudio aprovecha la luz natural con grandes ventanales y espacios abiertos.</p></td></tr></table>' +
@@ -30,6 +31,20 @@ const start = () =>
         deliveries.push(operation.draft);
         return { accepted: operation.draft.to, rejected: [] };
       }
+      if (operation?.before)
+        return {
+          epoch: "123",
+          hasMore: false,
+          rows: [
+            {
+              id: "4",
+              from: "Anterior",
+              subject: "Archivo de abril",
+              date: Date.UTC(2026, 3, 12),
+            },
+          ],
+        };
+      if (operation?.message && readAttempts++ === 0) throw Error("busy");
       if (operation?.message)
         return {
           reply: "editor@example.test",
@@ -46,12 +61,13 @@ const start = () =>
       calls.push(account.kind);
       return {
         epoch: "123",
+        hasMore: true,
         rows:
           account.kind === "smtp"
             ? []
             : [
                 {
-                  id: "1",
+                  id: "51",
                   from: "Estudio Norte",
                   subject: "Selección semanal de diseño",
                   date: Date.UTC(2026, 11, 24, 18, 30),
@@ -105,7 +121,13 @@ try {
     const res = url.pathname.startsWith("/api/mail/")
       ? await mail.request(req)
       : url.pathname.startsWith("/api/ai/")
-        ? await aiRequest(req, store.env, "native", send)
+        ? await aiRequest(req, store.env, "native", (url, opts) =>
+            url.endsWith("/tags")
+              ? Response.json({
+                  models: [{ name: "fiction:3b" }, { name: "model:custom" }],
+                })
+              : send(url, opts),
+          )
         : await worker.fetch(req, store.env);
     await route.fulfill({
       status: res.status,
@@ -174,6 +196,17 @@ try {
   await page.locator(".liveEditor").waitFor();
   await page.keyboard.press("Escape");
   await check("inbox");
+  await button("Mensajes anteriores").click();
+  await page.getByText("Archivo de abril").click();
+  await page.locator(".mailDocument h1").waitFor();
+  assert.equal(readAttempts, 2);
+  await button("Volver a los más recientes").click();
+  await page.locator(".liveRow").getByText("Estudio Norte").waitFor();
+  await button("Añadir cuenta").click();
+  await fields.first().waitFor();
+  assert.equal(await page.locator("input[type=email]").inputValue(), "");
+  await button("Bandeja").click();
+  await page.locator(".liveRow").waitFor();
   await button("Automatizaciones").click();
   await page.getByLabel("Asunto contiene").fill("diseño");
   await check("flows-dark");
@@ -200,6 +233,7 @@ try {
   await check("flows-light");
   await page.keyboard.press("Escape");
   await button("Modo oscuro").click();
+  await button("Ajustes").click();
   await button("Redacción e IA").click();
   const options = page.locator(".providerOptions");
   await options.getByText("OpenAI", { exact: true }).click();
@@ -225,7 +259,10 @@ try {
   await page.locator(".providerRail").getByText("Redacción").click();
   await options.getByText("Ollama local").click();
   assert.equal(await page.locator("#apiKey").count(), 0);
-  await page.locator("#modelId").fill("model:custom");
+  await button("fiction:3b").waitFor();
+  assert.equal(await page.locator("#modelId").inputValue(), "fiction:3b");
+  assert.equal(await page.locator(".aiMeter").count(), 0);
+  await button("model:custom").click();
   await button("Guardar cambios").click();
   await page.getByText("Redacción guardada.").waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -234,6 +271,7 @@ try {
   store = openAiStore();
   await page.reload();
   await page.locator(".liveRow").waitFor();
+  await button("Ajustes").click();
   await button("Redacción e IA").click();
   await page
     .locator(".providerRail")
@@ -255,6 +293,11 @@ try {
     ).includes(fake),
   );
   await button("Cuentas").click();
+  await page.locator(".linkedMail button").first().click();
+  await check("settings");
+  await button("Añadir cuenta").click();
+  await page.locator(".mailServer").first().waitFor();
+  assert.equal(await page.locator("input[type=email]").inputValue(), "");
   await page.locator(".linkedMail button").first().click();
   await page.getByText("Firma de correo", { exact: true }).click();
   await page
@@ -335,6 +378,7 @@ try {
   await check("composer-light");
   await page.keyboard.press("Escape");
   await page.getByLabel("Idioma").selectOption("en");
+  await button("Settings").click();
   await button("Accounts").click();
   await page
     .locator(".linkedMail")
@@ -357,6 +401,7 @@ try {
   await page.locator(".mailFields").waitFor();
   await page.reload();
   await page.locator(".liveRow").waitFor();
+  await button("Settings").click();
   await button("Accounts").click();
   await page.locator(".linkedMail button").first().click();
   await button("Set up sending (SMTP)").waitFor();

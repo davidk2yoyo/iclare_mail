@@ -99,6 +99,8 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     const res = mail
       ? await (setupMode ? desktop : app).request(req)
       : await aiRequest(req, env, "demo", async (url, options) => {
+          if (url.endsWith("/tags"))
+            return Response.json({ models: [{ name: "gemma3:4b" }] });
           if (url.endsWith("/show"))
             return Response.json({ details: { family: "llama" } });
           const input = JSON.parse(options.body).messages[0].content;

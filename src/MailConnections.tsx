@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Brand, SymbolIcon as Icon } from "./Icons";
 import { useAi, type Tr } from "./AiSession";
 import {
@@ -90,11 +90,13 @@ export function MailConnections({
   onStatus,
   outgoingFor,
   native = false,
+  startNew = false,
   openInbox,
 }: {
   tr: Tr;
   outgoingFor?: string;
   native?: boolean;
+  startNew?: boolean;
   onStatus?: (state: Status | undefined, busy: boolean) => void;
   manage?: () => void;
   openInbox?: () => void;
@@ -103,6 +105,7 @@ export function MailConnections({
   const local = native || !!profile?.localRuntime;
   const [state, set] = useState<Status>();
   const [kind, choose] = useState<Kind>(outgoingFor ? "smtp" : "imap");
+  const initialSelection = useRef(native && !startNew);
   const [active, pick] = useState("");
   const [seed, preset] = useState<Endpoint>();
   const [version, restart] = useState(0);
@@ -158,6 +161,13 @@ export function MailConnections({
         .then((status) => {
           if (live) {
             set(status);
+            if (initialSelection.current) {
+              initialSelection.current = false;
+              const first =
+                status.accounts.find((a) => a.kind !== "smtp") ??
+                status.accounts[0];
+              if (first) reset(first.kind, first.id);
+            }
             if (active && !status.accounts.some((a) => a.id === active)) {
               display(undefined);
               pick("");
@@ -183,6 +193,7 @@ export function MailConnections({
     };
   }, [local, active, busy]);
   function reset(next: Kind, id = "") {
+    initialSelection.current = false;
     choose(next);
     preset(undefined);
     restart((v) => v + 1);
@@ -437,6 +448,25 @@ export function MailConnections({
             ? tr("Mail accounts", "Cuentas de correo")
             : tr("Email connections", "Conexiones de correo")}
         </h2>
+        {native && !!connected.length && (
+          <button
+            className="primary addMailbox"
+            disabled={busy}
+            onClick={() => {
+              reset("imap");
+              requestAnimationFrame(() =>
+                document
+                  .querySelector<HTMLInputElement>(
+                    ".nativeAccounts input[type=email]",
+                  )
+                  ?.focus(),
+              );
+            }}
+          >
+            <Icon name="circle-plus" />
+            {tr("Add account", "Añadir cuenta")}
+          </button>
+        )}
         {manage && (
           <button className="link" onClick={manage}>
             <Icon name="settings" />
@@ -497,7 +527,7 @@ export function MailConnections({
           ))}
         </div>
       ) : null}
-      {!outgoingFor && (
+      {!outgoingFor && (!native || (!account && !seed?.update && !smtp)) && (
         <div className="mailTabs">
           {kinds
             .filter(
@@ -568,8 +598,8 @@ export function MailConnections({
               {!smtp &&
                 !native &&
                 tr(
-                  "20 recent headers by default, up to 100 with rules. No bodies or attachments.",
-                  "20 encabezados por defecto y hasta 100 con reglas. Sin cuerpos ni adjuntos.",
+                  "IMAP loads 100 headers per page. Messages and attachments load on demand.",
+                  "IMAP carga 100 encabezados por página. Los mensajes y adjuntos se cargan a petición.",
                 )}
             </p>
           </div>

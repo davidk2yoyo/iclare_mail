@@ -85,3 +85,9 @@ Run npm test and the browser suite. The delivery tests check escaping, formattin
 ### Connected rules
 
 Run npm test for encrypted restart, deduplication beyond five matches, scoped tickets, consent, revocation, paused arrivals, ambiguous writes, UID resets and IMAP loopback flag verification. The successful MOVE path uses a fake client. Run npm run build:desktop then CHROME=/usr/bin/chromium MAIL_SHOTS=1 node scripts/desktop-mail.mjs to exercise rule creation, restart and pause through the browser against the local gateway and fictional accounts. Inspect screens/native-flows-*.png. Rebuild with npm run build:worker before npm run browser. These checks do not certify live providers or native Windows installation.
+
+## Desktop 0.14.0
+
+The desktop browser suite uses synthetic mail and model transports. Check Inbox → Add account and Settings → Accounts → Add account for blank forms, select an installed model and recover it after restart. Verify earlier-page reading, busy retry, return to latest, automation review, persistence and pause. Inspect 320, 390 and 1260 pixel views in both themes.
+
+Unit coverage includes invalid cursors, UIDVALIDITY changes, isolated historical mail, disconnect cleanup, empty or unavailable HTML with a plain alternative, body size boundaries, local-only discovery, cloud alias filtering and unchanged API quota. Live provider authentication and local generation require separate authorization.

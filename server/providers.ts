@@ -3,6 +3,39 @@ import { writingPrompt, type Brief } from "../src/assistant.ts";
 
 export class ServiceError extends Error {}
 export type Transport = typeof fetch;
+export async function installedOllama(send: Transport) {
+  try {
+    const result = await send("http://127.0.0.1:11434/api/tags", {
+      method: "GET",
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!result.ok) throw Error();
+    const data = (await result.json()) as { models?: unknown[] };
+    if (!Array.isArray(data.models)) throw Error();
+    const names = new Set<string>();
+    for (const item of data.models) {
+      if (
+        !item ||
+        typeof item !== "object" ||
+        "remote_host" in item ||
+        "remote_model" in item
+      )
+        continue;
+      const name = "name" in item ? item.name : undefined;
+      if (
+        typeof name === "string" &&
+        /^[a-zA-Z0-9][\w.:/-]{0,119}$/.test(name) &&
+        !name.includes("..") &&
+        !/^sk-|(?:-|:)cloud$/i.test(name)
+      )
+        names.add(name);
+    }
+    return { models: [...names] };
+  } catch {
+    throw new ServiceError("unreachable");
+  }
+}
 async function call(
   url: string,
   headers: Record<string, string>,
@@ -13,7 +46,10 @@ async function call(
   const form = body instanceof FormData;
   const controller = new AbortController();
   const cancel = () => controller.abort();
-  const timer = setTimeout(cancel, 55000);
+  const timer = setTimeout(
+    cancel,
+    url === "http://127.0.0.1:11434/api/chat" ? 180000 : 55000,
+  );
   signal?.addEventListener("abort", cancel, { once: true });
   if (signal?.aborted) cancel();
   try {

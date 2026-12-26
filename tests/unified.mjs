@@ -42,9 +42,16 @@ function client(t, settings = {}, transport, vault) {
         return transport
           ? transport(op)
           : { accepted: op.draft.to, rejected: [] };
+      if (op?.before)
+        return {
+          epoch: "12",
+          rows: [{ id: "9", subject: "Old" }],
+          hasMore: false,
+        };
       if (op) return { runs: [{ text: "Hello" }], files: [] };
       return {
         epoch: "12",
+        hasMore: true,
         rows: [
           {
             id: a.address === address ? "20" : "10",
@@ -209,7 +216,8 @@ test("Inert message renderer preserves emphasis and ignores trackers and executa
   );
   assert.equal(runs.map((r) => r.text).join(""), "Hello A & B\n");
   assert.ok(runs.find((r) => r.bold && r.text === "A & B"));
-  assert.throws(() => safeBody("a".repeat(1048577)));
+  assert.equal(safeBody("a".repeat(1048577))[0].text.length, 1048577);
+  assert.throws(() => safeBody("a".repeat(8388609)));
 });
 test("IMAP opens read-only, fetches an individual MIME part, rejects a stale mailbox", async () => {
   const fetches = [];
@@ -708,4 +716,52 @@ test("Nodemailer produces matching alternatives, Unicode, threading and no visib
       .join(""),
     /hidden/,
   );
+});
+
+test("Older IMAP headers are account-scoped and never overwrite the recent window", async (t) => {
+  const { run } = client(t);
+  const { selected: id } = await run("sync", imap);
+  const cursor = { id, epoch: "12", before: "20" };
+  const open = { id, epoch: "12", message: "9" };
+  assert.equal((await run("open", open)).error, "changed");
+  assert.equal(
+    (await run("older", { ...cursor, before: "12" })).error,
+    "changed",
+  );
+  assert.equal((await run("older", cursor)).rows[0].id, "9");
+  assert.equal((await run("open", open)).runs[0].text, "Hello");
+  assert.equal((await run("inbox")).windows[id].rows[0].id, "20");
+  await run("disconnect", { id });
+  await run("sync", imap);
+  assert.equal((await run("open", open)).error, "changed");
+});
+test("Unreadable and empty HTML fall back to plain IMAP text without fetching attachments", async () => {
+  for (const missing of [false, true]) {
+    const reads = [];
+    const client = {
+      mailboxOpen: async () => ({ readOnly: true, uidValidity: 1 }),
+      fetchOne: async () => ({
+        uid: 5,
+        bodyStructure: {
+          childNodes: [
+            { part: "1", type: "TEXT/PLAIN" },
+            { part: "2", type: "text/html" },
+            { part: "3", type: "application/pdf", disposition: "attachment" },
+          ],
+        },
+      }),
+      download: async (_, id) => {
+        reads.push(id);
+        if (id === "2" && missing) throw Error("size");
+        return {
+          content: Readable.from([
+            Buffer.from(id === "1" ? "Body" : "<span></span>"),
+          ]),
+        };
+      },
+    };
+    const body = await imapContent(client, { epoch: "1", message: "5" });
+    assert.equal(body.runs[0].text, "Body");
+    assert.deepEqual(reads, ["2", "1"]);
+  }
 });

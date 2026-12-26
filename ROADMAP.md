@@ -1,27 +1,28 @@
 # iClare Mail · Estado del producto y prioridades
 
-## En revisión · automatizaciones locales
+## Automatizaciones locales y siguientes pasos
 
-Reglas por cuenta, editor visual, sugerencias con IA, actividad, etiquetas, seguimientos y acciones IMAP acotadas. El inventario de 0.13.0 describe la versión anterior. Siguiente paso propuesto para correo de alto volumen es sincronización incremental paginada con reanudación tras cortes. Siguen pendientes la renovación segura de OAuth, permisos de escritura por proveedor, flujos con varias acciones, deshacer remoto y un servicio opcional para ejecución con la app cerrada.
+Reglas por cuenta, editor visual, sugerencias con IA, actividad, etiquetas, seguimientos y acciones IMAP acotadas. Ya se puede paginar manualmente el buzón IMAP. El siguiente paso para correo de alto volumen es la sincronización incremental con reanudación tras cortes. Siguen pendientes la renovación segura de OAuth, permisos de escritura por proveedor, flujos con varias acciones, deshacer remoto y un servicio opcional para ejecución con la app cerrada.
 
 ## Alcance de la revisión del 25 de diciembre de 2026
 
 La revisión abarcó las entradas web y de escritorio, el servicio de correo, el almacenamiento, las autorizaciones, la integración de IA, el instalador, los flujos de GitHub y la web de producto. El inventario automatizado recorrió 117 archivos de código, estilos, SQL, HTML, pruebas y flujos. La revisión manual se concentró en el inicio, el guardado, la recuperación, el envío y la separación de datos. No se usaron credenciales reales.
 
-## Disponible en Windows 0.13.0
+## Disponible en Windows 0.14.0
 
 | Área | Comportamiento comprobable | Límite actual |
 | --- | --- | --- |
 | Inicio | Abre Bandeja si hay cuentas de entrada y Cuentas si no las hay. El escritorio tiene su propia entrada de compilación. | La web de ejemplos está separada. Sus datos no se importan al escritorio. |
 | Cuentas | IMAP o POP3 y SMTP opcional en un formulario. Una dirección, credenciales comunes o distintas, autorización por servidor y reintento independiente. | El proveedor debe admitir los protocolos y el método de autenticación. |
 | Persistencia | Windows protege las credenciales guardadas con DPAPI y SQLite cifrado. El usuario puede actualizar la contraseña y retirar cada conexión. | La retención anterior requiere autorización explícita para ampliarla. Si el proveedor revoca una contraseña hay que actualizarla. |
-| Recepción | Al abrir la aplicación se consultan las bandejas guardadas. Hay búsqueda por remitente y asunto, colores, privacidad y actualización periódica opcional en primer plano. | Se consultan los últimos 20 encabezados por bandeja. La búsqueda se limita a esa ventana. No hay histórico completo ni sincronización de carpetas. |
-| Lectura | Acciones fijas, encabezados y HTML filtrado con vista de texto, archivos bajo demanda y bloqueo de recursos remotos. | Texto de hasta 1 MiB y adjuntos de hasta 8 MiB. POP3 requiere UIDL y TOP. |
+| Recepción | Al abrir la aplicación se consultan las bandejas guardadas. Hay búsqueda por remitente y asunto, colores, privacidad y actualización periódica opcional en primer plano. | IMAP ofrece páginas de hasta 100 encabezados. La búsqueda se limita a la página actual. No hay histórico completo ni sincronización de carpetas. |
+| Lectura | Acciones fijas, encabezados y HTML filtrado con vista de texto, archivos bajo demanda y bloqueo de recursos remotos. | Texto de hasta 8 MiB y adjuntos de hasta 8 MiB. POP3 requiere UIDL y TOP. |
 | Envío | Redactar, responder, responder a todos y reenviar por SMTP con revisión individual, formato y firma de texto por remitente. | No hay adjuntos salientes, borrador duradero ni copia propia en Enviados. La aceptación SMTP no garantiza entrega final. |
 | Asistencia | Plantillas locales, proveedores opcionales, dictado según dispositivo, búsqueda y seguimientos con permisos por cuenta. | La IA y sus claves locales son independientes del correo. Los permisos del agente no sobreviven al cierre. El dictado y los proveedores requieren validación por entorno. |
 
 ## Qué corregimos y cómo se comprueba
 
+- **Ajustes.** La primera sección reúne las cuentas y permite añadir otra. Redacción e IA detecta los modelos de Ollama local y permite cambiar de modelo sin cuota diaria. Falta validar la generación en cada instalación real.
 - **IA por función.** Redacción y dictado se eligen por separado. Windows conserva las claves cifradas, modelos, preferencias y consumo diario al reiniciar. Eliminar OpenAI desactiva las funciones que comparten su clave. Las pruebas usan un transporte controlado. Falta confirmar el acceso de cada cuenta y modelo con autorización expresa.
 - **Caducidad de la cuenta.** El servicio y la base de datos ya distinguen credenciales guardadas, conexión sin guardar y autorizaciones con vencimiento. En tests/unified.mjs el reloj avanza 400 días, se reabre la base cifrada y se comprueba que los permisos del agente y cada envío conservan plazos separados.
 - **Inicio equivocado.** La aplicación compilada desde src/desktop.tsx no abre el panel ficticio ni la tienda de mensajes de ejemplo. scripts/desktop-mail.mjs ejercita el paquete web incrustado con transporte controlado y un almacén temporal cifrado.
