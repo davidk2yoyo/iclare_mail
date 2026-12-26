@@ -16,6 +16,7 @@ import type { Tr } from "./AiSession";
 import { SymbolIcon as Icon } from "./Icons";
 import { Avatar } from "./ui";
 import { request, type Account, type Header } from "./MailConnections";
+import { openDraft } from "./DraftWindow";
 import { LiveComposer, type Draft } from "./LiveComposer";
 import type { sample } from "./live-sample";
 import "./live.css";
@@ -403,16 +404,15 @@ export function LiveMail({
     const sender =
       senders.find((s) => s.address === origin?.address) ??
       (!origin && senders.length === 1 ? senders[0] : undefined);
-    original(
+    const context =
       (mode === "reply" || mode === "all") && body && selected
         ? (
             selected.subject +
             "\n" +
             body.runs.map((r) => r.text).join("")
           ).slice(0, 4001)
-        : undefined,
-    );
-    write({
+        : undefined;
+    const initial: Draft = {
       mode,
       id: sender?.id ?? "",
       to: mode === "reply" || mode === "all" ? (body?.reply ?? "") : "",
@@ -436,7 +436,34 @@ export function LiveMail({
             " —\n" +
             body!.runs.map((x) => x.text).join("")
           : suggested,
-    });
+    };
+    if (
+      restore &&
+      openDraft(
+        {
+          initial,
+          source: context,
+          accounts: senders.map(({ id, kind, address, host, signature }) => ({
+            id,
+            kind,
+            address,
+            host,
+            signature,
+          })),
+        },
+        () =>
+          note(
+            tr(
+              "Could not open a separate window. Try again.",
+              "No se pudo abrir la ventana. Vuelve a intentarlo.",
+            ),
+          ),
+        note,
+      )
+    )
+      return;
+    original(context);
+    write(initial);
   }
   const all = tr("All accounts", "Todas las cuentas");
   const targets = (account ? [account] : accounts).map((a) => a.id);

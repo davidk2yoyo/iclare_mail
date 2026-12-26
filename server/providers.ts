@@ -86,10 +86,13 @@ async function call(
   const form = body instanceof FormData;
   const controller = new AbortController();
   const cancel = () => controller.abort();
-  const timer = setTimeout(
-    cancel,
-    url === "http://127.0.0.1:11434/api/chat" ? 180000 : 55000,
-  );
+  const local = url === "http://127.0.0.1:11434/api/chat";
+  let timer = setTimeout(cancel, local ? 330000 : 55000);
+  const progress = () => {
+    if (!local) return;
+    clearTimeout(timer);
+    timer = setTimeout(cancel, 90000);
+  };
   signal?.addEventListener("abort", cancel, { once: true });
   if (signal?.aborted) cancel();
   try {
@@ -124,7 +127,7 @@ async function call(
         delta &&
         !res.headers.get("content-type")?.includes("application/json")
       ) {
-        const text = await streamText(res, delta);
+        const text = await streamText(res, delta, progress);
         return {
           message: { content: text },
           choices: [{ message: { content: text } }],
@@ -265,7 +268,32 @@ export async function writeText(
           throw new ServiceError("model");
         fast =
           info.capabilities?.includes("thinking") === true &&
-          /^(qwen3|gemma4)/i.test(model);
+          [model, info.details.family].some((name) =>
+            /^(qwen3|gemma4)/i.test(name),
+          );
+        // Warm up separately. Never retry a prompt or fall back to a remote model.
+        try {
+          await call(
+            base + "/chat",
+            {},
+            {
+              model,
+              stream: false,
+              keep_alive: "10m",
+              options: { num_ctx: 4096 },
+            },
+            send,
+            signal,
+          );
+        } catch (error) {
+          if (
+            signal.aborted ||
+            (error instanceof ServiceError &&
+              ["unreachable", "model"].includes(error.message))
+          )
+            throw error;
+          throw new ServiceError("load");
+        }
       }
       const r = await call(
         base + "/chat",
@@ -279,7 +307,9 @@ export async function writeText(
             ? { format: "json" }
             : {}),
           messages: [{ role: "user", content: prompt }],
-          options: { num_predict: max },
+          options: local
+            ? { num_ctx: 4096, num_predict: !brief ? 16 : max }
+            : { num_predict: max },
         },
         send,
         signal,

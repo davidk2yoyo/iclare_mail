@@ -66,3 +66,7 @@ The website uses transparent provider artwork with text labels and Fluent Color 
 ## Inline voice and writing
 
 The public [Front composition reference](https://mobbin.com/explore/screens/b3c29b26-9e7e-4dcb-9fe3-c90e1e3078c6) informed keeping the editor and toolbar visible. The [voice control reference](https://mobbin.com/explore/screens/5612d3c4-3190-4847-aa95-4954a428b542) informed the direct stop action. Handy informed capture and insertion, Inbox Zero informed reviewed rule requests. No reference screens or application code were copied.
+
+## Desktop writing and dictation · 0.18.0
+
+Public Mobbin references [Perplexity audio input](https://mobbin.com/explore/screens/96e64257-d426-472d-98bb-e29bbb551086), [ChatGPT voice input](https://mobbin.com/explore/screens/5612d3c4-3190-4847-aa95-4954a428b542) and [Front composer](https://mobbin.com/explore/screens/b3c29b26-9e7e-4dcb-9fe3-c90e1e3078c6) informed visible recording feedback and keeping writing tools near the draft. Original local UI with a microphone-driven level history, reduced motion, an inline transcript and a compact instruction field. No reference artwork is bundled.

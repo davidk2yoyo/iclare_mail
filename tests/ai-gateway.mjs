@@ -241,10 +241,16 @@ test("Local Ollama is keyless and never routed from a hosted session", async () 
   assert.deepEqual(await answer.json(), { text: "Draft", used: next.used });
   assert.deepEqual(
     calls.map((c) => c.url),
-    ["http://127.0.0.1:11434/api/show", "http://127.0.0.1:11434/api/chat"],
+    [
+      "http://127.0.0.1:11434/api/show",
+      "http://127.0.0.1:11434/api/chat",
+      "http://127.0.0.1:11434/api/chat",
+    ],
   );
   assert.ok(calls.every((c) => !c.options.headers.Authorization));
   assert.ok(!calls[0].options.body.includes(brief.text));
+  assert.equal(JSON.parse(calls[1].options.body).messages, undefined);
+  assert.ok(calls[2].options.body.includes(brief.text));
   const reject = await api("write", next, brief, "alice", async (url, opts) => {
     assert.ok(!opts.body.includes(brief.text));
     return Response.json({
@@ -253,4 +259,57 @@ test("Local Ollama is keyless and never routed from a hosted session", async () 
     });
   });
   assert.equal((await reject.json()).error, "model");
+});
+
+test("Check an unsaved connection without saving the key, model or assignment", async () => {
+  const { api, calls } = gateway();
+  const p = await (await api("profile")).json();
+  const check = { provider: "openai", model: "candidate-1", key: fake };
+  const testResult = await api("test", p, check);
+  assert.equal(testResult.ok, true);
+  assert.equal(calls[0].headers.Authorization, "Bearer " + fake);
+  assert.equal(JSON.parse(calls[0].body).model, check.model);
+  const after = await (await api("profile")).json();
+  assert.deepEqual(after, { ...p, used: 1 });
+  assert.equal((await api("test", after, { provider: "openai" })).ok, false);
+  assert.equal((await api("test", after, { ...check, key: "bad" })).ok, false);
+  assert.equal(
+    (await api("test", after, { ...check, model: "../bad" })).ok,
+    false,
+  );
+  assert.equal((await api("write", after, { ...brief, ...check })).ok, false);
+  assert.equal(calls.length, 1);
+  assert.equal((await api("save", after, change)).ok, true);
+});
+test("Ollama checks load before the prompt, disables Qwen thinking and separates load errors", async () => {
+  const { api, env } = gateway();
+  env.localRuntime = true;
+  const p = await (await api("profile")).json();
+  const input = { provider: "ollamaLocal", model: "qwen3.5:4b" };
+  for (const fail of [false, true]) {
+    const requests = [];
+    const res = await api("test", p, input, "alice", async (url, options) => {
+      const body = JSON.parse(options.body);
+      requests.push(body);
+      if (url.endsWith("/show"))
+        return Response.json({
+          details: { family: "qwen35" },
+          capabilities: ["thinking"],
+        });
+      if (!body.messages)
+        return fail
+          ? new Response(null, { status: 500 })
+          : Response.json({ done: true });
+      return Response.json({ message: { content: "OK" } });
+    });
+    assert.equal(requests[1].messages, undefined);
+    if (fail) {
+      assert.equal(requests.length, 2);
+      assert.equal((await res.json()).error, "load");
+    } else {
+      assert.equal(res.ok, true);
+      assert.equal(requests[2].think, false);
+      assert.equal(requests[2].options.num_predict, 16);
+    }
+  }
 });

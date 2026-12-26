@@ -365,10 +365,7 @@ export function WritingAssistant({
               maxLength={2000}
               value={idea}
               aria-label={tr("Instructions", "Instrucciones")}
-              placeholder={tr(
-                "Describe what you want to say…",
-                "Describe lo que quieres decir…",
-              )}
+              placeholder={tr("What should I write?", "¿Qué quieres decir?")}
               onChange={(e) => type(e.target.value)}
               onKeyDown={(e) => {
                 if (

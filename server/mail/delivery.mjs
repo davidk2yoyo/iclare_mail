@@ -48,7 +48,8 @@ export function delivery() {
       for (const [id, p] of pending) if (now >= p.until) pending.delete(id);
     },
     forget(id) {
-      pending.delete(id);
+      for (const [key, item] of pending)
+        if (item.id === id) pending.delete(key);
     },
     prepare(id, account, data) {
       const draft = normalize(data),
@@ -84,11 +85,23 @@ export function delivery() {
         draft.html = rich.html;
         lines = rich.lines;
       }
-      pending.set(id, { account, draft, ticket, until });
+      const scope = data.composeId;
+      if (
+        scope !== undefined &&
+        (typeof scope !== "string" || !/^[a-f0-9]{32}$/.test(scope))
+      )
+        throw Error("invalid");
+      const slot = scope ? id + ":" + scope : id;
+      if (!pending.has(slot) && pending.size >= 128) throw Error("invalid");
+      pending.set(slot, { id, account, draft, ticket, until });
       return { from: mailbox(account.address), draft, lines, ticket, until };
     },
     async deliver(id, account, body, socket) {
-      const p = pending.get(id);
+      const entry = [...pending.entries()].find(
+        ([, item]) => item.id === id && item.ticket === body.ticket,
+      );
+      if (!entry) throw Error("expired");
+      const [slot, p] = entry;
       if (
         !p ||
         p.account !== account ||
@@ -97,7 +110,7 @@ export function delivery() {
         Date.now() >= p.until
       )
         throw Error("expired");
-      pending.delete(id);
+      pending.delete(slot);
       try {
         const receipt = await socket(account, null, { draft: p.draft });
         return { accepted: receipt.accepted, rejected: receipt.rejected };

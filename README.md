@@ -15,9 +15,11 @@ El servicio local debe seguir en ejecución. Las cuentas guardadas en un almacé
 
 The desktop client connects to existing mailboxes. Windows opens your inbox or shows account setup on first use. Email works independently of AI and iClare 360. The public website and browser examples are separate from desktop mail.
 
-## Desktop 0.17.0
+## Desktop 0.18.0
 
-Windows x64 bundles multilingual Whisper base. Click the microphone to dictate directly into a draft, writing instruction or rule request. A pause or stop triggers local transcription. OpenAI voice is a separate paid choice that sends the recorded clip on stop or at the two-minute limit. Cancel before then to discard it.
+Compose, Reply and Forward open independent desktop windows. You can keep reading or open another draft. Drafts live in memory until closed. Check the selected writing model with a pasted key before saving. A hosted check can incur a charge. It uses a fixed prompt without mail content.
+
+Windows x64 bundles multilingual Whisper base. Click the microphone to dictate directly into a draft, writing instruction or rule request. The waveform follows microphone input. Local Whisper previews speech during capture and inserts finalized phrases at pauses, every ten seconds of continuous speech or on stop. OpenAI voice is a separate paid choice that sends the recorded clip on stop or at the two-minute limit. Cancel before then to discard it.
 
 Connect multiple providers in **Settings → Writing and AI**. Use **Save connection only** to keep your default. **Assignments** sets the reading and automation providers independently. OpenAI and Nebius can list account models. Check access before using one. On reply, inspect or exclude the original message. Select a passage before opening the assistant to rewrite only that passage.
 

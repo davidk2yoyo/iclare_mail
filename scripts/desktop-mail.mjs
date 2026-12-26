@@ -107,11 +107,13 @@ const assets = createServer(async (req, res) => {
   res.writeHead(response.status, Object.fromEntries(response.headers));
   res.end(Buffer.from(await response.arrayBuffer()));
 });
-assets.listen(4198, "127.0.0.1");
+assets.listen(0, "127.0.0.1");
 await once(assets, "listening");
 const browser = await chromium.launch({
   executablePath: process.env.CHROME,
   args: [
+    "--host-resolver-rules=MAP 127.0.0.1:4198 127.0.0.1:" +
+      assets.address().port,
     "--use-fake-device-for-media-stream",
     "--use-fake-ui-for-media-stream",
   ],
@@ -126,10 +128,10 @@ try {
   const { send, calls: aiCalls } = gateway();
   const origin = "http://127.0.0.1:4198";
   const launch = randomBytes(32).toString("hex");
-  await page.addInitScript((value) => {
+  await page.context().addInitScript((value) => {
     window.__iclareLaunch = value;
   }, launch);
-  await page.route("**/*", async (route) => {
+  await page.context().route("**/*", async (route) => {
     const r = route.request(),
       url = new URL(r.url());
     if (url.origin !== origin) {
@@ -244,7 +246,9 @@ try {
     });
   assert.equal(await page.locator("dialog.voicePanel").count(), 0);
   await check("dictating");
-  await page.waitForTimeout(1950);
+  await page.locator(".liveWords").waitFor();
+  assert.equal(await bodyField.innerText(), "Hola equipo");
+  await check("live-words");
   await button("Detener dictado").click();
   await bodyField
     .getByText(/Hola texto dictado equipo/)
@@ -307,13 +311,15 @@ try {
   await check("ai-dark");
   assert.equal(await page.locator(".aiCenter select").count(), 0);
   await page.locator("#apiKey").fill(fake);
-  await button("Guardar cambios").click();
-  await page.getByText("Redacción guardada.").waitFor();
   await button("Verificar modelo").click();
   assert.equal(aiCalls.length, 0);
   await button("Verificar conexión").click();
   await page.getByText("El modelo respondió correctamente.").waitFor();
   assert.equal(aiCalls.length, 1);
+  await page.getByText("Clave sin guardar").waitFor();
+  await check("unsaved");
+  await button("Guardar cambios").click();
+  await page.getByText("Redacción guardada.").waitFor();
   await page.locator(".providerRail").getByText("Dictado").click();
   await options.getByText("GPT Transcribe · OpenAI").click();
   await button("Guardar cambios").click();
@@ -480,6 +486,54 @@ try {
   await button("Reenviar").click();
   await check("composer-light");
   await page.keyboard.press("Escape");
+  // Exercise independent webviews with the same ephemeral launch capability.
+  await page.addInitScript(() => {
+    window.__iclareWindows = false;
+  });
+  await page.reload();
+  await page.locator(".liveRow").first().waitFor();
+  async function openEditor() {
+    const opened = page.waitForEvent("popup");
+    await button("Redactar").click();
+    const win = await opened;
+    win.setDefaultTimeout(9000);
+    await win.locator(".detached .ProseMirror").waitFor();
+    return win;
+  }
+  const one = await openEditor();
+  await one.locator(".ProseMirror").fill("Primer borrador");
+  const two = await openEditor();
+  await two.locator(".ProseMirror").fill("Segundo borrador");
+  assert.equal(
+    await one.locator(".ProseMirror").innerText(),
+    "Primer borrador",
+  );
+  await one.getByRole("button", { name: "Escribir con IA" }).click();
+  await one.locator(".aiCard").waitFor();
+  for (const width of [860, 390]) {
+    await one.setViewportSize({ width, height: 740 });
+    assert.ok(
+      await one.evaluate(
+        () =>
+          document.querySelector(".aiCard").clientHeight < innerHeight * 0.4 &&
+          document.querySelector(".liveFields").clientHeight > 240,
+      ),
+    );
+    if (process.env.MAIL_SHOTS)
+      await one.screenshot({ path: "screens/native-window-" + width + ".png" });
+  }
+  await button("Ajustes").click();
+  assert.equal(
+    await two.locator(".ProseMirror").innerText(),
+    "Segundo borrador",
+  );
+  for (const win of [one, two]) {
+    win.once("dialog", (d) => d.accept());
+    const closed = win.waitForEvent("close");
+    await win.evaluate(() => window.dispatchEvent(new Event("iclare-close")));
+    await closed;
+  }
+  await button("Bandeja").click();
   await page.getByLabel("Idioma").selectOption("en");
   await button("Settings").click();
   await button("Accounts").click();

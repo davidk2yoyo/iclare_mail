@@ -27,6 +27,11 @@ export function errorText(error: unknown, tr: Tr) {
         "Local transcription failed. Check your Windows installation.",
         "No se pudo transcribir en este equipo. Revisa la instalación de Windows.",
       );
+    case "load":
+      return tr(
+        "Ollama could not load the model. Free some memory or restart Ollama and check the connection.",
+        "Ollama no pudo cargar el modelo. Libera memoria o reinicia Ollama y verifica la conexión.",
+      );
     case "timeout":
       return tr(
         "The model timed out. Try a smaller model or a shorter prompt.",
@@ -84,8 +89,11 @@ export function errorText(error: unknown, tr: Tr) {
       );
   }
 }
-export const cloudModels = (profile: Profile, provider: "openai" | "nebius") =>
-  request<{ models: string[] }>("catalog", profile, { provider });
+export const cloudModels = (
+  profile: Profile,
+  provider: "openai" | "nebius",
+  key?: string,
+) => request<{ models: string[] }>("catalog", profile, { provider, key });
 export const localModels = (signal: AbortSignal) =>
   request<{ models: string[] }>("models", undefined, undefined, signal);
 async function request<T>(
@@ -176,7 +184,7 @@ function useSession() {
   }
   async function invoke(
     path: "test" | "write" | "transcribe",
-    body: Brief | Blob | { provider: ProviderId },
+    body: Brief | Blob | { provider: ProviderId; key?: string; model?: string },
     signal?: AbortSignal,
     lang?: string,
     delta?: (s: string) => void,

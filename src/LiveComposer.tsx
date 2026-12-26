@@ -39,14 +39,17 @@ export function LiveComposer({
   tr,
   local,
   close,
+  detached = false,
 }: {
   initial: Draft;
   source?: string;
   accounts: Account[];
   tr: Tr;
   local: boolean;
+  detached?: boolean;
   close: (status?: string) => void;
 }) {
+  const [composeId] = useState(() => crypto.randomUUID().replaceAll("-", ""));
   const [dictating, record] = useState(false);
   const [range, selectRange] = useState<TextRange>();
   const [assistant, assist] = useState(false);
@@ -70,6 +73,13 @@ export function LiveComposer({
   useEffect(() => {
     ref.current?.showModal();
   }, []);
+  useEffect(() => {
+    if (!detached) return;
+    document.title =
+      (form.subject || tr("New message", "Nuevo mensaje")) + " · iClare Mail";
+    window.addEventListener("iclare-close", cancel);
+    return () => window.removeEventListener("iclare-close", cancel);
+  });
   function cancel() {
     if (busy) return;
     if (
@@ -98,6 +108,7 @@ export function LiveComposer({
           review(
             await request<Preview>("prepare", {
               ...form,
+              composeId,
               includeSignature: !!signature && include,
               expectedSignature: include ? signature : undefined,
             }),
@@ -197,7 +208,7 @@ export function LiveComposer({
           : tr("New message", "Nuevo mensaje");
   return (
     <dialog
-      className="liveEditor"
+      className={detached ? "liveEditor detached" : "liveEditor"}
       ref={ref}
       aria-label={title}
       onCancel={(e) => {

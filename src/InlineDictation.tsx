@@ -56,6 +56,8 @@ export function InlineDictation({
     "idle",
   );
   const [issue, warn] = useState("");
+  const [partial, caption] = useState("");
+  const [levels, wave] = useState<number[]>([]);
   const [seconds, tick] = useState(0);
   const session = useRef<{ end: () => void; cancel: () => void } | null>(null);
   const latest = useRef(insert);
@@ -98,6 +100,34 @@ export function InlineDictation({
       inserted = false;
     let timer = 0;
     let queue = Promise.resolve();
+    let pending = 0;
+    let nextPreview = 28;
+    // Coalesce live previews when the CPU falls behind. Final phrases always take priority.
+    function preview() {
+      if (cloud || pending || !spoken || frames.length < nextPreview) return;
+      const phrase = frames;
+      nextPreview = frames.length + 32;
+      const audio = audioClip(frames, false);
+      pending++;
+      queue = queue
+        .then(async () => {
+          if (signal.aborted || finished || frames !== phrase) return;
+          const text = await invoke(
+            "transcribe",
+            audio,
+            signal,
+            tr("en", "es"),
+          );
+          if (!signal.aborted && !finished && frames === phrase)
+            caption(text.trim());
+        })
+        .catch(() => {
+          /* Short partials may contain silence. Always decode the final phrase. */
+        })
+        .finally(() => {
+          pending--;
+        });
+    }
     function release() {
       window.clearTimeout(timer);
       if (node) {
@@ -117,15 +147,19 @@ export function InlineDictation({
       frames = [];
       if (owner === control) owner = undefined;
       session.current = null;
+      caption("");
+      wave([]);
       set("idle");
       onActive?.(false);
     }
     function flush() {
       const chunk = frames;
+      nextPreview = 28;
       frames = [];
       silence = 0;
       spoken = false;
       if (chunk.length < 3) return;
+      pending++;
       queue = queue
         .then(async () => {
           if (signal.aborted) return;
@@ -136,6 +170,7 @@ export function InlineDictation({
             tr("en", "es"),
           );
           if (!signal.aborted && text.trim()) {
+            caption("");
             latest.current(text.trim());
             inserted = true;
           }
@@ -145,6 +180,9 @@ export function InlineDictation({
             warn(errorText(e, tr));
             cancel();
           }
+        })
+        .finally(() => {
+          pending--;
         });
     }
     function end() {
@@ -191,7 +229,12 @@ export function InlineDictation({
         if (signal.aborted || finished) return;
         let power = 0;
         for (const v of data) power += v * v;
-        if (power / data.length > 70 * 70) {
+        const rms = Math.sqrt(power / data.length);
+        wave((history) => [
+          ...history.slice(-23),
+          Math.min(1, Math.log1p(rms / 75) / 4),
+        ]);
+        if (rms > 70) {
           spoken = true;
           silence = 0;
         } else silence++;
@@ -201,9 +244,10 @@ export function InlineDictation({
         if (
           !cloud &&
           spoken &&
-          ((silence >= 14 && frames.length >= 32) || frames.length >= 540)
+          ((silence >= 10 && frames.length >= 24) || frames.length >= 200)
         )
           flush();
+        else preview();
         if (!spoken && frames.length > 10) frames.shift();
         if (total >= 2400) end();
       };
@@ -268,7 +312,19 @@ export function InlineDictation({
                   : tr("Stop dictation", "Detener dictado")
               }
             >
-              <Square size={14} fill="currentColor" />
+              <Square size={12} fill="currentColor" />
+              <span aria-hidden="true" className="audioWave">
+                {Array.from({ length: 24 }, (_, i) => (
+                  <i
+                    key={i}
+                    style={{
+                      height:
+                        3 +
+                        Math.round(21 * (levels[i - 24 + levels.length] ?? 0)),
+                    }}
+                  />
+                ))}
+              </span>
               {cloud ? "OpenAI" : tr("Listening", "Escuchando")} ·{" "}
               {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
             </button>
@@ -287,6 +343,15 @@ export function InlineDictation({
           >
             <X size={16} />
           </button>
+          {partial && (
+            <span
+              className="liveWords"
+              dir="auto"
+              aria-label={tr("Live transcription", "Transcripción en directo")}
+            >
+              {partial}
+            </span>
+          )}
         </>
       )}
       {issue && (

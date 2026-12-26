@@ -11,7 +11,7 @@
 
 Esta compilación interna aún carece de firma digital del editor. Si Windows la bloquea, detén la instalación y conserva el mensaje de seguridad. Mantén libre el puerto 4198 y cierra cualquier servidor local de la aplicación antes de abrirla.
 
-## Windows · 0.17.0
+## Windows · 0.18.0
 
 La primera vez se abre **Cuentas**. Si ya hay una cuenta de entrada guardada, se abre **Bandeja**. Puedes cambiar el idioma y el tema en la barra superior. El correo funciona sin configurar IA.
 
@@ -40,6 +40,8 @@ Si ves una fecha de caducidad de una instalación anterior, pulsa **Guardar esta
 
 ### Leer y responder
 
+Redactar, responder y reenviar abren ventanas independientes. Puedes consultar la bandeja y preparar varios correos, incluso de una sola cuenta. Cada ventana tiene su propia revisión. Los borradores están en memoria y se pierden al cerrar o recargar la ventana.
+
 Al abrir un mensaje, **Responder** y **Reenviar** permanecen arriba mientras lees. Si hay más destinatarios visibles que caben en el límite de envío, **Responder a todos** añade los otros destinatarios en Cc. Comprueba las direcciones en **Destinatarios** y en la revisión final, sobre todo si la dirección de respuesta difiere del remitente. En las cuentas de solo recepción puedes configurar SMTP desde **Cuentas**.
 
 La vista con formato conserva títulos, tablas, colores y parte del diseño. Puedes alternar con **Texto plano**. Las imágenes remotas permanecen bloqueadas. Pulsa un enlace HTTPS para ver su destino y copiarlo.
@@ -55,9 +57,9 @@ La vista con formato conserva títulos, tablas, colores y parte del diseño. Pue
 
 1. Abre **Ajustes → Redacción e IA → Redacción**. Selecciona el proveedor una sola vez. Para trabajar sin proveedor elige **Plantillas locales**. Esa opción aplica reglas de texto y no usa un modelo.
 2. Si el proveedor es externo, introduce su clave API personal en el campo de contraseña. Usa una clave restringida y controla el gasto en el proveedor. Indica el identificador de un modelo al que tengas acceso y pulsa **Guardar cambios**. Para **Ollama local** basta el nombre del modelo instalado.
-3. **Clave guardada** indica que se conservó la clave. Para comprobar el acceso pulsa **Verificar modelo → Verificar conexión**. Se pide una respuesta corta sin incluir tus mensajes. El proveedor puede cobrar por esa solicitud. Para escribir o resumir tendrás que autorizar el contenido por separado.
-4. **Guardar solo conexión** permite añadir una segunda clave sin cambiar el proveedor de escritura. Con una clave guardada de OpenAI o Nebius puedes pulsar **Consultar modelos de mi cuenta**. El catálogo puede incluir modelos incompatibles con redacción. Verifica el modelo elegido. **Por función** asigna motores a la lectura y al asistente de reglas. Los cambios no autorizan el envío de datos.
-5. En **Dictado** elige **Whisper en este equipo** para Windows x64. Se incluye en el instalador. No requiere una cuenta de IA. Pulsa el micrófono, concede acceso si Windows lo solicita y habla. El texto se añade en las pausas o al detener. Se usa el idioma de la aplicación. Puedes dictar en el correo, en las instrucciones o al proponer una regla. Cada captura dura hasta dos minutos. Cerrar, cancelar u ocultar interrumpe la grabación sin retirar texto ya insertado.
+3. **Clave guardada** indica que se conservó la clave. Antes o después de guardar, comprueba la clave y el modelo con **Verificar modelo → Verificar conexión**. Se pide una respuesta corta sin incluir tus mensajes. Verificar no guarda la clave ni cambia el modelo activo. El proveedor puede cobrar por esa solicitud. Para escribir o resumir tendrás que autorizar el contenido por separado.
+4. **Guardar solo conexión** permite añadir una segunda clave sin cambiar el proveedor de escritura. Con una clave de OpenAI o Nebius recién introducida o guardada puedes pulsar **Consultar modelos de mi cuenta**. El catálogo puede incluir modelos incompatibles con redacción. Verifica el modelo elegido. **Por función** asigna motores a la lectura y al asistente de reglas. Los cambios no autorizan el envío de datos.
+5. En **Dictado** elige **Whisper en este equipo** para Windows x64. Se incluye en el instalador. No requiere una cuenta de IA. Pulsa el micrófono, concede acceso si Windows lo solicita y habla. La onda refleja tu voz. La transcripción provisional se actualiza mientras hablas según la velocidad de tu equipo. Cada frase se inserta una vez en las pausas, cada diez segundos de habla continua o al detener. Se usa el idioma de la aplicación. Puedes dictar en el correo, en las instrucciones o al proponer una regla. Cada captura dura hasta dos minutos. Cerrar, cancelar u ocultar interrumpe la grabación sin retirar texto ya insertado.
 6. Si eliges OpenAI en Dictado, el botón lleva el nombre de OpenAI y el símbolo de coste. Al detener la grabación o alcanzar dos minutos se envía el clip a ese proveedor. Cancela con la X para descartarlo antes del envío.
 7. En una respuesta, escribe o dicta tus indicaciones en **Escribir con IA**. Puedes excluir el mensaje recibido. Revisa el contenido antes de autorizar la consulta. Solo se incluye el asunto y texto de ese mensaje, hasta 4000 caracteres, junto con las instrucciones y el estilo. Para corregir solo una frase, selecciónala antes de abrir el asistente. El resultado es editable y el envío de correo se revisa por separado.
 
@@ -86,7 +88,7 @@ Abre http://127.0.0.1:4198 en el mismo equipo. El servidor es de un solo usuario
 
 1. [Instala Ollama](https://ollama.com/download), inicia el servidor local y elige un modelo que quepa en tu equipo. Para mantener el procesamiento en el dispositivo, inicia Ollama con `OLLAMA_NO_CLOUD=1`. Revisa la licencia del modelo antes de descargarlo.
 2. Abre **Ajustes → Redacción e IA → Redacción → Ollama local**. Si Ollama ya está abierto, pulsa **Actualizar modelos**. iClare consulta los modelos del equipo sin transmitir textos y sin descargar modelos.
-3. Elige un modelo local o escribe su identificador, pulsa **Guardar cambios** y después **Verificar modelo → Verificar conexión**. El servidor local debe responder en 127.0.0.1, puerto 11434. La verificación utiliza una solicitud breve sin correo. Ollama local funciona sin clave API ni cuota diaria de iClare.
+3. Elige un modelo local o escribe su identificador, pulsa **Verificar modelo → Verificar conexión** y después **Guardar cambios**. El servidor local debe responder en 127.0.0.1, puerto 11434. La verificación utiliza una solicitud breve sin correo. Ollama local funciona sin clave API ni cuota diaria de iClare.
 
 ### Gmail y Microsoft 365
 

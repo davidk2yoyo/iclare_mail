@@ -53,10 +53,50 @@ fn main() {
                 return Err("Local mail service failed to start".into());
             }
             app.manage(Mutex::new(Some(backend)));
+            let init = format!("if (location.origin === '{origin}' && window === window.top) {{ window.__iclareLaunch = '{token}'; window.__iclareWindows = true; }}");
+            let handle = app.handle().clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(origin.parse()?))
-                .initialization_script(format!("if (location.origin === '{origin}' && window === window.top) window.__iclareLaunch = '{token}';"))
+                .initialization_script(init.clone())
                 .title("iClare Mail").inner_size(1260.0, 820.0).min_inner_size(390.0, 540.0)
-                .on_navigation(|url| url.origin().ascii_serialization() == "http://127.0.0.1:4198")
+                .on_navigation(move |url| {
+                    if let Some(id) = url.as_str().strip_prefix("http://127.0.0.1:4198/?draft=") {
+                        if id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
+                            let label = format!("draft-{id}");
+                            let close_url = format!("http://127.0.0.1:4198/?close={id}");
+                            let (app, target, script) = (handle.clone(), url.clone(), init.clone());
+                            // WebView2 creation must not block its own event loop.
+                            std::thread::spawn(move || {
+                                let (owner, name) = (app.clone(), label.clone());
+                                let draft = WebviewWindowBuilder::new(&app, label, WebviewUrl::External(target.clone()))
+                                    .initialization_script(script)
+                                    .title("iClare Mail").inner_size(860.0, 730.0).min_inner_size(390.0, 480.0)
+                                    .on_navigation(move |next| {
+                                        if next.as_str() == close_url {
+                                            let (owner, name) = (owner.clone(), name.clone());
+                                            std::thread::spawn(move || {
+                                                if let Some(window) = owner.get_webview_window(&name) {
+                                                    let _ = window.destroy();
+                                                }
+                                            });
+                                        }
+                                        next == &target
+                                    })
+                                    .build();
+                                if let Ok(window) = draft {
+                                    let view = window.clone();
+                                    window.on_window_event(move |event| {
+                                        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                                            api.prevent_close();
+                                            let _ = view.eval("window.dispatchEvent(new Event('iclare-close'))");
+                                        }
+                                    });
+                                }
+                            });
+                        }
+                        return false;
+                    }
+                    url.origin().ascii_serialization() == "http://127.0.0.1:4198"
+                })
                 .build()?;
             Ok(())
         })

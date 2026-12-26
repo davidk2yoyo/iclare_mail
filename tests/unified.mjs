@@ -136,6 +136,17 @@ test("Verification is distinct from SMTP opt-in. Ticket binds an exact session a
       "invalid",
     );
   }
+  const firstWindow = await run("prepare", {
+    id,
+    ...draft,
+    composeId: "a".repeat(32),
+  });
+  const secondWindow = await run("prepare", {
+    id,
+    ...draft,
+    composeId: "b".repeat(32),
+  });
+  assert.notEqual(firstWindow.ticket, secondWindow.ticket);
   const preview = await run("prepare", { id, ...draft });
   assert.equal(preview.from, address);
   assert.deepEqual(preview.draft.bcc, [draft.bcc]);
@@ -150,6 +161,12 @@ test("Verification is distinct from SMTP opt-in. Ticket binds an exact session a
   assert.equal((await run("deliver", { id, ticket })).error, "expired");
   assert.deepEqual(calls[3].op.draft, preview.draft);
   assert.equal(calls.length, 4);
+  for (const window of [secondWindow, firstWindow]) {
+    assert.deepEqual(
+      (await run("deliver", { id, ticket: window.ticket })).accepted,
+      [draft.to],
+    );
+  }
   const old = await run("prepare", { id, ...draft });
   await run("sync", smtp);
   assert.equal(

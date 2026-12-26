@@ -64,6 +64,8 @@ test("Assignments are validated and persisted, rule provider cannot be overridde
     urls.push(url);
     if (url.endsWith("show"))
       return Response.json({ details: { family: "test" } });
+    if (!JSON.parse(options.body).messages)
+      return Response.json({ done: true });
     assert.equal(JSON.parse(options.body).format, "json");
     return Response.json({ message: { content: "{}" } });
   };
@@ -82,6 +84,7 @@ test("Assignments are validated and persisted, rule provider cannot be overridde
   assert.equal((await response.json()).text, "{}");
   assert.deepEqual(urls, [
     "http://127.0.0.1:11434/api/show",
+    "http://127.0.0.1:11434/api/chat",
     "http://127.0.0.1:11434/api/chat",
   ]);
 });

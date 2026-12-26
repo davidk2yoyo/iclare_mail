@@ -101,3 +101,7 @@ A single matching IMAP flag operation may run automatically. All moves and batch
 Windows dictation requires the launch capability, profile revision, explicit recording gesture and one-shot header. Local audio is bounded raw PCM in memory. Only es and en are passed to the packaged executable. No user-supplied filenames, executable paths or shell commands are accepted. The OpenAI microphone starts a paid recording and submits on stop or at the time limit. Cancel before submission to discard the clip. Neither cancellation nor closing retracts an already transmitted request.
 
 Reply context is separate from SMTP and limited to 4000 characters. Provider responses are rendered as text. Model catalog queries use fixed HTTPS hosts and do not include mail. The local Ollama adapter still rejects cloud aliases and verifies model metadata before a prompt. It may keep a model loaded for ten minutes.
+
+## Desktop draft isolation
+
+Draft URLs contain only random identifiers. No mail, API keys or launch token belong in the URL or web storage. Window close and launch accept only specific loopback routes. SMTP reviews expire independently and disconnect removes all reviews for that account. A provider check consumes the normal cloud allowance but never seals an unsaved credential. A first check may create an encrypted default profile for metering.

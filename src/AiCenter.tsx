@@ -113,7 +113,7 @@ export function AiCenter({
     warn(false);
     notify("");
     try {
-      const result = await cloudModels(profile, id);
+      const result = await cloudModels(profile, id, key.trim() || undefined);
       list({ id, models: result.models });
       notify(
         result.models.length +
@@ -132,6 +132,8 @@ export function AiCenter({
   const changed = Object.keys(changes).length > 0 || !!key;
   const dirty = !!profile && (changed || prefs.writer !== base.writer);
   function reset() {
+    if (key && id) verify((v) => ({ ...v, [id]: undefined }));
+    list(undefined);
     select(undefined);
     stage({});
     secret("");
@@ -139,6 +141,7 @@ export function AiCenter({
     notify("");
   }
   function update(v: Partial<Preferences>) {
+    if (id && v.models) verify((old) => ({ ...old, [id]: undefined }));
     stage({ ...changes, ...v });
     notify("");
     ask(undefined);
@@ -169,7 +172,11 @@ export function AiCenter({
       if (action === "test" && id) {
         const start = performance.now();
         verify((v) => ({ ...v, [id]: undefined }));
-        await invoke("test", { provider: id });
+        await invoke("test", {
+          provider: id,
+          key: key.trim() || undefined,
+          model: prefs.models[id],
+        });
         verify((v) => ({
           ...v,
           [id]: {
@@ -467,13 +474,15 @@ export function AiCenter({
                   />
                   {onMachine
                     ? tr("No API key required", "No requiere clave API")
-                    : saved
-                      ? tr("Key saved", "Clave guardada")
-                      : tr("No key", "Sin clave")}
+                    : key.trim()
+                      ? tr("Unsaved key", "Clave sin guardar")
+                      : saved
+                        ? tr("Key saved", "Clave guardada")
+                        : tr("No key", "Sin clave")}
                 </span>
               </div>
             )}
-            {id && verified[id]?.model === prefs.models[id] && !key && (
+            {id && verified[id]?.model === prefs.models[id] && (
               <p className="verifiedModel" role="status">
                 <I name="check" />
                 {tr(
@@ -632,6 +641,8 @@ export function AiCenter({
                           )
                     }
                     onChange={(e) => {
+                      list(undefined);
+                      verify((v) => ({ ...v, [id]: undefined }));
                       secret(e.target.value);
                       notify("");
                       ask(undefined);
@@ -641,20 +652,21 @@ export function AiCenter({
               )}
               {id && !dictation && (
                 <>
-                  {(id === "openai" || id === "nebius") && saved && (
-                    <button
-                      className="outline catalogAction"
-                      type="button"
-                      disabled={busy || !!key}
-                      onClick={fetchCatalog}
-                    >
-                      <I name="refresh" size={16} />
-                      {tr(
-                        "List models from my account",
-                        "Consultar modelos de mi cuenta",
-                      )}
-                    </button>
-                  )}
+                  {(id === "openai" || id === "nebius") &&
+                    (saved || !!key.trim()) && (
+                      <button
+                        className="outline catalogAction"
+                        type="button"
+                        disabled={busy || (!!key && !key.trim())}
+                        onClick={fetchCatalog}
+                      >
+                        <I name="refresh" size={16} />
+                        {tr(
+                          "List models from my account",
+                          "Consultar modelos de mi cuenta",
+                        )}
+                      </button>
+                    )}
                   <label htmlFor="modelId">
                     <I name="brain" />
                     {tr("Writing model ID", "Modelo de escritura")}
@@ -779,10 +791,12 @@ export function AiCenter({
                             "Send a short verification request to ",
                             "¿Enviar una solicitud de verificación a ",
                           ) +
+                          names[id] +
+                          " · " +
                           prefs.models[id] +
                           tr(
-                            "? This may incur charges. No mail is included.",
-                            "? Puede tener coste. No incluye correos.",
+                            "? This may incur charges. No mail is included and changes are not saved.",
+                            "? Puede tener coste. No incluye correos ni guarda cambios.",
                           )
                         : tr(
                             "Remove this key and disable its features? This does not revoke it at the provider.",
@@ -820,19 +834,22 @@ export function AiCenter({
                       {tr("Remove", "Quitar")}
                     </button>
                   )}
-                  {!dictation && (saved || (onMachine && local)) && (
-                    <button
-                      disabled={
-                        changed ||
-                        !id ||
-                        prefs.models[id] !== profile?.models[id]
-                      }
-                      onClick={() => ask("test")}
-                    >
-                      <I name="test-pipe" />
-                      {tr("Check model", "Verificar modelo")}
-                    </button>
-                  )}
+                  {!dictation &&
+                    (saved || !!key.trim() || (onMachine && local)) && (
+                      <button
+                        disabled={
+                          busy ||
+                          !profile ||
+                          !id ||
+                          !prefs.models[id].trim() ||
+                          (!!key && !key.trim())
+                        }
+                        onClick={() => ask("test")}
+                      >
+                        <I name="test-pipe" />
+                        {tr("Check model", "Verificar modelo")}
+                      </button>
+                    )}
                   {dirty && (
                     <button onClick={reset}>
                       {tr("Discard changes", "Descartar cambios")}

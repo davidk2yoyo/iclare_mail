@@ -1,5 +1,11 @@
 # iClare Mail · Estado del producto y prioridades
 
+## Escritorio 0.18.0
+
+Implementado en la rama de revisión. Ventanas de redacción independientes, transcripción local provisional, asistente compacto, verificación sin guardar y diagnóstico de carga de Ollama.
+
+Pendiente de validación en equipos físicos. Comprobar dictado prolongado en español, tiempos de generación en GPU y CPU, cierre desde la barra de Windows y acceso a modelos con claves autorizadas. Los borradores persistentes tras reiniciar quedan para una fase posterior.
+
 ## Bloque de escritorio 0.17.0
 
 Se agrupan las entregas de redacción, voz y proveedores. El dictado local usa Whisper base en Windows x64 y se inserta por fragmentos. OpenAI recibe un clip completo cuando se elige dictado de pago. Redacción, lectura y propuesta de reglas admiten motores distintos. OpenAI y Nebius pueden consultar el catálogo de la cuenta. La redacción en respuestas recibe el contexto revisado y permite editar una selección. Se mide la latencia de verificación.

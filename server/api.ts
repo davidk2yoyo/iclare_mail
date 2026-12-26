@@ -88,6 +88,22 @@ async function cipher(secret: string, viewer: string) {
     },
   };
 }
+function checkedModel(id: (typeof providers)[number], v: unknown): string {
+  insist(
+    typeof v === "string" &&
+      /^[a-zA-Z0-9][\w.:/-]{0,119}$/.test(v) &&
+      !v.includes("..") &&
+      !/^sk-/i.test(v) &&
+      (!v.includes("/") ||
+        ["openrouter", "nebius", "ollama", "ollamaLocal"].includes(id)) &&
+      (id !== "ollamaLocal" || !/(?:-|:)cloud$/i.test(v)),
+  );
+  return v;
+}
+function checkedKey(key: unknown): string {
+  insist(typeof key === "string" && /^[!-~]{12,2048}$/.test(key), "credential");
+  return key;
+}
 function validatePrefs(
   p: Preferences,
   keys: Vault["secrets"],
@@ -116,15 +132,7 @@ function validatePrefs(
   const models = { ...defaults.models };
   for (const id of providers) {
     const v = p.models[id] ?? defaults.models[id];
-    insist(
-      typeof v === "string" &&
-        /^[a-zA-Z0-9][\w.:/-]{0,119}$/.test(v) &&
-        !v.includes("..") &&
-        !/^sk-/i.test(v) &&
-        (!v.includes("/") ||
-          ["openrouter", "nebius", "ollama", "ollamaLocal"].includes(id)) &&
-        (id !== "ollamaLocal" || !/(?:-|:)cloud$/i.test(v)),
-    );
+    checkedModel(id, v);
     models[id] = v;
   }
   const routes: Preferences["routes"] = {};
@@ -238,11 +246,7 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
       );
       if (remove === true) delete vault.secrets[id];
       else if (key !== undefined) {
-        insist(
-          typeof key === "string" && /^[!-~]{12,2048}$/.test(key),
-          "credential",
-        );
-        vault.secrets[id] = key;
+        vault.secrets[id] = checkedKey(key);
       }
     }
     vault.prefs = validatePrefs(prefs, vault.secrets, env.localRuntime);
@@ -284,7 +288,10 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
   if (url.pathname === "/api/ai/catalog") {
     const vendor = body.provider;
     insist(vendor === "openai" || vendor === "nebius");
-    const key = secrets[vendor as "openai" | "nebius"];
+    const key =
+      body.key === undefined
+        ? secrets[vendor as "openai" | "nebius"]
+        : checkedKey(body.key);
     insist(key, "missing");
     return respond(await modelCatalog(vendor, key, send));
   }
@@ -330,10 +337,19 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
     : !rule && body.provider !== undefined
       ? body.provider
       : (target ?? prefs.writer);
+  insist(isProvider(id), "missing");
+  insist(test || (body.key === undefined && body.model === undefined));
   insist(
-    isProvider(id) && (id === "ollamaLocal" ? env.localRuntime : secrets[id]),
+    id !== "ollamaLocal" || (env.localRuntime && body.key === undefined),
     "missing",
   );
+  const credential =
+    test && body.key !== undefined ? checkedKey(body.key) : secrets[id];
+  insist(id === "ollamaLocal" || credential, "missing");
+  const model =
+    test && body.model !== undefined
+      ? checkedModel(id, body.model)
+      : prefs.models[id];
   const { text, task, language, first, context } = body as Brief;
   if (!test) {
     insist(
@@ -352,12 +368,21 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
         (!first || (typeof first === "string" && first.length <= 120)),
     );
   }
+  // A first paid check counts toward the quota. Only seal the unchanged defaults.
+  if (test && !row && id !== "ollamaLocal") {
+    await sql(
+      "INSERT OR IGNORE INTO ai_profiles (viewer,revision,ciphertext) VALUES (?,?,?)",
+      viewer,
+      revision,
+      await box.seal(vault),
+    ).run();
+  }
   const count = id === "ollamaLocal" ? used : await reserve();
   const generate = (delta?: (s: string) => void) =>
     writeText(
       id,
-      secrets[id] ?? "",
-      prefs.models[id],
+      credential ?? "",
+      model,
       test ? null : { task, text, language, first, context },
       task === "plan" || task === "rule" ? "" : prefs.style,
       send,

@@ -95,3 +95,7 @@ Unit coverage includes invalid cursors, UIDVALIDITY changes, isolated historical
 ## Integrated desktop AI · 0.17.0
 
 Run the desktop browser checks with port 4198 free for the worklet fixture. Chrome uses synthetic microphone input and a mock transcript. Verify recording without a second dialog, cancel, insertion inside a sentence, selected text editing, response context, assignment persistence and absence of signature or recipient metadata in the prompt. Test cloud model catalogs and stream fragmentation with the synthetic gateway. Windows CI additionally compiles the pinned helper, transcribes the upstream reference WAV, and checks the packaged speech endpoint before and after NSIS installation. CI does not use a personal microphone, mailbox or paid provider account.
+
+## Desktop 0.18.0
+
+Run npm test and the desktop browser suite with synthetic audio and fictional SMTP. Check speculative text before stopping, insertion once at the cursor, independent same-account reviews, two windows with different bodies, inbox access, compact layout at 390 and 860 px, and a first check without storing a key. Browser popups exercise the handoff. Also verify the native title-bar close and cancellation on Windows, which browser automation does not cover.

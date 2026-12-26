@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 export type Delta = (text: string) => void;
 // Only display text deltas. Never expose reasoning, tool calls or provider metadata.
-export async function streamText(response: Response, delta: Delta) {
+export async function streamText(
+  response: Response,
+  delta: Delta,
+  progress?: () => void,
+) {
   if (!response.body) throw Error();
   const decoder = new TextDecoder();
   let pending = "",
@@ -38,6 +42,7 @@ export async function streamText(response: Response, delta: Delta) {
     while (!finished) {
       const { done, value } = await reader.read();
       if (done) break;
+      progress?.();
       size += value.byteLength;
       if (size > 4 * 1024 * 1024) throw Error();
       pending += decoder.decode(value, { stream: true });

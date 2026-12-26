@@ -160,3 +160,9 @@ The local AI adapter exposes a name-only model list via GET /api/ai/models. Disc
 The Windows bundle includes a statically linked, CPU-only Whisper helper and local multilingual weights. The WebView AudioWorklet emits 50 ms, 16 kHz mono PCM frames. Local dictation groups speech by pause or 27 seconds, queues bounded requests and passes PCM over stdin to the helper. It has a fixed working directory, fixed model and language allowlist. Cloud transcription uses a complete WAV clip after explicit selection. Hidden views and cancellation release tracks. No cloud fallback is automatic.
 
 Profiles support optional reading and automation assignments. The gateway validates saved keys and runtime eligibility, enforces the automation route, and supports an explicit per-draft provider. Catalog queries have fixed destinations. Ollama, OpenAI, Nebius and OpenRouter use incremental responses for interactive writing. The parser exposes only text and requires a completion event. The final payload carries quota usage. The reader retains the reply source outside the outbound draft. A selection edit is bound to its original ProseMirror document.
+
+## Independent desktop editing · 0.18.0
+
+A same-origin navigation with a random 128-bit draft identifier opens a separate Tauri window on a worker thread. The desktop entry mounts one composer instead of starting inbox sync. A launch-bound BroadcastChannel transfers just the draft, optional reply context and sender metadata in memory. The service stores independent short-lived SMTP reviews and consumes exact tickets once.
+
+Local Whisper serializes speculative snapshots and final phrases, dropping stale previews on rotation. Only final text reaches the editor. OpenAI audio retains the explicit one-clip flow. Local Ollama validates model metadata, warms through an empty chat request and gives generation a separate deadline renewed on stream activity. No content retry or automatic cloud fallback.

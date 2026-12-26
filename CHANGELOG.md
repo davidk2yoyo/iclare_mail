@@ -1,5 +1,9 @@
 # iClare Mail
 
+## 0.18.0 · Independent drafts and live dictation
+
+Desktop compose windows keep inbox access and separate review tickets. Local dictation previews speech with a reactive meter. The compact assistant keeps the draft visible. Test pasted provider keys and edited models before saving. Ollama separates model loading from generation and tracks stream activity.
+
 ## 0.17.0 · Integrated voice and writing
 
 Windows includes local dictation and inline microphone controls. Added per-function provider choices, model lists for OpenAI and Nebius, connection latency, contextual drafts, selection editing, streamed suggestions and dictated rule instructions. This build combines the planned 0.15 through 0.17 work. Automatic semantic classification remains future work.
@@ -21,7 +25,6 @@ Windows saves encrypted provider credentials, selected models, dictation, style 
 ## 0.11.0 · Windows accounts and native inbox
 
 Windows keeps saved password connections encrypted until disconnect. Unsaved connections end at shutdown. The native app now opens the connected inbox or account setup directly, groups outgoing mail with the incoming address, supports password changes and refreshes saved inboxes on launch. The native API requires a per-launch capability. Existing time-limited saves can be upgraded individually. The browser examples remain separate.
-
 
 ## Windows account setup
 

@@ -38,3 +38,97 @@
 .liveEditor .liveFoot:has(.inlineVoice:not(.idle)) small {
   display: none;
 }
+
+.inlineVoice:not(.idle) {
+  min-width: 0;
+  max-width: 100%;
+  gap: 6px;
+}
+.inlineVoice .stopCapture {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  padding: 6px 11px;
+  gap: 8px;
+  border-radius: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.app .inlineVoice .stopCapture {
+  color: var(--text);
+  background: linear-gradient(110deg, var(--solid), var(--hover));
+}
+.inlineVoice .stopCapture > svg {
+  color: #ee4567;
+  animation: voiceBeat 1.6s ease-in-out infinite;
+}
+.audioWave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 24px;
+}
+.audioWave i {
+  width: 2.5px;
+  min-height: 3px;
+  border-radius: 4px;
+  background: linear-gradient(0deg, #8857ec, #3879ff 50%, #00bddc);
+  transition: height 0.09s linear;
+}
+.inlineVoice .liveWords {
+  display: block;
+  flex-basis: 100%;
+  max-width: min(65vw, 500px);
+  font-size: 14px;
+  line-height: 1.45;
+  max-height: 4.5em;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  padding: 5px 10px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--hover);
+  border-radius: 4px 9px 9px 4px;
+}
+.inlineVoice .liveWords::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background: var(--accent);
+  margin-inline-start: 4px;
+  vertical-align: text-bottom;
+  animation: voiceBeat 1.25s infinite;
+}
+.inlineVoice.decode svg:first-child:not(button svg) {
+  animation: voiceRotate 1s linear infinite;
+}
+@keyframes voiceBeat {
+  50% {
+    opacity: 0.4;
+  }
+}
+@keyframes voiceRotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 650px) {
+  .inlineVoice .liveWords {
+    max-width: 80vw;
+  }
+  .audioWave i:nth-child(-n + 10) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .inlineVoice *,
+  .inlineVoice .liveWords::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .audioWave i {
+    height: 6px !important;
+  }
+}
