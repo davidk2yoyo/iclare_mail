@@ -1,3 +1,4 @@
+import { AgentDesk } from "./AgentDesk";
 import { readMailbox, reason } from "./mail-read";
 import { Attention } from "./Attention";
 import { ReplyIdeas } from "./ReplyIdeas";
@@ -95,6 +96,8 @@ export function LiveMail({
     [draft, write] = useState<Draft>();
   const { color: swatch, change, temporary } = useMailboxColors();
   const [flows, manage] = useState<{ id: string; subject: string }>();
+  const [desk, workspace] = useState(false),
+    [pendingReply, reviewReply] = useState<{ key: string; text: string }>();
   const [assistant, agent] = useState(startAgent);
   const demos = useRef(new Map<string, ReturnType<typeof inboxAgent>>());
   const demo = (id: string) => {
@@ -475,6 +478,12 @@ export function LiveMail({
     original(context);
     write(initial);
   }
+  useEffect(() => {
+    if (pendingReply && pendingReply.key === active && body) {
+      reviewReply(undefined);
+      compose("reply", pendingReply.text);
+    }
+  }, [body, active, pendingReply]);
   const inline = !!(
     restore &&
     draft?.mode &&
@@ -579,7 +588,7 @@ export function LiveMail({
               ? tr("Local", "Local")
               : tr("Fictional data", "Datos ficticios")}
           </small>
-          {local && !!accounts.length && (
+          {local && !restore && !!accounts.length && (
             <button
               className="flowLaunch"
               aria-label={tr("Automations", "Automatizaciones")}
@@ -595,7 +604,7 @@ export function LiveMail({
           <button
             className="agentLaunch"
             disabled={!accounts.length}
-            onClick={() => agent(true)}
+            onClick={() => (restore ? workspace(true) : agent(true))}
           >
             <Icon name="sparkles" />
             {tr("Inbox agent", "Agente de correo")}
@@ -1204,6 +1213,37 @@ export function LiveMail({
             }
             filter(id);
             search("");
+            void load(row);
+          }}
+        />
+      )}
+      {desk && !!accounts.length && (
+        <AgentDesk
+          accounts={accounts}
+          rows={rows}
+          initial={scope || selected?.a.id || ""}
+          tr={tr}
+          close={() => workspace(false)}
+          legacy={(id, flows) => {
+            workspace(false);
+            filter(id);
+            if (flows) manage({ id, subject: "" });
+            else agent(true);
+          }}
+          open={(id, message, epoch, text) => {
+            const row = rows.find(
+              (r) => r.a.id === id && r.id === message && r.epoch === epoch,
+            );
+            workspace(false);
+            if (!row) {
+              note(tr("Sync this mailbox", "Sincroniza esta cuenta"));
+              return;
+            }
+            clear();
+            filter(id);
+            search("");
+            browse(undefined);
+            if (text) reviewReply({ key: key(row), text });
             void load(row);
           }}
         />

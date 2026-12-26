@@ -35,6 +35,45 @@ export function useMailAlerts(
   const [time, tick] = useState(Date.now);
   const last = useRef(new Map<string, string>());
   const accounts = [...new Set(rows.map((r) => r.a.id))].join(",");
+  const imap = [
+    ...new Set(rows.filter((r) => r.a.kind === "imap").map((r) => r.a.id)),
+  ].join(",");
+  useEffect(() => {
+    if (
+      localStorage.alerts !== "yes" ||
+      typeof Notification === "undefined" ||
+      Notification.permission !== "granted"
+    )
+      return;
+    const t = setInterval(async () => {
+      for (const id of imap.split(",").filter(Boolean)) {
+        try {
+          const s = await request<{
+            paused: boolean;
+            events: { key: string; at?: number; notified?: boolean }[];
+          }>("workflows", { id, op: "list" });
+          if (
+            s.paused ||
+            quiet(
+              new Date().getHours(),
+              Number(localStorage.quietFrom ?? 22),
+              Number(localStorage.quietTo ?? 7),
+            )
+          )
+            continue;
+          const e = s.events.find(
+            (x) => x.at && x.at <= Date.now() && !x.notified,
+          );
+          if (e) {
+            await request("workflows", { id, op: "notified", key: e.key });
+            notify(tr);
+            note(tr("A reminder is due", "Tienes un recordatorio pendiente"));
+          }
+        } catch {}
+      }
+    }, 30000);
+    return () => clearInterval(t);
+  }, [imap, tr]);
   useEffect(() => {
     for (const id of accounts.split(",").filter(Boolean)) {
       void request<ReminderItem[]>("defer", { id })

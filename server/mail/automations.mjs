@@ -272,5 +272,11 @@ export function automations(store, write) {
       save(id, a, s);
     }
   }
-  return { run, sync, drop, active, failure, preflight, badges };
+  function pauseAll(id, a) {
+    const s = load(id, a);
+    for (const r of s.rules) r.paused = true;
+    plans.delete(id);
+    save(id, a, s);
+  }
+  return { run, sync, drop, active, failure, preflight, badges, pauseAll };
 }

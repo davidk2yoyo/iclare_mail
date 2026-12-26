@@ -1,3 +1,4 @@
+import { workflows } from "./workflows.mjs";
 import { pdfText } from "./pdf.mjs";
 import { permission } from "./permissions.mjs";
 import { replySettings } from "./replies.mjs";
@@ -50,7 +51,7 @@ export function mailGateway(
   const images = imageAccess(sessions);
   const history = new Map();
   const folders = folderService(socket, cache, history);
-  const rules = automations(sessions, async (a, op) => {
+  const writeAction = async (a, op) => {
     const id = identity(a);
     if (accounts.get(id) !== a || expired(a)) throw Error("expired");
     await socket(a, null, op);
@@ -67,7 +68,17 @@ export function mailGateway(
         );
     }
     cache.commit(id, snap, snap);
-  });
+  };
+  const rules = automations(sessions, writeAction);
+  const flows = workflows(
+    sessions,
+    accounts,
+    cache,
+    socket,
+    replies,
+    rules,
+    writeAction,
+  );
   async function refreshRules(id, a) {
     const previous = cache.load(id);
     const data = a.token
@@ -78,6 +89,7 @@ export function mailGateway(
     a.at = snap.at;
     a.delta = snap.delta;
     await rules.sync(id, a, snap);
+    if (manual) void flows.receive(id, a, previous, snap).catch(() => {});
     void replies.receive(id, a, previous, snap).catch(() => {});
     const updated = cache.load(id);
     agents.get(id)?.onSync(updated);
@@ -89,7 +101,9 @@ export function mailGateway(
       if (
         locks.has(id) ||
         a.kind === "smtp" ||
-        (!rules.active(id, a) && !replies.get(id).current.away.active)
+        (!rules.active(id, a) &&
+          !replies.get(id).current.away.active &&
+          !(manual && flows.active(id)))
       )
         continue;
       locks.add(id);
@@ -240,6 +254,16 @@ export function mailGateway(
     )
       return result({ error: "invalid" }, 400);
     const b = await req.json();
+    if (u.pathname === "/api/mail/workflows" && manual) {
+      if (b.op !== "approve") return result(await flows.run(b));
+      if (locks.has(b.id)) throw Error("busy");
+      locks.add(b.id);
+      try {
+        return result(await flows.run(b));
+      } finally {
+        locks.delete(b.id);
+      }
+    }
     if (u.pathname === "/api/mail/attention" && manual && accounts.has(b.id)) {
       if (typeof b.uid !== "string" || b.uid.length > 600)
         throw Error("invalid");
@@ -564,6 +588,8 @@ export function mailGateway(
           else sessions.forget(id);
         }
         accounts.set(id, account);
+        if (b.id && manual)
+          void flows.receive(id, account, previous, snap).catch(() => {});
         if (b.id)
           void replies.receive(id, account, previous, snap).catch(() => {});
         if (account.kind === "imap" && account.remember)

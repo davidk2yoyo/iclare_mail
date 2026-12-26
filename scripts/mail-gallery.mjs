@@ -274,6 +274,12 @@ try {
         (theme === "dark")
       )
         await page.locator(".nativeOptions button").click();
+      if (dest === "phase5") {
+        await button(
+          lang === "es" ? "Agente de correo" : "Inbox agent",
+        ).click();
+        await button(lang === "es" ? "Facturas" : "Invoices").click();
+      }
       for (const width of [390, 820, 1280, 1600]) {
         await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
         if (dest === "phase2")
@@ -286,6 +292,7 @@ try {
             "screens/" + dest + "/" + lang + "-" + theme + "-" + width + ".png",
         });
       }
+      if (dest === "phase5") await page.keyboard.press("Escape");
     }
   }
   assert.deepEqual(failures, []);

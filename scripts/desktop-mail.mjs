@@ -287,7 +287,8 @@ try {
   assert.equal(await page.locator("input[type=email]").inputValue(), "");
   await button("Bandeja").click();
   await page.locator(".liveRow").waitFor();
-  await button("Automatizaciones").click();
+  await button("Agente de correo").click();
+  await button("Reglas e historial").click();
   await page.getByLabel("Asunto contiene").fill("diseño");
   await check("flows-dark");
   await page.setViewportSize({ width: 390, height: 850 });
@@ -303,12 +304,14 @@ try {
   await page.reload();
   await page.locator(".liveRow").waitFor();
   assert.deepEqual(calls, ["imap", "smtp", "imap"]);
-  await button("Automatizaciones").click();
+  await button("Agente de correo").click();
+  await button("Reglas e historial").click();
   await button("Pausar").click();
   await button("Reanudar").waitFor();
   await page.keyboard.press("Escape");
   await button("Modo claro").click();
-  await button("Automatizaciones").click();
+  await button("Agente de correo").click();
+  await button("Reglas e historial").click();
   await button("Reanudar").waitFor();
   await check("flows-light");
   await page.keyboard.press("Escape");

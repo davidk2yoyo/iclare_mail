@@ -1,0 +1,114 @@
+dialog.mailAgent.desk {
+  width: min(700px, 96vw);
+  overflow: auto;
+}
+.desk section,
+.deskCard {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.desk section label,
+.deskCard b {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.desk input,
+.desk section select {
+  display: block;
+  margin-top: 5px;
+  padding: 10px 12px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: inherit;
+  font-weight: 400;
+}
+.desk .deskLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.deskLine button,
+.deskLink {
+  font-size: 13px;
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.deskLine button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.deskAsk {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.deskAsk label {
+  flex: 1;
+  min-width: 0;
+}
+.deskAsk button {
+  padding: 8px;
+}
+.deskCard {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.desk small {
+  color: var(--mid);
+  line-height: 1.5;
+}
+.desk section {
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.desk section p {
+  margin: 0;
+}
+.deskLine svg,
+.deskLink svg {
+  width: 16px;
+  height: 16px;
+}
+.deskLink {
+  color: var(--accent);
+  text-align: left;
+}
+.desk .agentHeading button {
+  margin-left: auto;
+}
+@media (max-width: 550px) {
+  dialog.mailAgent.desk > div {
+    padding: 14px;
+  }
+  .desk .deskLine button {
+    font-size: 12px;
+    padding: 7px;
+  }
+}
+
+.desk section label {
+  display: block;
+  text-align: left;
+}
+.desk .deskAsk input {
+  width: 100%;
+}
+.desk .deskCard select {
+  max-width: 100%;
+}
+.desk .deskCard label {
+  min-width: 0;
+}

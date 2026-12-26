@@ -23,3 +23,7 @@ Perfiles por cuenta, contacto, dominio y tipo. Ajustes cifrados y ocho versiones
 ## 4 · IA
 
 runTask valida propuestas y limita la reparación a un intento. Permisos cifrados revocables en Mis respuestas. Catálogo público de Nebius consultado para [Lightning](https://nebius.com/models/nvidia/Nemotron-3_5-Lightning) y [Super VL](https://nebius.com/models/nvidia/Nemotron-3.5-Super-VL), sin solicitudes de pago. Análisis local de texto PDF en proceso de trabajo limitado, sin OCR. Resumen del hilo con hasta ocho mensajes de la página activa. El simulador de planificación ahora devuelve propuestas JSON válidas. Se comprueba aparte el rechazo de resultados inválidos.
+
+## 5 · Agentes
+
+Una entrada en la bandeja de escritorio. Las reglas y seguimientos anteriores conservan su almacenamiento y siguen accesibles. Flujos IMAP cifrados, revisión individual de cambios, extracción de PDF y recordatorio con exportación. El simulador produjo un solo borrador y un recordatorio, rechazó la instrucción en el correo y no repitió una escritura incierta. El disparador de cinco días comprueba mensajes sin leer, todavía no demuestra ausencia de respuesta. Los informes de viernes se muestran por correo. La actividad conserva un máximo de 250 registros por 14 días.

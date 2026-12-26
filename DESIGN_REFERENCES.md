@@ -94,3 +94,9 @@ Public Mobbin references [Perplexity audio input](https://mobbin.com/explore/scr
 - [Linktree](https://mobbin.com/screens/c50e888f-46d4-4962-838e-4a1dc80abfa9?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Vista previa junto a la configuración y acciones de prueba.
 - [Delphi](https://mobbin.com/screens/8a7bfb60-8400-4ee9-808e-72488812036c?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Separar preferencias de escritura del selector de proveedor.
 - [Linear](https://mobbin.com/screens/c95251bf-9126-4817-8d30-934fe1bc59f0?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Instrucciones editables y versiones recuperables.
+
+## 5 · Agentes
+
+- [Stripe](https://mobbin.com/screens/a8c1b956-d526-4027-a1e0-4a30dcd4e385?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Orden de pasos visible y acciones delimitadas.
+- [Productboard](https://mobbin.com/screens/7ec4d796-1533-4106-8fca-aca5c3a1ff80?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Separar cuándo, filtro y efectos para poder revisarlos.
+- [Trello](https://mobbin.com/screens/f43cc89d-357c-4399-bde6-d7e53129f611?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Catálogo de acciones con selección y vista previa.

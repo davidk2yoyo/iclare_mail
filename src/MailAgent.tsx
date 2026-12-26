@@ -24,12 +24,13 @@ type Props = {
   open: (account: string, message: string, epoch: string) => void;
   demo: (id: string) => ReturnType<typeof inboxAgent>;
 };
-function calendar(tr: Tr, uid: string) {
+export function calendar(tr: Tr, uid: string, at?: number) {
   const time = (date: Date) =>
     date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
   const start = new Date();
   start.setDate(start.getDate() + 1);
   start.setHours(9, 0, 0, 0);
+  if (at) start.setTime(at);
   const data = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
