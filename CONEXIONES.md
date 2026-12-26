@@ -11,7 +11,7 @@
 
 Esta compilación interna aún carece de firma digital del editor. Si Windows la bloquea, detén la instalación y conserva el mensaje de seguridad. Mantén libre el puerto 4198 y cierra cualquier servidor local de la aplicación antes de abrirla.
 
-## Windows · 0.14.0
+## Windows · 0.17.0
 
 La primera vez se abre **Cuentas**. Si ya hay una cuenta de entrada guardada, se abre **Bandeja**. Puedes cambiar el idioma y el tema en la barra superior. El correo funciona sin configurar IA.
 
@@ -53,10 +53,13 @@ La vista con formato conserva títulos, tablas, colores y parte del diseño. Pue
 
 ### Redacción e IA
 
-1. Abre **Redacción e IA → Redacción**. Selecciona el proveedor una sola vez. Para trabajar sin proveedor elige **Plantillas locales**. Esa opción aplica reglas de texto y no usa un modelo.
+1. Abre **Ajustes → Redacción e IA → Redacción**. Selecciona el proveedor una sola vez. Para trabajar sin proveedor elige **Plantillas locales**. Esa opción aplica reglas de texto y no usa un modelo.
 2. Si el proveedor es externo, introduce su clave API personal en el campo de contraseña. Usa una clave restringida y controla el gasto en el proveedor. Indica el identificador de un modelo al que tengas acceso y pulsa **Guardar cambios**. Para **Ollama local** basta el nombre del modelo instalado.
 3. **Clave guardada** indica que se conservó la clave. Para comprobar el acceso pulsa **Verificar modelo → Verificar conexión**. Se pide una respuesta corta sin incluir tus mensajes. El proveedor puede cobrar por esa solicitud. Para escribir o resumir tendrás que autorizar el contenido por separado.
-4. En **Dictado**, elige el dispositivo o un modelo de OpenAI y guarda. Redacción y dictado pueden usar proveedores distintos. Ambos comparten la misma clave si usan OpenAI. El dictado local requiere soporte de reconocimiento de voz en el equipo.
+4. **Guardar solo conexión** permite añadir una segunda clave sin cambiar el proveedor de escritura. Con una clave guardada de OpenAI o Nebius puedes pulsar **Consultar modelos de mi cuenta**. El catálogo puede incluir modelos incompatibles con redacción. Verifica el modelo elegido. **Por función** asigna motores a la lectura y al asistente de reglas. Los cambios no autorizan el envío de datos.
+5. En **Dictado** elige **Whisper en este equipo** para Windows x64. Se incluye en el instalador. No requiere una cuenta de IA. Pulsa el micrófono, concede acceso si Windows lo solicita y habla. El texto se añade en las pausas o al detener. Se usa el idioma de la aplicación. Puedes dictar en el correo, en las instrucciones o al proponer una regla. Cada captura dura hasta dos minutos. Cerrar, cancelar u ocultar interrumpe la grabación sin retirar texto ya insertado.
+6. Si eliges OpenAI en Dictado, el botón lleva el nombre de OpenAI y el símbolo de coste. Al detener la grabación o alcanzar dos minutos se envía el clip a ese proveedor. Cancela con la X para descartarlo antes del envío.
+7. En una respuesta, escribe o dicta tus indicaciones en **Escribir con IA**. Puedes excluir el mensaje recibido. Revisa el contenido antes de autorizar la consulta. Solo se incluye el asunto y texto de ese mensaje, hasta 4000 caracteres, junto con las instrucciones y el estilo. Para corregir solo una frase, selecciónala antes de abrir el asistente. El resultado es editable y el envío de correo se revisa por separado.
 
 Al guardar, Windows protege las claves en tu perfil hasta que las quites. No hay un plazo de siete días. Una clave que solo existía en memoria en una versión anterior debe introducirse una vez. Si el almacenamiento protegido falla, la aplicación te avisa. No guardes una clave en un equipo compartido. El proveedor puede caducarla o revocarla.
 

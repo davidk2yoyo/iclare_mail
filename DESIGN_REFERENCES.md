@@ -62,3 +62,7 @@ The website uses transparent provider artwork with text labels and Fluent Color 
 ### Connected inbox rules
 
 [ClickUp rule editor on Mobbin](https://mobbin.com/screens/dface2d7-6dd1-4530-a0b7-069df5aca6df?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) separates the trigger, condition and action and summarizes the result before creation. We use a vertical sequence for narrow inbox layouts, an account selector and a dedicated permission review. Activity keeps provider approvals separate from editing. No external artwork is included.
+
+## Inline voice and writing
+
+The public [Front composition reference](https://mobbin.com/explore/screens/b3c29b26-9e7e-4dcb-9fe3-c90e1e3078c6) informed keeping the editor and toolbar visible. The [voice control reference](https://mobbin.com/explore/screens/5612d3c4-3190-4847-aa95-4954a428b542) informed the direct stop action. Handy informed capture and insertion, Inbox Zero informed reviewed rule requests. No reference screens or application code were copied.

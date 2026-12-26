@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Check, X, Download } from "lucide-react";
 import { IconButton } from "./ui";
 import { useAi } from "./AiSession";
+import { InlineDictation } from "./InlineDictation";
+import { nativeHeaders } from "./launch";
 import { WhisperDialog } from "./WhisperDialog";
 import type { Availability } from "./assistant";
 type Recognition = {
@@ -26,11 +28,26 @@ type Props = {
   tr: (a: string, b: string) => string;
   insert: (text: string) => void;
   label?: string;
+  onActive?: (active: boolean) => void;
 };
-export function Dictation({ tr, insert, label }: Props) {
+export function Dictation({ tr, insert, label, onActive }: Props) {
   const [open, show] = useState(false);
   const { profile } = useAi();
   const title = label ?? tr("Dictate", "Dictar");
+  if (
+    nativeHeaders["x-iclare-launch"] &&
+    (/Windows/i.test(navigator.userAgent) ||
+      profile?.nativeVoice ||
+      (profile?.voice && profile.voice !== "local"))
+  )
+    return (
+      <InlineDictation
+        tr={tr}
+        insert={insert}
+        label={title}
+        onActive={onActive}
+      />
+    );
   return (
     <>
       <IconButton label={title} onClick={() => show(true)}>

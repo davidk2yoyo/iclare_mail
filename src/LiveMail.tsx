@@ -127,6 +127,7 @@ export function LiveMail({
 }) {
   const [page, browse] = useState<Omit<WindowData, "at"> & { id: string }>();
   const [paging, fetching] = useState(false);
+  const [source, original] = useState<string>();
   const [plain, plainView] = useState(false);
   const [now, clock] = useState(Date.now),
     [saved, set] = useState<Inbox>(),
@@ -402,6 +403,15 @@ export function LiveMail({
     const sender =
       senders.find((s) => s.address === origin?.address) ??
       (!origin && senders.length === 1 ? senders[0] : undefined);
+    original(
+      (mode === "reply" || mode === "all") && body && selected
+        ? (
+            selected.subject +
+            "\n" +
+            body.runs.map((r) => r.text).join("")
+          ).slice(0, 4001)
+        : undefined,
+    );
     write({
       mode,
       id: sender?.id ?? "",
@@ -946,11 +956,13 @@ export function LiveMail({
       )}
       {draft && (
         <LiveComposer
+          source={source}
           initial={draft}
           local={local}
           accounts={senders}
           tr={tr}
           close={(s) => {
+            original(undefined);
             write(undefined);
             if (s) note(s);
           }}

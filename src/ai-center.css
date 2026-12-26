@@ -663,3 +663,25 @@
   color: var(--mid);
   overflow-wrap: anywhere;
 }
+
+.functionRouting label {
+  display: grid;
+  gap: 9px;
+  margin-top: 18px;
+}
+.functionRouting select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.aiCenter .verifiedModel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.aiCenter .catalogAction {
+  margin-block: 12px 2px;
+  color: var(--accent);
+}

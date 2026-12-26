@@ -12,6 +12,26 @@ export type Tr = (en: string, es: string) => string;
 export function errorText(error: unknown, tr: Tr) {
   const code = error instanceof Error ? error.message : "";
   switch (code) {
+    case "voiceBusy":
+      return tr(
+        "A recording is still being transcribed.",
+        "Hay un dictado en curso.",
+      );
+    case "silence":
+      return tr(
+        "No speech detected. Check your microphone.",
+        "No se detectó voz. Revisa el micrófono.",
+      );
+    case "speech":
+      return tr(
+        "Local transcription failed. Check your Windows installation.",
+        "No se pudo transcribir en este equipo. Revisa la instalación de Windows.",
+      );
+    case "timeout":
+      return tr(
+        "The model timed out. Try a smaller model or a shorter prompt.",
+        "El modelo tardó demasiado. Prueba con un modelo más pequeño o menos texto.",
+      );
     case "unreachable":
       return tr(
         "Provider unavailable. Check the connection before retrying.",
@@ -64,6 +84,8 @@ export function errorText(error: unknown, tr: Tr) {
       );
   }
 }
+export const cloudModels = (profile: Profile, provider: "openai" | "nebius") =>
+  request<{ models: string[] }>("catalog", profile, { provider });
 export const localModels = (signal: AbortSignal) =>
   request<{ models: string[] }>("models", undefined, undefined, signal);
 async function request<T>(
@@ -72,9 +94,11 @@ async function request<T>(
   value?: unknown,
   signal?: AbortSignal,
   lang?: string,
+  delta?: (s: string) => void,
 ) {
   if (location.protocol === "file:") throw Error("unavailable");
   const headers: Record<string, string> = { ...nativeHeaders, "x-iclare": "1" };
+  if (delta) headers.accept = "application/x-ndjson";
   if (p) {
     headers["x-iclare-viewer"] = p.viewer;
     headers["x-iclare-revision"] = p.revision;
@@ -96,6 +120,29 @@ async function request<T>(
     redirect: "error",
     credentials: "same-origin",
   });
+  if (
+    delta &&
+    response.body &&
+    response.headers.get("content-type") === "application/x-ndjson"
+  ) {
+    const reader = response.body
+      .pipeThrough(new TextDecoderStream())
+      .getReader();
+    let pending = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) throw Error("upstream");
+      pending += value;
+      const lines = pending.split("\n");
+      pending = lines.pop()!;
+      for (const line of lines) {
+        const item = JSON.parse(line);
+        if (item.error) throw Error(item.error);
+        if (typeof item.text === "string") return item as T;
+        if (typeof item.part === "string") delta(item.part);
+      }
+    }
+  }
   if (!response.headers.get("content-type")?.includes("application/json"))
     throw Error("unavailable");
   const result = await response.json();
@@ -132,6 +179,7 @@ function useSession() {
     body: Brief | Blob | { provider: ProviderId },
     signal?: AbortSignal,
     lang?: string,
+    delta?: (s: string) => void,
   ) {
     if (!profile) throw Error("auth");
     try {
@@ -141,6 +189,7 @@ function useSession() {
         body,
         signal,
         lang,
+        delta,
       );
       set((p) =>
         p && p.revision === profile.revision ? { ...p, used: value.used } : p,

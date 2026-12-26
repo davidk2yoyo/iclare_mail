@@ -30,7 +30,9 @@ export const models = {
   openrouter: ["openai/gpt-5.4-mini", "anthropic/claude-sonnet-4.6"],
 };
 export const voices = ["local", "whisper-1", "gpt-transcribe"] as const;
+export type Routes = Partial<Record<"reading" | "automation", ProviderId>>;
 export type Preferences = {
+  routes?: Routes;
   writer: "demo" | "device" | ProviderId;
   models: Record<ProviderId, string>;
   voice: (typeof voices)[number];
@@ -53,6 +55,7 @@ export const defaults: Preferences = {
   },
 };
 export type Profile = Preferences & {
+  nativeVoice?: boolean;
   localRuntime: boolean;
   protectedAi: boolean;
   keys: ProviderId[];

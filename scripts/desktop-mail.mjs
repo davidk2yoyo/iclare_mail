@@ -1,5 +1,7 @@
 // Test the packaged UI and real SQLite session store with a fictional transport.
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -79,10 +81,41 @@ const start = () =>
     checkpoints(join(root, "sessions.sqlite"), key),
   );
 let mail = start();
-const openAiStore = () =>
-  localAi(join(root, "ai-profiles.sqlite"), Buffer.from(key, "base64"));
+const openAiStore = () => {
+  const store = localAi(
+    join(root, "ai-profiles.sqlite"),
+    Buffer.from(key, "base64"),
+  );
+  store.env.dictate = async (pcm, lang) => {
+    assert.equal(lang, "es");
+    assert.ok(pcm.length >= 4800);
+    return "texto dictado";
+  };
+  return store;
+};
 let store = openAiStore();
-const browser = await chromium.launch({ executablePath: process.env.CHROME });
+// Chromium fetches AudioWorklet modules outside Playwright page.route.
+const assets = createServer(async (req, res) => {
+  if (req.url !== "/voice-processor.js" || req.method !== "GET") {
+    res.writeHead(404).end();
+    return;
+  }
+  const response = await worker.fetch(
+    new Request("http://127.0.0.1:4198/voice-processor.js"),
+    {},
+  );
+  res.writeHead(response.status, Object.fromEntries(response.headers));
+  res.end(Buffer.from(await response.arrayBuffer()));
+});
+assets.listen(4198, "127.0.0.1");
+await once(assets, "listening");
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME,
+  args: [
+    "--use-fake-device-for-media-stream",
+    "--use-fake-ui-for-media-stream",
+  ],
+});
 try {
   const page = await browser.newPage({
     locale: "es-CO",
@@ -194,6 +227,35 @@ try {
   await page.locator(".liveRow").waitFor();
   await button("Redactar").click();
   await page.locator(".liveEditor").waitFor();
+  const bodyField = page.locator(".liveEditor .ProseMirror");
+  await bodyField.click();
+  await page.keyboard.type("Hola equipo");
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowLeft");
+  await page.waitForFunction(() => getSelection()?.anchorOffset === 5);
+  await button("Dictar mensaje").click();
+  await button("Detener dictado")
+    .waitFor({ timeout: 10000 })
+    .catch(async (e) => {
+      console.error(
+        await page.locator(".liveFoot").allTextContents(),
+        failures,
+      );
+      throw e;
+    });
+  assert.equal(await page.locator("dialog.voicePanel").count(), 0);
+  await check("dictating");
+  await page.waitForTimeout(1950);
+  await button("Detener dictado").click();
+  await bodyField
+    .getByText(/Hola texto dictado equipo/)
+    .waitFor({ timeout: 8000 })
+    .catch(async (e) => {
+      console.log(await page.locator(".liveEditor").innerText(), failures);
+      throw e;
+    });
+  await button("Dictar mensaje").click();
+  await button("Cancelar dictado").click();
+  page.once("dialog", (d) => d.accept());
   await page.keyboard.press("Escape");
   await check("inbox");
   await button("Mensajes anteriores").click();
@@ -286,6 +348,11 @@ try {
   await page.locator(".providerRail").getByText("Dictado").click();
   assert.equal(await page.locator("#apiKey").inputValue(), "");
   await check("ai-voice");
+  await page.locator(".providerRail").getByText("Por función").click();
+  await page.locator(".functionRouting select").last().selectOption("openai");
+  await button("Guardar cambios").click();
+  await page.getByText("Funciones guardadas.").waitFor();
+  await check("assignments");
   assert.equal(aiCalls.length, 1);
   assert.ok(
     !(
@@ -355,6 +422,42 @@ try {
   await button("Quitar firma").click();
   await button("Insertar firma").click();
   await check("composer");
+  await editor.locator(".ProseMirror").click();
+  await editor
+    .locator(".ProseMirror strong")
+    .first()
+    .evaluate((el) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const text = walker.nextNode();
+      getSelection().setBaseAndExtent(text, 0, text, 7);
+    });
+  await page.waitForTimeout(100);
+  await page.waitForFunction(
+    () => getSelection()?.toString().trim() === "Gracias",
+  );
+  await button("Escribir con IA").click();
+  await page.getByText("Editando solo el texto seleccionado").waitFor();
+  await button("Cerrar asistente").click();
+  await editor.locator(".ProseMirror").click();
+  await page.keyboard.press("End");
+  await page.waitForFunction(() => getSelection()?.isCollapsed);
+  await button("Escribir con IA").click();
+  await page
+    .getByLabel("Instrucciones", { exact: true })
+    .fill("Pregunta por los horarios");
+  await page.locator(".aiCard select").selectOption("openai");
+  await button("Generar borrador").click();
+  await page.locator(".transferReview details summary").click();
+  await page
+    .locator(".transferReview")
+    .getByText(/Texto de la colección/)
+    .waitFor();
+  await check("context");
+  await button("Autorizar una vez").click();
+  await page.locator(".aiPreview").waitFor();
+  assert.match(aiCalls.at(-1).body, /Texto de la colección/);
+  assert.doesNotMatch(aiCalls.at(-1).body, /Alex Torres|editor@example/);
+  await button("Cerrar asistente").click();
   await button("Revisar").click();
   await editor.locator(".outgoingPreview").waitFor();
   assert.match(
@@ -416,6 +519,7 @@ try {
     "Desktop account creation, restart, refresh, password update and SMTP removal passed",
   );
 } finally {
+  assets.close();
   store.close();
   await browser.close();
   mail.close();

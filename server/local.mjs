@@ -1,4 +1,5 @@
 // Single-user local runtime. No public listener or plaintext key on disk.
+import { localSpeech } from "./speech.mjs";
 import { localAi } from "./ai-store.mjs";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
@@ -49,6 +50,7 @@ const origin = "http://127.0.0.1:4198";
 // Sent once to the native parent via its private stdout pipe, never via a URL.
 const launch =
   process.env.ICLARE_DESKTOP === "1" ? randomBytes(32).toString("hex") : "";
+if (launch) env.dictate = localSpeech();
 let connected = false;
 createServer(async (req, res) => {
   try {
@@ -78,7 +80,12 @@ createServer(async (req, res) => {
       res.writeHead(403).end();
       return;
     }
+    const controller = new AbortController();
+    res.once("close", () => {
+      if (!res.writableEnded) controller.abort();
+    });
     const request = new Request(origin + req.url, {
+      signal: controller.signal,
       method: req.method,
       headers: req.headers,
       ...(req.method === "POST" ? { body: req, duplex: "half" } : {}),
@@ -93,7 +100,21 @@ createServer(async (req, res) => {
       ...Object.fromEntries(response.headers),
       "x-frame-options": "DENY",
     });
-    res.end(Buffer.from(await response.arrayBuffer()));
+    if (
+      response.body &&
+      response.headers.get("content-type") === "application/x-ndjson"
+    ) {
+      const reader = response.body.getReader();
+      try {
+        while (!controller.signal.aborted) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          res.write(value);
+        }
+      } finally {
+        res.end();
+      }
+    } else res.end(Buffer.from(await response.arrayBuffer()));
   } catch {
     res.writeHead(500).end();
   }

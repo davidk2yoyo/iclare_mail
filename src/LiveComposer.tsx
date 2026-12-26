@@ -1,4 +1,4 @@
-import { WritingArea, type Writing } from "./RichBody";
+import { WritingArea, type Writing, type TextRange } from "./RichBody";
 import { MessageBody } from "./MessageBody";
 import type { Run } from "./core";
 import { PenLine, ChevronDown, ChevronUp } from "lucide-react";
@@ -34,17 +34,21 @@ type Preview = {
 };
 export function LiveComposer({
   initial,
+  source,
   accounts,
   tr,
   local,
   close,
 }: {
   initial: Draft;
+  source?: string;
   accounts: Account[];
   tr: Tr;
   local: boolean;
   close: (status?: string) => void;
 }) {
+  const [dictating, record] = useState(false);
+  const [range, selectRange] = useState<TextRange>();
   const [assistant, assist] = useState(false);
   const ref = useRef<HTMLDialogElement>(null);
   const [form, edit] = useState(initial),
@@ -76,7 +80,7 @@ export function LiveComposer({
       close();
   }
   async function submit() {
-    if (busy || blocked) return;
+    if (busy || blocked || dictating) return;
     lock(true);
     fail("");
     try {
@@ -306,9 +310,13 @@ export function LiveComposer({
                 ref={writer}
                 value={{ body: form.text, lines: form.lines }}
                 tr={tr}
-                update={(v) =>
-                  edit((f) => ({ ...f, lines: v.lines, text: v.body }))
-                }
+                update={(v) => {
+                  if (range) {
+                    selectRange(undefined);
+                    assist(false);
+                  }
+                  edit((f) => ({ ...f, lines: v.lines, text: v.body }));
+                }}
               />
               {signature && (
                 <div className="signaturePreview">
@@ -336,14 +344,21 @@ export function LiveComposer({
         {error && <p role="alert">{error}</p>}
         {!preview && assistant && (
           <WritingAssistant
-            body={form.text}
+            body={range?.text ?? form.text}
+            selected={!!range}
+            reply={range ? undefined : source}
             tr={tr}
             first=""
-            close={() => assist(false)}
+            close={() => {
+              selectRange(undefined);
+              assist(false);
+            }}
             apply={(value, subject) =>
               subject
                 ? edit({ ...form, subject: value })
-                : writer.current?.replace(value)
+                : range
+                  ? range.apply(value)
+                  : writer.current?.replace(value)
             }
           />
         )}
@@ -351,9 +366,15 @@ export function LiveComposer({
           {!preview && (
             <>
               <button
-                disabled={busy}
+                disabled={busy || dictating}
                 aria-expanded={assistant}
-                onClick={() => assist(!assistant)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  selectRange(
+                    assistant ? undefined : writer.current?.selection(),
+                  );
+                  assist(!assistant);
+                }}
                 className="agentLaunch"
               >
                 <Icon name="sparkles" />
@@ -362,7 +383,8 @@ export function LiveComposer({
               <Dictation
                 tr={tr}
                 label={tr("Dictate message", "Dictar mensaje")}
-                insert={(text) => writer.current?.append(text)}
+                onActive={record}
+                insert={(text) => writer.current?.insert(text)}
               />
             </>
           )}
@@ -387,7 +409,7 @@ export function LiveComposer({
               onClick={preview ? () => void submit() : undefined}
               key={String(!!preview)}
               className="primary"
-              disabled={busy || assistant}
+              disabled={busy || assistant || dictating}
             >
               <Icon name={preview ? "send" : "eye"} />
               {busy

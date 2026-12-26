@@ -271,3 +271,28 @@ dialog.voicePanel textarea {
     overflow: hidden;
   }
 }
+
+.contextToggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--mid);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.contextToggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.writingProgress .readerText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 190px;
+  overflow: auto;
+}
+.writingProgress button {
+  color: var(--accent);
+  margin-inline-start: 12px;
+}

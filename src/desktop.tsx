@@ -228,7 +228,7 @@ function Desktop() {
                   "Los mensajes se abren al seleccionarlos. Las imágenes remotas están bloqueadas. Elige una cuenta en la bandeja para cambiar su color o pausar la sincronización periódica.",
                 )}
               </p>
-              <small>iClare Mail · 0.14.0</small>
+              <small>iClare Mail · 0.17.0</small>
             </section>
           </div>
         )}

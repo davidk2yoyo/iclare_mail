@@ -1,0 +1,40 @@
+.inlineVoice,
+.inlineVoice > span,
+.inlineVoice button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  font-size: 13px;
+}
+.inlineVoice {
+  flex-wrap: wrap;
+}
+.inlineVoice button {
+  padding: 8px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: var(--hover);
+}
+.inlineVoice .stopCapture,
+.inlineVoice [role="alert"] {
+  color: #ab243a;
+  background: #fff0f3;
+}
+.dark .inlineVoice .stopCapture,
+.dark .inlineVoice [role="alert"] {
+  color: #ffb8bf;
+  background: #442638;
+}
+.inlineVoice [role="alert"] {
+  border-radius: 8px;
+  padding: 5px 9px;
+  overflow-wrap: anywhere;
+}
+.liveEditor .liveFoot:has(.inlineVoice:not(.idle)),
+.liveEditor .liveFoot:has(.inlineVoice [role="alert"]) {
+  flex-wrap: wrap;
+}
+.liveEditor .liveFoot:has(.inlineVoice:not(.idle)) small {
+  display: none;
+}

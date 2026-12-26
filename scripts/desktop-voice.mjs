@@ -1,4 +1,5 @@
 // Windows CI builds the local helper from pinned sources.
+import { appendFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -34,7 +35,7 @@ function download(part, file) {
 mkdirSync(dest);
 const archive = join(root, "whisper.tgz");
 download(source, archive);
-execFileSync("tar", ["-xf", "whisper.tgz"],{cwd:root});
+execFileSync("tar", ["-xf", "whisper.tgz"], { cwd: root });
 const src = join(root, "whisper.cpp-" + source.version);
 const build = join(root, "build");
 execFileSync(
@@ -87,3 +88,8 @@ const text = execFileSync(exe, ["en"], {
 });
 assert.match(text, /country/i);
 console.log("Offline speech recognition passed on reference audio");
+if (process.env.GITHUB_ENV)
+  appendFileSync(
+    process.env.GITHUB_ENV,
+    "ICLARE_VOICE_FIXTURE=" + join(src, "samples/jfk.wav") + "\n",
+  );

@@ -26,14 +26,25 @@ import {
 import type { Mail } from "./core";
 type Tr = (a: string, b: string) => string;
 const language = (tr: Tr) => tr("en", "es") as Brief["language"];
-function useAssistant(tr: Tr) {
+function useAssistant(tr: Tr, reading = false) {
   const lang = language(tr);
   const api = (window as Window & { LanguageModel?: DeviceModel })
     .LanguageModel;
   const [status, report] = useState<Availability>("unavailable");
   const { profile, invoke } = useAi();
   const [override, select] = useState<string>();
-  const mode = override ?? profile?.writer ?? "demo";
+  const mode =
+    override ??
+    (reading ? profile?.routes?.reading : undefined) ??
+    profile?.writer ??
+    "demo";
+  const [partial, stream] = useState("");
+  const engines = profile
+    ? [
+        ...profile.keys,
+        ...(profile.localRuntime ? ["ollamaLocal" as const] : []),
+      ]
+    : [];
   const local = mode === "device";
   const remote = isProvider(mode);
   const [review, ask] = useState<Brief>();
@@ -63,6 +74,7 @@ function useAssistant(tr: Tr) {
     request.current = null;
     ask(undefined);
     setProblem("");
+    stream("");
     show(undefined);
     fail(false);
     wait(false);
@@ -72,6 +84,7 @@ function useAssistant(tr: Tr) {
     text: string,
     first?: string,
     confirmed = false,
+    context?: string,
   ) {
     clear();
     if (!text.trim()) return;
@@ -92,6 +105,8 @@ function useAssistant(tr: Tr) {
     request.current = controller;
     const brief = {
       task,
+      context,
+      provider: isProvider(mode) ? mode : undefined,
       language: lang,
       text,
       first:
@@ -104,7 +119,9 @@ function useAssistant(tr: Tr) {
     wait(true);
     try {
       const value = remote
-        ? await invoke("write", brief, controller.signal)
+        ? await invoke("write", brief, controller.signal, undefined, (part) => {
+            if (!controller.signal.aborted) stream((s) => s + part);
+          })
         : local && api
           ? await deviceWriting(api, brief, controller.signal)
           : demoWriting(brief);
@@ -119,10 +136,7 @@ function useAssistant(tr: Tr) {
     }
   }
   const engine =
-    !isProvider(profile?.writer) &&
-    !remote &&
-    !local &&
-    status === "unavailable" ? (
+    !engines.length && !remote && !local && status === "unavailable" ? (
       <small
         title={tr(
           "On-device AI unavailable. Local templates only.",
@@ -143,11 +157,12 @@ function useAssistant(tr: Tr) {
         <option value="demo">
           {tr("Local templates", "Plantillas locales")}
         </option>
-        {profile && isProvider(profile.writer) && (
-          <option value={profile.writer}>
-            {names[profile.writer]} · {profile.models[profile.writer]}
-          </option>
-        )}
+        {profile &&
+          engines.map((id) => (
+            <option value={id} key={id}>
+              {names[id]} · {profile.models[id]}
+            </option>
+          ))}
         <option value="device" disabled={status === "unavailable"}>
           {tr("On-device AI", "IA del dispositivo")}
         </option>
@@ -174,6 +189,15 @@ function useAssistant(tr: Tr) {
         <div className="reviewText">
           {review.first && <b>{review.first} · </b>}
           {review.text}
+          {review.context && (
+            <details>
+              <summary>
+                {tr("Original email included", "Correo original incluido")} ·{" "}
+                {review.context.length}
+              </summary>
+              {review.context}
+            </details>
+          )}
           {profile.style && (
             <p>
               {tr("Style", "Estilo")} · {profile.style}
@@ -187,7 +211,9 @@ function useAssistant(tr: Tr) {
           </button>
           <button
             className="primary"
-            onClick={() => run(review.task, review.text, review.first, true)}
+            onClick={() =>
+              run(review.task, review.text, review.first, true, review.context)
+            }
           >
             <SymbolIcon name="check" />
             {tr("Authorize once", "Autorizar una vez")}
@@ -197,10 +223,22 @@ function useAssistant(tr: Tr) {
     ) : problem ? (
       <p role="alert">{problem}</p>
     ) : busy ? (
-      <p role="status">
-        <LoaderCircle className="spin" />
-        {tr("Preparing suggestion…", "Preparando sugerencia…")}
-      </p>
+      <div className="writingProgress">
+        <p role="status">
+          <LoaderCircle className="spin" />
+          {partial
+            ? tr("Writing…", "Redactando…")
+            : tr("Preparing suggestion…", "Preparando sugerencia…")}{" "}
+          <button type="button" onClick={clear}>
+            {tr("Stop", "Detener")}
+          </button>
+        </p>
+        {partial && (
+          <div className="readerText" dir="auto">
+            {partial}
+          </div>
+        )}
+      </div>
     ) : failed ? (
       <p role="alert">
         {tr(
@@ -220,6 +258,7 @@ function useAssistant(tr: Tr) {
 }
 export function WritingAssistant({
   body,
+  selected = false,
   first,
   reply,
   tr,
@@ -227,6 +266,7 @@ export function WritingAssistant({
   apply,
 }: {
   body: string;
+  selected?: boolean;
   first: string;
   reply?: string;
   tr: Tr;
@@ -236,6 +276,7 @@ export function WritingAssistant({
   const a = useAssistant(tr);
   useEffect(() => a.clear(), [body, first, reply]);
   const [idea, type] = useState("");
+  const [include, includeReply] = useState(true);
   const [change, edit] = useState<string>();
   const suggestion = change ?? a.result?.text ?? "";
   const hasBody = !!body.trim();
@@ -260,13 +301,15 @@ export function WritingAssistant({
     return a.run(
       task,
       task === "reply"
-        ? reply!
+        ? reply!.slice(0, 6000)
         : task === "write"
           ? idea
           : body.trim()
             ? body
             : idea,
       first,
+      false,
+      task === "write" && include && reply ? reply.slice(0, 4000) : undefined,
     );
   };
   const input = useRef<HTMLTextAreaElement>(null);
@@ -291,6 +334,30 @@ export function WritingAssistant({
       </div>
       {!a.result && !a.busy && !a.review && (
         <>
+          {selected && (
+            <p className="contextToggle">
+              {tr(
+                "Editing selected text only",
+                "Editando solo el texto seleccionado",
+              )}
+            </p>
+          )}
+          {reply && (
+            <label className="contextToggle">
+              <input
+                type="checkbox"
+                checked={include}
+                onChange={(e) => includeReply(e.target.checked)}
+              />
+              {tr(
+                "Use original message for this draft",
+                "Usar el mensaje original al redactar",
+              )}
+              {reply.length > 4000
+                ? tr(" (first 4,000 characters)", " (primeros 4000 caracteres)")
+                : ""}
+            </label>
+          )}
           <div className="ideaRow">
             <textarea
               ref={input}
@@ -317,9 +384,23 @@ export function WritingAssistant({
             <Dictation
               tr={tr}
               label={tr("Dictate instructions", "Dictar instrucciones")}
-              insert={(text) =>
-                type([idea, text].filter(Boolean).join(" ").slice(0, 2000))
-              }
+              insert={(text) => {
+                const el = input.current;
+                if (!el) return;
+                const prefix =
+                  el.selectionStart &&
+                  !/\s$/.test(el.value.slice(0, el.selectionStart))
+                    ? " "
+                    : "";
+                el.setRangeText(
+                  prefix + text,
+                  el.selectionStart,
+                  el.selectionEnd,
+                  "end",
+                );
+                type(el.value.slice(0, 2000));
+                el.focus();
+              }}
             />
             <IconButton
               className="icon primary"
@@ -397,9 +478,11 @@ export function WritingAssistant({
               <Check />
               {a.result.task === "subject"
                 ? tr("Use subject", "Usar asunto")
-                : hasBody
-                  ? tr("Replace text", "Reemplazar texto")
-                  : tr("Insert draft", "Insertar borrador")}
+                : selected
+                  ? tr("Replace selection", "Reemplazar selección")
+                  : hasBody
+                    ? tr("Replace text", "Reemplazar texto")
+                    : tr("Insert draft", "Insertar borrador")}
             </button>
           </div>
         </>
@@ -416,7 +499,7 @@ export function ReadingAssistant({
   tr: Tr;
   reply: (text: string) => void;
 }) {
-  const a = useAssistant(tr);
+  const a = useAssistant(tr, true);
   const first = message.from.split(/[ ,@]/)[0];
   return (
     <section

@@ -43,3 +43,7 @@ POST /api/mail/automations requires the existing local review headers, account i
 ## IMAP history and local models
 
 The earlier-message reader is user-driven. It does not expand agent scope or automation inputs beyond the recent window. Listing installed Ollama names never grants inference consent. Local generation remains subject to per-request approval even though it does not consume the API quota.
+
+## Dictated instructions
+
+Speech populates an editable instruction. A dictated rule uses the configured automation engine after review. The existing schema, account permissions and activation ticket still apply. Transcribing or generating a draft never activates rules or sends mail.

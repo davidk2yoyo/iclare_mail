@@ -15,7 +15,11 @@ El servicio local debe seguir en ejecución. Las cuentas guardadas en un almacé
 
 The desktop client connects to existing mailboxes. Windows opens your inbox or shows account setup on first use. Email works independently of AI and iClare 360. The public website and browser examples are separate from desktop mail.
 
-## Desktop 0.14.0
+## Desktop 0.17.0
+
+Windows x64 bundles multilingual Whisper base. Click the microphone to dictate directly into a draft, writing instruction or rule request. A pause or stop triggers local transcription. OpenAI voice is a separate paid choice that sends the recorded clip on stop or at the two-minute limit. Cancel before then to discard it.
+
+Connect multiple providers in **Settings → Writing and AI**. Use **Save connection only** to keep your default. **Assignments** sets the reading and automation providers independently. OpenAI and Nebius can list account models. Check access before using one. On reply, inspect or exclude the original message. Select a passage before opening the assistant to rewrite only that passage.
 
 Use **Settings → Accounts → Add account** for another inbox, with optional outgoing SMTP. The plus button in Inbox opens the same blank form. **Settings** also includes **Writing and AI** and **Privacy**. IMAP checks for updates every two minutes while the inbox is visible. Select your account to turn this off. Use **Older messages** for previous pages and **Back to latest** to return. Search covers the displayed page.
 
@@ -80,7 +84,7 @@ Open Sales → Partnership proposal. Try Summarize, Suggest reply and Edit reply
 
 **Local templates** use text rules without a model. Where a compatible browser exposes the built-in LanguageModel API, the engine selector offers **On-device AI** with translation to the interface language. Choosing it and requesting an action may download browser model data. Results depend on OS, hardware, language, browser version, origin permissions and available storage. These local paths work without API access.
 
-The microphone appears in Command Center, the composer and the writing instructions. Pick a language and install a language pack if your browser offers it. Start dictation requests microphone access. Stop and review the editable transcript before inserting. Command Center still needs an explicit command submission. For on-device dictation the browser must support local speech recognition over a secure context or localhost. If unsupported, type or use the OS keyboard at your discretion. Check its privacy settings separately.
+In the browser interface the microphone appears in Command Center, the composer and the writing instructions. Pick a language and install a language pack if your browser offers it. Start dictation requests microphone access. Stop and review the editable transcript before inserting. Command Center still needs an explicit command submission. For on-device dictation the browser must support local speech recognition over a secure context or localhost. If unsupported, type or use the OS keyboard at your discretion. Check its privacy settings separately.
 
 ## AI settings with your own API key
 
@@ -89,7 +93,7 @@ For the single-user development server without the Windows launcher, run `npm ru
 1. Open **AI settings**. Select OpenAI, Claude, Gemini, OpenRouter, Ollama Cloud or Nebius Token Factory. Follow **Get a key** to your provider and create a limited, dedicated API key. Set a provider-side budget. API charges are separate from [ChatGPT](https://help.openai.com/en/articles/9039756-billing-settings-in-chatgpt-vs-platform) and [Claude](https://support.claude.com/en/articles/9876003-i-have-a-paid-claude-subscription-pro-usage-why-do-i-have-to-pay-for-api-usage-on-console) subscriptions.
 2. Enter the key only in the password field. Choose or type the provider's model ID. Availability varies by account. Selecting a provider under **Writing** sets the writer when saved. Optionally add style preferences. For cloud voice, add an OpenAI key and select GPT Transcribe or Whisper under **Dictation**, even if another provider handles writing. [OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text/) lists February 26, 2027 as the shutdown date for whisper-1.
 3. **Save changes** stores the profile. **Check model** sends a short billable writing probe after confirmation. Review any resulting provider error before retrying. A successful writing test does not prove transcription access.
-4. Open **Write with AI** in Compose or **Summarize** in the reader. Review the excerpt and model before authorizing. For dictation, record up to two minutes or pick a supported audio file up to 8 MiB, check the language, preview and approve. Edit before inserting. Closing the panel cannot reverse provider charges.
+4. Open **Write with AI** in Compose or **Summarize** in the reader. Review the excerpt and model before authorizing. For browser dictation, record up to two minutes or pick a supported audio file up to 8 MiB, check the language, preview and approve. Edit before inserting. Closing the panel cannot reverse provider charges.
 5. **Remove** deletes that provider key from the current vault and resets dependent selections. Revoke the key at the provider too. Mail export and reset exclude the AI profile.
 
 **Integraciones → Descargar complemento** includes [setup in Spanish and English](plugins/README.md) for a text-only skill for compatible ChatGPT desktop and Claude Code clients. It never connects to a mailbox. Local plugin availability depends on the client and admin settings.

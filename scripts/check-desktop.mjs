@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 const cwd = process.argv[2] ?? "desktop-out/runtime";
 const files = readdirSync(join(cwd, "node_modules"), { recursive: true });
@@ -14,11 +14,12 @@ for (const file of files) {
 }
 assert.ok(files.some((f) => f.replaceAll("\\", "/") === "pino/pino.js"));
 assert.ok(!files.some((f) => f.endsWith("generate-benchmark-doc.js")));
-const node = process.platform === "win32" ? resolve(cwd, "node.exe") : process.execPath;
+const node =
+  process.platform === "win32" ? resolve(cwd, "node.exe") : process.execPath;
 const server = spawn(node, ["server/local.mjs"], {
   cwd,
   env: { ...process.env, ICLARE_DESKTOP: "1" },
-  timeout: 15000,
+  timeout: process.env.ICLARE_VOICE_FIXTURE ? 150000 : 15000,
   stdio: ["pipe", "pipe", "inherit"],
 });
 try {
@@ -32,15 +33,48 @@ try {
   const url = "http://127.0.0.1:4198";
   assert.match(await (await fetch(url)).text(), /assets\/desktop-/);
   for (const path of ["/api/mail/status", "/api/ai/profile"]) {
-    assert.equal((await fetch(url + path, {headers: {"x-iclare":"1"}})).status, 403);
+    assert.equal(
+      (await fetch(url + path, { headers: { "x-iclare": "1" } })).status,
+      403,
+    );
   }
   const mail = await (
     await fetch(url + "/api/mail/status", {
-      headers: { "x-iclare": "1", "sec-fetch-site": "same-origin", "x-iclare-launch": launch },
+      headers: {
+        "x-iclare": "1",
+        "sec-fetch-site": "same-origin",
+        "x-iclare-launch": launch,
+      },
     })
   ).json();
   assert.equal(mail.desktop, true);
   assert.deepEqual(mail.accounts, []);
+  if (process.platform === "win32" && process.env.ICLARE_VOICE_FIXTURE) {
+    const headers = {
+      "x-iclare": "1",
+      "x-iclare-launch": launch,
+      "sec-fetch-site": "same-origin",
+    };
+    const p = await (await fetch(url + "/api/ai/profile", { headers })).json();
+    assert.equal(p.nativeVoice, true);
+    const sample = readFileSync(process.env.ICLARE_VOICE_FIXTURE);
+    const i = sample.indexOf("data");
+    const res = await fetch(url + "/api/ai/transcribe", {
+      method: "POST",
+      headers: {
+        ...headers,
+        "content-type": "audio/pcm",
+        "x-iclare-language": "en",
+        "x-iclare-approve": "once",
+        "x-iclare-viewer": p.viewer,
+        "x-iclare-revision": p.revision,
+      },
+      body: sample.subarray(i + 8, i + 8 + sample.readUInt32LE(i + 4)),
+    });
+    assert.equal(res.status, 200);
+    assert.match((await res.json()).text, /country/i);
+    console.log("Verified local speech through the packaged desktop service");
+  }
   server.stdin.end();
   assert.equal((await once(server, "exit"))[0], 0);
 } finally {

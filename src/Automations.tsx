@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { request, type Account } from "./MailConnections";
 import { useAi, type Tr } from "./AiSession";
+import { Dictation } from "./Dictation";
 import { names, isProvider } from "./ai-contract";
 import "./automations.css";
 
@@ -130,7 +131,7 @@ function Editor({
     [error, warn] = useState(""),
     [prompt, type] = useState("");
   const [confirmation, ask] = useState<{ text: string; accept: () => void }>();
-  const writer = profile?.writer;
+  const writer = profile?.routes?.automation ?? profile?.writer;
   const imap = account.kind === "imap";
   const actions: Record<string, string> = {
     follow: t("Create a local follow-up", "Crear seguimiento local"),
@@ -325,6 +326,15 @@ function Editor({
                 )}
                 value={prompt}
                 onChange={(e) => type(e.target.value)}
+              />
+              <Dictation
+                label={t("Dictate rule", "Dictar regla")}
+                tr={t}
+                insert={(s) =>
+                  type((old) =>
+                    [old, s].filter(Boolean).join(" ").slice(0, 480),
+                  )
+                }
               />
               <button
                 disabled={!prompt.trim()}

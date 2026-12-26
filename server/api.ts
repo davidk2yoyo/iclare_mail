@@ -13,6 +13,7 @@ import { jobs, type Brief } from "../src/assistant.ts";
 import {
   ServiceError,
   installedOllama,
+  modelCatalog,
   transcribe,
   writeText,
   type Transport,
@@ -31,6 +32,11 @@ export type Env = {
   ICLARE_VAULT_KEY: string;
   localRuntime?: boolean;
   protectedAi?: boolean;
+  dictate?: (
+    pcm: Uint8Array,
+    lang: string,
+    signal: AbortSignal,
+  ) => Promise<string>;
 };
 type Row = { revision: string; ciphertext: string; used: number; day: string };
 type Vault = {
@@ -121,7 +127,19 @@ function validatePrefs(
     );
     models[id] = v;
   }
+  const routes: Preferences["routes"] = {};
+  for (const fn of ["reading", "automation"] as const) {
+    const target = p.routes?.[fn];
+    if (target === undefined) continue;
+    insist(
+      isProvider(target) &&
+        (target === "ollamaLocal" ? localRuntime : keys[target]),
+      "missing",
+    );
+    routes[fn] = target;
+  }
   return {
+    ...(Object.keys(routes).length ? { routes } : {}),
     writer: p.writer,
     models,
     voice: p.voice,
@@ -185,6 +203,7 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
     viewer,
     revision: rev,
     localRuntime: env.localRuntime === true,
+    nativeVoice: !!(env.localRuntime && env.dictate),
     protectedAi: env.protectedAi === true,
     keys: providers.filter((p) => vault.secrets[p]),
     used,
@@ -203,7 +222,11 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
     return respond({ error: "stale" }, 409);
   const audio = url.pathname === "/api/ai/transcribe";
   const mime = req.headers.get("content-type")?.split(";")[0] ?? "";
-  insist(audio ? Object.hasOwn(audioTypes, mime) : mime === "application/json");
+  insist(
+    audio
+      ? mime === "audio/pcm" || Object.hasOwn(audioTypes, mime)
+      : mime === "application/json",
+  );
   const chunks = await bytes(req, audio ? maxAudio : 40000);
   const body = audio ? {} : JSON.parse(await new Blob(chunks).text());
   if (url.pathname === "/api/ai/save") {
@@ -258,9 +281,27 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
     return receipt.used;
   };
   insist(req.headers.get("x-iclare-approve") === "once", "consent");
+  if (url.pathname === "/api/ai/catalog") {
+    const vendor = body.provider;
+    insist(vendor === "openai" || vendor === "nebius");
+    const key = secrets[vendor as "openai" | "nebius"];
+    insist(key, "missing");
+    return respond(await modelCatalog(vendor, key, send));
+  }
   if (audio) {
     const lang = req.headers.get("x-iclare-language");
     insist(lang === "en" || lang === "es");
+    if (mime === "audio/pcm") {
+      insist(
+        env.localRuntime && env.dictate && prefs.voice === "local",
+        "speech",
+      );
+      const pcm = new Uint8Array(await new Blob(chunks).arrayBuffer());
+      insist(
+        pcm.length >= 4800 && pcm.length <= 3840000 && pcm.length % 2 === 0,
+      );
+      return respond({ used, text: await env.dictate(pcm, lang, req.signal) });
+    }
     insist(prefs.voice !== "local" && secrets.openai, "missing");
     const count = await reserve();
     return respond({
@@ -277,12 +318,23 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
   }
   const test = url.pathname === "/api/ai/test";
   insist(test || url.pathname === "/api/ai/write");
-  const id = test ? body.provider : prefs.writer;
+  const rule = body.task === "rule" || body.task === "plan";
+  const reading = body.task === "summary" || body.task === "reply";
+  const target = rule
+    ? prefs.routes?.automation
+    : reading
+      ? prefs.routes?.reading
+      : undefined;
+  const id = test
+    ? body.provider
+    : !rule && body.provider !== undefined
+      ? body.provider
+      : (target ?? prefs.writer);
   insist(
     isProvider(id) && (id === "ollamaLocal" ? env.localRuntime : secrets[id]),
     "missing",
   );
-  const { text, task, language, first } = body as Brief;
+  const { text, task, language, first, context } = body as Brief;
   if (!test) {
     insist(
       typeof task === "string" &&
@@ -293,19 +345,55 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
       typeof text === "string" &&
         text.trim() &&
         text.length <= 6000 &&
+        (context === undefined ||
+          (task === "write" &&
+            typeof context === "string" &&
+            context.length <= 4000)) &&
         (!first || (typeof first === "string" && first.length <= 120)),
     );
   }
   const count = id === "ollamaLocal" ? used : await reserve();
-  const answer = await writeText(
-    id,
-    secrets[id] ?? "",
-    prefs.models[id],
-    test ? null : { task, text, language, first },
-    task === "plan" || task === "rule" ? "" : prefs.style,
-    send,
-    req.signal,
-  );
+  const generate = (delta?: (s: string) => void) =>
+    writeText(
+      id,
+      secrets[id] ?? "",
+      prefs.models[id],
+      test ? null : { task, text, language, first, context },
+      task === "plan" || task === "rule" ? "" : prefs.style,
+      send,
+      req.signal,
+      delta,
+    );
+  if (!test && !rule && req.headers.get("accept") === "application/x-ndjson") {
+    return new Response(
+      new ReadableStream({
+        async start(controller) {
+          function push(data: object) {
+            if (!req.signal.aborted)
+              controller.enqueue(encoder.encode(JSON.stringify(data) + "\n"));
+          }
+          try {
+            const text = await generate((part) => push({ part }));
+            push({ text, used: count });
+          } catch (err) {
+            push({
+              error: err instanceof ServiceError ? err.message : "unavailable",
+            });
+          } finally {
+            controller.close();
+          }
+        },
+      }),
+      {
+        headers: {
+          "content-type": "application/x-ndjson",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+        },
+      },
+    );
+  }
+  const answer = await generate();
   return respond({ used: count, text: test ? "OK" : answer });
 }
 // Only the hosting boundary supplies the authenticated principal.

@@ -118,7 +118,7 @@ function AgentPanel({
 }: Props & { scope: Scope }) {
   const { a, rows, epoch } = scope;
   const { profile, invoke } = useAi();
-  const writer = profile?.writer;
+  const writer = profile?.routes?.automation ?? profile?.writer;
   const [view, set] = useState<AgentView>(),
     [tab, select] = useState<"ask" | "tasks" | "history">("ask"),
     [selected, check] = useState<string[]>([]),

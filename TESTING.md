@@ -91,3 +91,7 @@ Run npm test for encrypted restart, deduplication beyond five matches, scoped ti
 The desktop browser suite uses synthetic mail and model transports. Check Inbox → Add account and Settings → Accounts → Add account for blank forms, select an installed model and recover it after restart. Verify earlier-page reading, busy retry, return to latest, automation review, persistence and pause. Inspect 320, 390 and 1260 pixel views in both themes.
 
 Unit coverage includes invalid cursors, UIDVALIDITY changes, isolated historical mail, disconnect cleanup, empty or unavailable HTML with a plain alternative, body size boundaries, local-only discovery, cloud alias filtering and unchanged API quota. Live provider authentication and local generation require separate authorization.
+
+## Integrated desktop AI · 0.17.0
+
+Run the desktop browser checks with port 4198 free for the worklet fixture. Chrome uses synthetic microphone input and a mock transcript. Verify recording without a second dialog, cancel, insertion inside a sentence, selected text editing, response context, assignment persistence and absence of signature or recipient metadata in the prompt. Test cloud model catalogs and stream fragmentation with the synthetic gateway. Windows CI additionally compiles the pinned helper, transcribes the upstream reference WAV, and checks the packaged speech endpoint before and after NSIS installation. CI does not use a personal microphone, mailbox or paid provider account.

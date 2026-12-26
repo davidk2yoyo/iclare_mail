@@ -1,5 +1,11 @@
 # iClare Mail · Estado del producto y prioridades
 
+## Bloque de escritorio 0.17.0
+
+Se agrupan las entregas de redacción, voz y proveedores. El dictado local usa Whisper base en Windows x64 y se inserta por fragmentos. OpenAI recibe un clip completo cuando se elige dictado de pago. Redacción, lectura y propuesta de reglas admiten motores distintos. OpenAI y Nebius pueden consultar el catálogo de la cuenta. La redacción en respuestas recibe el contexto revisado y permite editar una selección. Se mide la latencia de verificación.
+
+Pendientes de validación en equipos de usuario quedan los permisos del micrófono en WebView2, la latencia por hardware y las credenciales de cada servicio. Próximas mejoras incluyen audio remoto en tiempo real, costes medidos por modelo, diagnóstico de hardware y comparación local con autorización. En automatizaciones quedan la clasificación semántica, varias acciones por regla y borradores automáticos revisables.
+
 ## Automatizaciones locales y siguientes pasos
 
 Reglas por cuenta, editor visual, sugerencias con IA, actividad, etiquetas, seguimientos y acciones IMAP acotadas. Ya se puede paginar manualmente el buzón IMAP. El siguiente paso para correo de alto volumen es la sincronización incremental con reanudación tras cortes. Siguen pendientes la renovación segura de OAuth, permisos de escritura por proveedor, flujos con varias acciones, deshacer remoto y un servicio opcional para ejecución con la app cerrada.
@@ -8,7 +14,7 @@ Reglas por cuenta, editor visual, sugerencias con IA, actividad, etiquetas, segu
 
 La revisión abarcó las entradas web y de escritorio, el servicio de correo, el almacenamiento, las autorizaciones, la integración de IA, el instalador, los flujos de GitHub y la web de producto. El inventario automatizado recorrió 117 archivos de código, estilos, SQL, HTML, pruebas y flujos. La revisión manual se concentró en el inicio, el guardado, la recuperación, el envío y la separación de datos. No se usaron credenciales reales.
 
-## Disponible en Windows 0.14.0
+## Base de Windows 0.14.0
 
 | Área | Comportamiento comprobable | Límite actual |
 | --- | --- | --- |

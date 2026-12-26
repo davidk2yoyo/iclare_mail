@@ -1,5 +1,9 @@
 # iClare Mail
 
+## 0.17.0 · Integrated voice and writing
+
+Windows includes local dictation and inline microphone controls. Added per-function provider choices, model lists for OpenAI and Nebius, connection latency, contextual drafts, selection editing, streamed suggestions and dictated rule instructions. This build combines the planned 0.15 through 0.17 work. Automatic semantic classification remains future work.
+
 ## 0.14.0 · Accounts, IMAP, Ollama and inbox rules
 
 Combined account, AI and privacy controls under Settings. Restored direct account creation, improved initial and periodic refresh, added older IMAP pages, temporary lock retries, plain text fallback and an 8 MiB body allowance. Local Ollama now lists installed models and runs independently of paid API quotas.

@@ -6,7 +6,7 @@ import {
   type Ref,
   type ReactNode,
 } from "react";
-import { Schema, type Node } from "prosemirror-model";
+import { Schema, Slice, type Node } from "prosemirror-model";
 import { EditorState, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import { baseKeymap, toggleMark } from "prosemirror-commands";
@@ -91,9 +91,12 @@ function content(node: Node) {
   });
   return { lines, body: node.textBetween(0, node.content.size, "\n") };
 }
+export type TextRange = { text: string; apply: (next: string) => boolean };
 export type Writing = {
+  selection: () => TextRange | undefined;
   replace: (text: string) => void;
   focus: () => void;
+  insert: (text: string) => void;
   append: (text: string) => void;
 };
 type Tr = (a: string, b: string) => string;
@@ -140,6 +143,31 @@ export function WritingArea({
     ref,
     () => ({
       focus: () => view.current?.focus(),
+      selection: () => {
+        const v = view.current;
+        if (!v || v.state.selection.empty) return;
+        const { from, to } = v.state.selection;
+        const snapshot = v.state.doc;
+        const text = snapshot.textBetween(from, to, "\n");
+        if (!text.trim()) return;
+        return {
+          text,
+          apply: (next) => {
+            if (v.isDestroyed || v.state.doc !== snapshot) return false;
+            const tx = v.state.tr;
+            if (next.includes("\n"))
+              tx.replaceRange(
+                from,
+                to,
+                Slice.maxOpen(doc(plain(next)).content),
+              );
+            else tx.insertText(next, from, to);
+            v.dispatch(tx.scrollIntoView());
+            v.focus();
+            return true;
+          },
+        };
+      },
       replace: (text) => {
         const v = view.current!;
         const tx = v.state.tr.replaceWith(
@@ -149,6 +177,26 @@ export function WritingArea({
         );
         v.dispatch(
           tx.setSelection(TextSelection.atEnd(tx.doc)).scrollIntoView(),
+        );
+        v.focus();
+      },
+      insert: (text) => {
+        const v = view.current;
+        if (!v || !text.trim()) return;
+        const { state } = v;
+        const { from, to } = state.selection;
+        const before = state.doc.textBetween(Math.max(0, from - 1), from);
+        const after = state.doc.textBetween(
+          to,
+          Math.min(state.doc.content.size, to + 1),
+        );
+        const prefix =
+          before && !/\s$/.test(before) && !/^[,.;:!?]/.test(text) ? " " : "";
+        const suffix = after && !/^[\s,.;:!?]/.test(after) ? " " : "";
+        v.dispatch(
+          state.tr
+            .insertText(prefix + text.trim() + suffix, from, to)
+            .scrollIntoView(),
         );
         v.focus();
       },

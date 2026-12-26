@@ -1,8 +1,47 @@
 import { audioTypes, type ProviderId } from "../src/ai-contract.ts";
 import { writingPrompt, type Brief } from "../src/assistant.ts";
 
+import { streamText, type Delta } from "./ai-stream.ts";
 export class ServiceError extends Error {}
 export type Transport = typeof fetch;
+export async function modelCatalog(
+  id: "openai" | "nebius",
+  key: string,
+  send: Transport,
+) {
+  const endpoint =
+    id === "openai"
+      ? "https://api.openai.com/v1/models"
+      : "https://api.tokenfactory.nebius.com/v1/models";
+  const signal = AbortSignal.timeout(15000);
+  try {
+    const response = await send(endpoint, {
+      headers: { Authorization: "Bearer " + key },
+      signal,
+      redirect: "error",
+      method: "GET",
+    });
+    if (!response.ok)
+      throw new ServiceError(
+        [401, 403].includes(response.status) ? "credential" : "upstream",
+      );
+    const { data } = (await response.json()) as { data: { id?: string }[] };
+    const ids = data
+      .map((item) => item.id)
+      .filter(
+        (name): name is string =>
+          typeof name === "string" &&
+          /^[a-zA-Z0-9][\w.:/-]{0,119}$/.test(name) &&
+          !/^sk-/i.test(name) &&
+          !name.includes("..") &&
+          !(id === "openai" && name.includes("/")),
+      );
+    return { models: [...new Set(ids)].sort().slice(0, 1000) };
+  } catch (error) {
+    if (error instanceof ServiceError) throw error;
+    throw new ServiceError(signal.aborted ? "timeout" : "unreachable");
+  }
+}
 export async function installedOllama(send: Transport) {
   try {
     const result = await send("http://127.0.0.1:11434/api/tags", {
@@ -42,6 +81,7 @@ async function call(
   body: object,
   send: Transport,
   signal: AbortSignal,
+  delta?: Delta,
 ) {
   const form = body instanceof FormData;
   const controller = new AbortController();
@@ -65,7 +105,9 @@ async function call(
         body: form ? body : JSON.stringify(body),
       });
     } catch {
-      throw new ServiceError("unreachable");
+      throw new ServiceError(
+        controller.signal.aborted ? "timeout" : "unreachable",
+      );
     }
     if (!res.ok)
       throw new ServiceError(
@@ -78,7 +120,19 @@ async function call(
               : "upstream",
       );
     try {
+      if (
+        delta &&
+        !res.headers.get("content-type")?.includes("application/json")
+      ) {
+        const text = await streamText(res, delta);
+        return {
+          message: { content: text },
+          choices: [{ message: { content: text } }],
+          output: [{ content: [{ type: "output_text", text }] }],
+        };
+      }
       return (await res.json()) as {
+        capabilities?: string[];
         remote_host?: string;
         remote_model?: string;
         details?: { family?: string };
@@ -92,7 +146,9 @@ async function call(
         text?: string;
       };
     } catch {
-      throw new ServiceError("upstream");
+      throw new ServiceError(
+        controller.signal.aborted ? "timeout" : "upstream",
+      );
     }
   } finally {
     clearTimeout(timer);
@@ -111,21 +167,37 @@ export async function writeText(
   style: string,
   send: Transport,
   signal: AbortSignal,
+  delta?: Delta,
 ) {
   const prompt = brief
     ? (style ? "User writing preferences: " + style + "\n" : "") +
       writingPrompt(brief)
     : "Reply with only OK.";
-  const max = brief ? 2400 : 512;
+  const max = !brief
+    ? 512
+    : brief.task === "subject"
+      ? 128
+      : ["summary", "plan", "rule"].includes(brief.task)
+        ? 512
+        : ["write", "reply"].includes(brief.task)
+          ? 900
+          : 2400;
   const auth = { Authorization: "Bearer " + key };
   switch (provider) {
     case "openai": {
       const r = await call(
         "https://api.openai.com/v1/responses",
         auth,
-        { model, input: prompt, store: false, max_output_tokens: max },
+        {
+          model,
+          input: prompt,
+          store: false,
+          max_output_tokens: max,
+          ...(delta ? { stream: true } : {}),
+        },
         send,
         signal,
+        delta,
       );
       return result(
         r.output
@@ -180,6 +252,7 @@ export async function writeText(
       const base = local
         ? "http://127.0.0.1:11434/api"
         : "https://ollama.com/api";
+      let fast = false;
       if (local) {
         // Check the installed model before passing it any text. Reject cloud aliases.
         const info = await call(base + "/show", {}, { model }, send, signal);
@@ -190,18 +263,27 @@ export async function writeText(
           /(?:-|:)cloud$/i.test(model)
         )
           throw new ServiceError("model");
+        fast =
+          info.capabilities?.includes("thinking") === true &&
+          /^(qwen3|gemma4)/i.test(model);
       }
       const r = await call(
         base + "/chat",
         local ? {} : auth,
         {
           model,
-          stream: false,
+          stream: !!delta,
+          ...(fast ? { think: false } : {}),
+          ...(local ? { keep_alive: "10m" } : {}),
+          ...(brief && ["rule", "plan"].includes(brief.task)
+            ? { format: "json" }
+            : {}),
           messages: [{ role: "user", content: prompt }],
           options: { num_predict: max },
         },
         send,
         signal,
+        delta,
       );
       return result(r.message?.content);
     }
@@ -216,12 +298,14 @@ export async function writeText(
           model,
           max_tokens: max,
           messages: [{ role: "user", content: prompt }],
+          ...(delta ? { stream: true } : {}),
           ...(provider === "openrouter"
             ? { provider: { data_collection: "deny", allow_fallbacks: false } }
             : {}),
         },
         send,
         signal,
+        delta,
       );
       return result(r.choices?.[0]?.message?.content);
     }

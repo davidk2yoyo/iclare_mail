@@ -10,7 +10,13 @@ import {
   type ProviderId,
   type Preferences,
 } from "./ai-contract";
-import { useAi, localModels, errorText, type Tr } from "./AiSession";
+import {
+  useAi,
+  cloudModels,
+  localModels,
+  errorText,
+  type Tr,
+} from "./AiSession";
 import "./ai-center.css";
 const links = {
   nebius: "https://tokenfactory.nebius.com/project/api-keys",
@@ -42,6 +48,11 @@ export function AiCenter({
   const [msg, notify] = useState("");
   const [busy, wait] = useState(false);
   const [decision, ask] = useState<"test" | "remove">();
+  const [assigned, assign] = useState(false);
+  const [verified, verify] = useState<
+    Partial<Record<ProviderId, { model: string; ms: number }>>
+  >({});
+  const [available, list] = useState<{ id: ProviderId; models: string[] }>();
   const [error, warn] = useState(false);
 
   const base = profile ?? defaults;
@@ -86,6 +97,38 @@ export function AiCenter({
         : (detected?.[0] ?? ""),
     };
   }
+  const modelList = id
+    ? onMachine
+      ? (detected ?? [])
+      : available?.id === id
+        ? available.models
+        : models[id]
+    : [];
+  const configured = profile
+    ? [...profile.keys, ...(local ? ["ollamaLocal" as const] : [])]
+    : [];
+  async function fetchCatalog() {
+    if (!profile || (id !== "nebius" && id !== "openai")) return;
+    wait(true);
+    warn(false);
+    notify("");
+    try {
+      const result = await cloudModels(profile, id);
+      list({ id, models: result.models });
+      notify(
+        result.models.length +
+          tr(
+            " models listed. Check compatibility before use.",
+            " modelos disponibles. Verifica la compatibilidad antes de usar uno.",
+          ),
+      );
+    } catch (e) {
+      warn(true);
+      notify(errorText(e, tr));
+    } finally {
+      wait(false);
+    }
+  }
   const changed = Object.keys(changes).length > 0 || !!key;
   const dirty = !!profile && (changed || prefs.writer !== base.writer);
   function reset() {
@@ -106,7 +149,8 @@ export function AiCenter({
     );
   }
   function switchFunction(next: boolean) {
-    if (next === dictation || (dirty && !discard())) return;
+    if ((!assigned && next === dictation) || (dirty && !discard())) return;
+    assign(false);
     reset();
     setDictation(next);
   }
@@ -115,7 +159,7 @@ export function AiCenter({
     reset();
     select(value);
   }
-  async function submit(action: "save" | "remove" | "test") {
+  async function submit(action: "save" | "remove" | "test" | "connect") {
     if (!profile || busy) return;
     wait(true);
     notify("");
@@ -123,7 +167,16 @@ export function AiCenter({
     ask(undefined);
     try {
       if (action === "test" && id) {
+        const start = performance.now();
+        verify((v) => ({ ...v, [id]: undefined }));
         await invoke("test", { provider: id });
+        verify((v) => ({
+          ...v,
+          [id]: {
+            model: prefs.models[id],
+            ms: Math.round(performance.now() - start),
+          },
+        }));
         notify(
           tr(
             "The model responded successfully.",
@@ -139,25 +192,46 @@ export function AiCenter({
           style,
           daily,
         } = remove ? profile : prefs;
+        const routes = { ...prefs.routes };
+        if (remove)
+          for (const fn of ["reading", "automation"] as const)
+            if (routes[fn] === id) delete routes[fn];
         await save({
           id,
           key: remove ? undefined : key.trim() || undefined,
           remove,
           prefs: {
+            routes,
             models: choices,
             style,
             daily,
-            writer: remove && writer === id ? "demo" : writer,
+            writer:
+              action === "connect"
+                ? profile.writer
+                : remove && writer === id
+                  ? "demo"
+                  : writer,
             voice: remove && id === "openai" ? "local" : voice,
           },
         });
+        if (id && (remove || key || prefs.models[id] !== base.models[id])) {
+          verify((v) => ({ ...v, [id]: undefined }));
+          list(undefined);
+        }
         reset();
         notify(
-          remove
-            ? tr("Key removed from iClare.", "Clave eliminada de iClare.")
-            : dictation
-              ? tr("Dictation settings saved.", "Dictado guardado.")
-              : tr("Writing settings saved.", "Redacción guardada."),
+          assigned
+            ? tr("Assignments saved.", "Funciones guardadas.")
+            : action === "connect"
+              ? tr(
+                  "Connection saved. Writing provider unchanged.",
+                  "Conexión guardada. Se conserva el proveedor de redacción.",
+                )
+              : remove
+                ? tr("Key removed from iClare.", "Clave eliminada de iClare.")
+                : dictation
+                  ? tr("Dictation settings saved.", "Dictado guardado.")
+                  : tr("Writing settings saved.", "Redacción guardada."),
         );
       }
     } catch (e) {
@@ -175,7 +249,9 @@ export function AiCenter({
         : tr("On-device AI", "IA del dispositivo");
   const voiceName = (v: Preferences["voice"]) =>
     v === "local"
-      ? tr("On device", "En el dispositivo")
+      ? profile?.nativeVoice
+        ? tr("Whisper on this PC", "Whisper en este equipo")
+        : tr("On device", "En el dispositivo")
       : v === "whisper-1"
         ? "Whisper · OpenAI"
         : "GPT Transcribe · OpenAI";
@@ -196,7 +272,7 @@ export function AiCenter({
           <section className="glass">
             <button
               disabled={busy}
-              aria-pressed={!dictation}
+              aria-pressed={!assigned && !dictation}
               onClick={() => switchFunction(false)}
             >
               <I name="writing" />
@@ -207,7 +283,7 @@ export function AiCenter({
             </button>
             <button
               disabled={busy}
-              aria-pressed={dictation}
+              aria-pressed={!assigned && dictation}
               onClick={() => switchFunction(true)}
             >
               <I name="microphone" />
@@ -216,8 +292,23 @@ export function AiCenter({
                 <span>{voiceName(prefs.voice)}</span>
               </span>
             </button>
+            <button
+              disabled={!profile || busy}
+              aria-pressed={assigned}
+              onClick={() => {
+                if (assigned || (dirty && !discard())) return;
+                reset();
+                assign(true);
+              }}
+            >
+              <I name="adjustments-horizontal" />
+              <span>
+                <b>{tr("Assignments", "Por función")}</b>
+                <span>{tr("Reading and rules", "Lectura y reglas")}</span>
+              </span>
+            </button>
           </section>
-          {!onMachine && (
+          {!assigned && !onMachine && !dictation && (
             <section className="glass aiMeter">
               <h2>
                 <I name="activity" />
@@ -240,415 +331,533 @@ export function AiCenter({
             </section>
           )}
         </div>
-        <section className="glass setup">
-          <div className="functionTitle">
-            <h2>
-              {dictation
-                ? tr("Voice dictation", "Dictado por voz")
-                : tr("Writing and summaries", "Redacción y resúmenes")}
-            </h2>
-            {dirty && (
-              <small>{tr("Unsaved changes", "Cambios sin guardar")}</small>
-            )}
-          </div>
-          <div
-            className="providerOptions"
-            role="group"
-            aria-label={dictation ? voiceLabel : writingLabel}
-          >
-            {dictation
-              ? voices.map((voice) => (
-                  <button
-                    key={voice}
-                    disabled={busy || !profile}
-                    aria-pressed={prefs.voice === voice}
-                    onClick={() => {
-                      if (
-                        voice === prefs.voice ||
-                        (voice === "local" && key && !discard())
-                      )
-                        return;
-                      if (voice === "local") secret("");
-                      update({ voice });
-                    }}
-                  >
-                    <Brand id={voice === "local" ? "voice" : "openai"} />
-                    {voiceName(voice)}
-                  </button>
-                ))
-              : ([...providers, "device", "demo"] as const).map((p) => (
-                  <button
-                    key={p}
-                    disabled={
-                      busy ||
-                      (p === "ollamaLocal" && !local) ||
-                      (p === "device" && !("LanguageModel" in window))
-                    }
-                    title={
-                      p === "device" && !("LanguageModel" in window)
-                        ? tr(
-                            "On-device AI unavailable",
-                            "IA del dispositivo no disponible",
-                          )
-                        : undefined
-                    }
-                    aria-pressed={prefs.writer === p}
-                    onClick={() => choose(p)}
-                  >
-                    <Brand id={p} />
-                    {writerName(p)}
-                    {isProvider(p) && profile?.keys.includes(p) && (
-                      <I name="lock" size={14} />
-                    )}
-                  </button>
-                ))}
-          </div>
-          {id && (
-            <div className="providerHeading">
-              <h2>{names[id]}</h2>
-              <span className="badgeState">
-                <I
-                  name={onMachine ? "server" : saved ? "lock" : "key"}
-                  size={15}
-                />
-                {onMachine
-                  ? tr("No API key required", "No requiere clave API")
-                  : saved
-                    ? tr("Key saved", "Clave guardada")
-                    : tr("No key", "Sin clave")}
-              </span>
-            </div>
-          )}
-          {!profile ? (
-            <div className="serviceAlert" role="status">
-              {pending
-                ? tr("Loading profile…", "Cargando perfil…")
-                : tr(
-                    "The AI service is unavailable. Check the connection before saving a key.",
-                    "La configuración requiere el sitio privado o el servidor local de IA. No se pueden guardar claves aquí.",
-                  )}
-              {!pending && (
-                <button onClick={refresh}>
-                  <I name="cloud-download" />
-                  {tr("Retry", "Reintentar")}
-                </button>
-              )}
-            </div>
-          ) : id && !onMachine ? (
-            <p className="vaultNotice">
-              <I name="shield-check" />
-              {profile.protectedAi
-                ? tr(
-                    "Windows protects your keys on this computer until you remove them.",
-                    "Windows protege tus claves en este equipo hasta que las elimines.",
-                  )
-                : local
+        {assigned && profile ? (
+          <section className="glass setup functionRouting">
+            <h2>{tr("AI by function", "IA por función")}</h2>
+            <p>
+              {tr("Writing", "Redacción")} ·{" "}
+              <strong>{writerName(base.writer)}</strong>
+            </p>
+            <p>
+              {tr("Dictation", "Dictado")} ·{" "}
+              <strong>{voiceName(base.voice)}</strong>
+            </p>
+            {(["reading", "automation"] as const).map((fn) => (
+              <label key={fn}>
+                {fn === "reading"
                   ? tr(
-                      "Protected storage unavailable. Keys last only until you close the app.",
-                      "El almacenamiento protegido no está disponible. Las claves se perderán al cerrar la aplicación.",
+                      "Summaries and suggested replies",
+                      "Resúmenes y respuestas sugeridas",
                     )
                   : tr(
-                      "Keys are encrypted per user.",
-                      "Las claves se cifran por usuario.",
+                      "Rule suggestions and agent commands",
+                      "Sugerencias de reglas y órdenes del agente",
                     )}
-            </p>
-          ) : (
-            !id && (
-              <p className="vaultNotice">
-                <I name="device-desktop" />
-                {dictation
-                  ? tr(
-                      "Requires on-device speech recognition and microphone access.",
-                      "Requiere reconocimiento de voz en el equipo y acceso al micrófono.",
-                    )
-                  : prefs.writer === "device"
-                    ? tr(
-                        "Requires a compatible model on this device.",
-                        "Requiere un modelo compatible en el dispositivo.",
-                      )
-                    : tr(
-                        "Use local templates without an AI provider.",
-                        "Usa plantillas locales sin conectar un proveedor de IA.",
-                      )}
-              </p>
-            )
-          )}
-          {onMachine && (
-            <div className="localGuide">
-              <p role="status">
-                {!local
-                  ? tr(
-                      "Open the desktop app to use Ollama.",
-                      "Abre la aplicación de escritorio para usar Ollama.",
-                    )
-                  : detected === undefined
-                    ? tr("Looking for Ollama…", "Buscando Ollama…")
-                    : detected === null
-                      ? tr(
-                          "Ollama is not responding. Open Ollama on this computer and retry.",
-                          "Ollama no responde. Abre Ollama en este equipo y vuelve a intentarlo.",
-                        )
-                      : !detected.length
-                        ? tr(
-                            "Install a local chat model in Ollama and refresh.",
-                            "Instala un modelo de chat local en Ollama y actualiza la lista.",
-                          )
-                        : tr(
-                            "Ollama connected · Select an installed model below.",
-                            "Ollama conectado · Elige un modelo instalado abajo.",
-                          )}
-              </p>
-              {local && (
-                <button
-                  type="button"
-                  disabled={detected === undefined || busy}
-                  onClick={() => retry((n) => n + 1)}
-                >
-                  {tr("Refresh models", "Actualizar modelos")}
-                </button>
-              )}
-              {local && detected === null && (
-                <a
-                  href={links.ollamaLocal}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <I name="download" />
-                  {tr("Install Ollama", "Instalar Ollama")}
-                </a>
-              )}
-              {local && (
-                <small>
-                  127.0.0.1:11434 ·{" "}
-                  {tr(
-                    "Save your selection, then check the model.",
-                    "Guarda tu selección y pulsa «Verificar modelo».",
-                  )}
-                </small>
-              )}
-            </div>
-          )}
-          <fieldset disabled={!profile || busy || (onMachine && !local)}>
-            {id && !onMachine && (
-              <>
-                <div className="controlName">
-                  <label htmlFor="apiKey">
-                    <I name="key" />
-                    {tr("API key", "Clave API")}
-                  </label>
-                  <a href={links[id]} rel="noopener noreferrer" target="_blank">
-                    {tr("Get a key", "Obtener clave")}
-                    <I name="external-link" size={15} />
-                  </a>
-                </div>
-                <input
-                  id="apiKey"
-                  type="password"
-                  autoComplete="new-password"
-                  maxLength={2048}
-                  spellCheck={false}
-                  value={key}
-                  placeholder={
-                    saved
-                      ? tr(
-                          "Enter a new key to replace",
-                          "Introduce otra clave para reemplazarla",
-                        )
-                      : tr(
-                          "Paste your personal API key",
-                          "Pega tu clave API personal",
-                        )
-                  }
-                  onChange={(e) => {
-                    secret(e.target.value);
-                    notify("");
-                    ask(undefined);
-                  }}
-                />
-              </>
-            )}
-            {id && !dictation && (
-              <>
-                <label htmlFor="modelId">
-                  <I name="brain" />
-                  {tr("Writing model ID", "Modelo de escritura")}
-                </label>
-                <input
-                  id="modelId"
-                  list="modelChoices"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={prefs.models[id]}
+                <select
+                  disabled={busy}
+                  value={prefs.routes?.[fn] ?? ""}
                   onChange={(e) =>
                     update({
-                      models: { ...prefs.models, [id]: e.target.value.trim() },
+                      routes: {
+                        ...prefs.routes,
+                        [fn]: e.target.value || undefined,
+                      },
                     })
                   }
-                />
-                {onMachine &&
-                  !!detected?.length &&
-                  !detected.includes(prefs.models[id]) && (
-                    <p role="status">
-                      {tr(
-                        "This model is not in the installed list.",
-                        "Este modelo no aparece entre los instalados.",
-                      )}
-                    </p>
-                  )}
-                <datalist id="modelChoices">
-                  {(onMachine ? (detected ?? []) : models[id]).map((m) => (
-                    <option key={m} value={m} />
+                >
+                  <option value="">
+                    {tr("Same as writing", "Igual que redacción")}
+                  </option>
+                  {configured.map((p) => (
+                    <option value={p} key={p}>
+                      {names[p]} · {prefs.models[p]}
+                    </option>
                   ))}
-                </datalist>
-                <div className="quickModels">
-                  {(onMachine ? (detected ?? []) : models[id]).map((m) => (
+                </select>
+              </label>
+            ))}
+            <p>
+              {tr(
+                "Configure providers in Writing. Each request uses only your chosen provider. Rules run locally.",
+                "Configura los proveedores en Redacción. Cada solicitud usa el proveedor elegido. Las reglas se ejecutan en tu equipo.",
+              )}
+            </p>
+            <div className="configActions">
+              <button
+                className="primary"
+                disabled={!dirty || busy}
+                onClick={() => submit("save")}
+              >
+                {tr("Save changes", "Guardar cambios")}
+              </button>
+            </div>
+            {msg && <p role={error ? "alert" : "status"}>{msg}</p>}
+          </section>
+        ) : (
+          <section className="glass setup">
+            <div className="functionTitle">
+              <h2>
+                {dictation
+                  ? tr("Voice dictation", "Dictado por voz")
+                  : tr("Writing and summaries", "Redacción y resúmenes")}
+              </h2>
+              {dirty && (
+                <small>{tr("Unsaved changes", "Cambios sin guardar")}</small>
+              )}
+            </div>
+            <div
+              className="providerOptions"
+              role="group"
+              aria-label={dictation ? voiceLabel : writingLabel}
+            >
+              {dictation
+                ? voices.map((voice) => (
                     <button
-                      key={m}
-                      aria-pressed={prefs.models[id] === m}
-                      onClick={() =>
-                        update({ models: { ...prefs.models, [id]: m } })
-                      }
+                      key={voice}
+                      disabled={busy || !profile}
+                      aria-pressed={prefs.voice === voice}
+                      onClick={() => {
+                        if (
+                          voice === prefs.voice ||
+                          (voice === "local" && key && !discard())
+                        )
+                          return;
+                        if (voice === "local") secret("");
+                        update({ voice });
+                      }}
                     >
-                      {m}
+                      <Brand id={voice === "local" ? "voice" : "openai"} />
+                      {voiceName(voice)}
+                    </button>
+                  ))
+                : ([...providers, "device", "demo"] as const).map((p) => (
+                    <button
+                      key={p}
+                      disabled={
+                        busy ||
+                        (p === "ollamaLocal" && !local) ||
+                        (p === "device" && !("LanguageModel" in window))
+                      }
+                      title={
+                        p === "device" && !("LanguageModel" in window)
+                          ? tr(
+                              "On-device AI unavailable",
+                              "IA del dispositivo no disponible",
+                            )
+                          : undefined
+                      }
+                      aria-pressed={prefs.writer === p}
+                      onClick={() => choose(p)}
+                    >
+                      <Brand id={p} />
+                      {writerName(p)}
+                      {isProvider(p) && profile?.keys.includes(p) && (
+                        <I name="lock" size={14} />
+                      )}
                     </button>
                   ))}
-                </div>
-              </>
-            )}
-            {dictation && id && (
-              <p>
-                {tr(
-                  "Writing and dictation share your OpenAI key.",
-                  "Redacción y dictado comparten tu clave de OpenAI.",
-                )}
-              </p>
-            )}
-            {!dictation && id && (
-              <details className="aiMore">
-                <summary>
-                  <I name="adjustments-horizontal" />
-                  {onMachine
-                    ? tr("Writing style", "Estilo de escritura")
-                    : tr(
-                        "Writing style and daily limit",
-                        "Estilo de escritura y límite diario",
-                      )}
-                </summary>
-                <label>
-                  {tr(
-                    "Instructions included in writing requests",
-                    "Instrucciones incluidas en las solicitudes de escritura",
-                  )}
-                  <textarea
-                    rows={2}
-                    maxLength={600}
-                    value={prefs.style}
-                    onChange={(e) => update({ style: e.target.value })}
-                    placeholder={tr(
-                      "Keep it concise. Use a warm tone.",
-                      "Sé breve y mantén un tono cercano.",
-                    )}
+            </div>
+            {id && (
+              <div className="providerHeading">
+                <h2>{names[id]}</h2>
+                <span className="badgeState">
+                  <I
+                    name={onMachine ? "server" : saved ? "lock" : "key"}
+                    size={15}
                   />
-                </label>
-                {!onMachine && (
-                  <label>
-                    {tr(
-                      "Requests per day (1–200)",
-                      "Solicitudes al día (1–200)",
-                    )}
-                    <input
-                      type="number"
-                      min="1"
-                      max="200"
-                      value={prefs.daily || ""}
-                      onChange={(e) =>
-                        update({ daily: Number(e.target.value) })
-                      }
-                    />
-                  </label>
-                )}
-              </details>
+                  {onMachine
+                    ? tr("No API key required", "No requiere clave API")
+                    : saved
+                      ? tr("Key saved", "Clave guardada")
+                      : tr("No key", "Sin clave")}
+                </span>
+              </div>
             )}
-            {id && !onMachine && (
-              <p>
+            {id && verified[id]?.model === prefs.models[id] && !key && (
+              <p className="verifiedModel" role="status">
+                <I name="check" />
                 {tr(
-                  "API usage may incur charges. You approve each transfer.",
-                  "El uso de la API puede tener coste. Tú autorizas cada envío de datos.",
-                )}
+                  "Verified in this session",
+                  "Verificado en esta sesión",
+                )} · {verified[id]?.ms} ms
               </p>
             )}
-            {decision && id ? (
-              <div className="decision">
-                <p>
-                  {decision === "test" && onMachine
+            {!profile ? (
+              <div className="serviceAlert" role="status">
+                {pending
+                  ? tr("Loading profile…", "Cargando perfil…")
+                  : tr(
+                      "The AI service is unavailable. Check the connection before saving a key.",
+                      "La configuración requiere el sitio privado o el servidor local de IA. No se pueden guardar claves aquí.",
+                    )}
+                {!pending && (
+                  <button onClick={refresh}>
+                    <I name="cloud-download" />
+                    {tr("Retry", "Reintentar")}
+                  </button>
+                )}
+              </div>
+            ) : id && !onMachine ? (
+              <p className="vaultNotice">
+                <I name="shield-check" />
+                {profile.protectedAi
+                  ? tr(
+                      "Windows protects your keys on this computer until you remove them.",
+                      "Windows protege tus claves en este equipo hasta que las elimines.",
+                    )
+                  : local
                     ? tr(
-                        "Check the installed model without email content?",
-                        "¿Verificar el modelo instalado sin enviar correos?",
+                        "Protected storage unavailable. Keys last only until you close the app.",
+                        "El almacenamiento protegido no está disponible. Las claves se perderán al cerrar la aplicación.",
                       )
-                    : decision === "test"
+                    : tr(
+                        "Keys are encrypted per user.",
+                        "Las claves se cifran por usuario.",
+                      )}
+              </p>
+            ) : (
+              !id && (
+                <p className="vaultNotice">
+                  <I name="device-desktop" />
+                  {dictation
+                    ? profile?.nativeVoice
                       ? tr(
-                          "Send a short verification request to ",
-                          "¿Enviar una solicitud de verificación a ",
-                        ) +
-                        prefs.models[id] +
-                        tr(
-                          "? This may incur charges. No mail is included.",
-                          "? Puede tener coste. No incluye correos.",
+                          "Offline dictation is ready. Press the microphone to start and press again to stop. Audio stays on this computer.",
+                          "Dictado local listo. Pulsa el micrófono para empezar y vuelve a pulsarlo para detenerlo. El audio se queda en este equipo.",
                         )
                       : tr(
-                          "Remove this key and disable its features? This does not revoke it at the provider.",
-                          "¿Quitar la clave y desactivar sus funciones? Esto no la revoca en el proveedor.",
+                          "Requires on-device speech recognition and microphone access.",
+                          "Requiere reconocimiento de voz en el equipo y acceso al micrófono.",
+                        )
+                    : prefs.writer === "device"
+                      ? tr(
+                          "Requires a compatible model on this device.",
+                          "Requiere un modelo compatible en el dispositivo.",
+                        )
+                      : tr(
+                          "Use local templates without an AI provider.",
+                          "Usa plantillas locales sin conectar un proveedor de IA.",
                         )}
                 </p>
-                <button onClick={() => ask(undefined)}>
-                  <I name="x" />
-                  {tr("Cancel", "Cancelar")}
-                </button>
-                <button className="primary" onClick={() => submit(decision)}>
-                  <I name={decision === "test" ? "test-pipe" : "trash"} />
-                  {decision === "test"
-                    ? tr("Check connection", "Verificar conexión")
-                    : tr("Confirm removal", "Confirmar eliminación")}
-                </button>
-              </div>
-            ) : (
-              <div className="configActions">
-                {saved && (
-                  <button disabled={changed} onClick={() => ask("remove")}>
-                    <I name="trash" />
-                    {tr("Remove", "Quitar")}
+              )
+            )}
+            {onMachine && (
+              <div className="localGuide">
+                <p role="status">
+                  {!local
+                    ? tr(
+                        "Open the desktop app to use Ollama.",
+                        "Abre la aplicación de escritorio para usar Ollama.",
+                      )
+                    : detected === undefined
+                      ? tr("Looking for Ollama…", "Buscando Ollama…")
+                      : detected === null
+                        ? tr(
+                            "Ollama is not responding. Open Ollama on this computer and retry.",
+                            "Ollama no responde. Abre Ollama en este equipo y vuelve a intentarlo.",
+                          )
+                        : !detected.length
+                          ? tr(
+                              "Install a local chat model in Ollama and refresh.",
+                              "Instala un modelo de chat local en Ollama y actualiza la lista.",
+                            )
+                          : tr(
+                              "Ollama connected · Select an installed model below.",
+                              "Ollama conectado · Elige un modelo instalado abajo.",
+                            )}
+                </p>
+                {local && (
+                  <button
+                    type="button"
+                    disabled={detected === undefined || busy}
+                    onClick={() => retry((n) => n + 1)}
+                  >
+                    {tr("Refresh models", "Actualizar modelos")}
                   </button>
                 )}
-                {!dictation && (saved || (onMachine && local)) && (
-                  <button disabled={dirty} onClick={() => ask("test")}>
-                    <I name="test-pipe" />
-                    {tr("Check model", "Verificar modelo")}
-                  </button>
+                {local && detected === null && (
+                  <a
+                    href={links.ollamaLocal}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <I name="download" />
+                    {tr("Install Ollama", "Instalar Ollama")}
+                  </a>
                 )}
-                {dirty && (
-                  <button onClick={reset}>
-                    {tr("Discard changes", "Descartar cambios")}
-                  </button>
+                {local && (
+                  <small>
+                    127.0.0.1:11434 ·{" "}
+                    {tr(
+                      "Save your selection, then check the model.",
+                      "Guarda tu selección y pulsa «Verificar modelo».",
+                    )}
+                  </small>
                 )}
-                <button
-                  className="primary"
-                  disabled={
-                    !dirty ||
-                    (!!id && !onMachine && !saved && !key.trim()) ||
-                    (!!id && !dictation && !prefs.models[id].trim())
-                  }
-                  onClick={() => submit("save")}
-                >
-                  <I name="check" />
-                  {busy
-                    ? tr("Working…", "Procesando…")
-                    : tr("Save changes", "Guardar cambios")}
-                </button>
               </div>
             )}
-            {msg && <p role={error ? "alert" : "status"}>{msg}</p>}
-          </fieldset>
-        </section>
+            <fieldset disabled={!profile || busy || (onMachine && !local)}>
+              {id && !onMachine && (
+                <>
+                  <div className="controlName">
+                    <label htmlFor="apiKey">
+                      <I name="key" />
+                      {tr("API key", "Clave API")}
+                    </label>
+                    <a
+                      href={links[id]}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      {tr("Get a key", "Obtener clave")}
+                      <I name="external-link" size={15} />
+                    </a>
+                  </div>
+                  <input
+                    id="apiKey"
+                    type="password"
+                    autoComplete="new-password"
+                    maxLength={2048}
+                    spellCheck={false}
+                    value={key}
+                    placeholder={
+                      saved
+                        ? tr(
+                            "Enter a new key to replace",
+                            "Introduce otra clave para reemplazarla",
+                          )
+                        : tr(
+                            "Paste your personal API key",
+                            "Pega tu clave API personal",
+                          )
+                    }
+                    onChange={(e) => {
+                      secret(e.target.value);
+                      notify("");
+                      ask(undefined);
+                    }}
+                  />
+                </>
+              )}
+              {id && !dictation && (
+                <>
+                  {(id === "openai" || id === "nebius") && saved && (
+                    <button
+                      className="outline catalogAction"
+                      type="button"
+                      disabled={busy || !!key}
+                      onClick={fetchCatalog}
+                    >
+                      <I name="refresh" size={16} />
+                      {tr(
+                        "List models from my account",
+                        "Consultar modelos de mi cuenta",
+                      )}
+                    </button>
+                  )}
+                  <label htmlFor="modelId">
+                    <I name="brain" />
+                    {tr("Writing model ID", "Modelo de escritura")}
+                  </label>
+                  <input
+                    id="modelId"
+                    list="modelChoices"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={prefs.models[id]}
+                    onChange={(e) =>
+                      update({
+                        models: {
+                          ...prefs.models,
+                          [id]: e.target.value.trim(),
+                        },
+                      })
+                    }
+                  />
+                  {onMachine &&
+                    !!detected?.length &&
+                    !detected.includes(prefs.models[id]) && (
+                      <p role="status">
+                        {tr(
+                          "This model is not in the installed list.",
+                          "Este modelo no aparece entre los instalados.",
+                        )}
+                      </p>
+                    )}
+                  <datalist id="modelChoices">
+                    {modelList.map((m) => (
+                      <option key={m} value={m} />
+                    ))}
+                  </datalist>
+                  <div className="quickModels">
+                    {modelList.slice(0, 12).map((m) => (
+                      <button
+                        key={m}
+                        aria-pressed={prefs.models[id] === m}
+                        onClick={() =>
+                          update({ models: { ...prefs.models, [id]: m } })
+                        }
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              {dictation && id && (
+                <p>
+                  {tr(
+                    "Writing and dictation share your OpenAI key.",
+                    "Redacción y dictado comparten tu clave de OpenAI.",
+                  )}
+                </p>
+              )}
+              {!dictation && id && (
+                <details className="aiMore">
+                  <summary>
+                    <I name="adjustments-horizontal" />
+                    {onMachine
+                      ? tr("Writing style", "Estilo de escritura")
+                      : tr(
+                          "Writing style and daily limit",
+                          "Estilo de escritura y límite diario",
+                        )}
+                  </summary>
+                  <label>
+                    {tr(
+                      "Instructions included in writing requests",
+                      "Instrucciones incluidas en las solicitudes de escritura",
+                    )}
+                    <textarea
+                      rows={2}
+                      maxLength={600}
+                      value={prefs.style}
+                      onChange={(e) => update({ style: e.target.value })}
+                      placeholder={tr(
+                        "Keep it concise. Use a warm tone.",
+                        "Sé breve y mantén un tono cercano.",
+                      )}
+                    />
+                  </label>
+                  {!onMachine && (
+                    <label>
+                      {tr(
+                        "Requests per day (1–200)",
+                        "Solicitudes al día (1–200)",
+                      )}
+                      <input
+                        type="number"
+                        min="1"
+                        max="200"
+                        value={prefs.daily || ""}
+                        onChange={(e) =>
+                          update({ daily: Number(e.target.value) })
+                        }
+                      />
+                    </label>
+                  )}
+                </details>
+              )}
+              {id && !onMachine && (
+                <p>
+                  {tr(
+                    "API usage may incur charges. You approve each transfer.",
+                    "El uso de la API puede tener coste. Tú autorizas cada envío de datos.",
+                  )}
+                </p>
+              )}
+              {decision && id ? (
+                <div className="decision">
+                  <p>
+                    {decision === "test" && onMachine
+                      ? tr(
+                          "Check the installed model without email content?",
+                          "¿Verificar el modelo instalado sin enviar correos?",
+                        )
+                      : decision === "test"
+                        ? tr(
+                            "Send a short verification request to ",
+                            "¿Enviar una solicitud de verificación a ",
+                          ) +
+                          prefs.models[id] +
+                          tr(
+                            "? This may incur charges. No mail is included.",
+                            "? Puede tener coste. No incluye correos.",
+                          )
+                        : tr(
+                            "Remove this key and disable its features? This does not revoke it at the provider.",
+                            "¿Quitar la clave y desactivar sus funciones? Esto no la revoca en el proveedor.",
+                          )}
+                  </p>
+                  <button onClick={() => ask(undefined)}>
+                    <I name="x" />
+                    {tr("Cancel", "Cancelar")}
+                  </button>
+                  <button className="primary" onClick={() => submit(decision)}>
+                    <I name={decision === "test" ? "test-pipe" : "trash"} />
+                    {decision === "test"
+                      ? tr("Check connection", "Verificar conexión")
+                      : tr("Confirm removal", "Confirmar eliminación")}
+                  </button>
+                </div>
+              ) : (
+                <div className="configActions">
+                  {!dictation &&
+                    id &&
+                    prefs.writer !== base.writer &&
+                    (saved || key.trim() || onMachine) && (
+                      <button
+                        type="button"
+                        disabled={!prefs.models[id].trim()}
+                        onClick={() => submit("connect")}
+                      >
+                        {tr("Save connection only", "Guardar solo conexión")}
+                      </button>
+                    )}
+                  {saved && (
+                    <button disabled={changed} onClick={() => ask("remove")}>
+                      <I name="trash" />
+                      {tr("Remove", "Quitar")}
+                    </button>
+                  )}
+                  {!dictation && (saved || (onMachine && local)) && (
+                    <button
+                      disabled={
+                        changed ||
+                        !id ||
+                        prefs.models[id] !== profile?.models[id]
+                      }
+                      onClick={() => ask("test")}
+                    >
+                      <I name="test-pipe" />
+                      {tr("Check model", "Verificar modelo")}
+                    </button>
+                  )}
+                  {dirty && (
+                    <button onClick={reset}>
+                      {tr("Discard changes", "Descartar cambios")}
+                    </button>
+                  )}
+                  <button
+                    className="primary"
+                    disabled={
+                      !dirty ||
+                      (!!id && !onMachine && !saved && !key.trim()) ||
+                      (!!id && !dictation && !prefs.models[id].trim())
+                    }
+                    onClick={() => submit("save")}
+                  >
+                    <I name="check" />
+                    {busy
+                      ? tr("Working…", "Procesando…")
+                      : tr("Save changes", "Guardar cambios")}
+                  </button>
+                </div>
+              )}
+              {msg && <p role={error ? "alert" : "status"}>{msg}</p>}
+            </fieldset>
+          </section>
+        )}
       </div>
     </div>
   );

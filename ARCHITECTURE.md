@@ -154,3 +154,9 @@ Settings owns Accounts, Writing and AI, and Privacy. The inbox plus button reque
 For earlier IMAP mail, validate the cursor against the last UID in a known window. Resolve its sequence position after read-only EXAMINE and matching UIDVALIDITY, then read up to 100 earlier headers. Only one such page per account is held in memory. It is separate from recent cache, agent context and rule execution. An unavailable HTML part can fall back to plain text without fetching an attachment.
 
 The local AI adapter exposes a name-only model list via GET /api/ai/models. Discovery is independent from the approved model check. Hosted requests cannot use loopback. Local inference still validates model metadata before transmitting any text.
+
+## AI and voice · 0.17.0
+
+The Windows bundle includes a statically linked, CPU-only Whisper helper and local multilingual weights. The WebView AudioWorklet emits 50 ms, 16 kHz mono PCM frames. Local dictation groups speech by pause or 27 seconds, queues bounded requests and passes PCM over stdin to the helper. It has a fixed working directory, fixed model and language allowlist. Cloud transcription uses a complete WAV clip after explicit selection. Hidden views and cancellation release tracks. No cloud fallback is automatic.
+
+Profiles support optional reading and automation assignments. The gateway validates saved keys and runtime eligibility, enforces the automation route, and supports an explicit per-draft provider. Catalog queries have fixed destinations. Ollama, OpenAI, Nebius and OpenRouter use incremental responses for interactive writing. The parser exposes only text and requires a completion event. The final payload carries quota usage. The reader retains the reply source outside the outbound draft. A selection edit is bound to its original ProseMirror document.
