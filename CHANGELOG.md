@@ -1,6 +1,11 @@
 # iClare Mail
 
-## 0.20.0 · Folders and everyday mail
+## 0.20.0 · Carpetas, redacción y seguimiento
+
+- **Mejorar** solicita una sola propuesta en español cuando la interfaz está en español. Se valida antes de mostrarla. Una respuesta truncada, sin cambios o con análisis no sustituye el original.
+- Búsquedas guardadas por cuenta y carpeta. Los agentes registran cada lote antes de leer y distinguen entre una lectura recuperable y una escritura incierta.
+- Revisión local de documentos y comprobación de sumas simples. El lector identifica el adjunto y separa el permiso para compartir su texto con IA del permiso del mensaje.
+
 
 - Folders load for every IMAP account, retry after a busy or failed connection and stay visible in the unified inbox. Personal folders appear as a tree with short names and unread totals.
 - Create, rename and remove empty folders. Mark a folder as read. Empty Trash or Spam and delete permanently after confirmation.

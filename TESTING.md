@@ -110,3 +110,9 @@ Run the desktop browser checks with port 4198 free for the worklet fixture. Chro
 ## Desktop 0.18.0
 
 Run npm test and the desktop browser suite with synthetic audio and fictional SMTP. Check speculative text before stopping, insertion once at the cursor, independent same-account reviews, two windows with different bodies, inbox access, compact layout at 390 and 860 px, and a first check without storing a key. Browser popups exercise the handoff. Also verify the native title-bar close and cancellation on Windows, which browser automation does not cover.
+
+## Comprobaciones adicionales de 0.20.0
+
+- tests/polish.mjs reproduce con un proveedor simulado explicaciones en inglés fragmentadas, salida truncada, texto sin cambios y corrección local. El recorrido web conserva el tipo de respuesta de la pasarela y simula la nueva salida estructurada.
+- tests/agent-recovery.mjs interrumpe un lote de 32 mensajes y comprueba la reanudación sin repetir escrituras. tests/invoice-evidence.mjs comprueba monedas, discrepancias, precisión decimal y validación del archivo de texto.
+- Tras compilar el escritorio, scripts/mail-gallery.mjs acepta GALLERY con los valores mejorar, search, agents e invoice. Cada recorrido genera dieciséis capturas. En mejorar comprueba el borrador anterior, la propuesta y su aplicación sin entrega al servidor de correo.

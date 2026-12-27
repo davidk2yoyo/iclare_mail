@@ -1,8 +1,10 @@
 # iClare Mail · Estado del producto y prioridades
 
-## Escritorio 0.19.0 · Validación de campo
+## Escritorio 0.20.0 · Validación de campo
 
 La ruta actual reúne buzón IMAP, redacción y agentes en Windows. [PROGRESO.md](PROGRESO.md) separa las comprobaciones locales y los requisitos pendientes.
+
+Ya se comprueban sumas sencillas de subtotal, impuestos, descuentos y total. Los lectores admiten PDF con texto y archivos de texto UTF-8. Queda por medir la calidad de Mejorar en modelos locales y de nube con distintos acentos, dictado ambiguo y mensajes largos. Las lecturas de los agentes se recuperan dentro de la ventana de sincronización. Las tareas que necesitan aprobación conservan ese requisito.
 
 Antes de una distribución general quedan las pruebas reales de servidores, avisos del sistema y autenticación de proveedores, la firma del instalador, una revisión de accesibilidad con lector de pantalla y la evaluación de modelos con texto autorizado. Las conversaciones y agentes se limitan a la ventana del buzón. Quedan por evaluar OCR de documentos escaneados, más formatos de adjuntos, cotejo contable de todas las líneas y seguimiento entre clientes que omiten las marcas de respuesta.
 

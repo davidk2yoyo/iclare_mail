@@ -115,3 +115,11 @@ Reply context is separate from SMTP and limited to 4000 characters. Provider res
 ## Desktop draft isolation
 
 Draft URLs contain only random identifiers. No mail, API keys or launch token belong in the URL or web storage. Window close and launch accept only specific loopback routes. SMTP reviews expire independently and disconnect removes all reviews for that account. A provider check consumes the normal cloud allowance but never seals an unsaved credential. A first check may create an encrypted default profile for metering.
+
+## Escritorio 0.20.0
+
+La autorización para usar IA al leer un mensaje no se reutiliza para un documento o un hilo. El lector decodifica TXT y CSV como texto UTF-8, sin evaluar fórmulas. La lectura local conserva como máximo los primeros 64 000 caracteres para la vista. La solicitud de IA iniciada por el usuario incluye como máximo 6000 caracteres. Los adjuntos no se envían automáticamente.
+
+Mejorar valida el objeto de respuesta antes de mostrar contenido en el editor. Si la respuesta local es inválida, Ollama puede recibir una única petición adicional con el original. Las solicitudes de corrección a proveedores de pago no se repiten. Una propuesta aún puede ser incorrecta. El usuario decide si la aplica y si envía el mensaje.
+
+Solo se retoman lecturas de agente vinculadas a la cuenta, al buzón y al identificador del mensaje. Una operación de escritura en estado incierto nunca se repite automáticamente.

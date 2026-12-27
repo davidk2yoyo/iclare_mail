@@ -75,3 +75,26 @@ Se guarda el lote antes de leer el primer mensaje. Se retoman solo lecturas pend
 ## 11 · Facturas y documentos
 
 El lector y el agente comparten comprobaciones de importes y fechas. Las diferencias y monedas conflictivas se marcan para revisión. Se permite revisar un PDF con texto, un TXT o un CSV UTF-8 también en carpetas. La autorización de IA para el cuerpo no autoriza adjuntos ni conversaciones. Se verificaron importes válidos, discrepancias y límites de archivo. Pruebas en Chrome con datos ficticios y capturas en screens/invoice.
+
+## 0.20.0 · Verificación de la entrega del 27 de diciembre de 2026
+
+La versión incorpora los cambios locales de carpetas encontrados en fix/desktop-folders, conservados en c61a0cb. El código del instalador está en 531eab1 en la rama de revisión fix/desktop-super-mail. No se ha publicado ni fusionado en main.
+
+- Pasaron las 105 pruebas de check:mail, los recorridos de escritorio y carpetas, y las verificaciones adicionales de teclado y migración desde 0.18.0. Una repetición intermedia de Chrome cerró la página durante una petición. Se repitió el conjunto completo con resultado satisfactorio. El cambio 3f71e33 corrigió el doble de prueba web que convertía NDJSON a JSON y no simulaba el nuevo contrato de Mejorar. [Verificación web aprobada](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52114765632).
+- Licencias correctas. Auditoría sin vulnerabilidades detectadas. npm verificó 80 firmas de registro y 38 certificaciones de procedencia. No hubo dependencias nuevas.
+- La galería Comparar-0.20.0.html abre 176 capturas de la aplicación en 11 vistas. Se revisaron los cuatro anchos, ambos temas e idiomas. El resumen de factura se redujo para evitar repetir importes, con los datos de origen desplegables.
+- En Chrome 159 en Windows 10.0.26300, Core i5-13500H y 32 GiB, recarga con caché en 224 ms. Con 5000 filas simuladas en 50 páginas, p95 de 148 ms por página y 7,2 ms entre cuadros. Ningún intervalo de los 600 medidos superó 50 ms. Se excluyen el inicio nativo y la demora del proveedor.
+- Siguen pendientes la medición del modelo instalado y la validación del servidor, el micrófono y los avisos del equipo del propietario. No se usaron sus datos. La firma del editor y las aplicaciones OAuth requieren recursos del propietario.
+
+### Windows x64
+
+[Instalador 0.20.0](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52114529304/artifacts/17978920063) · [Registro de Windows](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52114529304/job/161144962146). El trabajo de Windows terminó bien. Se comprobó la instalación, el inicio y cierre de ventana y servicio, el almacén protegido, la voz con audio de referencia y la desinstalación. Defender no detectó amenazas en la carpeta de ejecución, el instalador ni la aplicación instalada en CI. El instalador no tiene certificado de firma de editor.
+
+Se descargó el ZIP al equipo del propietario sin ejecutarlo. Se conservó la marca de Internet y se comprobaron ambos SHA-256 frente al registro de Windows.
+
+- ZIP B3A0EC22CB6E30C7A364B7BBE3FAF7131B2FFA4466B0BF65DB90E99D6AC4F8B9
+- EXE 44DEC48346DA9B5A2AB81E5403ECDFEEDE654C808396E4FF4C94A9F717CB2833
+- screens/Windows-0.20.0/iClare-Mail-Windows-0.20.0.zip
+- screens/Comparar-0.20.0.html
+- screens/Resultados-0.20.0.txt
+- screens/Capturas-y-pruebas-0.20.0.zip

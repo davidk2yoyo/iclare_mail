@@ -181,3 +181,9 @@ Profiles support optional reading and automation assignments. The gateway valida
 A same-origin navigation with a random 128-bit draft identifier opens a separate Tauri window on a worker thread. The desktop entry mounts one composer instead of starting inbox sync. A launch-bound BroadcastChannel transfers just the draft, optional reply context and sender metadata in memory. The service stores independent short-lived SMTP reviews and consumes exact tickets once.
 
 Local Whisper serializes speculative snapshots and final phrases, dropping stale previews on rotation. Only final text reaches the editor. OpenAI audio retains the explicit one-clip flow. Local Ollama validates model metadata, warms through an empty chat request and gives generation a separate deadline renewed on stream activity. No content retry or automatic cloud fallback.
+
+## Tratamiento de respuestas y recuperación en 0.20.0
+
+El servicio de redacción mantiene la lectura incremental del proveedor para detectar progreso y cancelación. El texto visible se libera después de validar la respuesta completa. El editor integrado y el servidor comparten la validación. Ollama local recibe un esquema de un solo campo para la corrección. Una respuesta sin una edición verificable conserva el original y muestra el motivo.
+
+Los agentes reservan las lecturas antes de consultar el contenido del primer mensaje. El registro guarda hasta 250 tareas por cuenta y una lista acotada de identificadores recientes para evitar duplicados. Si todas las plazas están protegidas aparece un aviso. La recuperación depende de que el mensaje siga en la ventana sincronizada. Las escrituras se tratan por separado. El lector de facturas compara cantidades en unidades menores y remite al original cuando no puede establecer un total único.

@@ -1,6 +1,6 @@
 # iClare Mail
 
-## Windows 0.19.0 · Rama de revisión
+## Windows 0.20.0 · Rama de revisión
 
 En GitHub Actions abre la ejecución **Desktop** de la rama `fix/desktop-super-mail`, baja **desktop-Windows** y extrae el ZIP. Abre **iClare-Mail-Setup.exe**. Consulta [Conexiones](CONEXIONES.md) para la instalación y [Progreso](PROGRESO.md) para las verificaciones y límites de esta versión.
 
@@ -9,7 +9,9 @@ En GitHub Actions abre la ejecución **Desktop** de la rama `fix/desktop-super-m
 3. En **Ajustes → Mis respuestas** configura el estilo, las plantillas y las ausencias. **Responder** abre el editor dentro del hilo. **Redactar** abre una ventana aparte. Al enviar dispones de diez segundos para deshacer de forma predeterminada.
 4. En **Agente de correo** elige una plantilla, revisa qué mensajes incluye y pulsa **Probar ahora**. Si la activas, deja abierta la aplicación. Revisa **Por aprobar** y **Actividad**. El icono junto al reloj permite ocultar la ventana sin salir.
 
-La web pública, el entorno de desarrollo y las funciones anteriores que se describen a continuación tienen alcances distintos. Las indicaciones anteriores corresponden a la aplicación de Windows 0.19.0.
+5. En **Escribir con IA → Mejorar**, selecciona un fragmento o usa el texto completo. La sugerencia queda separada del borrador. Pulsa **Reemplazar texto** o **Reemplazar selección** para aceptarla. Si el modelo no devuelve una corrección clara, puedes seguir escribiendo.
+
+La web pública, el entorno de desarrollo y las funciones anteriores que se describen a continuación tienen alcances distintos. Las indicaciones anteriores corresponden a la aplicación de Windows 0.20.0.
 
 
 ## Automatizaciones de correo conectado · rama en desarrollo
@@ -29,7 +31,7 @@ The desktop client connects to existing mailboxes. Windows opens your inbox or s
 
 ## Desktop 0.18.0
 
-Compose, Reply and Forward open independent desktop windows. You can keep reading or open another draft. Drafts live in memory until closed. Check the selected writing model with a pasted key before saving. A hosted check can incur a charge. It uses a fixed prompt without mail content.
+Compose, Reply and Forward open independent desktop windows. You can keep reading or open another draft. Desktop drafts are encrypted locally and can be recovered from Drafts. Check the selected writing model with a pasted key before saving. A hosted check can incur a charge. It uses a fixed prompt without mail content.
 
 Windows x64 bundles multilingual Whisper base. Click the microphone to dictate directly into a draft, writing instruction or rule request. The waveform follows microphone input. Local Whisper previews speech during capture and inserts finalized phrases at pauses, every ten seconds of continuous speech or on stop. OpenAI voice is a separate paid choice that sends the recorded clip on stop or at the two-minute limit. Cancel before then to discard it.
 
