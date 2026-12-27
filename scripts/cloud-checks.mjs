@@ -6,7 +6,11 @@ export async function cloudChecks(browser, url = "http://127.0.0.1:4197/") {
     viewport: { width: 1366, height: 900 },
   });
   page.setDefaultTimeout(8000);
-  const { env, calls, send } = gateway();
+  const { env, calls, send } = gateway((n) =>
+    n === 4
+      ? JSON.stringify({ texto: "Texto revisado." })
+      : "Respuesta de prueba",
+  );
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
@@ -26,7 +30,7 @@ export async function cloudChecks(browser, url = "http://127.0.0.1:4197/") {
     );
     await route.fulfill({
       status: response.status,
-      contentType: "application/json",
+      headers: Object.fromEntries(response.headers),
       body: await response.text(),
     });
   });
@@ -132,8 +136,9 @@ export async function cloudChecks(browser, url = "http://127.0.0.1:4197/") {
     await by("Reemplazar texto").click();
     assert.equal(
       await page.locator(".ProseMirror").innerText(),
-      "Respuesta de prueba",
+      "Texto revisado.",
     );
+    assert.match(calls[3].body, /Corrige ortografía/);
     assert.equal(calls.length, 4);
     await page.reload();
     await nav("Configuración de IA");
