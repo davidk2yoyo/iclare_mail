@@ -1,3 +1,4 @@
+import { FolderPicker, Panel } from "./FolderPicker";
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState, useRef } from "react";
 import {
@@ -66,6 +67,9 @@ export function useFolders(
   const live = useRef(hooks);
   live.current = hooks;
   const mounted = useRef(true);
+  const [moving, move] = useState<Row[]>(),
+    [formError, showError] = useState("");
+  const drag = useRef<Row[]>([]);
   const [trees, plant] = useState<Record<string, Tree>>({}),
     [counts, count] = useState<Record<string, Record<string, number>>>({}),
     [page, put] = useState<FolderPage>(),
@@ -151,7 +155,7 @@ export function useFolders(
   }, [ids]);
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => tell(undefined), 20000);
+    const t = setTimeout(() => tell(undefined), 8000);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -319,10 +323,25 @@ export function useFolders(
     }
   }
   /** Create, rename or remove a folder. Resolves to true when it worked. */
+  async function create(account: string, name: string) {
+    const r = await send<{ folders: Folder[]; path: string }>(account, {
+      kind: "create",
+      name,
+    });
+    plant((v) => ({ ...v, [account]: { folders: r.folders } }));
+    if (!r.path) throw Error("changed");
+    return r.path;
+  }
   async function manage(account: string, body: object) {
+    showError("");
     try {
-      const r = await send<{ folders: Folder[] }>(account, body);
+      const r = await send<{ folders: Folder[]; path?: string }>(account, body);
       plant((v) => ({ ...v, [account]: { folders: r.folders } }));
+      recount(account, 100);
+      if (r.path) {
+        await visit(r.path, {}, undefined, account);
+        return true;
+      }
       const p = latest.current;
       if (
         p?.id === account &&
@@ -332,7 +351,7 @@ export function useFolders(
         await visit("INBOX", {}, undefined, account);
       return true;
     } catch (e) {
-      note(reason(e, tr));
+      showError(reason(e, tr));
       return false;
     }
   }
@@ -386,6 +405,13 @@ export function useFolders(
     visit,
     edit,
     manage,
+    create,
+    moving,
+    move,
+    drag,
+    formError,
+    showError,
+    send,
     whole,
     toast,
     dismiss: () => tell(undefined),
@@ -464,9 +490,51 @@ export function FolderRail({
   tr: Tr;
 }) {
   const several = s.accounts.length > 1;
-  const [shut, fold] = useState<string[]>([]),
+  const [shut, fold] = useState<string[]>(() => {
+      try {
+        return JSON.parse(localStorage.getItem("mail.folded") || "[]");
+      } catch {
+        return [];
+      }
+    }),
     [adding, add] = useState<string>(),
-    [menu, open] = useState<string>();
+    [over, highlight] = useState(""),
+    [menu, open] = useState<{ a: Account; f: Folder; x: number; y: number }>(),
+    [mode, setMode] = useState(""),
+    [remove, inspect] = useState<{ count: number; ticket: string }>();
+  useEffect(() => {
+    try {
+      localStorage.setItem("mail.folded", JSON.stringify(shut));
+    } catch {}
+  }, [shut]);
+  function close() {
+    open(undefined);
+    setMode("");
+    inspect(undefined);
+    s.showError("");
+  }
+  function context(a: Account, f: Folder, e: React.MouseEvent) {
+    e.preventDefault();
+    close();
+    open({ a, f, x: e.clientX, y: e.clientY });
+  }
+  const choices = menu
+    ? (s.trees[menu.a.id]?.folders || []).filter(
+        (x) =>
+          x.path !== menu.f.path &&
+          !x.closed &&
+          !["trash", "junk", "all", "flagged"].includes(x.role) &&
+          !(
+            menu.f.delimiter &&
+            x.path.startsWith(menu.f.path + menu.f.delimiter)
+          ),
+      )
+    : [];
+  async function saveMenu(body: object) {
+    if (!menu) return false;
+    return s.manage(menu.a.id, { folder: menu.f.path, ...body });
+  }
+  const failure = s.formError && <p role="alert">{s.formError}</p>;
   const place = s.pending ?? {
     id: s.page?.id ?? (scope || (several ? "" : s.accounts[0]?.id)),
     path: s.page?.filters.star ? "*" : s.folder,
@@ -475,37 +543,33 @@ export function FolderRail({
     const Icon = icons[f.role] ?? FolderIcon;
     const key = a.id + f.path;
     const unread = s.counts[a.id]?.[f.path];
-    if (own && menu === key)
-      return (
-        <div className="folderEdit" key={key}>
-          <NameForm
-            tr={tr}
-            initial={leafName(f)}
-            done={() => open(undefined)}
-            save={(name) =>
-              s.manage(a.id, { kind: "rename", folder: f.path, name })
-            }
-          />
-          <button
-            onClick={async () => {
-              if (
-                confirm(
-                  tr("Delete this folder? ", "¿Eliminar esta carpeta? ") +
-                    leafName(f),
-                ) &&
-                (await s.manage(a.id, { kind: "remove", folder: f.path }))
-              )
-                open(undefined);
-            }}
-          >
-            <Trash2 size={15} />
-            {tr("Delete folder", "Eliminar carpeta")}
-          </button>
-        </div>
-      );
+    const mayDrop = () =>
+      !f.closed &&
+      !["*", "all", "flagged", "sent", "drafts"].includes(f.role) &&
+      f.path !== "*" &&
+      f.path !== s.folder &&
+      s.drag.current.length > 0 &&
+      s.drag.current.every((r) => r.a.id === a.id);
     return (
       <div
-        className="folderEntry"
+        className={"folderEntry" + (over === key ? " dropHere" : "")}
+        onContextMenu={(e) => {
+          if (!f.closed && f.path !== "*") context(a, f, e);
+        }}
+        onDragOver={(e) => {
+          if (mayDrop()) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            highlight(key);
+          }
+        }}
+        onDragLeave={() => highlight("")}
+        onDrop={(e) => {
+          e.preventDefault();
+          highlight("");
+          if (mayDrop()) s.edit(s.drag.current, "move", { target: f.path });
+          s.drag.current = [];
+        }}
         key={key}
         style={{ "--depth": depth } as React.CSSProperties}
       >
@@ -532,7 +596,7 @@ export function FolderRail({
             className="folderMore"
             aria-label={tr("Edit folder ", "Editar carpeta ") + leafName(f)}
             title={tr("Edit folder", "Editar carpeta")}
-            onClick={() => open(key)}
+            onClick={(e) => context(a, f, e)}
           >
             <MoreHorizontal size={15} />
           </button>
@@ -587,12 +651,12 @@ export function FolderRail({
             {!closed && (
               <>
                 {known.map((f) => entry(a, f))}
-                {own.length > 0 && (
+                {a.kind === "imap" && tree?.folders && (
                   <small className="railLabel">
                     {tr("My folders", "Mis carpetas")}
                   </small>
                 )}
-                {own.map((f) => entry(a, f, f.depth, true))}
+
                 {a.kind === "imap" &&
                   (tree?.failed ? (
                     <button onClick={() => void s.list(a.id)}>
@@ -614,16 +678,175 @@ export function FolderRail({
                       save={(name) => s.manage(a.id, { kind: "create", name })}
                     />
                   ) : (
-                    <button className="railAdd" onClick={() => add(a.id)}>
+                    <button
+                      className="railAdd"
+                      onClick={() => {
+                        s.showError("");
+                        add(a.id);
+                      }}
+                    >
                       <FolderPlus size={17} />
                       <span>{tr("New folder", "Nueva carpeta")}</span>
                     </button>
                   ))}
+                {adding === a.id && failure}
+                {own.map((f) => entry(a, f, f.depth, true))}
               </>
             )}
           </section>
         );
       })}
+      {menu &&
+        (mode === "parent" || mode === "rescue" ? (
+          <FolderPicker
+            id={menu.a.id}
+            tr={tr}
+            root={mode === "parent"}
+            folders={choices}
+            close={close}
+            title={
+              mode === "parent"
+                ? tr("Move folder", "Mover carpeta")
+                : tr(
+                    "Move messages and delete folder",
+                    "Mover los correos y eliminar la carpeta",
+                  )
+            }
+            description={
+              leafName(menu.f) +
+              (remove
+                ? " · " + remove.count + " " + tr("messages", "correos")
+                : "")
+            }
+            pick={async (path) => {
+              const op =
+                mode === "parent"
+                  ? { kind: "rename", parent: path, name: leafName(menu.f) }
+                  : { kind: "rescue", target: path, ticket: remove?.ticket };
+              if (
+                mode === "rescue" &&
+                !confirm(
+                  tr(
+                    "Move messages and delete the empty folder? ",
+                    "¿Mover los correos y eliminar la carpeta vacía? ",
+                  ) +
+                    remove?.count +
+                    " → " +
+                    path,
+                )
+              )
+                throw Error("invalid");
+              if (!(await saveMenu(op))) throw Error("uncertain");
+            }}
+          />
+        ) : (
+          <Panel
+            key={mode}
+            point={!mode ? menu : undefined}
+            cls="folderOptions"
+            title={leafName(menu.f)}
+            close={close}
+          >
+            {mode === "rename" || mode === "child" ? (
+              <NameForm
+                tr={tr}
+                initial={mode === "rename" ? leafName(menu.f) : ""}
+                done={close}
+                save={(name) =>
+                  saveMenu(
+                    mode === "rename"
+                      ? { kind: "rename", name }
+                      : { kind: "create", parent: menu.f.path, name },
+                  )
+                }
+              />
+            ) : remove ? (
+              <>
+                <p>
+                  {remove.count} {tr("messages", "correos")}
+                </p>
+                <button className="primary" onClick={() => setMode("rescue")}>
+                  {tr(
+                    "Move messages to… and delete",
+                    "Mover los correos a… y eliminar",
+                  )}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => {
+                    void s.visit(menu.f.path, {}, undefined, menu.a.id);
+                    close();
+                  }}
+                >
+                  {tr("Open", "Abrir")}
+                </button>
+                {!!menu.f.delimiter && (
+                  <button onClick={() => setMode("child")}>
+                    {tr("New subfolder", "Nueva subcarpeta")}
+                  </button>
+                )}
+                {menu.f.role === "custom" && (
+                  <>
+                    <button onClick={() => setMode("rename")}>
+                      {tr("Rename", "Cambiar nombre")}
+                    </button>
+                    <button onClick={() => setMode("parent")}>
+                      {tr("Move folder…", "Mover carpeta…")}
+                    </button>
+                  </>
+                )}
+                <button
+                  onClick={async () => {
+                    try {
+                      await s.send(menu.a.id, {
+                        kind: "seen",
+                        folder: menu.f.path,
+                      });
+                      s.recount(menu.a.id, 100);
+                      await s.visit(menu.f.path, {}, undefined, menu.a.id);
+                      close();
+                    } catch (e) {
+                      s.showError(reason(e, tr));
+                    }
+                  }}
+                >
+                  {tr("Mark all read", "Marcar todo como leído")}
+                </button>
+                {menu.f.role === "custom" && (
+                  <button
+                    className="danger"
+                    onClick={async () => {
+                      try {
+                        const r = await s.send<{
+                          count: number;
+                          ticket: string;
+                        }>(menu.a.id, { kind: "inspect", folder: menu.f.path });
+                        if (r.count) inspect(r);
+                        else if (
+                          confirm(
+                            tr(
+                              "Delete empty folder? ",
+                              "¿Eliminar la carpeta vacía? ",
+                            ) + leafName(menu.f),
+                          ) &&
+                          (await saveMenu({ kind: "remove" }))
+                        )
+                          close();
+                      } catch (e) {
+                        s.showError(reason(e, tr));
+                      }
+                    }}
+                  >
+                    {tr("Delete folder", "Eliminar carpeta")}
+                  </button>
+                )}
+              </>
+            )}
+            {failure}
+          </Panel>
+        ))}
     </nav>
   );
 }
@@ -669,15 +892,6 @@ export function MailTools({
   const unread = rows.some((r) => r.unread),
     plain = rows.some((r) => !r.flagged);
   const owners = [...new Set(rows.map((r) => r.a.id))];
-  const targets =
-    owners.length === 1
-      ? (s.trees[owners[0]]?.folders ?? []).filter(
-          (f) =>
-            !f.closed &&
-            f.path !== s.folder &&
-            !["flagged", "all", "drafts", "sent"].includes(f.role),
-        )
-      : [];
   const forever = ["trash", "junk"].includes(s.role);
   const tools = [
     [
@@ -733,29 +947,19 @@ export function MailTools({
                 size={16}
                 fill={k === "star" && !plain ? "currentColor" : "none"}
               />
+              <span className="toolName">{text}</span>
             </button>
           ),
       )}
-      {targets.length > 0 && (
-        <label title={tr("Move", "Mover")}>
+      {owners.length === 1 && (
+        <button
+          title={tr("Move to… (V)", "Mover a… (V)")}
+          aria-label={tr("Move", "Mover")}
+          onClick={() => s.move(rows)}
+        >
           <FolderInput size={16} />
-          <select
-            aria-label={tr("Move", "Mover")}
-            value=""
-            onChange={(e) => s.edit(rows, "move", { target: e.target.value })}
-          >
-            <option value="" disabled>
-              {tr("Move", "Mover")}
-            </option>
-            {targets.map((f) => (
-              <option key={f.path} value={f.path}>
-                {f.role === "custom" && f.parent && f.parent !== "INBOX"
-                  ? f.path
-                  : label(f, tr)}
-              </option>
-            ))}
-          </select>
-        </label>
+          {tr("Move to…", "Mover a…")}
+        </button>
       )}
       {snooze && s.role === "inbox" && (
         <button
@@ -776,7 +980,7 @@ export function Commands({
 }: {
   tr: Tr;
   compose: () => void;
-  act: (what: "archive" | "trash" | "read" | "star" | "reply") => void;
+  act: (what: "move" | "archive" | "trash" | "read" | "star" | "reply") => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const actions: [string, string, () => void][] = [
@@ -789,6 +993,7 @@ export function Commands({
     ],
     [tr("Next", "Siguiente"), "J", () => step(1)],
     [tr("Previous", "Anterior"), "K", () => step(-1)],
+    [tr("Move", "Mover"), "V", () => act("move")],
     [tr("Reply", "Responder"), "R", () => act("reply")],
     [tr("Archive", "Archivar"), "E", () => act("archive")],
     [tr("Delete", "Eliminar"), "DELETE", () => act("trash")],
@@ -856,5 +1061,28 @@ export function Commands({
         ))}
       </dialog>
     </>
+  );
+}
+
+export function MoveMail({ s, tr }: { s: FolderState; tr: Tr }) {
+  const rows = s.moving;
+  if (!rows?.length) return null;
+  const { id, address } = rows[0].a;
+  return (
+    <FolderPicker
+      id={id}
+      tr={tr}
+      description={
+        address + " · " + rows.length + " " + tr("selected", "seleccionados")
+      }
+      close={() => s.move(undefined)}
+      folders={(s.trees[id]?.folders ?? []).filter(
+        (f) =>
+          f.path !== s.folder &&
+          !["all", "flagged", "drafts", "sent"].includes(f.role),
+      )}
+      create={(name) => s.create(id, name)}
+      pick={(target) => s.edit(rows, "move", { target })}
+    />
   );
 }

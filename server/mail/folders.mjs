@@ -112,6 +112,13 @@ export async function folderOperation(client, op) {
   const epoch = String(box.uidValidity);
   check(box.uidValidity && (!op.epoch || epoch === op.epoch));
   if (write) check(!box.readOnly);
+  if (op.kind === "inspect") {
+    const ids = box.exists
+      ? await client.search({ all: true }, { uid: true })
+      : [];
+    check(Array.isArray(ids));
+    return { epoch, ids: ids.map(String) };
+  }
   if (op.kind === "seen") {
     const ids = box.exists
       ? await client.search({ seen: false, deleted: false }, { uid: true })
@@ -273,10 +280,12 @@ const validName = (name, delimiter) =>
   !inbox(name.trim());
 
 export function folderService(socket, cache, history) {
+  const removals = new Map();
   const views = new Map(),
     undo = new Map(),
     folders = new Map();
   function drop(id) {
+    removals.delete(id);
     views.delete(id);
     undo.delete(id);
     folders.delete(id);
@@ -327,11 +336,72 @@ export function folderService(socket, cache, history) {
         parent: parent?.path,
         delimiter,
       });
-      return { path, folders: await refresh() };
+      const updated = await refresh();
+      return {
+        path:
+          path ||
+          updated.find(
+            (f) => f.name === name && (!parent || f.parent === parent.path),
+          )?.path,
+        folders: updated,
+      };
     }
     const folder = b.folder ?? "INBOX";
     const current = folder === "INBOX" ? undefined : await find(folder);
     check(folder === "INBOX" || current);
+    if (kind === "inspect" || kind === "rescue") {
+      const list = await refresh();
+      check(
+        list.some((f) => f.path === folder && f.role === "custom" && !f.closed),
+      );
+      if (list.some((f) => f.parent === folder)) throw Error("notEmpty");
+      const data = await call({ kind: "inspect", folder });
+      if (kind === "inspect") {
+        const ticket = randomUUID();
+        removals.set(id, {
+          folder,
+          ticket,
+          ...data,
+          until: Date.now() + 300000,
+        });
+        return { count: data.ids.length, ticket };
+      }
+      const intent = removals.get(id);
+      if (intent?.ticket === b.ticket) removals.delete(id);
+      check(
+        intent &&
+          intent.ticket === b.ticket &&
+          intent.folder === folder &&
+          intent.until > Date.now() &&
+          intent.epoch === data.epoch &&
+          intent.ids.join() === data.ids.join(),
+      );
+      check(
+        b.target !== folder &&
+          list.some(
+            (f) =>
+              f.path === b.target &&
+              !f.closed &&
+              !["trash", "junk", "all", "flagged"].includes(f.role),
+          ),
+      );
+      for (let i = 0; i < data.ids.length; i += 100) {
+        try {
+          await call({
+            kind: "edit",
+            folder,
+            epoch: data.epoch,
+            ids: data.ids.slice(i, i + 100),
+            target: b.target,
+          });
+        } catch {
+          throw Error("uncertain");
+        }
+      }
+      await call({ kind: "remove", folder });
+      views.delete(id);
+      return { folders: await refresh(), path: b.target };
+    }
     if (kind === "rename" || kind === "remove") {
       if (current?.role !== "custom") throw Error("invalid");
       if (kind === "remove") {
@@ -340,13 +410,27 @@ export function folderService(socket, cache, history) {
         await call({ kind, folder });
       } else {
         if (!validName(b.name, current.delimiter)) throw Error("invalid");
-        const path =
-          (current.parent ? current.parent + current.delimiter : "") +
-          b.name.trim();
+        const parent = b.parent ?? current.parent;
+        if (
+          parent &&
+          (!current.delimiter ||
+            parent === folder ||
+            parent.startsWith(folder + current.delimiter) ||
+            !folders
+              .get(id)
+              .some(
+                (f) => f.path === parent && f.delimiter === current.delimiter,
+              ))
+        )
+          throw Error("invalid");
+        const path = (parent ? parent + current.delimiter : "") + b.name.trim();
         if (folders.get(id).some((f) => f.path === path))
           throw Error("duplicate");
         await call({ kind, folder, path });
+        views.delete(id);
+        return { path, folders: await refresh() };
       }
+      removals.delete(id);
       views.delete(id);
       return { folders: await refresh() };
     }

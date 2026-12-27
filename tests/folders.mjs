@@ -300,3 +300,53 @@ test("Clicks wait for a running sync and a dropped connection reconnects", async
   server.cut();
   assert.equal((await folder({ kind: "view", folder: "Spam" })).rows.length, 2);
 });
+
+test("Personal folders use the server separator, reparent, count and rescue mail before removal", async (t) => {
+  for (const delimiter of ["/", "."]) {
+    const { folder, subjects } = await setup(t, {
+      delimiter,
+      folders: {
+        INBOX: {},
+        Clientes: {},
+        Proyectos: {},
+        Pagos: { messages: letters(3) },
+      },
+    });
+    await folder({ kind: "folders" });
+    const made = await folder({
+      kind: "create",
+      parent: "Clientes",
+      name: "Bogotá",
+    });
+    assert.equal(made.path, "Clientes" + delimiter + "Bogotá");
+    await assert.rejects(
+      folder({ kind: "create", parent: "Clientes", name: "Bogotá" }),
+    );
+    const moved = await folder({
+      kind: "rename",
+      folder: made.path,
+      name: "Bogotá",
+      parent: "Proyectos",
+    });
+    assert.ok(
+      moved.folders.some((x) => x.path === "Proyectos" + delimiter + "Bogotá"),
+    );
+    const check = await folder({ kind: "inspect", folder: "Pagos" });
+    assert.equal(check.count, 3);
+    await assert.rejects(
+      folder({
+        kind: "rescue",
+        folder: "Pagos",
+        target: "Clientes",
+        ticket: "wrong",
+      }),
+    );
+    await folder({
+      kind: "rescue",
+      folder: "Pagos",
+      target: "Clientes",
+      ticket: check.ticket,
+    });
+    assert.equal(subjects("Clientes").length, 3);
+  }
+});

@@ -102,3 +102,9 @@ Se descargó el ZIP al equipo del propietario sin ejecutarlo. Se conservó la ma
 ## 12 · Revisión posterior al instalador 0.20.0
 
 El instalador de 531eab1 no incluye estas correcciones: importes con porcentaje de IVA, descarte de textos legítimos que mencionan a un usuario y bloqueo de envío con [PENDING]. Se añadieron pruebas para los tres casos.
+
+## Correo · pasos 1 y 2
+
+Rama fix/desktop-correo desde origin/main 323bc0d. Se revisaron capturas en Mobbin y se documentó qué conservar y descartar en docs/correo-referencias.md. Antes de editar la aplicación se presentaron cinco propuestas de interfaz con datos ficticios. En la base se reprodujeron 16 ausencias visibles y tres fallos de contrato de carpetas, filtros y fragmentos.
+
+La interfaz ofrece el selector compartido, creación al mover, V, menús de mensaje y carpeta, arrastre y selección con Mayús. Se verificó la reubicación de una subcarpeta con acentos en dos jerarquías y la retirada de una carpeta tras rescatar sus tres mensajes. El servidor vuelve a comprobar la lista de identificadores y el recuento antes de eliminar. La carpeta debe estar vacía y sin subcarpetas. El recorrido de dos cuentas pasó con el selector nuevo.

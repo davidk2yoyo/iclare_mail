@@ -7,11 +7,15 @@ const q = (s) =>
     : '"' + String(s).replace(/(["\\])/g, "\\$1") + '"';
 export async function imapServer({
   move = true,
+  delimiter = "/",
+  disconnectMove = 0,
+  gmail = false,
   uidplus = true,
   prefix = "",
   folders,
 }) {
   // folders: { path: { use, noselect, messages: [{ from, to, subject, flags, body }] } }
+  let moves = 0;
   let validity = 100;
   const boxes = new Map();
   const add = (path, f = {}) =>
@@ -34,6 +38,7 @@ export async function imapServer({
   const sockets = new Set();
   const caps = () =>
     "IMAP4rev1 NAMESPACE SPECIAL-USE IDLE" +
+    (gmail ? " X-GM-EXT-1" : "") +
     (move ? " MOVE" : "") +
     (uidplus ? " UIDPLUS" : "");
   const server = createServer((socket) => {
@@ -65,6 +70,15 @@ export async function imapServer({
       function one() {
         const k = t[i++].toUpperCase();
         const next = () => t[i++].toLowerCase();
+        if (k === "NOT") {
+          const child = one();
+          return (m) => !child(m);
+        }
+        if (k === "HEADER") {
+          next();
+          next();
+          return (m) => m.attachment;
+        }
         if (k === "ALL") return () => true;
         if (k === "UNDELETED") return (m) => !m.flags.has("\\Deleted");
         if (k === "UNSEEN") return (m) => !m.flags.has("\\Seen");
@@ -124,7 +138,11 @@ export async function imapServer({
             ")",
         );
       }
-      if (/BODYSTRUCTURE/i.test(want))
+      if (/BODYSTRUCTURE/i.test(want) && m.attachment)
+        out.push(
+          'BODYSTRUCTURE (("TEXT" "PLAIN" ("CHARSET" "utf-8") NIL NIL "8BIT" 45 1)("APPLICATION" "PDF" ("NAME" "detail.pdf") NIL NIL "BASE64" 240 NIL ("ATTACHMENT" ("FILENAME" "detail.pdf"))) "MIXED")',
+        );
+      else if (/BODYSTRUCTURE/i.test(want))
         out.push(
           'BODYSTRUCTURE ("TEXT" "PLAIN" ("CHARSET" "utf-8") NIL NIL "8BIT" ' +
             Buffer.byteLength(m.body) +
@@ -193,7 +211,7 @@ export async function imapServer({
           logins++;
           return ok("[CAPABILITY " + caps() + "] in");
         case "NAMESPACE":
-          say("* NAMESPACE ((" + q(prefix) + ' "/")) NIL NIL');
+          say("* NAMESPACE ((" + q(prefix) + " " + q(delimiter) + ")) NIL NIL");
           return ok();
         case "LIST":
         case "LSUB":
@@ -210,7 +228,9 @@ export async function imapServer({
                   [b.use, b.noselect && "\\Noselect"]
                     .filter(Boolean)
                     .join(" ") +
-                  ') "/" ' +
+                  ") " +
+                  q(delimiter) +
+                  " " +
                   q(path),
               );
           return ok();
@@ -270,6 +290,7 @@ export async function imapServer({
           const list = pick(t[0], true);
           const code = copy(list, target);
           if (cmd === "UID MOVE") remove(list);
+          if (++moves === disconnectMove) return socket.destroy();
           return ok(uidplus ? code : "done");
         }
         case "UID EXPUNGE":

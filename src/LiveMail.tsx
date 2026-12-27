@@ -1,9 +1,11 @@
+import { Panel } from "./FolderPicker";
 import { SearchMail } from "./SearchMail";
 import { AgentDesk } from "./AgentDesk";
 import { readMailbox, reason } from "./mail-read";
 import { DraftList, LocalDrafts } from "./LiveOutbox";
 import {
   FolderRail,
+  MoveMail,
   MailTools,
   Commands,
   useFolders,
@@ -74,6 +76,8 @@ export function LiveMail({
   const [flows, manage] = useState<{ id: string; subject: string }>();
   const [desk, workspace] = useState(false),
     [pendingReply, reviewReply] = useState<{ key: string; text: string }>();
+  const [context, setContext] = useState<{ row: Row; x: number; y: number }>();
+  const anchor = useRef<string>("");
   const [assistant, agent] = useState(startAgent);
   const demos = useRef(new Map<string, ReturnType<typeof inboxAgent>>());
   const demo = (id: string) => {
@@ -167,6 +171,21 @@ export function LiveMail({
   );
   const selected = visible.find((m) => key(m) === active);
   const picked = visible.filter((m) => folders.checked.includes(key(m)));
+  const selectedRows = (r: Row) => (picked.includes(r) ? picked : [r]);
+  const movable = (items: Row[]) => {
+    if (
+      items.length &&
+      items.every((x) => x.a.kind === "imap" && x.a.id === items[0].a.id)
+    )
+      folders.move(items);
+    else
+      note(
+        tr(
+          "Select messages in a single account.",
+          "Selecciona correos de una misma cuenta.",
+        ),
+      );
+  };
   const outgoing = !!folders.page && ["sent", "drafts"].includes(folders.role);
   const color = (a: Account) => swatch(a.id, accounts.indexOf(a));
   const date = (n: number | null, long = false) =>
@@ -610,6 +629,10 @@ export function LiveMail({
               tr={tr}
               compose={() => compose()}
               act={(what) => {
+                if (what === "move") {
+                  movable(picked.length ? picked : selected ? [selected] : []);
+                  return;
+                }
                 if (what === "reply") {
                   if (body && selected && folders.role !== "drafts")
                     compose("reply");
@@ -682,6 +705,41 @@ export function LiveMail({
           </button>
         </div>
       </div>
+      <MoveMail s={folders} tr={tr} />
+      {context && (
+        <Panel
+          cls="messageMenu"
+          point={context}
+          title={context.row.from}
+          close={() => setContext(undefined)}
+        >
+          <button
+            onClick={() => {
+              const row = context.row;
+              setContext(undefined);
+              if (selected === row && body) compose("reply");
+              else {
+                reviewReply({ key: key(row), text: "" });
+                void load(row);
+              }
+            }}
+          >
+            {tr("Reply", "Responder")}
+          </button>
+          <div
+            onClick={(e) => {
+              if ((e.target as Element).closest("button"))
+                setContext(undefined);
+            }}
+          >
+            <MailTools
+              state={folders}
+              rows={selectedRows(context.row)}
+              tr={tr}
+            />
+          </div>
+        </Panel>
+      )}
       {message && (
         <div className="liveNotice" role="status">
           {message}
@@ -920,19 +978,51 @@ export function LiveMail({
                 </button>
               )}
               {visible.map((r) => (
-                <div className="messageLine" key={key(r)}>
+                <div
+                  className="messageLine"
+                  key={key(r)}
+                  draggable={folders.on && r.a.kind === "imap"}
+                  onDragStart={(e) => {
+                    folders.drag.current = selectedRows(r);
+                    e.dataTransfer.setData("application/x-iclare", "move");
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragEnd={() => {
+                    folders.drag.current = [];
+                  }}
+                  onContextMenu={(e) => {
+                    if (folders.on && r.a.kind === "imap") {
+                      e.preventDefault();
+                      setContext({ row: r, x: e.clientX, y: e.clientY });
+                    }
+                  }}
+                >
                   {folders.on && r.a.kind === "imap" && (
                     <input
                       aria-label={tr("Select ", "Seleccionar ") + r.from}
                       type="checkbox"
                       checked={folders.checked.includes(key(r))}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const start = visible.findIndex(
+                            (m) => key(m) === anchor.current,
+                          ),
+                          end = visible.indexOf(r);
+                        const keys =
+                          (e.nativeEvent as MouseEvent).shiftKey && start >= 0
+                            ? visible
+                                .slice(
+                                  Math.min(start, end),
+                                  Math.max(start, end) + 1,
+                                )
+                                .map(key)
+                            : [key(r)];
+                        anchor.current = key(r);
                         folders.check(
                           e.target.checked
-                            ? [...folders.checked, key(r)]
-                            : folders.checked.filter((x) => x !== key(r)),
-                        )
-                      }
+                            ? [...new Set([...folders.checked, ...keys])]
+                            : folders.checked.filter((x) => !keys.includes(x)),
+                        );
+                      }}
                     />
                   )}
                   <button
