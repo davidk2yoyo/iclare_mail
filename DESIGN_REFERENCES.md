@@ -118,3 +118,9 @@ Public Mobbin references [Perplexity audio input](https://mobbin.com/explore/scr
 - [Productboard](https://mobbin.com/screens/e62f8644-2c53-43d3-8c49-f2563361340a?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). La actividad muestra fecha y estado junto al mensaje de origen.
 - [incident.io](https://mobbin.com/screens/a42143a6-b342-4116-8541-845968594147?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Las tareas por aprobar se distinguen de las que esperan lectura.
 - [Snowflake](https://mobbin.com/screens/ad4cad64-a7ce-44d9-8be6-ffe9ceb1619f?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Una lectura fallida permite volver a intentarlo. Una escritura incierta queda para verificación.
+
+## 11 · Facturas y documentos
+
+- [Programa](https://mobbin.com/screens/894fa80b-0eeb-460b-a82e-dcca7758d5fc?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Se comparan subtotal, descuento, impuesto y total con importes enteros en centavos.
+- [Bonsai](https://mobbin.com/screens/48fe9774-3ce8-4e84-9541-1873fbfaef9f?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Se agrupan la moneda, el total y la fecha de vencimiento.
+- [Contra](https://mobbin.com/screens/7d7cc53c-bc85-4408-afa5-c872779a7fe4?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). El documento se identifica por nombre. El lector muestra el origen y permite volver al mensaje.

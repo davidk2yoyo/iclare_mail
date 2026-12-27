@@ -1,3 +1,4 @@
+import { InvoiceReview } from "./InvoiceReview";
 import { validProposal } from "./agent-contract";
 import { useAi, errorText } from "./AiSession";
 import { useReplies } from "./MyReplies";
@@ -411,12 +412,8 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
           </p>
         )}
         {e.summary && <p>{e.summary}</p>}
-        {e.quote && (
-          <blockquote>
-            {e.pdf ? "PDF · " : ""}
-            {e.quote}
-          </blockquote>
-        )}
+        {e.pdf && <small>PDF</small>}
+        <InvoiceReview tr={t} proof={e} />
         {e.draft && <p style={{ whiteSpace: "pre-line" }}>{e.draft}</p>}
         {e.at && (
           <p>

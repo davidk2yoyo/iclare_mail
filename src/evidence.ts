@@ -13,21 +13,7 @@ export function evidence(input: string) {
     new Date(iso).toISOString().slice(0, 10) === iso
       ? iso
       : "";
-  const match = s.match(
-    /\b(?:total(?: a pagar| due)?|amount due|importe)\s*:?\s*(USD|COP|EUR|MXN|GBP|€)?\s*\$?\s*(\d[\d.,]*\d|\d)\s*(USD|COP|EUR|MXN|GBP|€)?/i,
-  );
-  const value = match?.[2] ?? "",
-    currency = (match?.[1] || match?.[3] || "")
-      .toUpperCase()
-      .replace("€", "EUR");
-  const normalized = value
-    .replace(/[.,](?=\d{3}(?:[.,]|$))/g, "")
-    .replace(",", ".");
-  const total =
-    /^\d{1,12}(\.\d{1,2})?$/.test(normalized) &&
-    Number.isSafeInteger(Math.round(Number(normalized) * 100))
-      ? normalized
-      : "";
+  const amounts = invoiceAmounts(s);
   const issuer = s
     .match(
       /(?:emisor|issuer|supplier|proveedor)\s*:\s*([^\n]{1,90}?)(?=\s(?:factura|invoice|total|fecha|date|nit)\b|\n|$)/i,
@@ -38,11 +24,10 @@ export function evidence(input: string) {
     /\b(urgent|urgente|action required|requiere respuesta|asap)\b/i.test(s);
   return {
     due,
-    total,
-    currency,
+    ...amounts,
     urgent,
     issuer,
-    quote: [total && match?.[0], due && d?.[0]].filter(Boolean).join(" · "),
+    quote: [amounts.source, due && d?.[0]].filter(Boolean).join(" · "),
     summary: s
       .trim()
       .split(/\n|(?<=\.)\s/)
@@ -50,5 +35,74 @@ export function evidence(input: string) {
       .slice(0, 2)
       .join(" ")
       .slice(0, 260),
+  };
+}
+
+// Parse decimal money in integer minor units. Never round a floating point sum.
+function money(input: string) {
+  let value = input;
+  if (/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(value))
+    value = value.replaceAll(".", "");
+  else if (/^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(value))
+    value = value.replaceAll(",", "");
+  if (!/^\d{1,12}(?:[.,]\d{1,2})?$/.test(value)) return;
+  const [whole, frac = ""] = value.split(/[.,]/);
+  return {
+    minor: Number(whole) * 100 + Number(frac.padEnd(2, "0")),
+    text: whole + (frac ? "." + frac : ""),
+  };
+}
+function invoiceAmounts(s: string) {
+  const amounts = new Map<string, number>(),
+    currencies = new Set<string>(),
+    lines: string[] = [];
+  let invalid = false,
+    total = "";
+  const pattern =
+    /\b(subtotal|sub-total|descuento|discount|iva|vat|tax|impuesto|total(?: a pagar| due)?|amount due|importe)\s*[:=;]?\s*(USD|COP|EUR|MXN|GBP|€)?\s*\$?\s*(\d[\d.,]*\d|\d)(?![\d.,]\d)(?!\s*%)\s*(USD|COP|EUR|MXN|GBP|€)?/gi;
+  for (const m of s.matchAll(pattern)) {
+    const key = /^sub/i.test(m[1])
+      ? "base"
+      : /^d/i.test(m[1])
+        ? "discount"
+        : /^(iva|vat|tax|impuesto)/i.test(m[1])
+          ? "tax"
+          : "total";
+    for (const c of [m[2], m[4]])
+      if (c) currencies.add(c.toUpperCase().replace("€", "EUR"));
+    const amount = money(m[3]);
+    if (lines.length < 6) lines.push(m[0].trim());
+    if (
+      !amount ||
+      (amounts.has(key) &&
+        (key !== "total" || amounts.get(key) !== amount.minor))
+    ) {
+      invalid = true;
+      continue;
+    }
+    amounts.set(key, amount.minor);
+    if (key === "total") total = amount.text;
+  }
+  const currency = currencies.size === 1 ? [...currencies][0] : "";
+  const base = amounts.get("base"),
+    tax = amounts.get("tax"),
+    discount = amounts.get("discount");
+  const sum =
+    base === undefined ? undefined : base + (tax ?? 0) - (discount ?? 0);
+  const conflict = invalid || currencies.size > 1;
+  const check = conflict
+    ? "ambiguous"
+    : !total || sum === undefined
+      ? ""
+      : sum === amounts.get("total")
+        ? "balanced"
+        : "mismatch";
+  return {
+    total: conflict ? "" : total,
+    currency,
+    check,
+    source: lines.join(" · ").slice(0, 360),
+    computed:
+      !conflict && sum !== undefined ? (sum / 100).toFixed(2) : undefined,
   };
 }

@@ -46,3 +46,15 @@ export async function pdfText(file) {
     readers--;
   }
 }
+
+// Only decode text as data. No HTML, scripts, formulas or macros are evaluated.
+export async function documentText(file) {
+  if (!/\.(txt|csv)$/i.test(file.name ?? "")) return pdfText(file);
+  if (typeof file.data !== "string" || file.data.length > 350000)
+    throw Error("size");
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(
+    Buffer.from(file.data, "base64"),
+  );
+  if (text.includes("\0") || !text.trim()) throw Error("invalid");
+  return text.slice(0, 64000);
+}

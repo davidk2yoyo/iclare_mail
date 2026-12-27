@@ -71,3 +71,7 @@ Verificado en Chrome con un modelo simulado, desde una respuesta en línea hasta
 ## 10 · Actividad de los agentes
 
 Se guarda el lote antes de leer el primer mensaje. Se retoman solo lecturas pendientes, con identificación de la cuenta y del buzón. Se conserva la actividad pendiente al rotar el historial y se anuncia la saturación si las 250 plazas están protegidas. El usuario puede volver a intentar una lectura fallida. Las tareas de envío atrasadas vuelven a borradores con 14 días para recuperarlas. Pruebas simuladas de 32 llegadas, cierre, pausa, recuperación, recordatorio futuro, rotación y rechazo de una escritura incierta. Inspección de screens/agents en cuatro anchos y ambos temas.
+
+## 11 · Facturas y documentos
+
+El lector y el agente comparten comprobaciones de importes y fechas. Las diferencias y monedas conflictivas se marcan para revisión. Se permite revisar un PDF con texto, un TXT o un CSV UTF-8 también en carpetas. La autorización de IA para el cuerpo no autoriza adjuntos ni conversaciones. Se verificaron importes válidos, discrepancias y límites de archivo. Pruebas en Chrome con datos ficticios y capturas en screens/invoice.

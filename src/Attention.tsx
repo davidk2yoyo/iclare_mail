@@ -1,3 +1,4 @@
+import { InvoiceReview } from "./InvoiceReview";
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState } from "react";
 import { evidence } from "./evidence";
@@ -12,7 +13,9 @@ export function Attention({
   tr,
   reply,
   conversation,
+  document,
 }: {
+  document?: boolean;
   id: string;
   uid: string;
   from: string;
@@ -39,12 +42,15 @@ export function Attention({
   const high = priority ?? proof.urgent;
   return (
     <>
-      <details className="mailProof" open={high || undefined}>
+      <details
+        className="mailProof"
+        open={high || document || !!proof.check || undefined}
+      >
         <summary>
           {high
             ? tr("Needs your attention", "Requiere tu atención")
             : tr("Summary and priority", "Resumen y prioridad")}{" "}
-          {proof.due && " · " + proof.due}
+          {proof.due && !proof.total && " · " + proof.due}
         </summary>
         <p>
           {priority !== undefined
@@ -54,13 +60,13 @@ export function Attention({
               : high
                 ? tr("Urgent wording", "Menciona urgencia")
                 : tr("Normal priority", "Prioridad normal")}{" "}
-          · {proof.summary}
+          {!proof.source && <> · {proof.summary}</>}
         </p>
         {proof.quote && (
-          <blockquote>
-            {proof.issuer || from} · {proof.currency} {proof.total} ·{" "}
-            {proof.quote}
-          </blockquote>
+          <>
+            <strong>{proof.issuer || from}</strong>
+            <InvoiceReview tr={tr} proof={proof} />
+          </>
         )}
         <button
           className="outline"
@@ -97,13 +103,22 @@ export function Attention({
             {tr("Include thread", "Incluir conversación")}
           </button>
         )}
+        {document && body.length > 6000 && (
+          <p>
+            {tr(
+              "AI only receives the first 6,000 characters when you ask.",
+              "Si solicitas IA, solo se usarán los primeros 6000 caracteres.",
+            )}
+          </p>
+        )}
         <span role="status">{msg}</span>
       </details>
       <ReadingAssistant
         key={extra ? "thread" : "single"}
         inbox={id}
+        source={document ? "document" : extra ? "thread" : "message"}
         tr={tr}
-        message={{ from, body: extra || body }}
+        message={{ from, body: (extra || body).slice(0, 6000) }}
         reply={reply}
       />
     </>

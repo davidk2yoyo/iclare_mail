@@ -1,6 +1,6 @@
 import { savedSearches } from "./searches.mjs";
 import { workflows } from "./workflows.mjs";
-import { pdfText } from "./pdf.mjs";
+import { documentText } from "./pdf.mjs";
 import { permission } from "./permissions.mjs";
 import { replySettings } from "./replies.mjs";
 import { outgoing } from "./outgoing.mjs";
@@ -447,7 +447,11 @@ export function mailGateway(
         return result(await folders.run(accounts.get(b.id), b));
       const a = await turn(b.id);
       try {
-        return result(images.bind(b.id, await folders.run(a, b)));
+        const content = await folders.run(a, b);
+        if (accounts.get(b.id) !== a) throw Error("expired");
+        if (b.kind === "body" && b.part && b.extract === true)
+          return result({ text: await documentText(content) });
+        return result(images.bind(b.id, content));
       } finally {
         locks.delete(b.id);
       }
@@ -545,7 +549,7 @@ export function mailGateway(
           : await socket(a, null, op);
         if (accounts.get(b.id) !== a || expired(a)) throw Error("expired");
         if (manual && op.part && b.extract === true)
-          return result({ text: await pdfText(data) });
+          return result({ text: await documentText(data) });
         return result(manual ? images.bind(b.id, data) : data);
       } finally {
         locks.delete(b.id);

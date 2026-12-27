@@ -79,6 +79,13 @@ const start = () =>
             },
           ],
         };
+      if (process.env.GALLERY === "invoice" && operation?.part)
+        return {
+          name: "Detalle.txt",
+          data: Buffer.from(
+            "Emisor: Estudio Norte\nSubtotal: COP 1.200,00\nIVA: 160,20\nDescuento: 10\nTotal: COP 1.350,20\nVence: 2027-01-12",
+          ).toString("base64"),
+        };
       if (operation?.message && readAttempts++ === 0) throw Error("busy");
       if (operation?.message)
         return {
@@ -88,7 +95,10 @@ const start = () =>
           cc: ["team@example.test", "TEAM@example.test"],
           messageId: "<123@example.test>",
           runs: [{ text: "Texto de la colección" }],
-          files: [],
+          files:
+            process.env.GALLERY === "invoice"
+              ? [{ id: "2", name: "Detalle.txt", size: 130 }]
+              : [],
           ...mailLayout(newsletter),
         };
       assert.equal(account.address, "alex@example.test");
@@ -340,6 +350,10 @@ try {
     await page.waitForTimeout(300);
     if (await retry.first().isVisible()) await retry.first().click();
     await page.locator(".mailDocument h1").waitFor();
+    if (dest === "invoice") {
+      await button("Revisar · Detalle.txt").click();
+      await page.getByText("Los importes cuadran").waitFor();
+    }
     if (dest === "phase6") {
       await button("Añadir cuenta").click();
       await page.locator("input[type=email]").fill("alex@gmail.com");
@@ -418,6 +432,10 @@ try {
             width,
             height: width < 500 ? 844 : 900,
           });
+          if (dest === "invoice")
+            await page
+              .locator(".invoiceReview")
+              .evaluate((el) => el.scrollIntoView({ block: "center" }));
           if (dest === "mejorar")
             await page
               .locator(".aiCard")

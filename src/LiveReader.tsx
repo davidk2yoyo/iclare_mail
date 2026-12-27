@@ -80,7 +80,11 @@ export function LiveReader({
   active: string;
 }) {
   const [plain, plainView] = useState(false),
-    [attachment, extract] = useState(""),
+    [attachment, extract] = useState<{
+      id: string;
+      name: string;
+      text: string;
+    }>(),
     [problem, warn] = useState("");
   const generation = useRef(0);
   useEffect(
@@ -272,45 +276,71 @@ export function LiveReader({
             />
           )}
           {restore &&
-            !folders.page &&
             selected.a.kind === "imap" &&
             body.files
-              .filter((f) => /\.pdf$/i.test(f.name))
+              .filter((f) => /\.(pdf|txt|csv)$/i.test(f.name))
               .map((f) => (
                 <button
                   className="outline"
                   key={"pdf" + f.id}
                   onClick={async () => {
-                    const seq = generation.current;
+                    const seq = ++generation.current;
+                    warn("");
                     try {
-                      const result = await request<{ text: string }>("file", {
-                        id: selected.a.id,
-                        message: selected.id,
-                        epoch: selected.epoch,
-                        part: f.id,
-                        extract: true,
-                      });
+                      const result = await request<{ text: string }>(
+                        folders.page ? "folder" : "file",
+                        {
+                          ...(folders.page
+                            ? {
+                                view: folders.page.view,
+                                folder: folders.folder,
+                                kind: "body",
+                              }
+                            : {}),
+                          id: selected.a.id,
+                          message: selected.id,
+                          epoch: selected.epoch,
+                          part: f.id,
+                          extract: true,
+                        },
+                      );
                       if (seq === generation.current) {
                         if (!result.text.trim()) throw Error();
-                        extract(result.text);
+                        extract({ id: f.id, name: f.name, text: result.text });
                       }
                     } catch {
                       if (seq === generation.current)
                         warn(
                           tr(
-                            "Cannot read this PDF. It may need OCR.",
-                            "No se pudo leer el PDF. Puede requerir OCR.",
+                            "Use a text PDF or a UTF-8 text file.",
+                            "Usa un PDF con texto o un archivo de texto UTF-8.",
                           ),
                         );
                     }
                   }}
                 >
-                  {tr("Review PDF", "Revisar PDF")} · {f.name}
+                  {tr("Review", "Revisar")} · {f.name}
                 </button>
               ))}
+          {attachment && (
+            <p className="sourceBar">
+              <b>{attachment.name}</b>{" "}
+              <button
+                className="outline"
+                onClick={() => {
+                  generation.current++;
+                  extract(undefined);
+                  warn("");
+                }}
+              >
+                {tr("Back to email", "Volver al correo")}
+              </button>
+            </p>
+          )}
           {restore ? (
             <Attention
-              key={active + attachment.length}
+              key={JSON.stringify([active, attachment?.id])}
+              document={!!attachment}
               tr={tr}
               id={selected.a.id}
               uid={JSON.stringify([
@@ -320,7 +350,7 @@ export function LiveReader({
               ])}
               from={selected.from}
               body={
-                attachment.slice(0, 6000) ||
+                attachment?.text ||
                 body.runs
                   .map((r) => r.text)
                   .join("")
@@ -328,6 +358,7 @@ export function LiveReader({
               }
               reply={(text) => compose("reply", text)}
               conversation={
+                !attachment &&
                 !folders.page &&
                 selected.a.kind === "imap" &&
                 thread(

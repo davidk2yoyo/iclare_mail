@@ -505,3 +505,39 @@
   flex: none;
   width: auto;
 }
+
+.invoiceReview,
+.sourceBar {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  margin-block: 10px;
+}
+.invoiceReview > div,
+.sourceBar {
+  display: flex;
+  align-items: center;
+  gap: 12px 28px;
+  flex-wrap: wrap;
+}
+.invoiceReview > div span {
+  display: grid;
+  gap: 2px;
+  font-size: 0.83rem;
+}
+.invoiceReview strong {
+  font-size: 1.04rem;
+  font-variant-numeric: tabular-nums;
+}
+.invoiceReview > b {
+  display: block;
+  padding: 8px 10px;
+  border-inline-start: 3px solid #de8c19;
+  background: #de8c1917;
+  margin-top: 8px;
+}
+.invoiceReview blockquote {
+  margin: 8px 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid currentColor;
+  font-size: 0.88rem;
+}

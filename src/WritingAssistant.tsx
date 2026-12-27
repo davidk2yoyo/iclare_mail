@@ -28,7 +28,13 @@ import {
 import type { Mail } from "./core";
 type Tr = (a: string, b: string) => string;
 const language = (tr: Tr) => tr("en", "es") as Brief["language"];
-function useAssistant(tr: Tr, reading = false, inbox?: string, guide?: string) {
+function useAssistant(
+  tr: Tr,
+  reading = false,
+  inbox?: string,
+  guide?: string,
+  source = "message",
+) {
   const lang = language(tr);
   const api = (window as Window & { LanguageModel?: DeviceModel })
     .LanguageModel;
@@ -124,6 +130,7 @@ function useAssistant(tr: Tr, reading = false, inbox?: string, guide?: string) {
         profile?.revision,
         task,
         reading,
+        ...(source === "message" ? [] : [source]),
       ]);
       let allowed = false;
       if (inbox && (!confirmed || remember)) {
@@ -546,17 +553,19 @@ export function WritingAssistant({
   );
 }
 export function ReadingAssistant({
+  source,
   inbox,
   message,
   tr,
   reply,
 }: {
   inbox?: string;
+  source?: "message" | "document" | "thread";
   message: Pick<Mail, "from" | "body">;
   tr: Tr;
   reply: (text: string) => void;
 }) {
-  const a = useAssistant(tr, true, inbox);
+  const a = useAssistant(tr, true, inbox, undefined, source);
   const first = message.from.split(/[ ,@]/)[0];
   return (
     <section
