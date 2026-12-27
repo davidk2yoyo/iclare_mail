@@ -106,6 +106,7 @@ export function outgoing(store, accounts, socket) {
     if (op === "undo") {
       requireValid(item?.state === "scheduled" && item.at > Date.now());
       item.state = "draft";
+      item.expires = Date.now() + 14 * day;
       delete item.draft;
       save(id, s);
       return item.form;
@@ -146,7 +147,7 @@ export function outgoing(store, accounts, socket) {
       );
       next.draft = envelope(id, a, { ...form, composeId: key });
       next.at = Math.max(b.at, Date.now() + b.delay * 1000);
-      next.expires = next.at + day;
+      next.expires = next.at + 14 * day;
       next.state = "scheduled";
     }
     s.items = [next, ...s.items.filter((i) => i !== item)];
@@ -166,6 +167,7 @@ export function outgoing(store, accounts, socket) {
       }
       if (now > item.at + 60000) {
         item.state = "draft";
+        item.expires = Date.now() + 14 * day;
         delete item.draft;
         save(id, s);
         continue;

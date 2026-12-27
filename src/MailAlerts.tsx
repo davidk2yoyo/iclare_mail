@@ -30,6 +30,9 @@ export function useMailAlerts(
   sync: (id: string) => Promise<void>,
 ) {
   const [items, set] = useState<Record<string, ReminderItem[]>>({});
+  const labels = useRef({ tr, note });
+  labels.current = { tr, note };
+  const enabled = localStorage.alerts === "yes";
   const latest = useRef(sync);
   latest.current = sync;
   const [time, tick] = useState(Date.now);
@@ -46,6 +49,7 @@ export function useMailAlerts(
     )
       return;
     const t = setInterval(async () => {
+      const { tr, note } = labels.current;
       for (const id of imap.split(",").filter(Boolean)) {
         try {
           const s = await request<{
@@ -73,7 +77,7 @@ export function useMailAlerts(
       }
     }, 30000);
     return () => clearInterval(t);
-  }, [imap, tr]);
+  }, [imap, enabled]);
   useEffect(() => {
     for (const id of accounts.split(",").filter(Boolean)) {
       void request<ReminderItem[]>("defer", { id })

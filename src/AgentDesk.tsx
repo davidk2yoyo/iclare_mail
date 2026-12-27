@@ -18,6 +18,7 @@ type Plan = {
 };
 type Event = {
   key: string;
+  created?: number;
   message: string;
   epoch: string;
   subject: string;
@@ -40,6 +41,7 @@ type View = {
   jobs: (Plan & { id: string })[];
   events: Event[];
   paused: boolean;
+  full?: boolean;
 };
 type Props = {
   tr: Tr;
@@ -230,6 +232,7 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
   const row = list.find((r) => r.id === uid);
   const pending = view.events.filter((e) => e.status === "pending");
   const state: Record<string, string> = {
+    queued: t("Waiting to read", "En cola de lectura"),
     reading: t("Reading…", "Leyendo…"),
     failed: t(
       "Could not read the message or PDF",
@@ -437,6 +440,14 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
           </button>
         ))}
       </div>
+      {view.full && (
+        <p role="alert">
+          {t(
+            "Activity is full. Some messages could not be queued. Review pending tasks and run skipped messages manually.",
+            "La actividad está llena. Quedaron mensajes sin procesar. Revisa las tareas pendientes y ejecuta los mensajes omitidos manualmente.",
+          )}
+        </p>
+      )}
       {!tab ? (
         <>
           <form
@@ -590,7 +601,13 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
                   {t("Test now", "Probar ahora")}
                 </button>
                 <button
-                  disabled={!row || busy || !plan.steps.length || view.paused}
+                  disabled={
+                    !row ||
+                    busy ||
+                    !plan.steps.length ||
+                    view.paused ||
+                    preview?.matches === false
+                  }
                   onClick={() => run("once")}
                 >
                   {t("Run once", "Ejecutar una vez")}
@@ -633,6 +650,22 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
           {(tab === 1 ? pending : view.events).map((e) => (
             <div key={e.key} className="deskCard">
               <b>{state[e.status]}</b>
+              {e.created && (
+                <small>
+                  {new Date(e.created).toLocaleString(es ? "es" : "en", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </small>
+              )}
+              {["failed", "interrupted", "paused"].includes(e.status) && (
+                <button
+                  disabled={busy || view.paused}
+                  onClick={() => run("retry", { key: e.key })}
+                >
+                  {t("Retry reading", "Reintentar lectura")}
+                </button>
+              )}
               <button
                 className="deskLink"
                 onClick={() => open(id, e.message, e.epoch)}
@@ -683,7 +716,7 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
                   {t("Review reply", "Revisar respuesta")}
                 </button>
               ) : null}
-              {["done", "pending"].includes(e.status) && (
+              {["done", "pending", "failed"].includes(e.status) && (
                 <button onClick={() => run("dismiss", { key: e.key })}>
                   {t("Dismiss", "Cerrar tarea")}
                 </button>

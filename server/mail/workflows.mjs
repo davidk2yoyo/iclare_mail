@@ -49,24 +49,60 @@ export function workflows(
     const s = get(id);
     return (
       !s.paused &&
-      (s.jobs.length ||
+      (s.events.some(live) ||
+        s.jobs.length ||
         Object.values(replies.get(id).current.levels).includes("draft"))
     );
   };
+  const live = (e) =>
+    ["queued", "reading", "paused", "interrupted"].includes(e.status);
+  const protectedEvent = (e) =>
+    live(e) ||
+    ["pending", "uncertain"].includes(e.status) ||
+    (e.at && !e.notified && e.at > Date.now() - 14 * day);
   function list(id) {
     const s = get(id);
-    return {
-      ...s,
-      events: s.events
-        .filter((x) => x.created > Date.now() - 14 * day)
-        .map((e) => ({
-          ...e,
-          status:
-            e.status === "reading" && !running.has(e.key)
-              ? "interrupted"
-              : e.status,
-        })),
-    };
+    s.events = s.events.filter(
+      (e) =>
+        e.created > Date.now() - 14 * day ||
+        (e.at && !e.notified && e.at > Date.now() - 14 * day),
+    );
+    for (const e of s.events)
+      if (e.status === "reading" && !running.has(id + "|" + e.key))
+        e.status = "interrupted";
+    return s;
+  }
+  function room(s) {
+    if (s.events.length < 250) return true;
+    const old = s.events.findLastIndex((e) => !protectedEvent(e));
+    if (old < 0) {
+      s.full = true;
+      return false;
+    }
+    const [removed] = s.events.splice(old, 1);
+    s.history = [removed.key, ...(s.history || [])].slice(0, 3000);
+    return true;
+  }
+  function enqueue(s, snap, row, p, key) {
+    if (
+      s.paused ||
+      s.events.some((e) => e.key === key) ||
+      s.history?.includes(key) ||
+      !room(s)
+    )
+      return false;
+    s.events.unshift({
+      key,
+      created: Date.now(),
+      epoch: snap.epoch,
+      message: row.id,
+      subject: row.subject,
+      status: "queued",
+      steps: p.steps,
+      job: p.id,
+      plan: p.id ? undefined : p,
+    });
+    return true;
   }
   async function inspect(id, a, snap, row, p) {
     const op = { epoch: snap.epoch, message: row.id };
@@ -123,33 +159,49 @@ export function workflows(
       changes: p.steps.filter((x) => changes.includes(x)),
     };
   }
-  async function execute(id, a, snap, row, p, key) {
-    const s = list(id);
+  async function execute(id, a, snap, key) {
+    const s = get(id),
+      e = s.events.find((v) => v.key === key),
+      lock = id + "|" + key;
     if (
+      !e ||
+      !live(e) ||
       s.paused ||
-      s.events.some((e) => e.key === key) ||
-      s.events.length >= 250 ||
-      running.has(key)
+      accounts.get(id) !== a ||
+      running.has(lock)
     )
       return;
-    const e = {
-      key,
-      created: Date.now(),
-      epoch: snap.epoch,
-      message: row.id,
-      subject: row.subject,
-      status: "reading",
-      steps: p.steps,
-    };
-    s.events.unshift(e);
+    const row = snap?.rows.find((r) => r.id === e.message);
+    const job = e.job ?? key.split(":")[0];
+    const p =
+      job === "auto"
+        ? { steps: ["reply"], target: "", es: true, match: "" }
+        : job === "once"
+          ? e.plan
+          : s.jobs.find((j) => j.id === job);
+    if (
+      !p ||
+      !row ||
+      snap.epoch !== e.epoch ||
+      !matches(p, row) ||
+      (job === "auto" &&
+        (row.robot ||
+          replies.get(id).current.levels[category(row.subject)] !== "draft")) ||
+      (p.trigger === "delay" && row.answered)
+    ) {
+      e.status = "failed";
+      save(id, s);
+      return;
+    }
+    e.status = "reading";
     save(id, s);
-    running.add(key);
+    running.add(lock);
     try {
       const info = await inspect(id, a, snap, row, p);
       if (accounts.get(id) !== a) return;
       const next = get(id),
         event = next.events.find((x) => x.key === key);
-      if (!event) return;
+      if (!event || event.status !== "reading") return;
       Object.assign(
         event,
         next.paused
@@ -164,13 +216,13 @@ export function workflows(
       if (accounts.get(id) === a) {
         const next = get(id),
           event = next.events.find((x) => x.key === key);
-        if (event) {
+        if (event?.status === "reading") {
           event.status = "failed";
           save(id, next);
         }
       }
     } finally {
-      running.delete(key);
+      running.delete(lock);
     }
   }
   async function receive(id, a, before, snap) {
@@ -183,7 +235,7 @@ export function workflows(
       return;
     const latest = Math.max(0, ...before.rows.map((x) => Number(x.id)));
     const date = new Date();
-    const s = get(id);
+    const s = list(id);
     const replied = new Set(
       s.jobs.some((p) => p.trigger === "delay")
         ? [...accounts.entries()]
@@ -213,7 +265,7 @@ export function workflows(
         p.steps.includes("report") &&
         p.steps.every((x) => ["summary", "report", "classify"].includes(x))
       ) {
-        const state = list(id),
+        const state = s,
           key = p.id + ":" + date.toDateString();
         const selected = snap.rows
           .filter(
@@ -224,7 +276,8 @@ export function workflows(
           !state.paused &&
           selected.length &&
           !state.events.some((e) => e.key === key) &&
-          state.events.length < 250
+          !state.history?.includes(key) &&
+          room(state)
         ) {
           const unread = selected.filter((r) => r.unread).length,
             invoices = selected.filter(
@@ -273,9 +326,8 @@ export function workflows(
                 Date.now() - r.date <= day * 14
               : Number(r.id) > latest)),
       );
-      for (const row of rows.slice(0, 20)) {
-        if (accounts.get(id) !== a || get(id).paused) return;
-        if (p.id !== "auto" && !get(id).jobs.some((j) => j.id === p.id)) break;
+      for (const row of rows) {
+        if (accounts.get(id) !== a || s.paused) return;
         if (
           p.id === "auto" &&
           (row.robot ||
@@ -288,8 +340,15 @@ export function workflows(
           row.id,
           p.trigger === "friday" ? date.toDateString() : "",
         ].join(":");
-        await execute(id, a, snap, row, p, key);
+        enqueue(s, snap, row, p, key);
       }
+    }
+    // Commit the bounded batch before any await. Only read operations may resume.
+    if (accounts.get(id) !== a || s.paused) return;
+    save(id, s);
+    for (const e of s.events.filter(live).reverse()) {
+      if (accounts.get(id) !== a) break;
+      await execute(id, a, snap, e.key);
     }
   }
   async function run(b) {
@@ -308,6 +367,9 @@ export function workflows(
       save(id, s);
     } else if (op === "remove") {
       s.jobs = s.jobs.filter((j) => j.id !== b.job);
+      for (const e of s.events)
+        if (live(e) && (e.job === b.job || e.key.startsWith(b.job + ":")))
+          e.status = "dismissed";
       save(id, s);
     } else if (op === "create") {
       const p = validate(b.plan);
@@ -326,19 +388,27 @@ export function workflows(
           matches: matches(p, row),
           ...(await inspect(id, a, snap, row, p)),
         };
-      check(!s.paused && b.confirm === true);
-      await execute(
-        id,
-        a,
-        snap,
-        row,
-        p,
-        "once:" + snap.epoch + ":" + row.id + ":" + JSON.stringify(p),
-      );
+      check(!s.paused && b.confirm === true && matches(p, row));
+      const key = "once:" + snap.epoch + ":" + row.id + ":" + JSON.stringify(p);
+      check(enqueue(s, snap, row, p, key));
+      save(id, s);
+      await execute(id, a, snap, key);
     } else {
       const e = s.events.find((x) => x.key === b.key);
       check(e);
-      if (op === "dismiss") {
+      if (op === "retry") {
+        check(
+          !s.paused &&
+            ["failed", "interrupted", "paused"].includes(e.status) &&
+            e.epoch === snap?.epoch &&
+            snap.rows.some((row) => row.id === e.message),
+        );
+        e.status = "queued";
+        save(id, s);
+        await execute(id, a, snap, e.key);
+      } else if (op === "dismiss") {
+        check(!live(e) && e.status !== "uncertain");
+        delete s.full;
         e.status = "dismissed";
         delete e.draft;
         delete e.at;

@@ -112,3 +112,9 @@ Public Mobbin references [Perplexity audio input](https://mobbin.com/explore/scr
 - [Mailchimp](https://mobbin.com/screens/ac68d596-acfc-427f-96ea-0b574e1380ce?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Filtros próximos a la lista de conversaciones.
 - [Teachable](https://mobbin.com/screens/75af12bd-c36b-45e8-8c02-08968330badd?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Separar asunto y remitente con una opción para limpiar.
 - [Superhuman Mail](https://mobbin.com/screens/e8be3d78-8d40-44fd-81aa-6e4700d6d8c3?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Recuperar una consulta sin perder la carpeta y limitar el espacio de los controles.
+
+## 10 · Actividad de los agentes
+
+- [Productboard](https://mobbin.com/screens/e62f8644-2c53-43d3-8c49-f2563361340a?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). La actividad muestra fecha y estado junto al mensaje de origen.
+- [incident.io](https://mobbin.com/screens/a42143a6-b342-4116-8541-845968594147?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Las tareas por aprobar se distinguen de las que esperan lectura.
+- [Snowflake](https://mobbin.com/screens/ad4cad64-a7ce-44d9-8be6-ffe9ceb1619f?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp). Una lectura fallida permite volver a intentarlo. Una escritura incierta queda para verificación.

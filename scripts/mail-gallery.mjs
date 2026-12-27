@@ -104,7 +104,9 @@ const start = () =>
                 {
                   id: "51",
                   from: "Estudio Norte",
-                  subject: "Selección semanal de diseño",
+                  subject: ["agents", "invoice"].includes(process.env.GALLERY)
+                    ? "Factura de diciembre"
+                    : "Selección semanal de diseño",
                   date: Date.UTC(2026, 11, 24, 18, 30),
                   unread: true,
                 },
@@ -399,11 +401,17 @@ try {
           (theme === "dark")
         )
           await page.locator(".nativeOptions button").click();
-        if (dest === "phase5") {
+        if (dest === "phase5" || dest === "agents") {
           await button(
             lang === "es" ? "Agente de correo" : "Inbox agent",
           ).click();
-          await button(lang === "es" ? "Facturas" : "Invoices").click();
+          if (dest === "agents" && lang === "es" && theme === "dark") {
+            await button("Facturas").click();
+            await button("Ejecutar una vez").click();
+            await button("Revisar respuesta").waitFor();
+          } else if (dest === "agents")
+            await button(lang === "es" ? "Actividad" : "Activity").click();
+          else await button(lang === "es" ? "Facturas" : "Invoices").click();
         }
         for (const width of [390, 820, 1280, 1600]) {
           await page.setViewportSize({
@@ -432,7 +440,8 @@ try {
               ".png",
           });
         }
-        if (dest === "phase5") await page.keyboard.press("Escape");
+        if (dest === "phase5" || dest === "agents")
+          await page.keyboard.press("Escape");
       }
     }
   }
