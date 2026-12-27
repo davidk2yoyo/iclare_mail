@@ -46,6 +46,7 @@ const start = () =>
           path: path === "Inbox" ? "INBOX" : path,
         }));
       if (operation?.folderOp && operation.kind === "edit") return null;
+      if (operation?.folderOp && operation.kind === "counts") return {};
       if (operation?.draft) {
         deliveries.push(operation.draft);
         return { accepted: operation.draft.to, rejected: [] };

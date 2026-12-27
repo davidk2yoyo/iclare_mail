@@ -1,5 +1,15 @@
 # iClare Mail
 
+## 0.20.0 · Folders and everyday mail
+
+- Folders load for every IMAP account, retry after a busy or failed connection and stay visible in the unified inbox. Personal folders appear as a tree with short names and unread totals.
+- Create, rename and remove empty folders. Mark a folder as read. Empty Trash or Spam and delete permanently after confirmation.
+- Archive, trash, spam, star, read and move work on one or many messages, across accounts. The screen updates at once and restores the message if the server refuses. Undo stays visible for 20 seconds and brings the message back to the inbox.
+- Gmail archives to All Mail. Servers without MOVE copy and expunge exact UIDs. Missing Archive, Trash or Spam folders are created when first needed.
+- Enter searches the whole open folder on the server. Sent and Drafts show recipients. Local drafts appear in Drafts and server drafts can be continued.
+- Reading waits for a running sync instead of failing, and IMAP connections are reused for 20 seconds.
+- Keyboard: R reply, E archive, Delete, U read, S star.
+
 ## 0.19.0 · Desktop review build
 
 - IMAP folders, actions, short-lived undo when the server returns a mapping, search, related messages, encrypted recent mail and snooze.

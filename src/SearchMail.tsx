@@ -101,7 +101,9 @@ export function SearchMail({
           onClick={() => toggle(!open)}
         >
           <SlidersHorizontal size={15} />
-          {active?.name || tr("Search server", "Buscar en servidor")}
+          {active?.name ||
+            (typeof filters?.text === "string" && "«" + filters.text + "»") ||
+            tr("Search server", "Buscar en servidor")}
           {!active && items.length > 0 && " · " + items.length}
         </button>
         {filters && Object.keys(filters).length > 0 && (
@@ -168,6 +170,7 @@ export function SearchMail({
           )}
           {(
             [
+              ["text", "Anywhere", "En todo el correo"],
               ["person", "From or to", "De o para"],
               ["subject", "Subject", "Asunto"],
               ["body", "Contains", "Contiene"],
@@ -179,7 +182,7 @@ export function SearchMail({
               {tr(en, es)}
               <input
                 name={k}
-                type={i >= 3 ? "date" : "text"}
+                type={i >= 4 ? "date" : "text"}
                 maxLength={240}
                 value={String(fields[k] ?? "")}
                 onChange={(e) => edit({ ...fields, [k]: e.target.value })}

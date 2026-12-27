@@ -3,10 +3,14 @@ import { publicServer } from "./endpoint.mjs";
 import { imapContent, popContent } from "./content.mjs";
 // Desktop-only transports. A sync reads a rolling INBOX window, never bodies.
 import { ImapFlow } from "imapflow";
+import { createHash } from "node:crypto";
+import { connectionPool } from "./pool.mjs";
 import Pop3Command from "node-pop3";
 import nodemailer from "nodemailer";
 import mime from "libmime";
 export const limit = 100;
+const pool = connectionPool();
+export const closeConnections = () => pool.drain();
 const tls = { rejectUnauthorized: true, minVersion: "TLSv1.2" };
 const clean = (value) =>
   String(value ?? "")
@@ -110,7 +114,7 @@ export async function imapWindow(client, previous, limit = 20, cursor) {
     hasMore: end > limit,
     rows: recent
       .reverse()
-      .filter((m) => old.has(String(m.uid)))
+      .filter((m) => old.has(String(m.uid)) && !m.flags?.has("\\Deleted"))
       .map((m) => {
         const row = old.get(String(m.uid));
         const { flagged, answered, ...rest } = row;
@@ -135,6 +139,46 @@ export async function popWindow(client, previous, limit = 20) {
   }
   return { epoch: "UIDL", rows };
 }
+export async function imapWork(client, previous, operation, size = 20) {
+  if (operation?.sent) {
+    const sent =
+      (await client.list()).find((f) => f.specialUse === "\\Sent") ??
+      (await client.mailboxCreate("Sent"));
+    if (!sent?.path) throw Error("scope");
+    await client.mailboxOpen(sent.path, { readOnly: true });
+    const existing = await client.search(
+      { header: { "Message-ID": operation.messageId } },
+      { uid: true },
+    );
+    if (!Array.isArray(existing)) throw Error("changed");
+    if (!existing.length)
+      await client.append(sent.path, operation.raw, ["\\Seen"]);
+    return {};
+  }
+  if (operation?.watch) {
+    if (!client.capabilities.has("IDLE")) return { available: false };
+    await client.mailboxOpen("INBOX", { readOnly: true });
+    return await new Promise((resolve) => {
+      const done = (changed) => {
+        clearTimeout(timer);
+        resolve({ available: true, changed });
+      };
+      const timer = setTimeout(() => done(false), 55000);
+      client.once("exists", () => done(true));
+      client.once("close", () => done(false));
+      operation.signal?.addEventListener("abort", () => done(false), {
+        once: true,
+      });
+      client.idle().catch(() => done(false));
+    });
+  }
+  if (operation?.folderOp) return await folderOperation(client, operation);
+  if (operation?.before)
+    return await imapWindow(client, undefined, limit, operation);
+  if (operation?.change) return await changeImap(client, operation);
+  if (operation) return await imapContent(client, operation);
+  return await imapWindow(client, previous, size);
+}
 export async function readSocket(
   { kind, address, host, password, port, login = address, manual },
   previous,
@@ -155,57 +199,37 @@ export async function readSocket(
     tls: { ...tls, servername: host },
   };
   if (kind === "imap") {
-    const client = new ImapFlow({
-      ...options,
-      port: port ?? 993,
-      disableAutoIdle: true,
-      socketTimeout: operation?.watch ? 75000 : 15000,
-      disableCompression: true,
-    });
-    client.on("error", () => client.close());
-    try {
-      await client.connect();
-      if (operation?.sent) {
-        const sent = (await client.list()).find(
-          (f) => f.specialUse === "\\Sent",
-        );
-        if (!sent) throw Error("scope");
-        await client.mailboxOpen(sent.path, { readOnly: true });
-        const existing = await client.search(
-          { header: { "Message-ID": operation.messageId } },
-          { uid: true },
-        );
-        if (!Array.isArray(existing)) throw Error("changed");
-        if (!existing.length)
-          await client.append(sent.path, operation.raw, ["\\Seen"]);
-        return {};
+    const connect = async () => {
+      const client = new ImapFlow({
+        ...options,
+        port: port ?? 993,
+        disableAutoIdle: true,
+        socketTimeout: operation?.watch ? 75000 : 30000,
+        disableCompression: true,
+      });
+      client.on("error", () => client.close());
+      try {
+        await client.connect();
+      } catch (e) {
+        client.close();
+        throw e;
       }
-      if (operation?.watch) {
-        if (!client.capabilities.has("IDLE")) return { available: false };
-        await client.mailboxOpen("INBOX", { readOnly: true });
-        return await new Promise((resolve) => {
-          const done = (changed) => {
-            clearTimeout(timer);
-            resolve({ available: true, changed });
-          };
-          const timer = setTimeout(() => done(false), 55000);
-          client.once("exists", () => done(true));
-          client.once("close", () => done(false));
-          operation.signal?.addEventListener("abort", () => done(false), {
-            once: true,
-          });
-          client.idle().catch(() => done(false));
-        });
+      return client;
+    };
+    const work = (client) => imapWork(client, previous, operation, size);
+    if (operation?.watch) {
+      const client = await connect();
+      try {
+        return await work(client);
+      } finally {
+        client.close();
       }
-      if (operation?.folderOp) return await folderOperation(client, operation);
-      if (operation?.before)
-        return await imapWindow(client, undefined, limit, operation);
-      if (operation?.change) return await changeImap(client, operation);
-      if (operation) return await imapContent(client, operation);
-      return await imapWindow(client, previous, size);
-    } finally {
-      client.close();
     }
+    // Credentials are part of the key, so a changed password signs in again.
+    const key = createHash("sha256")
+      .update(JSON.stringify([host, port, login, password]))
+      .digest("hex");
+    return pool.use(key, connect, work);
   }
   if (kind === "pop") {
     const client = new Pop3Command({

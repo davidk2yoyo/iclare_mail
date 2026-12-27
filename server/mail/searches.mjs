@@ -17,7 +17,9 @@ export function validateFilters(filters) {
     check(
       ["star", "file", "unread"].includes(k)
         ? typeof v === "boolean"
-        : ["subject", "body", "person", "since", "before"].includes(k) &&
+        : ["text", "subject", "body", "person", "since", "before"].includes(
+            k,
+          ) &&
             clean(v) &&
             (!v || !["since", "before"].includes(k) || date(v)),
     );

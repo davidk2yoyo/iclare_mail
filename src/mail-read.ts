@@ -1,7 +1,7 @@
 import { request } from "./MailConnections";
 import type { Tr } from "./AiSession";
 export async function readMailbox<T>(
-  route: "open" | "older" | "sync",
+  route: "open" | "older" | "sync" | "folder",
   args: object,
   current = () => true,
 ) {
@@ -39,10 +39,30 @@ export function reason(e: unknown, tr: Tr) {
         "This account is syncing. Retry in a moment.",
         "La cuenta se está sincronizando. Vuelve a intentarlo en un momento.",
       );
+    case "notEmpty":
+      return tr(
+        "Empty this folder and its subfolders before deleting it.",
+        "Vacía la carpeta y sus subcarpetas antes de eliminarla.",
+      );
+    case "duplicate":
+      return tr(
+        "A folder with that name already exists.",
+        "Ya existe una carpeta con ese nombre.",
+      );
+    case "invalid":
+      return tr(
+        "The server or folder does not allow this. Check the name.",
+        "El servidor o la carpeta no lo permiten. Revisa el nombre.",
+      );
+    case "uncertain":
+      return tr(
+        "The server did not confirm the change. Refresh before repeating it.",
+        "El servidor no confirmó el cambio. Actualiza antes de repetirlo.",
+      );
     case "scope":
       return tr(
-        "Reconnect with permission to read messages.",
-        "Vuelve a conectar la cuenta con permiso para leer mensajes.",
+        "This account or server does not allow this action.",
+        "Esta cuenta o su servidor no permiten esta acción.",
       );
     case "size":
       return tr(

@@ -55,3 +55,9 @@ Se descargó el artefacto 17936296018 y se comprobaron los dos SHA-256 anteriore
 ## 7 · Búsquedas guardadas
 
 Se amplió la fase de correo de uso diario con búsquedas cifradas por cuenta y carpeta. Verificados el reinicio, aislamiento, borrado, validación de fechas y 16 capturas en screens/search. La consulta se ejecuta al seleccionarla y no guarda resultados ni cuerpos.
+
+## 8 · Carpetas y correo diario · 0.20.0
+
+Rama fix/desktop-folders. Fallos corregidos: las carpetas se pedían una sola vez y no aparecían si coincidían con la sincronización. Con varias cuentas la vista unificada no mostraba carpetas ni acciones. El aviso Deshacer desaparecía al cerrarse el mensaje y el correo recuperado no volvía a la lista. En Gmail no existía Archivar. Los mensajes archivados desde páginas anteriores seguían en pantalla. Cada clic abría una conexión nueva.
+
+Verificado con un servidor IMAP en memoria y el cliente real, más un recorrido con dos cuentas en Chrome. Pendiente comprobar con el proveedor del propietario y probar el instalador de Windows de esta versión.

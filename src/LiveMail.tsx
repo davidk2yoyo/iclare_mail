@@ -1,8 +1,16 @@
 import { SearchMail } from "./SearchMail";
 import { AgentDesk } from "./AgentDesk";
 import { readMailbox, reason } from "./mail-read";
-import { DraftList } from "./LiveOutbox";
-import { FolderRail, MailTools, Commands, useFolders } from "./MailFolders";
+import { DraftList, LocalDrafts } from "./LiveOutbox";
+import {
+  FolderRail,
+  MailTools,
+  Commands,
+  useFolders,
+  perform,
+  rowKey as key,
+  type Row,
+} from "./MailFolders";
 import { humanDate } from "./mail-tools";
 import { Reminder, useMailAlerts } from "./MailAlerts";
 
@@ -27,8 +35,6 @@ type WindowData = {
   rows: Header[];
 };
 type Inbox = { accounts: Account[]; windows: Record<string, WindowData> };
-type Row = Header & { a: Account; epoch: string };
-const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
 
 export function LiveMail({
   privateList,
@@ -95,17 +101,36 @@ export function LiveMail({
     .sort((a, b) => (b.date ?? 0) - (a.date ?? 0));
   const account = accounts.find((a) => a.id === scope);
   const single = account ?? (accounts.length === 1 ? accounts[0] : undefined);
-  const folders = useFolders(
-    restore && single?.kind === "imap" ? single : undefined,
-    tr,
-    () => {
+  const folders = useFolders(restore ? accounts : [], single, tr, {
+    reset: () => {
       clear();
       browse(undefined);
       search("");
     },
     note,
-    async () => set(await request<Inbox>("inbox")),
-  );
+    reload: async () => set(await request<Inbox>("inbox")),
+    enter: (id) => {
+      if (accounts.length > 1) filter(id);
+    },
+    applied: (keys, change) =>
+      browse(
+        (p) =>
+          p && {
+            ...p,
+            rows: p.rows
+              .filter(
+                (m) =>
+                  !change.gone ||
+                  !keys.includes(JSON.stringify([p.id, p.epoch, m.id])),
+              )
+              .map((m) =>
+                keys.includes(JSON.stringify([p.id, p.epoch, m.id]))
+                  ? { ...m, ...change }
+                  : m,
+              ),
+          },
+      ),
+  });
   const [later, schedule] = useState(false);
   const alerts = useMailAlerts(
     restore ? auto : [],
@@ -121,20 +146,28 @@ export function LiveMail({
       ? page
       : undefined);
   const current = previous ?? recent;
-  const list =
-    previous && single
-      ? previous.rows.map((m) => ({ ...m, a: single, epoch: previous.epoch }))
-      : rows;
+  const owner = folders.page
+    ? accounts.find((a) => a.id === folders.page!.id)
+    : single;
+  const list: Row[] = (
+    previous && owner
+      ? previous.rows.map((m) => ({ ...m, a: owner, epoch: previous.epoch }))
+      : rows
+  )
+    .map((m) => ({ ...m, ...folders.overlay[key(m)] }))
+    .filter((m) => !folders.overlay[key(m)]?.gone);
   const visible = list.filter(
     (m) =>
       !alerts.hidden(m.a.id, m.epoch, m.id) &&
       (!scope || scope === m.a.id) &&
-      [m.subject, m.from, m.a.address]
+      [m.subject, m.from, m.to, m.sender, m.a.address]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
   const selected = visible.find((m) => key(m) === active);
+  const picked = visible.filter((m) => folders.checked.includes(key(m)));
+  const outgoing = !!folders.page && ["sent", "drafts"].includes(folders.role);
   const color = (a: Account) => swatch(a.id, accounts.indexOf(a));
   const date = (n: number | null, long = false) =>
     humanDate(n, tr("en-US", "es-ES"), long);
@@ -149,7 +182,15 @@ export function LiveMail({
   }
   async function older() {
     if (folders.page)
-      return folders.visit(folders.folder, folders.page.filters, true);
+      return folders.visit(
+        folders.folder,
+        folders.page.filters,
+        {
+          before: folders.page.cursor ?? folders.page.rows.at(-1)?.id,
+          epoch: folders.page.epoch,
+        },
+        folders.page.id,
+      );
     const before = current?.rows.at(-1)?.id;
     if (!single || !current || !before || paging) return;
     const id = single.id;
@@ -289,7 +330,7 @@ export function LiveMail({
       if (!part) {
         const data =
           !inboxOnly && folders.page
-            ? await request<Content>("folder", {
+            ? await readMailbox<Content>("folder", {
                 ...args,
                 view: folders.page.view,
                 folder: folders.folder,
@@ -306,15 +347,15 @@ export function LiveMail({
           show(data);
           if (
             row.unread &&
-            folders.id === row.a.id &&
-            localStorage.autoRead !== "off" &&
-            (!page || folders.page)
+            restore &&
+            row.a.kind === "imap" &&
+            localStorage.autoRead !== "off"
           )
-            void folders.edit([row.id], row.epoch, "read", undefined, true);
+            folders.edit([row], "read", {}, true);
         }
       } else {
         const file = folders.page
-          ? await request<{ name: string; data: string }>("folder", {
+          ? await readMailbox<{ name: string; data: string }>("folder", {
               ...args,
               view: folders.page.view,
               folder: folders.folder,
@@ -358,10 +399,12 @@ export function LiveMail({
     },
   );
   function compose(
-    mode?: "reply" | "forward" | "all",
+    request?: "reply" | "forward" | "all" | "draft",
     suggested = "",
     profile?: string,
   ) {
+    const saved = request === "draft";
+    const mode = saved ? undefined : request;
     if (!senders.length) {
       note(
         tr(
@@ -371,7 +414,7 @@ export function LiveMail({
       );
       return;
     }
-    const origin = mode ? selected?.a : account;
+    const origin = request ? selected?.a : account;
     const sender =
       senders.find((s) => s.address === origin?.address) ??
       (!origin && senders.length === 1 ? senders[0] : undefined);
@@ -397,10 +440,18 @@ export function LiveMail({
           }
         : {}),
       id: sender?.id ?? "",
-      to: mode === "reply" || mode === "all" ? (body?.reply ?? "") : "",
+      to: saved
+        ? (body?.to ?? []).join(", ")
+        : mode === "reply" || mode === "all"
+          ? (body?.reply ?? "")
+          : "",
       inReplyTo:
         mode === "reply" || mode === "all" ? body?.messageId : undefined,
-      cc: mode === "all" ? copies.join(", ") : "",
+      cc: saved
+        ? (body?.cc ?? []).join(", ")
+        : mode === "all"
+          ? copies.join(", ")
+          : "",
       bcc: "",
       subject: mode
         ? (
@@ -410,9 +461,12 @@ export function LiveMail({
                 ? ""
                 : "Re: ") + selected!.subject
           ).slice(0, 300)
-        : "",
-      text:
-        mode === "forward"
+        : saved
+          ? selected!.subject
+          : "",
+      text: saved
+        ? body!.runs.map((x) => x.text).join("")
+        : mode === "forward"
           ? "\n\n— " +
             selected!.from +
             " —\n" +
@@ -551,7 +605,24 @@ export function LiveMail({
               }}
             />
           )}
-          {restore && <Commands tr={tr} compose={() => compose()} />}
+          {restore && (
+            <Commands
+              tr={tr}
+              compose={() => compose()}
+              act={(what) => {
+                if (what === "reply") {
+                  if (body && selected && folders.role !== "drafts")
+                    compose("reply");
+                } else
+                  perform(
+                    folders,
+                    picked.length ? picked : selected ? [selected] : [],
+                    what,
+                    tr,
+                  );
+              }}
+            />
+          )}
           <small>
             <Icon name={local ? "device-desktop" : "eye"} />
             {local
@@ -586,13 +657,21 @@ export function LiveMail({
             onClick={() => {
               if (folders.page) {
                 void folders.visit(folders.folder, folders.page.filters);
+                folders.recount(folders.page.id);
                 return;
               }
               if (previous) {
                 browse(undefined);
                 clear();
               }
-              void refresh(targets);
+              void refresh(targets).then(() =>
+                accounts
+                  .filter((a) => a.kind === "imap" && targets.includes(a.id))
+                  .forEach((a) => {
+                    if (!folders.trees[a.id]?.folders) void folders.list(a.id);
+                    else folders.recount(a.id);
+                  }),
+              );
             }}
           >
             <Icon name="refresh" />
@@ -606,12 +685,23 @@ export function LiveMail({
       {message && (
         <div className="liveNotice" role="status">
           {message}
-          {folders.undo && (
+          <button onClick={() => note("")} aria-label={tr("Dismiss", "Cerrar")}>
+            <Icon name="x" />
+          </button>
+        </div>
+      )}
+      {folders.toast && (
+        <div className="liveNotice undoNotice" role="status">
+          {folders.toast.text}
+          {folders.toast.undo.length > 0 && (
             <button onClick={() => void folders.reverse()}>
               {tr("Undo", "Deshacer")}
             </button>
           )}
-          <button onClick={() => note("")} aria-label={tr("Dismiss", "Cerrar")}>
+          <button
+            onClick={folders.dismiss}
+            aria-label={tr("Dismiss", "Cerrar")}
+          >
             <Icon name="x" />
           </button>
         </div>
@@ -636,16 +726,34 @@ export function LiveMail({
           </button>
         </div>
       ) : (
-        <div className={"livePanes glass" + (folders.id ? " withRail" : "")}>
-          {folders.id && <FolderRail state={folders} tr={tr} />}
+        <div className={"livePanes glass" + (folders.on ? " withRail" : "")}>
+          {folders.on && (
+            <FolderRail
+              state={folders}
+              scope={scope}
+              color={color}
+              all={() => {
+                folders.home();
+                filter("");
+                browse(undefined);
+                search("");
+                clear();
+              }}
+              tr={tr}
+            />
+          )}
           <div className="liveIndex">
             <label className="liveFind">
               <Icon name="search" />
               <input
                 type="search"
                 placeholder={tr(
-                  "Search sender or subject",
-                  "Buscar remitente o asunto",
+                  folders.on
+                    ? "Search · Enter for all mail"
+                    : "Search sender or subject",
+                  folders.on
+                    ? "Buscar · Intro para todo el correo"
+                    : "Buscar remitente o asunto",
                 )}
                 aria-label={tr("Search mail", "Buscar correo")}
                 value={query}
@@ -653,23 +761,86 @@ export function LiveMail({
                   search(e.target.value);
                   clear();
                 }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || !folders.on || !query.trim()) return;
+                  e.preventDefault();
+                  if (folders.id)
+                    void folders.visit(folders.folder, { text: query.trim() });
+                  else
+                    note(
+                      tr(
+                        "Choose an account to search all its mail.",
+                        "Elige una cuenta para buscar en todo su correo.",
+                      ),
+                    );
+                }}
               />
             </label>
             {folders.id && (
               <SearchMail key={folders.id} state={folders} tr={tr} />
             )}
-            {folders.checked.length > 0 && visible[0] && (
-              <MailTools
-                state={folders}
-                row={
-                  visible.find((r) => folders.checked.includes(r.id)) ??
-                  visible[0]
-                }
-                tr={tr}
-                snooze={() => {}}
-              />
+            {folders.on && (
+              <div className="folderHead">
+                <input
+                  type="checkbox"
+                  aria-label={tr("Select all", "Seleccionar todo")}
+                  disabled={!visible.length}
+                  checked={!!visible.length && picked.length === visible.length}
+                  ref={(el) => {
+                    if (el)
+                      el.indeterminate =
+                        picked.length > 0 && picked.length < visible.length;
+                  }}
+                  onChange={(e) =>
+                    folders.check(e.target.checked ? visible.map(key) : [])
+                  }
+                />
+                {picked.length ? (
+                  <>
+                    <b>{picked.length}</b>
+                    <MailTools state={folders} rows={picked} tr={tr} />
+                  </>
+                ) : (
+                  <>
+                    <strong>{folders.title}</strong>
+                    {folders.page?.total !== undefined && (
+                      <small>{folders.page.total}</small>
+                    )}
+                    {folders.id &&
+                      visible.some((r) => r.unread) &&
+                      !Object.keys(folders.page?.filters ?? {}).length && (
+                        <button
+                          disabled={folders.working}
+                          onClick={() => void folders.whole("seen")}
+                        >
+                          {tr("Mark all read", "Marcar todo leído")}
+                        </button>
+                      )}
+                    {["trash", "junk"].includes(folders.role) &&
+                      !!folders.page?.total &&
+                      !Object.keys(folders.page.filters).length && (
+                        <button
+                          disabled={folders.working}
+                          onClick={() => {
+                            if (
+                              confirm(
+                                tr(
+                                  "Permanently delete every message here? This cannot be undone. ",
+                                  "¿Eliminar definitivamente todos los mensajes? No se puede deshacer. ",
+                                ) + folders.page!.total,
+                              )
+                            )
+                              void folders.whole("empty");
+                          }}
+                        >
+                          {tr("Empty", "Vaciar")}
+                        </button>
+                      )}
+                  </>
+                )}
+              </div>
             )}
-            {account && (
+            {account && !folders.page && (
               <div className="livePrefs">
                 <MailboxColor
                   tr={tr}
@@ -711,8 +882,31 @@ export function LiveMail({
                 )}
               </div>
             )}
-            <div className="liveRows" key={previous?.rows[0]?.id ?? "recent"}>
-              {previous && (
+            <div
+              className={"liveRows" + (folders.pending ? " waiting" : "")}
+              aria-busy={!!folders.pending}
+              key={(folders.page?.view ?? "") + (page?.rows[0]?.id ?? "recent")}
+            >
+              {folders.pending && (
+                <p role="status">{tr("Loading…", "Cargando…")}</p>
+              )}
+              {folders.page && folders.role === "drafts" && (
+                <LocalDrafts
+                  senders={senders}
+                  tr={tr}
+                  open={(v) => {
+                    if (
+                      !openDraft(
+                        { initial: v, accounts: senders },
+                        () => write(v),
+                        note,
+                      )
+                    )
+                      write(v);
+                  }}
+                />
+              )}
+              {previous && (folders.folder === "INBOX" || page) && (
                 <button
                   className="historyPage"
                   onClick={() => {
@@ -727,22 +921,22 @@ export function LiveMail({
               )}
               {visible.map((r) => (
                 <div className="messageLine" key={key(r)}>
-                  {folders.id && (
+                  {folders.on && r.a.kind === "imap" && (
                     <input
                       aria-label={tr("Select ", "Seleccionar ") + r.from}
                       type="checkbox"
-                      checked={folders.checked.includes(r.id)}
+                      checked={folders.checked.includes(key(r))}
                       onChange={(e) =>
                         folders.check(
                           e.target.checked
-                            ? [...folders.checked, r.id]
-                            : folders.checked.filter((x) => x !== r.id),
+                            ? [...folders.checked, key(r)]
+                            : folders.checked.filter((x) => x !== key(r)),
                         )
                       }
                     />
                   )}
                   <button
-                    className="liveRow"
+                    className={"liveRow" + (r.unread ? " unread" : "")}
                     style={{ borderInlineStartColor: color(r.a) }}
                     key={key(r)}
                     aria-pressed={key(r) === active}
@@ -750,7 +944,11 @@ export function LiveMail({
                   >
                     <Avatar name={r.from || "?"} />
                     <span>
-                      <b>{r.from || "—"}</b>
+                      <b>
+                        {outgoing
+                          ? tr("To: ", "Para: ") + (r.to || "—")
+                          : r.from || "—"}
+                      </b>
                       <span>
                         {privateList
                           ? tr("Subject hidden", "Asunto oculto")
@@ -772,10 +970,10 @@ export function LiveMail({
                   </button>
                 </div>
               ))}
-              {local && single?.kind === "imap" && current?.hasMore && (
+              {local && owner?.kind === "imap" && current?.hasMore && (
                 <button
                   className="historyPage"
-                  disabled={paging || syncing}
+                  disabled={paging || !!folders.pending}
                   onClick={older}
                 >
                   {paging
@@ -783,16 +981,21 @@ export function LiveMail({
                     : tr("Older messages", "Mensajes anteriores")}
                 </button>
               )}
-              {!visible.length && (
+              {!visible.length && !folders.pending && (
                 <p>
-                  {query
+                  {query || Object.keys(folders.page?.filters ?? {}).length
                     ? tr("No matches", "Sin resultados")
                     : syncing
                       ? tr("Loading messages…", "Cargando correos…")
-                      : tr(
-                          "No messages. Sync to check.",
-                          "Sin mensajes. Sincroniza para comprobar.",
-                        )}
+                      : folders.page
+                        ? tr(
+                            "This folder is empty.",
+                            "Esta carpeta está vacía.",
+                          )
+                        : tr(
+                            "No messages. Sync to check.",
+                            "Sin mensajes. Sincroniza para comprobar.",
+                          )}
                 </p>
               )}
             </div>
@@ -827,10 +1030,10 @@ export function LiveMail({
               </div>
             ) : (
               <>
-                {folders.id && !folders.checked.length && (
+                {folders.on && selected.a.kind === "imap" && (
                   <MailTools
                     state={folders}
-                    row={selected}
+                    rows={[selected]}
                     tr={tr}
                     snooze={() => schedule(true)}
                   />

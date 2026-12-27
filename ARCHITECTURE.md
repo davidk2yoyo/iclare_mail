@@ -1,5 +1,9 @@
 # Architecture and storage decision
 
+## Desktop 0.20.0
+
+MailFolders owns one folder tree per IMAP account, an optimistic overlay and an ordered queue of edits. server/mail/folders.mjs resolves Archive, Trash and Spam by role, keeps the last six pages per account so a queued action still binds to exact identifiers, and refuses permanent deletion outside Trash and Spam. server/mail/pool.mjs keeps at most two idle signed-in connections per account for 20 seconds and never replays an operation. Unread totals use a separate connection outside the account lock. POP3 has no folders by design and OAuth accounts remain read only.
+
 ## Desktop 0.19.0
 
 LiveMail coordinates account windows, LiveReader renders a selected message and MailFolders manages server views. Each message is bound to an account, mailbox, epoch and provider identifier. Readers fetch at most 100 recent records or a page of older mail. The display groups related IDs in the current page. MIME data loads on demand.

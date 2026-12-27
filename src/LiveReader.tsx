@@ -63,7 +63,7 @@ export function LiveReader({
   senders: Account[];
   body?: Content;
   compose: (
-    mode?: "reply" | "all" | "forward",
+    mode?: "reply" | "all" | "forward" | "draft",
     text?: string,
     profile?: string,
   ) => void;
@@ -105,7 +105,16 @@ export function LiveReader({
           <Icon name="chevron-right" />
           {tr("Back", "Volver")}
         </button>
-        {senders.length ? (
+        {senders.length && folders.page && folders.role === "drafts" ? (
+          <button
+            className="primary"
+            disabled={!body}
+            onClick={() => compose("draft")}
+          >
+            <FileText size={17} />
+            {tr("Continue draft", "Continuar borrador")}
+          </button>
+        ) : senders.length ? (
           <>
             <button
               className="primary"
@@ -256,9 +265,7 @@ export function LiveReader({
             <ReplyIdeas
               key={"idea" + active}
               row={selected}
-              sent={folders.boxes.some(
-                (f) => f.path === folders.folder && f.role === "sent",
-              )}
+              sent={!!folders.page && ["sent", "drafts"].includes(folders.role)}
               body={body.runs.map((r) => r.text).join("")}
               tr={tr}
               reply={(text, p) => compose("reply", text, p)}

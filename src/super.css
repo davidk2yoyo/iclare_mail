@@ -43,6 +43,172 @@
   min-height: 38px;
   text-align: start;
 }
+.folderEntry {
+  display: flex;
+  align-items: center;
+  padding-inline-start: calc(var(--depth) * 14px);
+  flex: none;
+}
+.folderRail .folderEntry > button:first-child {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+}
+.folderRail button > span {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folderRail button > b {
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.folderRail .folderMore {
+  flex: 0 0 28px;
+  width: 28px;
+  justify-content: center;
+  padding: 6px;
+  min-height: 0;
+  color: var(--mid);
+  opacity: 0;
+}
+.folderEntry:hover .folderMore,
+.folderEntry:focus-within .folderMore {
+  opacity: 1;
+}
+.folderRail button:disabled {
+  color: var(--mid);
+}
+.railAccount {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.railAccount + .railAccount {
+  margin-top: 10px;
+}
+.folderRail .railTitle {
+  gap: 7px;
+  padding: 8px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mid);
+}
+.railTitle i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.folderRail .railLabel {
+  padding: 10px 12px 3px;
+  color: var(--mid);
+  font-size: 12px;
+}
+.folderRail .railAdd {
+  color: var(--mid);
+}
+.folderName {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px;
+}
+.folderName input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  font-size: 13px;
+}
+.folderRail .folderName button {
+  min-height: 32px;
+  padding: 6px 10px;
+}
+.folderEdit {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.folderHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  flex: none;
+}
+.folderHead > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folderHead > small {
+  color: var(--mid);
+}
+.folderHead > button {
+  margin-inline-start: auto;
+  color: var(--accent);
+  font-size: 12px;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+.folderHead > button + button {
+  margin-inline-start: 0;
+}
+.folderHead .mailTools {
+  flex-wrap: nowrap;
+  padding: 0;
+  border: none;
+  gap: 0;
+}
+.nativeMail .folderHead .mailTools button,
+.nativeMail .folderHead .mailTools label {
+  padding: 7px;
+}
+.folderHead .mailTools select {
+  max-width: 76px;
+}
+.nativeMail .liveRows.waiting .messageLine {
+  opacity: 0.4;
+}
+.nativeMail .liveRow:not(.unread) b {
+  font-weight: 500;
+}
+.nativeMail .liveRow.unread b {
+  font-weight: 750;
+}
+.localDrafts {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.localDrafts > strong {
+  font-size: 12px;
+  color: var(--mid);
+}
+.localDrafts > div {
+  display: flex;
+}
+.localDrafts button {
+  gap: 8px;
+  padding: 8px 6px;
+  font-size: 13px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.localDrafts button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+}
 .folderRail button[aria-pressed="true"] {
   background: var(--hover);
   color: var(--accent);
@@ -147,6 +313,36 @@
     white-space: nowrap;
     padding: 5px;
     overflow: auto;
+  }
+  .railAccount {
+    flex-direction: row;
+    align-items: center;
+    flex: none;
+  }
+  .railAccount + .railAccount {
+    margin: 0;
+  }
+  .folderEntry {
+    padding: 0;
+  }
+  .folderRail .folderEntry > button:first-child {
+    flex: none;
+    width: auto;
+  }
+  .folderRail .railLabel {
+    padding: 0 8px;
+  }
+  .folderName {
+    flex-wrap: nowrap;
+  }
+  .folderName input {
+    width: 170px;
+  }
+  .folderEdit {
+    display: flex;
+  }
+  .folderRail .folderMore {
+    opacity: 1;
   }
   .nativeMail .liveReading .withRail {
     grid-template-rows: 100%;
@@ -290,4 +486,22 @@
 }
 .savedFinds svg {
   flex: none;
+}
+.nativeMail .messageLine .liveRow:before {
+  content: none;
+}
+.undoNotice {
+  justify-content: flex-start;
+  gap: 14px;
+}
+.undoNotice button:not(:last-child) {
+  color: var(--accent);
+  font-weight: 650;
+}
+.undoNotice button:last-child {
+  margin-inline-start: auto;
+}
+.folderRail .folderName button {
+  flex: none;
+  width: auto;
 }

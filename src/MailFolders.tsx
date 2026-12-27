@@ -1,25 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState, useRef } from "react";
 import {
   Archive,
+  ChevronDown,
+  ChevronRight,
   Inbox,
   Folder as FolderIcon,
+  FolderPlus,
   Star,
   Trash2,
   ShieldAlert,
+  ShieldCheck,
   Send,
   FilePen,
   MailOpen,
   Mail,
+  Mails,
   FolderInput,
+  MoreHorizontal,
   Clock,
   Command,
 } from "lucide-react";
 import type { Tr } from "./AiSession";
 import { request, type Account, type Header } from "./MailConnections";
+import { readMailbox, reason } from "./mail-read";
 import {
   type Filters,
   type FolderPage,
   type Folder,
+  folderTree,
+  leafName,
   roleNames,
 } from "./mail-tools";
 const icons: Record<string, typeof Inbox> = {
@@ -30,297 +40,724 @@ const icons: Record<string, typeof Inbox> = {
   sent: Send,
   drafts: FilePen,
   flagged: Star,
+  all: Mails,
 };
+export type Row = Header & { a: Account; epoch: string };
+export const rowKey = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
+export type Patch = { gone?: boolean; unread?: boolean; flagged?: boolean };
+type Destination = { target?: string; role?: "archive" | "trash" | "junk" };
+type Tree = { folders?: Folder[]; failed?: boolean };
+type Undo = { id: string; key: string; folder: string };
+const label = (f: Folder, tr: Tr) =>
+  roleNames[f.role] ? tr(...roleNames[f.role]) : leafName(f);
+
 export function useFolders(
-  a: Account | undefined,
+  accounts: Account[],
+  current: Account | undefined,
   tr: Tr,
-  reset: () => void,
-  note: (s: string) => void,
-  reload: () => Promise<void>,
+  hooks: {
+    reset: () => void;
+    note: (s: string) => void;
+    reload: () => Promise<void>;
+    enter: (id: string) => void;
+    applied: (keys: string[], change: Patch) => void;
+  },
 ) {
-  const id = a?.id;
-  const [boxes, set] = useState<Folder[]>([]),
+  const live = useRef(hooks);
+  live.current = hooks;
+  const mounted = useRef(true);
+  const [trees, plant] = useState<Record<string, Tree>>({}),
+    [counts, count] = useState<Record<string, Record<string, number>>>({}),
     [page, put] = useState<FolderPage>(),
+    [pending, expect] = useState<{ id: string; path: string }>(),
     [checked, check] = useState<string[]>([]),
-    [undo, remember] = useState<string>(),
-    [busy, wait] = useState(false);
-  const seq = useRef(0);
-  const folder = page?.folder || "INBOX";
-  const run = <T,>(body: object) => request<T>("folder", { id, ...body });
-  const failure = () =>
-    note(
-      tr(
-        "Could not confirm this change. Refresh before trying again.",
-        "No se pudo confirmar el cambio. Actualiza antes de repetirlo.",
-      ),
+    [overlay, cover] = useState<Record<string, Patch>>({}),
+    [toast, tell] = useState<{ text: string; undo: Undo[] }>(),
+    [working, work] = useState(0);
+  const seq = useRef(0),
+    latest = useRef(page),
+    queue = useRef(Promise.resolve()),
+    timers = useRef(new Map<string, number>());
+  latest.current = page;
+  const imap = accounts.filter((a) => a.kind === "imap");
+  const id = page?.id ?? (current?.kind === "imap" ? current.id : undefined);
+  const folder = page?.folder ?? "INBOX";
+  const boxes = (id && trees[id]?.folders) || [];
+  const role =
+    folder === "INBOX"
+      ? "inbox"
+      : (boxes.find((f) => f.path === folder)?.role ?? "custom");
+  const note = (s: string) => live.current.note(s);
+  const send = <T,>(account: string, body: object) =>
+    readMailbox<T>("folder", { id: account, ...body });
+
+  function recount(account: string, delay = 1200) {
+    clearTimeout(timers.current.get(account));
+    timers.current.set(
+      account,
+      window.setTimeout(() => {
+        request<{ counts: Record<string, number> }>("folder", {
+          id: account,
+          kind: "counts",
+        })
+          .then((r) => {
+            if (mounted.current && r.counts)
+              count((v) => ({ ...v, [account]: r.counts }));
+          })
+          .catch(() => {});
+      }, delay),
     );
-  useEffect(() => {
-    set([]);
-    put(undefined);
-    check([]);
-    remember(undefined);
-    if (!a) return;
-    let current = true;
-    run<{ folders: Folder[] }>({ kind: "folders" })
-      .then((r) => {
-        if (current && Array.isArray(r.folders)) set(r.folders);
-      })
-      .catch(() => {
-        if (current)
-          note(
-            tr(
-              "Can’t load folders. Check the connection.",
-              "No se pudieron cargar las carpetas. Comprueba la conexión.",
-            ),
-          );
-      });
-    return () => {
-      current = false;
-      seq.current++;
-    };
-  }, [id]);
-  async function visit(path: string, filters: Filters = {}, older = false) {
-    if (!id) return;
-    const token = ++seq.current;
-    wait(true);
-    reset();
-    check([]);
+  }
+  async function list(account: string, attempt = 0) {
+    plant((v) => ({ ...v, [account]: { ...v[account], failed: false } }));
     try {
-      if (path === "INBOX" && !Object.keys(filters).length && !older) {
-        put(undefined);
-        await reload();
-        return;
+      const r = await send<{ folders: Folder[] }>(account, { kind: "folders" });
+      if (!mounted.current) return;
+      plant((v) => ({ ...v, [account]: { folders: r.folders } }));
+      recount(account, 200);
+    } catch {
+      if (!mounted.current) return;
+      const wait = [2000, 6000, 15000][attempt];
+      if (wait)
+        window.setTimeout(() => {
+          if (mounted.current) void list(account, attempt + 1);
+        }, wait);
+      else plant((v) => ({ ...v, [account]: { ...v[account], failed: true } }));
+    }
+  }
+  const ids = imap.map((a) => a.id).join();
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      asked.current.clear();
+      timers.current.forEach((t) => clearTimeout(t));
+    };
+  }, []);
+  useEffect(() => {
+    const present = ids.split(",").filter(Boolean);
+    for (const known of [...asked.current])
+      if (!present.includes(known)) {
+        asked.current.delete(known);
+        plant(({ [known]: _, ...rest }) => rest);
+        if (latest.current?.id === known) put(undefined);
       }
-      const data = await run<FolderPage>({
+    for (const account of present)
+      if (!asked.current.has(account)) {
+        asked.current.add(account);
+        void list(account);
+      }
+  }, [ids]);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => tell(undefined), 20000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  async function visit(
+    path: string,
+    filters: Filters = {},
+    older?: { before?: string; epoch?: string },
+    account = id,
+  ) {
+    if (!account) return;
+    const token = ++seq.current;
+    live.current.reset();
+    live.current.enter(account);
+    check([]);
+    if (path === "INBOX" && !Object.keys(filters).length && !older) {
+      expect(undefined);
+      put(undefined);
+      await live.current.reload();
+      return;
+    }
+    expect({ id: account, path: filters.star ? "*" : path });
+    try {
+      const data = await send<FolderPage>(account, {
         kind: "view",
         folder: path,
         filters,
-        ...(older
-          ? {
-              before: page?.cursor ?? page?.rows.at(-1)?.id,
-              epoch: page?.epoch,
-            }
-          : {}),
+        ...older,
       });
-      if (seq.current === token) put({ ...data, id });
-    } catch {
-      if (seq.current === token)
-        note(
-          tr(
-            "Can’t open this folder or search. Check your connection.",
-            "No se pudo abrir la carpeta o buscar. Revisa la conexión.",
-          ),
-        );
+      if (seq.current !== token) return;
+      put({ ...data, id: account });
+      if (older && !data.rows.length)
+        note(tr("No earlier messages.", "No hay mensajes anteriores."));
+    } catch (e) {
+      if (seq.current === token) note(reason(e, tr));
     } finally {
-      if (seq.current === token) wait(false);
+      if (seq.current === token) expect(undefined);
     }
   }
-  async function edit(
-    ids: string[],
-    epoch: string,
+  function patchPage(keys: string[], change: Patch) {
+    put(
+      (p) =>
+        p && {
+          ...p,
+          rows: p.rows
+            .filter(
+              (m) =>
+                !change.gone ||
+                !keys.includes(JSON.stringify([p.id, p.epoch, m.id])),
+            )
+            .map((m) =>
+              keys.includes(JSON.stringify([p.id, p.epoch, m.id]))
+                ? { ...m, ...change }
+                : m,
+            ),
+        },
+    );
+    live.current.applied(keys, change);
+  }
+  /** Apply at once on screen, then confirm with each account in order. */
+  function edit(
+    rows: Row[],
     action: string,
-    target?: string,
+    to: Destination = {},
     automatic = false,
   ) {
-    if (!id || !ids.length || busy) return;
-    wait(true);
-    try {
-      const r = await run<{ undo?: string }>({
-        kind: "edit",
-        view: page?.view,
-        folder,
-        epoch,
-        ids,
-        action,
-        target,
-        automatic,
-      });
-      if (!automatic) {
-        remember(r.undo);
-        check([]);
-      }
-      if (page)
-        put({
-          ...page,
-          rows: page.rows
-            .filter((m) => !target || !ids.includes(m.id))
-            .map((m) =>
-              !ids.includes(m.id)
-                ? m
-                : {
-                    ...m,
-                    ...(action.includes("star")
-                      ? { flagged: action === "star" }
-                      : { unread: action === "unread" }),
-                  },
-            ),
-        });
-      else await reload();
-      if (!automatic)
-        note(
-          tr("Updated messages", "Mensajes actualizados") + " · " + ids.length,
-        );
-    } catch {
-      if (!automatic) failure();
-    } finally {
-      wait(false);
+    rows = rows.filter((r) => r.a.kind === "imap");
+    if (!rows.length) return;
+    const gone = !!(to.target || to.role || action === "delete");
+    const change: Patch = gone
+      ? { gone }
+      : action.includes("star")
+        ? { flagged: action === "star" }
+        : { unread: action === "unread" };
+    const groups = new Map<string, Row[]>();
+    for (const r of rows) {
+      const k = JSON.stringify([r.a.id, r.epoch]);
+      groups.set(k, [...(groups.get(k) ?? []), r]);
     }
+    const from = latest.current;
+    const keys = rows.map(rowKey);
+    cover((v) => ({
+      ...v,
+      ...Object.fromEntries(keys.map((k) => [k, { ...v[k], ...change }])),
+    }));
+    if (!automatic) check([]);
+    const lift = (list: string[]) =>
+      cover((v) =>
+        Object.fromEntries(
+          Object.entries(v).filter(([k]) => !list.includes(k)),
+        ),
+      );
+    work((n) => n + 1);
+    queue.current = queue.current.then(async () => {
+      const undo: Undo[] = [];
+      let done = 0,
+        failure: unknown;
+      for (const group of groups.values()) {
+        const { a, epoch } = group[0];
+        const view = from?.id === a.id ? from : undefined;
+        const source = view?.folder ?? "INBOX";
+        const mine = group.map(rowKey);
+        try {
+          const r = await send<{ undo?: string }>(a.id, {
+            kind: "edit",
+            view: view?.view,
+            folder: source,
+            epoch,
+            ids: group.map((m) => m.id),
+            action,
+            ...to,
+            automatic,
+          });
+          done += group.length;
+          if (r.undo) undo.push({ id: a.id, key: r.undo, folder: source });
+          patchPage(mine, change);
+          if (to.target === "INBOX")
+            await readMailbox("sync", { id: a.id }).catch(() => {});
+          if (source === "INBOX" || to.target === "INBOX")
+            await live.current.reload().catch(() => {});
+          if (!gone) lift(mine);
+          recount(a.id);
+        } catch (e) {
+          failure = e;
+          lift(mine);
+        }
+      }
+      if (!mounted.current) return;
+      work((n) => n - 1);
+      if (failure && !automatic) note(reason(failure, tr));
+      if (gone && done)
+        tell({
+          text:
+            (action === "delete"
+              ? tr("Deleted permanently", "Eliminado definitivamente")
+              : to.role === "archive"
+                ? tr("Archived", "Archivado")
+                : to.role === "trash"
+                  ? tr("Moved to trash", "Movido a la papelera")
+                  : to.role === "junk"
+                    ? tr("Marked as spam", "Marcado como spam")
+                    : tr("Moved", "Movido")) + (done > 1 ? " · " + done : ""),
+          undo,
+        });
+    });
   }
   async function reverse() {
-    wait(true);
-    remember(undefined);
+    const items = toast?.undo ?? [];
+    tell(undefined);
+    work((n) => n + 1);
     try {
-      await run({ kind: "undo", key: undo });
-      await reload();
-      if (page) await visit(folder, page.filters);
+      for (const u of items) {
+        await send(u.id, { kind: "undo", key: u.key });
+        if (u.folder === "INBOX") await readMailbox("sync", { id: u.id });
+        recount(u.id);
+      }
+      cover({});
+      await live.current.reload();
+      const p = latest.current;
+      if (p) await visit(p.folder, p.filters, undefined, p.id);
       note(tr("Change undone", "Cambio deshecho"));
-    } catch {
-      failure();
+    } catch (e) {
+      note(reason(e, tr));
     } finally {
-      wait(false);
+      work((n) => n - 1);
+    }
+  }
+  /** Create, rename or remove a folder. Resolves to true when it worked. */
+  async function manage(account: string, body: object) {
+    try {
+      const r = await send<{ folders: Folder[] }>(account, body);
+      plant((v) => ({ ...v, [account]: { folders: r.folders } }));
+      const p = latest.current;
+      if (
+        p?.id === account &&
+        p.folder !== "INBOX" &&
+        !r.folders.some((f) => f.path === p.folder)
+      )
+        await visit("INBOX", {}, undefined, account);
+      return true;
+    } catch (e) {
+      note(reason(e, tr));
+      return false;
+    }
+  }
+  /** Act on every message in the open folder. */
+  async function whole(kind: "seen" | "empty") {
+    if (!id) return;
+    const p = latest.current;
+    work((n) => n + 1);
+    try {
+      await send(id, { kind, folder, view: p?.view, epoch: p?.epoch });
+      if (p) await visit(p.folder, p.filters, undefined, id);
+      else {
+        await readMailbox("sync", { id });
+        await live.current.reload();
+      }
+      recount(id, 200);
+      note(
+        kind === "seen"
+          ? tr("Everything marked as read", "Todo marcado como leído")
+          : tr("Folder emptied", "Carpeta vaciada"),
+      );
+    } catch (e) {
+      note(reason(e, tr));
+    } finally {
+      work((n) => n - 1);
     }
   }
   return {
+    on: imap.length > 0,
     id,
+    accounts,
+    trees,
+    counts,
     boxes,
     page,
+    pending,
     folder,
+    role,
+    title:
+      folder === "INBOX"
+        ? tr(...roleNames[page?.filters.star ? "flagged" : "inbox"])
+        : label(
+            boxes.find((f) => f.path === folder) ?? {
+              path: folder,
+              role: "custom",
+            },
+            tr,
+          ),
+    list,
+    recount,
     visit,
     edit,
-    undo,
+    manage,
+    whole,
+    toast,
+    dismiss: () => tell(undefined),
     reverse,
     checked,
     check,
-    busy,
+    overlay,
+    working: working > 0,
+    busy: !!pending,
     home: () => {
       seq.current++;
       check([]);
       put(undefined);
-      wait(false);
+      expect(undefined);
     },
   };
 }
-type State = ReturnType<typeof useFolders>;
-export function FolderRail({ state: s, tr }: { state: State; tr: Tr }) {
-  const list = [
-    { role: "inbox", path: "INBOX" },
-    { role: "flagged", path: "*" },
-    ...s.boxes.filter((f) => f.path !== "INBOX" && f.role !== "flagged"),
-  ];
+export type FolderState = ReturnType<typeof useFolders>;
+
+function NameForm({
+  tr,
+  initial = "",
+  done,
+  save,
+}: {
+  tr: Tr;
+  initial?: string;
+  done: () => void;
+  save: (name: string) => Promise<boolean>;
+}) {
+  const [name, set] = useState(initial),
+    [busy, wait] = useState(false);
+  return (
+    <form
+      className="folderName"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!name.trim() || busy) return;
+        wait(true);
+        if (await save(name.trim())) done();
+        else wait(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") done();
+      }}
+    >
+      <input
+        autoFocus
+        required
+        maxLength={100}
+        aria-label={tr("Folder name", "Nombre de la carpeta")}
+        placeholder={tr("Folder name", "Nombre de la carpeta")}
+        value={name}
+        onChange={(e) => set(e.target.value)}
+      />
+      <button className="primary" disabled={busy || !name.trim()}>
+        {tr("Save", "Guardar")}
+      </button>
+      <button type="button" onClick={done}>
+        {tr("Cancel", "Cancelar")}
+      </button>
+    </form>
+  );
+}
+export function FolderRail({
+  state: s,
+  scope,
+  all,
+  color,
+  tr,
+}: {
+  state: FolderState;
+  scope: string;
+  all: () => void;
+  color: (a: Account) => string;
+  tr: Tr;
+}) {
+  const several = s.accounts.length > 1;
+  const [shut, fold] = useState<string[]>([]),
+    [adding, add] = useState<string>(),
+    [menu, open] = useState<string>();
+  const place = s.pending ?? {
+    id: s.page?.id ?? (scope || (several ? "" : s.accounts[0]?.id)),
+    path: s.page?.filters.star ? "*" : s.folder,
+  };
+  function entry(a: Account, f: Folder, depth = 0, own = false) {
+    const Icon = icons[f.role] ?? FolderIcon;
+    const key = a.id + f.path;
+    const unread = s.counts[a.id]?.[f.path];
+    if (own && menu === key)
+      return (
+        <div className="folderEdit" key={key}>
+          <NameForm
+            tr={tr}
+            initial={leafName(f)}
+            done={() => open(undefined)}
+            save={(name) =>
+              s.manage(a.id, { kind: "rename", folder: f.path, name })
+            }
+          />
+          <button
+            onClick={async () => {
+              if (
+                confirm(
+                  tr("Delete this folder? ", "¿Eliminar esta carpeta? ") +
+                    leafName(f),
+                ) &&
+                (await s.manage(a.id, { kind: "remove", folder: f.path }))
+              )
+                open(undefined);
+            }}
+          >
+            <Trash2 size={15} />
+            {tr("Delete folder", "Eliminar carpeta")}
+          </button>
+        </div>
+      );
+    return (
+      <div
+        className="folderEntry"
+        key={key}
+        style={{ "--depth": depth } as React.CSSProperties}
+      >
+        <button
+          title={f.path === "*" ? undefined : f.path}
+          disabled={f.closed}
+          aria-pressed={place.id === a.id && place.path === f.path}
+          onClick={() =>
+            void (f.path === "*"
+              ? s.visit("INBOX", { star: true }, undefined, a.id)
+              : s.visit(f.path, {}, undefined, a.id))
+          }
+        >
+          <Icon size={17} />
+          <span>{label(f, tr)}</span>
+          {!!unread && (
+            <b aria-label={unread + " " + tr("unread", "sin leer")}>
+              {unread > 999 ? "999+" : unread}
+            </b>
+          )}
+        </button>
+        {own && !f.closed && (
+          <button
+            className="folderMore"
+            aria-label={tr("Edit folder ", "Editar carpeta ") + leafName(f)}
+            title={tr("Edit folder", "Editar carpeta")}
+            onClick={() => open(key)}
+          >
+            <MoreHorizontal size={15} />
+          </button>
+        )}
+      </div>
+    );
+  }
   return (
     <nav className="folderRail" aria-label={tr("Folders", "Carpetas")}>
-      {list.map((f) => {
-        const Icon = icons[f.role] ?? FolderIcon;
-        const label = roleNames[f.role] ? tr(...roleNames[f.role]) : f.path;
+      {several && (
+        <button
+          aria-pressed={!s.page && !s.pending && !scope}
+          onClick={() => all()}
+        >
+          <Mails size={17} />
+          <span>{tr("All inboxes", "Todas las entradas")}</span>
+        </button>
+      )}
+      {s.accounts.map((a) => {
+        const tree = s.trees[a.id];
+        const { main, own } = folderTree(tree?.folders ?? []);
+        const known = [
+          { role: "inbox", path: "INBOX" },
+          ...(main.some((f) => f.role === "flagged") || a.kind !== "imap"
+            ? []
+            : [{ role: "flagged", path: "*" }]),
+          ...main.filter((f) => f.path !== "INBOX"),
+        ];
+        const closed = several && shut.includes(a.id);
         return (
-          <button
-            key={f.path}
-            title={f.path}
-            aria-pressed={
-              s.page?.filters.star ? f.path === "*" : s.folder === f.path
-            }
-            onClick={() =>
-              void (f.path === "*"
-                ? s.visit("INBOX", { star: true })
-                : s.visit(f.path))
-            }
-          >
-            <Icon size={17} />
-            {label}
-          </button>
+          <section className="railAccount" key={a.id}>
+            {several && (
+              <button
+                className="railTitle"
+                aria-expanded={!closed}
+                title={a.address}
+                onClick={() =>
+                  fold(
+                    closed ? shut.filter((x) => x !== a.id) : [...shut, a.id],
+                  )
+                }
+              >
+                {closed ? (
+                  <ChevronRight size={14} />
+                ) : (
+                  <ChevronDown size={14} />
+                )}
+                <i style={{ background: color(a) }} />
+                <span>{a.address}</span>
+              </button>
+            )}
+            {!closed && (
+              <>
+                {known.map((f) => entry(a, f))}
+                {own.length > 0 && (
+                  <small className="railLabel">
+                    {tr("My folders", "Mis carpetas")}
+                  </small>
+                )}
+                {own.map((f) => entry(a, f, f.depth, true))}
+                {a.kind === "imap" &&
+                  (tree?.failed ? (
+                    <button onClick={() => void s.list(a.id)}>
+                      <span>
+                        {tr(
+                          "Can’t load folders. Retry",
+                          "No se cargaron las carpetas. Reintentar",
+                        )}
+                      </span>
+                    </button>
+                  ) : !tree?.folders ? (
+                    <small className="railLabel" role="status">
+                      {tr("Loading folders…", "Cargando carpetas…")}
+                    </small>
+                  ) : adding === a.id ? (
+                    <NameForm
+                      tr={tr}
+                      done={() => add(undefined)}
+                      save={(name) => s.manage(a.id, { kind: "create", name })}
+                    />
+                  ) : (
+                    <button className="railAdd" onClick={() => add(a.id)}>
+                      <FolderPlus size={17} />
+                      <span>{tr("New folder", "Nueva carpeta")}</span>
+                    </button>
+                  ))}
+              </>
+            )}
+          </section>
         );
       })}
     </nav>
   );
 }
+/** Shared by the toolbar and the keyboard so both follow the same rules. */
+export function perform(
+  s: FolderState,
+  rows: Row[],
+  what: "archive" | "trash" | "junk" | "inbox" | "read" | "star",
+  tr: Tr,
+) {
+  if (!rows.length) return;
+  if (what === "read")
+    s.edit(rows, rows.some((r) => r.unread) ? "read" : "unread");
+  else if (what === "star")
+    s.edit(rows, rows.some((r) => !r.flagged) ? "star" : "unstar");
+  else if (what === "inbox") s.edit(rows, "move", { target: "INBOX" });
+  else if (what === "trash" && ["trash", "junk"].includes(s.role)) {
+    if (
+      confirm(
+        tr(
+          "Delete permanently? This cannot be undone. ",
+          "¿Eliminar definitivamente? No se puede deshacer. ",
+        ) + rows.length,
+      )
+    )
+      s.edit(rows, "delete");
+  } else if (what === "archive" && !canArchive(s.role)) return;
+  else if (what === "junk" && s.role === "junk") return;
+  else s.edit(rows, "move", { role: what });
+}
+const canArchive = (role: string) => ["inbox", "custom"].includes(role);
 export function MailTools({
   state: s,
-  row,
+  rows,
   tr,
   snooze,
 }: {
-  state: State;
-  row: Header & { epoch: string };
+  state: FolderState;
+  rows: Row[];
   tr: Tr;
-  snooze: () => void;
+  snooze?: () => void;
 }) {
-  const ids = s.checked.length ? s.checked : [row.id];
-  function apply(action: string, target?: string) {
-    void s.edit(ids, row.epoch, action, target);
-  }
+  const unread = rows.some((r) => r.unread),
+    plain = rows.some((r) => !r.flagged);
+  const owners = [...new Set(rows.map((r) => r.a.id))];
+  const targets =
+    owners.length === 1
+      ? (s.trees[owners[0]]?.folders ?? []).filter(
+          (f) =>
+            !f.closed &&
+            f.path !== s.folder &&
+            !["flagged", "all", "drafts", "sent"].includes(f.role),
+        )
+      : [];
+  const forever = ["trash", "junk"].includes(s.role);
+  const tools = [
+    [
+      "star",
+      plain ? tr("Star", "Destacar") : tr("Unstar", "Quitar destacado"),
+      Star,
+      true,
+    ],
+    [
+      "read",
+      unread
+        ? tr("Mark read", "Marcar leído")
+        : tr("Mark unread", "Marcar no leído"),
+      unread ? MailOpen : Mail,
+      true,
+    ],
+    ["archive", tr("Archive", "Archivar"), Archive, canArchive(s.role)],
+    [
+      "inbox",
+      s.role === "junk"
+        ? tr("Not spam", "No es spam")
+        : tr("Move to inbox", "Mover a entrada"),
+      s.role === "junk" ? ShieldCheck : Inbox,
+      ["junk", "trash", "archive", "all"].includes(s.role),
+    ],
+    [
+      "junk",
+      tr("Mark as spam", "Marcar como spam"),
+      ShieldAlert,
+      ["inbox", "custom", "archive"].includes(s.role),
+    ],
+    [
+      "trash",
+      forever
+        ? tr("Delete permanently", "Eliminar definitivamente")
+        : tr("Move to trash", "Mover a papelera"),
+      Trash2,
+      true,
+    ],
+  ] as const;
   return (
     <div className="mailTools">
-      {s.checked.length > 0 && (
-        <button onClick={() => s.check([])}>{s.checked.length} ×</button>
+      {tools.map(
+        ([k, text, Icon, shown]) =>
+          shown && (
+            <button
+              title={text}
+              aria-label={text}
+              key={k}
+              onClick={() => perform(s, rows, k, tr)}
+            >
+              <Icon
+                size={16}
+                fill={k === "star" && !plain ? "currentColor" : "none"}
+              />
+            </button>
+          ),
       )}
-      {(
-        [
-          [
-            "star",
-            row.flagged
-              ? tr("Unstar", "Quitar destacado")
-              : tr("Star", "Destacar"),
-            Star,
-          ],
-          [
-            "read",
-            row.unread
-              ? tr("Mark read", "Marcar leído")
-              : tr("Mark unread", "Marcar no leído"),
-            row.unread ? MailOpen : Mail,
-          ],
-          ["archive", tr("Archive", "Archivar"), Archive],
-          ["junk", "Spam", ShieldAlert],
-          ["trash", tr("Move to trash", "Mover a papelera"), Trash2],
-        ] as const
-      ).map(([k, label, Icon]) => {
-        const target = s.boxes.find((f) => f.role === k)?.path;
-        if (!["read", "star"].includes(k) && (!target || target === s.folder))
-          return null;
-        return (
-          <button
-            disabled={s.busy}
-            title={label}
-            aria-label={label}
-            key={k}
-            onClick={() =>
-              apply(
-                k === "star" && row.flagged
-                  ? "unstar"
-                  : k === "read" && !row.unread
-                    ? "unread"
-                    : k,
-                target,
-              )
-            }
+      {targets.length > 0 && (
+        <label title={tr("Move", "Mover")}>
+          <FolderInput size={16} />
+          <select
+            aria-label={tr("Move", "Mover")}
+            value=""
+            onChange={(e) => s.edit(rows, "move", { target: e.target.value })}
           >
-            <Icon
-              size={16}
-              fill={k === "star" && row.flagged ? "currentColor" : "none"}
-            />
-          </button>
-        );
-      })}
-      <label title={tr("Move", "Mover")}>
-        <FolderInput size={16} />
-        <select
-          aria-label={tr("Move", "Mover")}
-          value=""
-          onChange={(e) => apply("move", e.target.value)}
-        >
-          <option value="" disabled>
-            {tr("Move", "Mover")}
-          </option>
-          {s.boxes
-            .filter((f) => f.path !== s.folder)
-            .map((f) => (
+            <option value="" disabled>
+              {tr("Move", "Mover")}
+            </option>
+            {targets.map((f) => (
               <option key={f.path} value={f.path}>
-                {roleNames[f.role] ? tr(...roleNames[f.role]) : f.path}
+                {f.role === "custom" && f.parent && f.parent !== "INBOX"
+                  ? f.path
+                  : label(f, tr)}
               </option>
             ))}
-        </select>
-      </label>
-      {!s.checked.length && (
+          </select>
+        </label>
+      )}
+      {snooze && s.role === "inbox" && (
         <button
           title={tr("Snooze", "Posponer")}
           aria-label={tr("Snooze", "Posponer")}
@@ -332,7 +769,15 @@ export function MailTools({
     </div>
   );
 }
-export function Commands({ tr, compose }: { tr: Tr; compose: () => void }) {
+export function Commands({
+  tr,
+  compose,
+  act,
+}: {
+  tr: Tr;
+  compose: () => void;
+  act: (what: "archive" | "trash" | "read" | "star" | "reply") => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const actions: [string, string, () => void][] = [
     [tr("Compose", "Redactar"), "C", compose],
@@ -344,6 +789,11 @@ export function Commands({ tr, compose }: { tr: Tr; compose: () => void }) {
     ],
     [tr("Next", "Siguiente"), "J", () => step(1)],
     [tr("Previous", "Anterior"), "K", () => step(-1)],
+    [tr("Reply", "Responder"), "R", () => act("reply")],
+    [tr("Archive", "Archivar"), "E", () => act("archive")],
+    [tr("Delete", "Eliminar"), "DELETE", () => act("trash")],
+    [tr("Read or unread", "Leído o no leído"), "U", () => act("read")],
+    [tr("Star", "Destacar"), "S", () => act("star")],
   ];
   function step(n: number) {
     const items = Array.from(
@@ -401,7 +851,7 @@ export function Commands({ tr, compose }: { tr: Tr; compose: () => void }) {
             }}
           >
             {label}
-            <kbd>{k}</kbd>
+            <kbd>{k === "DELETE" ? tr("Del", "Supr") : k}</kbd>
           </button>
         ))}
       </dialog>

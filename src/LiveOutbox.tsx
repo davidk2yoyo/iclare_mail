@@ -430,3 +430,69 @@ export function DraftList({
     </>
   );
 }
+/** Unfinished messages kept on this computer, listed inside the Drafts folder. */
+export function LocalDrafts({
+  senders,
+  tr,
+  open,
+}: {
+  senders: Account[];
+  tr: Tr;
+  open: (draft: Draft) => void;
+}) {
+  const [items, set] = useState<(Item & { id: string })[]>([]);
+  const ids = senders.map((a) => a.id).join();
+  useEffect(() => {
+    let live = true;
+    async function load() {
+      const lists = await Promise.all(
+        ids
+          .split(",")
+          .filter(Boolean)
+          .map((id) =>
+            call<Box>(id, "list")
+              .then((b) => b.items.map((i) => ({ ...i, id })))
+              .catch(() => []),
+          ),
+      );
+      if (live) set(lists.flat().filter((i) => i.state === "draft"));
+    }
+    void load();
+    const timer = setInterval(() => void load(), 4000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [ids]);
+  if (!items.length) return null;
+  return (
+    <div className="localDrafts">
+      <strong>{tr("On this computer", "En este equipo")}</strong>
+      {items.map((i) => (
+        <div key={i.id + i.key}>
+          <button
+            onClick={() =>
+              void call<Draft>(i.id, "get", i.key)
+                .then(open)
+                .catch(() => set((v) => v.filter((x) => x !== i)))
+            }
+          >
+            <FolderOpen size={15} />
+            {i.subject || tr("No subject", "Sin asunto")}
+          </button>
+          <button
+            aria-label={tr("Discard draft ", "Descartar borrador ") + i.subject}
+            onClick={() => {
+              if (confirm(tr("Discard this draft?", "¿Descartar borrador?")))
+                void call(i.id, "discard", i.key)
+                  .then(() => set((v) => v.filter((x) => x !== i)))
+                  .catch(() => {});
+            }}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}

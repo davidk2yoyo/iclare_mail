@@ -42,6 +42,7 @@ export type Account = {
   delta?: number;
 };
 export type Header = {
+  to?: string;
   sender?: string;
   messageId?: string;
   refs?: string[];

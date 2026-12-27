@@ -1,0 +1,298 @@
+// Drive the packaged inbox with two accounts on a real protocol test server.
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { ImapFlow } from "imapflow";
+import { chromium } from "playwright";
+import worker from "../site-build/server/index.js";
+import { mailGateway } from "../server/mail/gateway.mjs";
+import { imapWork } from "../server/mail/readers.mjs";
+import { connectionPool } from "../server/mail/pool.mjs";
+import { imapServer } from "../tests/helpers/imap.mjs";
+import { gateway } from "../tests/helpers/gateway.mjs";
+import { aiRequest } from "../server/api.ts";
+
+const letters = (from, names) =>
+  names.map((subject) => ({
+    from: from + "@example.test",
+    to: "alex@example.test",
+    subject,
+    body: "Hola Alex, te escribo por " + subject + ".",
+  }));
+const servers = {
+  "alex@example.test": await imapServer({
+    folders: {
+      INBOX: {
+        messages: letters("ana", [
+          "Contrato",
+          "Factura marzo",
+          "Reunión",
+          "Presupuesto",
+        ]),
+      },
+      Borradores: { use: "\\Drafts", messages: letters("alex", ["A medias"]) },
+      Enviados: { use: "\\Sent", messages: letters("alex", ["Propuesta"]) },
+      Papelera: { use: "\\Trash", messages: letters("eva", ["Viejo"]) },
+      Spam: { use: "\\Junk", messages: letters("promo", ["Gana ya"]) },
+      Clientes: {},
+      "Clientes/Norte": { messages: letters("luis", ["Plano", "Medidas"]) },
+    },
+  }),
+  "ventas@example.test": await imapServer({
+    move: false,
+    folders: { INBOX: { messages: letters("marta", ["Pedido 12"]) } },
+  }),
+};
+const pool = connectionPool(3000);
+const socket = async (a, previous, op, size) =>
+  a.kind === "smtp"
+    ? { epoch: "verify", rows: [] }
+    : pool.use(
+        a.address,
+        async () => {
+          const client = new ImapFlow({
+            host: "127.0.0.1",
+            port: servers[a.address].port,
+            secure: false,
+            doSTARTTLS: false,
+            auth: { user: a.address, pass: "x" },
+            logger: false,
+            disableAutoIdle: true,
+          });
+          client.on("error", () => client.close());
+          await client.connect();
+          return client;
+        },
+        (client) => imapWork(client, previous, op, size),
+      );
+const mail = mailGateway({ ICLARE_DESKTOP: "1" }, undefined, socket);
+const origin = "http://127.0.0.1:4198";
+async function connect(kind, address) {
+  const body = JSON.stringify({
+    kind,
+    address,
+    host: kind + ".example.test",
+    approvedHost: kind + ".example.test:" + (kind === "imap" ? 993 : 465),
+    password: "fictional",
+    enable: true,
+  });
+  const r = await mail.request(
+    new Request(origin + "/api/mail/sync", {
+      method: "POST",
+      headers: {
+        origin,
+        "content-type": "application/json",
+        "content-length": String(Buffer.byteLength(body)),
+        "x-iclare": "1",
+        "x-iclare-approve": "once",
+      },
+      body,
+    }),
+  );
+  assert.ok(r.ok, await r.text());
+}
+for (const a of Object.keys(servers)) await connect("imap", a);
+await connect("smtp", "alex@example.test");
+const { env, send } = (() => {
+  const g = gateway();
+  return { env: g.env, send: g.send };
+})();
+const browser = await chromium.launch({
+  executablePath:
+    process.env.CHROME ||
+    (process.platform === "win32"
+      ? String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`
+      : undefined),
+});
+const failures = [];
+const titles = (box, path) =>
+  servers[box].boxes.get(path)?.messages.map((m) => m.subject);
+async function until(test, what) {
+  for (let i = 0; i < 100; i++) {
+    if (await test()) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw Error("Timed out: " + what);
+}
+let page;
+try {
+  page = await browser.newPage({
+    locale: "es-CO",
+    viewport: { width: 1360, height: 860 },
+  });
+  page.setDefaultTimeout(6000);
+  page.on("pageerror", (e) => failures.push(e.message));
+  page.on("dialog", (d) => d.accept());
+  const launch = randomBytes(32).toString("hex");
+  await page.addInitScript((v) => {
+    window.__iclareLaunch = v;
+  }, launch);
+  await page.context().route("**/*", async (route) => {
+    const r = route.request(),
+      url = new URL(r.url());
+    if (url.origin !== origin) return route.abort();
+    const headers = new Headers(await r.allHeaders());
+    const body = r.postDataBuffer();
+    if (body) headers.set("content-length", String(body.length));
+    const req = new Request(url, {
+      method: r.method(),
+      headers,
+      body: body ?? undefined,
+    });
+    const res = url.pathname.startsWith("/api/mail/")
+      ? await mail.request(req)
+      : url.pathname.startsWith("/api/ai/")
+        ? await aiRequest(req, env, "native", send)
+        : await worker.fetch(req, env);
+    await route
+      .fulfill({
+        status: res.status,
+        headers: Object.fromEntries(res.headers),
+        body: Buffer.from(await res.arrayBuffer()),
+      })
+      .catch(() => {});
+  });
+  mkdirSync("screens/folders", { recursive: true });
+  const shot = (name) =>
+    page.screenshot({ path: "screens/folders/" + name + ".png" });
+  const row = (text) => page.locator(".liveRow", { hasText: text });
+  const rail = page.locator(".folderRail");
+  const account = (n) => rail.locator(".railAccount").nth(n);
+  const open = (n, name) =>
+    account(n).getByRole("button", { name }).first().click();
+  const tool = (name) =>
+    page.locator(".liveReader .mailTools").getByRole("button", { name });
+
+  await page.goto(origin);
+  await row("Presupuesto").waitFor();
+  // Both accounts show their folders in the unified view.
+  await account(0).getByText("Norte").waitFor();
+  await account(0).locator("b", { hasText: "4" }).waitFor();
+  await shot("unificada");
+
+  // Actions work from the unified inbox, undo included.
+  await row("Contrato").click();
+  await page.locator(".liveBody", { hasText: "Contrato" }).waitFor();
+  await until(
+    () =>
+      servers["alex@example.test"].boxes
+        .get("INBOX")
+        .messages.some((m) => m.flags.has("\\Seen")),
+    "auto read",
+  );
+  await tool("Mover a papelera").click();
+  await row("Contrato").waitFor({ state: "detached" });
+  await page.getByText("Movido a la papelera").waitFor();
+  await until(
+    () => titles("alex@example.test", "Papelera").includes("Contrato"),
+    "trash",
+  );
+  await shot("deshacer");
+  await page.locator(".undoNotice").getByText("Deshacer").click();
+  await row("Contrato").waitFor();
+  assert.ok(titles("alex@example.test", "INBOX").includes("Contrato"));
+
+  // Bulk archive across two accounts, one without MOVE or an Archive folder.
+  for (const s of ["Factura marzo", "Pedido 12"])
+    await page.locator(".messageLine", { hasText: s }).locator("input").check();
+  await shot("seleccion");
+  await page
+    .locator(".folderHead")
+    .getByRole("button", { name: "Archivar" })
+    .click();
+  await until(
+    () =>
+      titles("alex@example.test", "Archive")?.includes("Factura marzo") &&
+      titles("ventas@example.test", "Archive")?.includes("Pedido 12"),
+    "archive",
+  );
+
+  // Folders, search on the server and mail moved with the menu.
+  await open(0, "Norte");
+  await row("Plano").waitFor();
+  await page.locator(".liveFind input").fill("medidas");
+  await page.keyboard.press("Enter");
+  await row("Plano").waitFor({ state: "detached" });
+  await row("Medidas").click();
+  await page.locator(".liveBody", { hasText: "Medidas" }).waitFor();
+  await page
+    .locator(".liveReader")
+    .getByLabel("Mover", { exact: true })
+    .selectOption("INBOX");
+  await until(
+    () => titles("alex@example.test", "INBOX").includes("Medidas"),
+    "move",
+  );
+  await open(0, "Norte");
+  await row("Plano").waitFor();
+  await shot("carpeta");
+
+  // Create, rename and remove.
+  await account(0).getByRole("button", { name: "Nueva carpeta" }).click();
+  await rail.getByLabel("Nombre de la carpeta").fill("Facturas");
+  await rail.getByRole("button", { name: "Guardar" }).click();
+  await account(0).getByText("Facturas", { exact: true }).waitFor();
+  await account(0).getByLabel("Editar carpeta Facturas").click();
+  await shot("editar");
+  await rail.getByLabel("Nombre de la carpeta").fill("Pagos");
+  await rail.getByRole("button", { name: "Guardar" }).click();
+  await account(0).getByLabel("Editar carpeta Pagos").click();
+  await rail.getByRole("button", { name: "Eliminar carpeta" }).click();
+  await account(0).getByText("Pagos").waitFor({ state: "detached" });
+
+  // Sent shows who received it. Drafts open for editing.
+  await open(0, "Enviados");
+  await row("Para: alex").waitFor();
+  await open(0, "Borradores");
+  await row("A medias").click();
+  await page.getByRole("button", { name: "Continuar borrador" }).waitFor();
+  await shot("borradores");
+
+  // Spam back to the inbox, keyboard delete, then empty the trash.
+  await open(0, "Spam");
+  await row("Gana ya").click();
+  await tool("No es spam").click();
+  await until(
+    () => titles("alex@example.test", "INBOX").includes("Gana ya"),
+    "not spam",
+  );
+  await open(0, "Entrada");
+  await row("Gana ya").click();
+  await page.keyboard.press("Delete");
+  await until(
+    () => titles("alex@example.test", "Papelera").includes("Gana ya"),
+    "keyboard delete",
+  );
+  await open(0, "Papelera");
+  await row("Viejo").waitFor();
+  await page.getByRole("button", { name: "Vaciar" }).click();
+  await page.getByText("Esta carpeta está vacía").waitFor();
+  assert.deepEqual(titles("alex@example.test", "Papelera"), []);
+  await page.getByLabel("Modo oscuro").click();
+  await open(0, "Entrada");
+  await row("Medidas").waitFor();
+  await shot("oscuro");
+  for (const [width, height] of [
+    [1000, 800],
+    [390, 850],
+  ]) {
+    await page.setViewportSize({ width, height });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await shot("ancho-" + width);
+  }
+  assert.deepEqual(failures, []);
+  console.log("Folder journey passed");
+} catch (e) {
+  await page?.screenshot({ path: "screens/folders/error.png" });
+  console.error(failures);
+  throw e;
+} finally {
+  await browser.close();
+  mail.close();
+  pool.drain();
+  Object.values(servers).forEach((s) => s.close());
+}

@@ -1,5 +1,9 @@
 # Verification
 
+## Desktop 0.20.0
+
+tests/helpers/imap.mjs is an in-memory IMAP server. tests/folders.mjs runs the real imapflow client and the gateway against it: listing, tree, counts, paging, search, move, undo, expunge, folder management, servers without MOVE, Gmail naming, concurrent sync and dropped connections. scripts/folders-ui.mjs drives the packaged UI with two accounts on the same server and writes screens/folders. It does not replace a check against the owner's provider.
+
 ## Desktop 0.19.0
 
 Use Node 24, the locked dependencies, Chrome and zip. With the prerequisites already installed, npm run check:mail builds the desktop app, runs the Node tests and executes the packaged UI against disposable databases, fake transports and synthetic speech. CHROME may specify the browser executable. No account, microphone or paid service is needed. The previous SMTP review test now clicks Send, cancels during the undo interval and verifies exactly one later delivery. The model fixture returns valid JSON for successful plans. Separate tests reject malformed and unsafe proposals.

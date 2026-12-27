@@ -45,43 +45,125 @@ function attachment(part) {
       part.childNodes?.some(attachment))
   );
 }
+const has = (f, flag) =>
+  [...(f.flags ?? [])].some((x) => x.toLowerCase() === flag);
+const inbox = (path) => path.toUpperCase() === "INBOX";
+async function listFolders(client) {
+  const all = await client.list();
+  return all
+    .filter(
+      (f) =>
+        !(has(f, "\\noselect") || has(f, "\\nonexistent")) ||
+        all.some((x) => f.delimiter && x.path.startsWith(f.path + f.delimiter)),
+    )
+    .map((f) => ({
+      path: f.path,
+      name: f.name || f.path,
+      parent: f.parentPath || "",
+      delimiter: f.delimiter || "",
+      role:
+        f.specialUse?.slice(1).toLowerCase() ||
+        (inbox(f.path) ? "inbox" : "custom"),
+      ...(has(f, "\\noselect") || has(f, "\\nonexistent")
+        ? { closed: true }
+        : {}),
+    }))
+    .slice(0, 500);
+}
+// Unread totals come from STATUS on a separate connection. Bounded per request.
+async function countFolders(client, paths) {
+  const counts = {};
+  for (const path of paths) {
+    try {
+      const s = await client.status(path, { unseen: true });
+      if (Number.isSafeInteger(s?.unseen)) counts[path] = s.unseen;
+    } catch (e) {
+      if (!client.usable) throw e;
+    }
+  }
+  return counts;
+}
+async function manageFolder(client, op) {
+  if (op.kind === "create") {
+    const made = await client.mailboxCreate(
+      op.parent ? op.parent + op.delimiter + op.name : op.name,
+    );
+    return { path: made?.path };
+  }
+  if (op.kind === "rename") {
+    await client.mailboxRename(op.folder, op.path);
+    return { path: op.path };
+  }
+  // Removing a folder that still has mail would erase it on most servers.
+  const s = await client.status(op.folder, { messages: true });
+  if (s?.messages !== 0) throw Error("notEmpty");
+  await client.mailboxDelete(op.folder);
+  return {};
+}
+const roleFolder = { archive: "Archive", trash: "Trash", junk: "Junk" };
 export async function folderOperation(client, op) {
-  if (op.kind === "folders")
-    return (await client.list())
-      .filter((f) => !f.flags?.has("\\Noselect"))
-      .map((f) => ({
-        path: f.path,
-        role:
-          f.specialUse?.slice(1).toLowerCase() ||
-          (f.path === "INBOX" ? "inbox" : "custom"),
-      }))
-      .slice(0, 500);
+  if (op.kind === "folders") return listFolders(client);
+  if (op.kind === "counts") return countFolders(client, op.paths);
+  if (["create", "rename", "remove"].includes(op.kind))
+    return manageFolder(client, op);
   if (op.kind === "body") return imapContent(client, op);
-  const write = op.kind === "edit";
+  const write = ["edit", "seen", "empty"].includes(op.kind);
   const box = await client.mailboxOpen(op.folder, { readOnly: !write });
   const epoch = String(box.uidValidity);
   check(box.uidValidity && (!op.epoch || epoch === op.epoch));
+  if (write) check(!box.readOnly);
+  if (op.kind === "seen") {
+    const ids = box.exists
+      ? await client.search({ seen: false, deleted: false }, { uid: true })
+      : [];
+    check(Array.isArray(ids));
+    if (
+      ids.length &&
+      !(await client.messageFlagsAdd(ids.join(","), ["\\Seen"], { uid: true }))
+    )
+      throw Error("uncertain");
+    return { count: ids.length };
+  }
+  if (op.kind === "empty") {
+    // Never reach beyond the newest message the person was looking at.
+    const ids = box.exists
+      ? await client.search({ uid: "1:" + op.upto }, { uid: true })
+      : [];
+    check(Array.isArray(ids) && ids.every((id) => id <= Number(op.upto)));
+    if (ids.length) await erase(client, ids);
+    return { count: ids.length };
+  }
   if (write) {
-    check(!box.readOnly && op.ids.every((id) => /^[1-9]\d*$/.test(id)));
-    const range = op.ids.join(",");
-    const flags = await client.fetchAll(
-      range,
+    check(op.ids.every((id) => /^[1-9]\d*$/.test(id)));
+    const found = await client.fetchAll(
+      op.ids.join(","),
       { flags: true, uid: true },
       { uid: true },
     );
-    check(
-      flags.length === op.ids.length &&
-        flags.every((m) => op.ids.includes(String(m.uid))),
-    );
+    // Another device may have removed some of them. Act only on what is left.
+    const flags = found.filter((m) => op.ids.includes(String(m.uid)));
+    check(flags.length > 0 && flags.length === found.length);
+    const present = flags.map((m) => String(m.uid));
+    const range = present.join(",");
+    if (op.action === "delete") {
+      await erase(client, present);
+      return null;
+    }
     if (op.target) {
-      check(client.capabilities.has("MOVE") && op.folder !== op.target);
+      check(op.folder !== op.target);
+      // Without MOVE, imapflow copies first and then expunges only these UIDs.
+      if (
+        !client.capabilities.has("MOVE") &&
+        !client.capabilities.has("UIDPLUS")
+      )
+        throw Error("scope");
       const receipt = await client.messageMove(range, op.target, { uid: true });
       if (!receipt) throw Error("uncertain");
-      const ids = op.ids
+      const ids = present
         .map((id) => receipt.uidMap?.get(Number(id)))
         .filter(Boolean)
         .map(String);
-      return receipt.uidValidity && ids.length === op.ids.length
+      return receipt.uidValidity && ids.length === present.length
         ? {
             ids,
             epoch: String(receipt.uidValidity),
@@ -121,7 +203,8 @@ export async function folderOperation(client, op) {
       : null;
   }
   const q = op.filters ?? {};
-  const where = {};
+  const where = { deleted: false };
+  if (q.text) where.text = q.text;
   if (q.person) where.or = [{ from: q.person }, { to: q.person }];
   if (q.subject) where.subject = q.subject;
   if (q.body) where.body = q.body;
@@ -130,12 +213,9 @@ export async function folderOperation(client, op) {
   if (q.star) where.flagged = true;
   if (q.unread) where.seen = false;
   if (q.file) where.header = { "Content-Type": "multipart/" };
-  const ids = box.exists
-    ? await client.search(Object.keys(where).length ? where : { all: true }, {
-        uid: true,
-      })
-    : [];
+  const ids = box.exists ? await client.search(where, { uid: true }) : [];
   check(Array.isArray(ids));
+  ids.sort((a, b) => a - b);
   const hits = ids
     .filter((id) => !op.before || id < Number(op.before))
     .slice(-100);
@@ -154,6 +234,8 @@ export async function folderOperation(client, op) {
     : [];
   return {
     epoch,
+    total: ids.length,
+    newest: ids.length ? String(ids.at(-1)) : undefined,
     cursor: hits.length ? String(hits[0]) : undefined,
     hasMore: ids.some((id) => id < hits[0]),
     rows: msgs
@@ -163,6 +245,12 @@ export async function folderOperation(client, op) {
         id: String(m.uid),
         from:
           m.envelope?.from?.[0]?.name || m.envelope?.from?.[0]?.address || "",
+        to: (m.envelope?.to ?? [])
+          .slice(0, 4)
+          .map((x) => x.name || x.address)
+          .filter(Boolean)
+          .join(", ")
+          .slice(0, 320),
         subject: m.envelope?.subject || "",
         date: +m.envelope?.date || null,
         unread: !m.flags.has("\\Seen"),
@@ -171,6 +259,18 @@ export async function folderOperation(client, op) {
       })),
   };
 }
+async function erase(client, ids) {
+  if (!client.capabilities.has("UIDPLUS")) throw Error("scope");
+  if (!(await client.messageDelete(ids.join(","), { uid: true })))
+    throw Error("uncertain");
+}
+const validName = (name, delimiter) =>
+  typeof name === "string" &&
+  !!name.trim() &&
+  name.length <= 100 &&
+  !/[\x00-\x1f\x7f%*\\"\u202a-\u202e\u2066-\u2069]/.test(name) &&
+  !(delimiter && name.includes(delimiter)) &&
+  !inbox(name.trim());
 
 export function folderService(socket, cache, history) {
   const views = new Map(),
@@ -183,27 +283,78 @@ export function folderService(socket, cache, history) {
   }
   async function run(a, b) {
     const { id, kind } = b;
-    check(a.kind === "imap");
+    if (a.kind !== "imap") throw Error("scope");
     const call = (op) => socket(a, null, { ...op, folderOp: true });
-    if (kind === "folders") {
-      const list = await call({ kind });
+    async function refresh() {
+      const list = await call({ kind: "folders" });
       folders.set(id, list);
-      return { folders: list };
+      return list;
+    }
+    if (kind === "folders") return { folders: await refresh() };
+    // A restart or a saved search may ask for a folder before it was listed.
+    const known = async () => folders.get(id) ?? (await refresh());
+    const find = async (path) => {
+      const match = (f) => f.path === path && !f.closed;
+      return (await known()).find(match) ?? (await refresh()).find(match);
+    };
+    if (kind === "counts") {
+      const paths = (await known())
+        .filter((f) => !f.closed && !["all", "sent", "trash"].includes(f.role))
+        .slice(0, 60)
+        .map((f) => f.path);
+      return { counts: await call({ kind, paths }) };
+    }
+    if (kind === "create") {
+      const list = await known();
+      const parent = b.parent
+        ? list.find((f) => f.path === b.parent)
+        : undefined;
+      if (b.parent && !parent?.delimiter) throw Error("invalid");
+      const delimiter = parent?.delimiter || list[0]?.delimiter;
+      if (!validName(b.name, delimiter)) throw Error("invalid");
+      const name = b.name.trim();
+      if (
+        list.some(
+          (f) =>
+            (f.name ?? f.path).toLowerCase() === name.toLowerCase() &&
+            (parent ? f.parent === parent.path : !f.parent || inbox(f.parent)),
+        )
+      )
+        throw Error("duplicate");
+      const { path } = await call({
+        kind,
+        name,
+        parent: parent?.path,
+        delimiter,
+      });
+      return { path, folders: await refresh() };
     }
     const folder = b.folder ?? "INBOX";
-    const allowed = (path) =>
-      path === "INBOX" || folders.get(id)?.some((f) => f.path === path);
-    check(allowed(folder));
+    const current = folder === "INBOX" ? undefined : await find(folder);
+    check(folder === "INBOX" || current);
+    if (kind === "rename" || kind === "remove") {
+      if (current?.role !== "custom") throw Error("invalid");
+      if (kind === "remove") {
+        if (folders.get(id).some((f) => f.parent === folder))
+          throw Error("notEmpty");
+        await call({ kind, folder });
+      } else {
+        if (!validName(b.name, current.delimiter)) throw Error("invalid");
+        const path =
+          (current.parent ? current.parent + current.delimiter : "") +
+          b.name.trim();
+        if (folders.get(id).some((f) => f.path === path))
+          throw Error("duplicate");
+        await call({ kind, folder, path });
+      }
+      views.delete(id);
+      return { folders: await refresh() };
+    }
     if (kind === "view") {
       const filters = b.filters ?? {};
       validateFilters(filters);
       if (b.before)
-        check(
-          views.get(id)?.folder === folder &&
-            (views.get(id)?.cursor ?? views.get(id)?.rows.at(-1)?.id) ===
-              b.before &&
-            b.epoch === views.get(id)?.epoch,
-        );
+        check(/^[1-9]\d{0,9}$/.test(b.before) && typeof b.epoch === "string");
       const data = await call({
         kind,
         folder,
@@ -213,9 +364,17 @@ export function folderService(socket, cache, history) {
       });
       check(data.rows.length <= 100);
       const view = { ...data, folder, filters, view: randomUUID() };
-      views.set(id, view);
+      // Keep a few pages so an action queued just before navigating still works.
+      views.set(id, [view, ...(views.get(id) ?? [])].slice(0, 6));
       return view;
     }
+    const trim = (test, patch) => {
+      const snap = folder === "INBOX" && cache.load(id);
+      if (!snap || (b.epoch && snap.epoch !== b.epoch)) return;
+      if (patch) snap.rows.filter(test).forEach((m) => Object.assign(m, patch));
+      else snap.rows = snap.rows.filter((m) => !test(m));
+      cache.commit(id, snap, snap);
+    };
     if (kind === "undo") {
       const last = undo.get(id);
       check(last && last.key === b.key && last.until > Date.now());
@@ -223,19 +382,26 @@ export function folderService(socket, cache, history) {
       await call({ ...last.op, kind: "edit" });
       return {};
     }
+    if (kind === "seen") {
+      const r = await call({ kind, folder });
+      trim(() => true, { unread: false });
+      return r;
+    }
     const page = b.view
-      ? views.get(id)
+      ? views.get(id)?.find((v) => v.view === b.view)
       : [cache.load(id), history.get(id)].find(
           (p) =>
             p?.epoch === b.epoch &&
             b.ids?.every((x) => p.rows.some((m) => m.id === x)),
         );
     check(
-      page &&
-        page.epoch === b.epoch &&
-        page.view === b.view &&
-        (page.folder ?? "INBOX") === folder,
+      page && page.epoch === b.epoch && (page.folder ?? "INBOX") === folder,
     );
+    if (kind === "empty") {
+      if (!["trash", "junk"].includes(current?.role) || !page.newest)
+        throw Error("invalid");
+      return call({ kind, folder, epoch: b.epoch, upto: page.newest });
+    }
     if (kind === "body") {
       check(page.rows.some((m) => m.id === b.message));
       return call({
@@ -254,40 +420,52 @@ export function folderService(socket, cache, history) {
         new Set(b.ids).size === b.ids.length &&
         b.ids.every((x) => page.rows.some((m) => m.id === x)),
     );
+    let target = b.target;
+    if (b.role) {
+      if (!Object.hasOwn(roleFolder, b.role)) throw Error("invalid");
+      const pick = (list) =>
+        (
+          list.find((f) => f.role === b.role && !f.closed) ??
+          // Gmail archives by leaving a message only in All Mail.
+          (b.role === "archive" && list.find((f) => f.role === "all"))
+        )?.path;
+      target = pick(await known()) || pick(await refresh());
+      if (!target) {
+        const made = await call({ kind: "create", name: roleFolder[b.role] });
+        await refresh();
+        target = pick(folders.get(id)) ?? made.path;
+      }
+    } else if (target) check(target === "INBOX" || (await find(target)));
+    if (b.action === "delete") {
+      // Permanent removal is only offered from Trash and Spam.
+      if (!["trash", "junk"].includes(current?.role) || target)
+        throw Error("invalid");
+    }
     check(
-      b.target
-        ? allowed(b.target) && folder !== b.target
-        : ["star", "unstar", "read", "unread"].includes(b.action),
+      target
+        ? folder !== target
+        : ["star", "unstar", "read", "unread", "delete"].includes(b.action),
     );
     const op = await call({
       kind,
       folder,
       ids: b.ids,
-      target: b.target,
+      target,
       action: b.action,
       epoch: b.epoch,
     });
     const key = randomUUID();
     if (op && !b.automatic)
       undo.set(id, { op, key, until: Date.now() + 60000 });
-    if (folder === "INBOX") {
-      const snap = cache.load(id);
-      if (snap?.epoch === b.epoch) {
-        if (b.target)
-          snap.rows = snap.rows.filter((x) => !b.ids.includes(x.id));
-        else
-          for (const m of snap.rows)
-            if (b.ids.includes(m.id))
-              Object.assign(
-                m,
-                ["star", "unstar"].includes(b.action)
-                  ? { flagged: b.action === "star" }
-                  : { unread: b.action === "unread" },
-              );
-        cache.commit(id, snap, snap);
-      }
-    }
-    return { undo: op && !b.automatic ? key : undefined };
+    trim(
+      (m) => b.ids.includes(m.id),
+      target
+        ? undefined
+        : ["star", "unstar"].includes(b.action)
+          ? { flagged: b.action === "star" }
+          : { unread: b.action === "unread" },
+    );
+    return { undo: op && !b.automatic ? key : undefined, target };
   }
   return { run, drop };
 }

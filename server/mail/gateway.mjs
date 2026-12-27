@@ -14,7 +14,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { checkpoints, identity } from "./cache.mjs";
 import { oauth } from "./oauth.mjs";
-import { readSocket, readWeb } from "./readers.mjs";
+import { closeConnections, readSocket, readWeb } from "./readers.mjs";
 const headers = {
   "cache-control": "no-store",
   "referrer-policy": "no-referrer",
@@ -33,6 +33,18 @@ export function mailGateway(
   socket = readSocket,
   desktopVault,
 ) {
+  // Reading or moving mail waits for a running sync instead of failing.
+  async function turn(id) {
+    const until = Date.now() + 30000;
+    while (locks.has(id)) {
+      if (Date.now() > until) throw Error("busy");
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+    const a = accounts.get(id);
+    if (!a || expired(a)) throw Error("expired");
+    locks.add(id);
+    return a;
+  }
   const cache = checkpoints(config.ICLARE_CACHE_PATH, config.ICLARE_CACHE_KEY);
   const auth = oauth(
     config,
@@ -387,6 +399,7 @@ export function mailGateway(
       outbox.forget(b.id);
       history.delete(b.id);
       accounts.delete(b.id);
+      closeConnections();
       const revoked = prior.refresh
         ? await auth.revoke(prior).catch(() => false)
         : undefined;
@@ -428,10 +441,11 @@ export function mailGateway(
       return result(list);
     }
     if (u.pathname === "/api/mail/folder") {
-      const a = accounts.get(b.id);
-      if (!a || !manual) throw Error("expired");
-      if (locks.has(b.id)) throw Error("busy");
-      locks.add(b.id);
+      if (!manual || !accounts.has(b.id)) throw Error("expired");
+      // Counting runs on its own connection and never delays a click.
+      if (b.kind === "counts")
+        return result(await folders.run(accounts.get(b.id), b));
+      const a = await turn(b.id);
       try {
         return result(images.bind(b.id, await folders.run(a, b)));
       } finally {
@@ -476,10 +490,7 @@ export function mailGateway(
         "/api/mail/deliver",
       ].includes(route)
     ) {
-      const a = accounts.get(b.id);
-      if (!a) throw Error("expired");
-      if (locks.has(b.id)) throw Error("busy");
-      locks.add(b.id);
+      const a = await turn(b.id);
       try {
         if (a.kind === "smtp") {
           if (route === "/api/mail/prepare")
@@ -666,6 +677,7 @@ export function mailGateway(
       clearInterval(timer);
       history.clear();
       accounts.clear();
+      closeConnections();
       cache.close();
       desktopVault?.close();
     },
@@ -686,6 +698,7 @@ export function mailGateway(
                       "quota",
                       "flags",
                       "duplicate",
+                      "notEmpty",
                       "stale",
                       "size",
                       "changed",
