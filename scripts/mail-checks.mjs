@@ -333,7 +333,11 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await by("Guardar cambios").click();
     await by("Verificar modelo").click();
     await by("Verificar conexión").click();
-    await page.getByText("El modelo respondió correctamente.").waitFor();
+    await page
+      .getByText(
+        "La conexión funciona. Guarda y prueba abajo todas las funciones.",
+      )
+      .waitFor();
     await nav("Integraciones");
     await page.locator(".mailTabs").getByText("IMAP").click();
     const form = page.locator(".mailFields");

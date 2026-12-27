@@ -354,7 +354,7 @@ export function LiveReader({
                 body.runs
                   .map((r) => r.text)
                   .join("")
-                  .slice(0, 6000)
+                  .slice(0, 24000)
               }
               reply={(text) => compose("reply", text)}
               conversation={
@@ -388,7 +388,7 @@ export function LiveReader({
                             r.from +
                             " · " +
                             data.runs.map((t) => t.text).join("")
-                          ).slice(0, 740),
+                          ).slice(0, 2900),
                         );
                       }
                       return lines.join("\n");

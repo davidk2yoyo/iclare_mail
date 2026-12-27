@@ -1,36 +1,106 @@
-import { validProposal } from "../src/agent-contract.ts";
 // SPDX-License-Identifier: Apache-2.0
+import {
+  allowedSteps,
+  jsonIn,
+  pick,
+  readDigest,
+  validProposal,
+} from "../src/agent-contract.ts";
 import { cleanAnswer } from "../src/assistant.ts";
+const text = { type: "string" };
+const object = (properties: Record<string, object>) => ({
+  type: "object",
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+});
+/** Shapes requested from providers that support structured output. */
+export const schemas: Record<string, object> = {
+  plan: object({ command: text }),
+  rule: object({
+    from: text,
+    subject: text,
+    action: {
+      type: "string",
+      enum: ["follow", "label", "star", "read", "move"],
+    },
+    target: text,
+  }),
+  workflow: object({
+    trigger: { type: "string", enum: ["arrival", "delay", "friday"] },
+    match: text,
+    target: text,
+    steps: {
+      type: "array",
+      items: { type: "string", enum: [...allowedSteps] },
+    },
+  }),
+  agent: object({
+    type: {
+      type: "string",
+      enum: ["invoice", "meeting", "client", "news", "general"],
+    },
+    summary: text,
+    request: text,
+    due: text,
+    draft: text,
+  }),
+  find: object({ answer: text, read: { type: "array", items: text } }),
+};
+const fields: Record<string, string[]> = {
+  plan: ["command"],
+  rule: ["from", "subject", "action", "target"],
+  workflow: ["trigger", "match", "target", "steps"],
+};
+const unsafe = /[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/;
+/** Returns the accepted object as JSON, or nothing. Unknown keys are dropped. */
 export function structured(task: string) {
-  return (answer: string) => {
+  return (answer: string): string | undefined => {
     try {
-      const o: unknown = JSON.parse(answer);
-      if (!o || typeof o !== "object" || Array.isArray(o)) return false;
-      const v = o as Record<string, unknown>;
-      if (task === "workflow")
-        return !Object.keys(v).length || validProposal(v);
-      const keys =
-        task === "plan" ? ["command"] : ["from", "subject", "action", "target"];
-      return (
-        !Object.keys(v).length ||
-        (Object.keys(v).length === keys.length &&
-          keys.every(
-            (k) =>
-              typeof v[k] === "string" &&
-              v[k].length <= (task === "plan" ? 600 : 120) &&
-              !/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(v[k]),
-          ) &&
-          (task === "plan"
-            ? !!String(v.command).trim()
-            : ["follow", "label", "star", "read", "move"].includes(
-                String(v.action),
-              ) && !!String(v.from || v.subject).trim()))
-      );
+      const raw = jsonIn(answer);
+      if (task === "agent") {
+        const digest = readDigest(raw);
+        return digest && JSON.stringify(digest);
+      }
+      if (task === "find") {
+        const o = pick(raw, ["answer", "read"]);
+        if (!o || typeof o.answer !== "string" || !Array.isArray(o.read))
+          return;
+        const read = [
+          ...new Set(o.read.map(String).filter((x) => x.length <= 40)),
+        ].slice(0, 5);
+        if (!read.length && !o.answer.trim()) return;
+        return JSON.stringify({ answer: o.answer.trim().slice(0, 4000), read });
+      }
+      if (raw && typeof raw === "object" && !Object.keys(raw).length)
+        return "{}";
+      const v = pick(raw, fields[task]);
+      if (!v || Object.keys(v).length !== fields[task].length) return;
+      const ok =
+        task === "workflow"
+          ? validProposal(v)
+          : fields[task].every((k) => {
+              const s = v[k];
+              return (
+                typeof s === "string" &&
+                s.length <= (task === "plan" ? 600 : 120) &&
+                !unsafe.test(s)
+              );
+            }) &&
+            (task === "plan"
+              ? !!String(v.command).trim()
+              : ["follow", "label", "star", "read", "move"].includes(
+                  String(v.action),
+                ) && !!String(v.from || v.subject).trim());
+      return ok ? JSON.stringify(v) : undefined;
     } catch {
-      return false;
+      return;
     }
   };
 }
+// Only a poor answer is worth asking again. Keys, balance and limits are not.
+const poor = ["space", "unusable", "empty"];
+/** One request, plus at most one more when the answer cannot be used. */
 export async function runTask({
   task,
   input,
@@ -40,21 +110,38 @@ export async function runTask({
 }: {
   task: string;
   input: string;
-  schema?: (answer: string) => boolean;
+  schema?: (answer: string) => string | undefined;
   budget: () => Promise<void>;
-  generate: (input: string) => Promise<string>;
-}) {
-  const raw = cleanAnswer(await generate(input));
-  if (!schema || schema(raw)) return raw;
-  await budget();
-  const repaired = cleanAnswer(
+  generate: (input: string, attempt: number) => Promise<string>;
+}): Promise<string> {
+  let first: unknown = Error("invalid");
+  try {
+    const raw = cleanAnswer(await generate(input, 0));
+    if (!schema) return raw;
+    const value = schema(raw);
+    if (value !== undefined) return value;
+  } catch (e) {
+    if (!(e instanceof Error) || !poor.includes(e.message)) throw e;
+    first = e;
+  }
+  try {
+    await budget();
+  } catch (e) {
+    throw poor.includes((first as Error).message) ? first : e;
+  }
+  const again = cleanAnswer(
     await generate(
-      "Return valid JSON only for this " +
-        task +
-        ". Follow the required schema exactly.\n" +
-        input,
+      schema
+        ? "Return valid JSON only for this " +
+            task +
+            ". Follow the required schema exactly.\n" +
+            input
+        : input,
+      1,
     ),
   );
-  if (!schema(repaired)) throw Error("invalid");
-  return repaired;
+  if (!schema) return again;
+  const value = schema(again);
+  if (value === undefined) throw Error("invalid");
+  return value;
 }

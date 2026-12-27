@@ -382,7 +382,7 @@ try {
       await button("Responder").click();
       await page.locator(".ProseMirror").fill("hola ana como estas");
       await button("Escribir con IA").click();
-      await page.locator(".aiCard select").selectOption("ollamaLocal");
+      await page.locator(".aiHeading select").selectOption("ollamaLocal");
       await button("Mejorar").click();
       await button("Autorizar una vez").click();
       await page.locator(".aiPreview").waitFor();

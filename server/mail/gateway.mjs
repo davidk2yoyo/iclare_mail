@@ -32,6 +32,7 @@ export function mailGateway(
   send = fetch,
   socket = readSocket,
   desktopVault,
+  ai,
 ) {
   // Reading or moving mail waits for a running sync instead of failing.
   async function turn(id) {
@@ -95,6 +96,7 @@ export function mailGateway(
     replies,
     rules,
     writeAction,
+    ai,
   );
   async function ensureToken(id, a) {
     if (!a.refresh || a.renewAt > Date.now() + 60000) return;
@@ -713,7 +715,7 @@ export function mailGateway(
                       "invalid",
                       "endpoint",
                       "config",
-                    ].includes(e.message)
+                    ].includes(e.message) || /^ai:[a-z]{2,20}$/.test(e.message)
                   ? e.message
                   : "connection";
         return result({ error: code }, code === "limited" ? 429 : 400);

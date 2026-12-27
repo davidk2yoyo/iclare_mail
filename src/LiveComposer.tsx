@@ -461,7 +461,9 @@ export function LiveComposer({
             selected={!!range}
             reply={range ? undefined : source}
             tr={tr}
-            first=""
+            first={form.contact ?? ""}
+            subject={form.subject}
+            to={form.to}
             close={() => {
               selectRange(undefined);
               assist(false);
@@ -528,6 +530,14 @@ export function LiveComposer({
                 key={String(!!preview)}
                 className="primary"
                 disabled={busy || assistant || dictating}
+                title={
+                  assistant
+                    ? tr(
+                        "Use the text or close the assistant to send",
+                        "Usa el texto o cierra el asistente para enviar",
+                      )
+                    : undefined
+                }
               >
                 <Icon name={native || preview ? "send" : "eye"} />
                 {busy

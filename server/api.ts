@@ -10,7 +10,8 @@ import {
   type Profile,
   type ProviderId,
 } from "../src/ai-contract.ts";
-import { jobs, type Brief } from "../src/assistant.ts";
+import { jobs, tongues, type Brief } from "../src/assistant.ts";
+import type { Phase } from "./ai-stream.ts";
 import {
   ServiceError,
   installedOllama,
@@ -236,7 +237,7 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
       ? mime === "audio/pcm" || Object.hasOwn(audioTypes, mime)
       : mime === "application/json",
   );
-  const chunks = await bytes(req, audio ? maxAudio : 40000);
+  const chunks = await bytes(req, audio ? maxAudio : 220000);
   const body = audio ? {} : JSON.parse(await new Blob(chunks).text());
   if (url.pathname === "/api/ai/save") {
     const { id, key, remove, prefs } = body;
@@ -326,9 +327,10 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
   }
   const test = url.pathname === "/api/ai/test";
   insist(test || url.pathname === "/api/ai/write");
-  const rule =
-    body.task === "rule" || body.task === "plan" || body.task === "workflow";
-  const reading = body.task === "summary" || body.task === "reply";
+  const rule = ["rule", "plan", "workflow", "agent", "find"].includes(
+    body.task,
+  );
+  const reading = ["summary", "reply", "ask"].includes(body.task);
   const target = rule
     ? prefs.routes?.automation
     : reading
@@ -352,7 +354,12 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
     test && body.model !== undefined
       ? checkedModel(id, body.model)
       : prefs.models[id];
-  const { text, task, language, first, context } = body as Brief;
+  const { text, task, language, first, context, subject, me, to } =
+    body as Brief;
+  // Whole messages are read. Notes and drafts keep the shorter limit.
+  const long = ["summary", "reply", "ask", "agent", "find"].includes(task);
+  const short = (v: unknown, max: number) =>
+    v === undefined || (typeof v === "string" && v.length <= max);
   if (!test) {
     insist(
       typeof task === "string" &&
@@ -362,12 +369,16 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
     insist(
       typeof text === "string" &&
         text.trim() &&
-        text.length <= 6000 &&
+        text.length <= (long ? 24000 : 6000) &&
         (context === undefined ||
-          (task === "write" &&
+          (["write", "ask", "revise", "agent", "find"].includes(task) &&
             typeof context === "string" &&
-            context.length <= 4000)) &&
-        (!first || (typeof first === "string" && first.length <= 120)),
+            context.length <= 24000)) &&
+        short(first || undefined, 120) &&
+        short(subject, 300) &&
+        short(me, 120) &&
+        short(body.today, 60) &&
+        (to === undefined || Object.hasOwn(tongues, to)),
     );
   }
   // A first paid check counts toward the quota. Only seal the unchanged defaults.
@@ -380,7 +391,7 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
     ).run();
   }
   let count = id === "ollamaLocal" ? used : await reserve();
-  const generate = (delta?: (s: string) => void) =>
+  const generate = (delta?: (s: string) => void, phase?: (p: Phase) => void) =>
     runTask({
       task,
       input: text,
@@ -388,15 +399,28 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
       budget: async () => {
         if (id !== "ollamaLocal") count = await reserve();
       },
-      generate: (text) =>
+      generate: (text, attempt) =>
         writeText(
           id,
           credential ?? "",
           model,
-          test ? null : { task, text, language, first, context },
+          test
+            ? null
+            : {
+                task,
+                text,
+                language,
+                first,
+                context,
+                subject,
+                me,
+                today: body.today,
+                to,
+              },
           rule
-            ? task === "workflow" && typeof body.guide === "string"
-              ? body.guide.slice(0, 1600)
+            ? ["workflow", "agent"].includes(task) &&
+              typeof body.guide === "string"
+              ? body.guide.slice(0, task === "agent" ? 3500 : 1600)
               : ""
             : [
                 prefs.style,
@@ -407,6 +431,8 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
           send,
           req.signal,
           delta,
+          phase,
+          attempt,
         ),
     });
   if (!test && !rule && req.headers.get("accept") === "application/x-ndjson") {
@@ -418,12 +444,24 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
               controller.enqueue(encoder.encode(JSON.stringify(data) + "\n"));
           }
           try {
-            const text = await generate((part) => push({ part }));
+            let last: Phase | undefined;
+            const text = await generate(
+              (part) => push({ part }),
+              (phase) => {
+                if (phase === last) return;
+                last = phase;
+                push({ phase });
+              },
+            );
             push({ text, used: count });
           } catch (err) {
-            push({
-              error: err instanceof ServiceError ? err.message : "unavailable",
-            });
+            if (err instanceof ServiceError && err.partial)
+              push({ text: err.partial, cut: true, used: count });
+            else
+              push({
+                error:
+                  err instanceof ServiceError ? err.message : "unavailable",
+              });
           } finally {
             controller.close();
           }
@@ -440,6 +478,51 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
   }
   const answer = await generate();
   return respond({ used: count, text: test ? "OK" : answer });
+}
+/** Lets the local mail service use the provider chosen for automation. */
+export function automationAi(env: Env, uid: string, send: Transport = fetch) {
+  const call = (path: string, init: RequestInit = {}) =>
+    aiRequest(
+      new Request("http://127.0.0.1/api/ai/" + path, {
+        ...init,
+        headers: { "x-iclare": "1", ...init.headers },
+      }),
+      env,
+      uid,
+      send,
+    );
+  const profile = async () =>
+    (await (await call("profile")).json()) as Profile & { error?: string };
+  return {
+    async current() {
+      const p = await profile();
+      const provider = p.routes?.automation ?? p.writer;
+      return isProvider(provider)
+        ? { provider, model: p.models[provider] }
+        : undefined;
+    },
+    async write(brief: object, signal?: AbortSignal) {
+      const p = await profile();
+      const response = await call("write", {
+        method: "POST",
+        signal,
+        headers: {
+          "content-type": "application/json",
+          "x-iclare-viewer": p.viewer,
+          "x-iclare-revision": p.revision,
+          "x-iclare-approve": "once",
+        },
+        body: JSON.stringify(brief),
+      });
+      const value = (await response.json()) as {
+        text?: string;
+        error?: string;
+      };
+      if (!response.ok || typeof value.text !== "string")
+        throw new ServiceError(value.error ?? "unavailable");
+      return value.text;
+    },
+  };
 }
 // Only the hosting boundary supplies the authenticated principal.
 export async function aiRequest(

@@ -91,18 +91,16 @@ export async function assistantChecks(browser, url = "http://127.0.0.1:4197/") {
   await p.getByText(/no ofrece dictado local/).waitFor();
   await by("Cerrar dictado").click();
   await p.locator(".ideaRow>textarea").fill("confirmar la agenda");
-  await by("Generar borrador").click();
+  await by("Escribir la respuesta").click();
   assert.match(
     await p.locator(".aiPreview").inputValue(),
     /Te confirmo la agenda/,
   );
   assert.equal(await editor.innerText(), initial);
-  await by("Revisar").click();
+  await by("Volver").click();
   await p.locator(".composer .aiHeading select").selectOption("device");
-  await p
-    .locator(".composer")
-    .getByText("Sugerir respuesta", { exact: true })
-    .click();
+  await p.locator(".ideaRow>textarea").fill("");
+  await by("Escribir la respuesta").click();
   assert.equal(
     await p.locator(".aiPreview").inputValue(),
     "Sugerencia <img src=demo>",

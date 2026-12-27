@@ -72,7 +72,11 @@ export async function cloudChecks(browser, url = "http://127.0.0.1:4197/") {
     await by("Verificar modelo").click();
     assert.equal(calls.length, 0);
     await by("Verificar conexión").click();
-    await page.getByText("El modelo respondió correctamente.").waitFor();
+    await page
+      .getByText(
+        "La conexión funciona. Guarda y prueba abajo todas las funciones.",
+      )
+      .waitFor();
     await page.reload();
     await nav("Configuración de IA");
     await by("Verificar modelo").waitFor();

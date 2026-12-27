@@ -102,3 +102,9 @@ Se descargó el ZIP al equipo del propietario sin ejecutarlo. Se conservó la ma
 ## 12 · Revisión posterior al instalador 0.20.0
 
 El instalador de 531eab1 no incluye estas correcciones: importes con porcentaje de IVA, descarte de textos legítimos que mencionan a un usuario y bloqueo de envío con [PENDING]. Se añadieron pruebas para los tres casos.
+
+## 13 · IA fiable y agentes que leen · 0.21.0
+
+Causa del texto pobre y de los errores: el espacio de respuesta se agotaba razonando, y las respuestas correctas se rechazaban si no llegaban en un formato exacto. Los agentes no llamaban a ningún modelo, solo rellenaban plantillas. Las tres cosas están corregidas.
+
+Verificado con un proveedor simulado que razona, se corta y falla, y con un recorrido en Chrome que pulsa cada botón de IA. Pendiente comprobar la calidad y la latencia con la clave del propietario mediante **Probar todas las funciones**.

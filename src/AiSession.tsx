@@ -9,6 +9,13 @@ import type { Profile, Preferences, ProviderId } from "./ai-contract";
 import type { Brief } from "./assistant";
 import { nativeHeaders } from "./launch";
 export type Tr = (en: string, es: string) => string;
+/** What a running request can report before it finishes. */
+export type Watch = {
+  part?: (text: string) => void;
+  phase?: (phase: "thinking" | "writing") => void;
+  /** The answer reached the output limit and may be incomplete. */
+  cut?: () => void;
+};
 export function errorText(error: unknown, tr: Tr) {
   const code = error instanceof Error ? error.message : "";
   switch (code) {
@@ -59,13 +66,18 @@ export function errorText(error: unknown, tr: Tr) {
       );
     case "model":
       return tr(
-        "Check model access, input format and language.",
-        "Revisa el acceso al modelo, el formato y el idioma.",
+        "The provider rejected this model or request. Check the model name in Settings → AI.",
+        "El proveedor rechazó el modelo o la solicitud. Revisa el nombre del modelo en Ajustes → IA.",
       );
     case "limited":
       return tr(
         "Provider limit reached. Check your rate limit and billing.",
         "Límite del proveedor. Revisa tu saldo y frecuencia de uso.",
+      );
+    case "space":
+      return tr(
+        "The model used all its space thinking and wrote no answer. Try again or choose a faster model in Settings → AI.",
+        "El modelo gastó todo su espacio pensando y no llegó a responder. Reintenta o elige un modelo más rápido en Ajustes → IA.",
       );
     case "limit":
       return tr(
@@ -74,8 +86,8 @@ export function errorText(error: unknown, tr: Tr) {
       );
     case "unchanged":
       return tr(
-        "No clear correction was found. Add context or select another sentence.",
-        "No encontré una corrección clara. El texto sigue intacto. Añade contexto o selecciona otra frase.",
+        "Your text already reads well. Nothing to correct.",
+        "Tu texto ya está bien. No hay nada que corregir.",
       );
     case "unusable":
       return tr(
@@ -112,11 +124,11 @@ async function request<T>(
   value?: unknown,
   signal?: AbortSignal,
   lang?: string,
-  delta?: (s: string) => void,
+  watch?: Watch,
 ) {
   if (location.protocol === "file:") throw Error("unavailable");
   const headers: Record<string, string> = { ...nativeHeaders, "x-iclare": "1" };
-  if (delta) headers.accept = "application/x-ndjson";
+  if (watch) headers.accept = "application/x-ndjson";
   if (p) {
     headers["x-iclare-viewer"] = p.viewer;
     headers["x-iclare-revision"] = p.revision;
@@ -139,7 +151,7 @@ async function request<T>(
     credentials: "same-origin",
   });
   if (
-    delta &&
+    watch &&
     response.body &&
     response.headers.get("content-type") === "application/x-ndjson"
   ) {
@@ -156,8 +168,10 @@ async function request<T>(
       for (const line of lines) {
         const item = JSON.parse(line);
         if (item.error) throw Error(item.error);
+        if (item.cut) watch.cut?.();
         if (typeof item.text === "string") return item as T;
-        if (typeof item.part === "string") delta(item.part);
+        if (typeof item.part === "string") watch.part?.(item.part);
+        if (item.phase) watch.phase?.(item.phase);
       }
     }
   }
@@ -197,7 +211,7 @@ function useSession() {
     body: Brief | Blob | { provider: ProviderId; key?: string; model?: string },
     signal?: AbortSignal,
     lang?: string,
-    delta?: (s: string) => void,
+    watch?: Watch,
   ) {
     if (!profile) throw Error("auth");
     try {
@@ -207,7 +221,7 @@ function useSession() {
         body,
         signal,
         lang,
-        delta,
+        watch,
       );
       set((p) =>
         p && p.revision === profile.revision ? { ...p, used: value.used } : p,

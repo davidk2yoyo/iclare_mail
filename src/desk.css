@@ -112,3 +112,17 @@ dialog.mailAgent.desk {
 .desk .deskCard label {
   min-width: 0;
 }
+
+.deskCard .deskAi {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.deskCard .deskAi input {
+  width: auto;
+  margin: 0;
+}
+.deskCard .deskAi input[type="number"] {
+  width: 76px;
+}

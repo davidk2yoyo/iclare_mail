@@ -341,7 +341,7 @@ try {
   await button("Verificar modelo").click();
   assert.equal(aiCalls.length, 0);
   await button("Verificar conexión").click();
-  await page.getByText("El modelo respondió correctamente.").waitFor();
+  await page.getByText("La conexión funciona. Guarda y prueba abajo todas las funciones.").waitFor();
   assert.equal(aiCalls.length, 1);
   await page.getByText("Clave sin guardar").waitFor();
   await check("unsaved");
@@ -478,8 +478,8 @@ try {
   await page
     .getByLabel("Instrucciones", { exact: true })
     .fill("Pregunta por los horarios");
-  await page.locator(".aiCard select").selectOption("openai");
-  await button("Generar borrador").click();
+  await page.locator(".aiHeading select").selectOption("openai");
+  await button("Escribir la respuesta").click();
   await page.locator(".transferReview details summary").click();
   await page
     .locator(".transferReview")

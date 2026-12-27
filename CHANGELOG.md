@@ -1,5 +1,15 @@
 # iClare Mail
 
+## 0.21.0 · IA que responde de verdad
+
+- Los modelos que razonan antes de escribir (DeepSeek, Qwen, GPT-OSS…) disponen de más espacio. Si lo gastan pensando, iClare repite una vez con el razonamiento reducido y cuenta las dos solicitudes. Se aceptan textos correctos aunque lleguen sin JSON, con una frase previa o sin la marca final. Cada fallo explica su causa y ofrece **Reintentar**.
+- **Escribir la respuesta** contesta al correo abierto con un clic, sin instrucciones. El resultado se ajusta en el mismo panel: otra versión, más corto, más formal, más cercano o un cambio escrito. Se traduce a seis idiomas y **Mejorar** marca las palabras cambiadas.
+- El modelo recibe asunto, nombre del destinatario y fecha, y lee hasta 24.000 caracteres. Donde falta un dato que solo sabe la persona escribe [PENDIENTE], y el envío se detiene hasta completarlo.
+- **Preguntar sobre este correo**, conversación o documento.
+- **Agente de correo** responde preguntas sobre los 100 correos recientes y enlaza las fuentes. Los agentes pueden leer con IA si se autoriza el proveedor, el modelo y un máximo diario. Proponen resumen, petición, fecha y borrador según el contenido. Cada tarea indica **Con IA** o **Sin IA**. Nada se envía ni se mueve sin aprobación.
+- **Probar todas las funciones** en Redacción e IA comprueba once usos con textos inventados y permite copiar un informe.
+- Abrir la respuesta de un agente ya no muestra un editor vacío si había otra respuesta abierta.
+
 ## 0.20.0 · Carpetas, redacción y seguimiento
 
 - **Mejorar** solicita una sola propuesta en español cuando la interfaz está en español. Se valida antes de mostrarla. Una respuesta truncada, sin cambios o con análisis no sustituye el original.

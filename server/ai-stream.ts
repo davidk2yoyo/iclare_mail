@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 export type Delta = (text: string) => void;
+export type Phase = "thinking" | "writing";
+/** The answer ended at the output limit. What was written so far is kept. */
+export class CutError extends Error {
+  partial: string;
+  constructor(partial: string) {
+    super("space");
+    this.partial = partial;
+  }
+}
 // Only display text deltas. Never expose reasoning, tool calls or provider metadata.
 export async function streamText(
   response: Response,
   delta: Delta,
-  progress?: () => void,
+  progress?: (phase?: Phase) => void,
 ) {
   if (!response.body) throw Error();
   const decoder = new TextDecoder();
@@ -12,6 +21,7 @@ export async function streamText(
   let pending = "",
     text = "",
     finished = false,
+    cut = false,
     size = 0;
   const reader = response.body.getReader();
   function accept(line: string) {
@@ -30,15 +40,28 @@ export async function streamText(
       event.type === "response.incomplete" ||
       event.response?.status === "incomplete"
     )
-      throw Error("unusable");
-    if (event.done === true || event.type === "response.completed")
+      cut = finished = true;
+    // Some gateways close after the reason without sending [DONE].
+    if (
+      event.done === true ||
+      event.type === "response.completed" ||
+      event.choices?.[0]?.finish_reason
+    )
       finished = true;
+    const hidden = event.choices?.[0]?.delta;
+    if (
+      hidden?.reasoning_content ||
+      hidden?.reasoning ||
+      event.message?.thinking
+    )
+      progress?.("thinking");
     const token =
       event.type === "response.output_text.delta"
         ? event.delta
         : (event.message?.content ?? event.choices?.[0]?.delta?.content);
     if (typeof token === "string" && token) {
       if (text.length + token.length > 12000) throw Error("unusable");
+      progress?.("writing");
       const part = token.slice(0, 12000 - text.length);
       text += part;
       if (part.includes("<")) suppress = true;
@@ -51,7 +74,7 @@ export async function streamText(
       if (done) break;
       progress?.();
       size += value.byteLength;
-      if (size > 4 * 1024 * 1024) throw Error();
+      if (size > 12 * 1024 * 1024) throw Error();
       pending += decoder.decode(value, { stream: true });
       const lines = pending.split("\n");
       pending = lines.pop()!;
@@ -59,6 +82,7 @@ export async function streamText(
     }
     if (!finished) accept((pending + decoder.decode()).trim());
     if (!finished) throw Error();
+    if (cut) throw new CutError(text);
     return text;
   } finally {
     await reader.cancel().catch(() => {});

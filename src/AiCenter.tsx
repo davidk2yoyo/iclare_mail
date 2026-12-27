@@ -1,3 +1,4 @@
+import { AiCheck } from "./AiCheck";
 import { useEffect, useState } from "react";
 import { Brand, SymbolIcon as I } from "./Icons";
 import {
@@ -186,8 +187,8 @@ export function AiCenter({
         }));
         notify(
           tr(
-            "The model responded successfully.",
-            "El modelo respondió correctamente.",
+            "Connection works. Save, then test every feature below.",
+            "La conexión funciona. Guarda y prueba abajo todas las funciones.",
           ),
         );
       } else {
@@ -885,6 +886,9 @@ export function AiCenter({
               )}
               {msg && <p role={error ? "alert" : "status"}>{msg}</p>}
             </fieldset>
+            {!dictation && id && !dirty && (saved || onMachine) && (
+              <AiCheck tr={tr} key={id + prefs.models[id]} />
+            )}
           </section>
         )}
       </div>

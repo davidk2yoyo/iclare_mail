@@ -1,5 +1,15 @@
 # Architecture and storage decision
 
+## Desktop 0.21.0
+
+`server/providers.ts` turns every provider answer into a phase (thinking or writing), text, or a cause. Output room includes reasoning tokens. A rejected `reasoning_effort` or `response_format` is dropped once per model. `server/tasks.ts` makes at most two paid requests per action, and the daily limit applies to each.
+
+Structured answers (`plan`, `rule`, `workflow`, `agent`, `find`) are read tolerantly and rebuilt from known keys only. Unknown keys never reach the interface and unknown steps are rejected.
+
+`automationAi` gives the mail service two calls: the current provider and model, and one write. `workflows.mjs` uses it only when the job holds a grant for that same provider and model with a daily maximum. The answer can fill summary, request, date and draft. It cannot choose recipients, steps, or folders. Failures keep their cause and can be retried. Limits leave the message queued with a time.
+
+The mailbox question sends numbered headers first, then up to five bodies chosen from that list. Numbers outside the list are ignored.
+
 ## Desktop 0.20.0
 
 MailFolders owns one folder tree per IMAP account, an optimistic overlay and an ordered queue of edits. server/mail/folders.mjs resolves Archive, Trash and Spam by role, keeps the last six pages per account so a queued action still binds to exact identifiers, and refuses permanent deletion outside Trash and Spam. server/mail/pool.mjs keeps at most two idle signed-in connections per account for 20 seconds and never replays an operation. Unread totals use a separate connection outside the account lock. POP3 has no folders by design and OAuth accounts remain read only.

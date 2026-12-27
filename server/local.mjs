@@ -4,7 +4,7 @@ import { localAi } from "./ai-store.mjs";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
-import { aiRequest } from "./api.ts";
+import { aiRequest, automationAi } from "./api.ts";
 import worker from "../site-build/server/index.js";
 import { mailGateway } from "./mail/gateway.mjs";
 import { once } from "node:events";
@@ -45,7 +45,13 @@ async function windowsSessions() {
 const protectedStores = await windowsSessions();
 const vault = protectedStores?.store;
 const { env } = protectedStores?.ai ?? localAi();
-const mail = mailGateway(process.env, undefined, undefined, vault);
+const mail = mailGateway(
+  process.env,
+  undefined,
+  undefined,
+  vault,
+  automationAi(env, "local-single-user"),
+);
 const origin = "http://127.0.0.1:4198";
 // Sent once to the native parent via its private stdout pipe, never via a URL.
 const launch =

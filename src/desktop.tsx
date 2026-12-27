@@ -255,7 +255,7 @@ function Desktop() {
                   "Windows · Desde el icono junto al reloj puedes ocultar la aplicación o iniciar con Windows.",
                 )}
               </p>
-              <small>iClare Mail · 0.20.0</small>
+              <small>iClare Mail · 0.21.0</small>
             </section>
           </div>
         )}

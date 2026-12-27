@@ -18,6 +18,10 @@ type Plan = {
   es: boolean;
 };
 type Event = {
+  engine?: "ai" | "local";
+  request?: string;
+  reason?: string;
+  until?: number;
   key: string;
   created?: number;
   message: string;
@@ -39,7 +43,10 @@ type Event = {
   pdf?: boolean;
 };
 type View = {
-  jobs: (Plan & { id: string })[];
+  jobs: (Plan & {
+    id: string;
+    ai?: { provider: string; model: string; daily: number };
+  })[];
   events: Event[];
   paused: boolean;
   full?: boolean;
@@ -159,47 +166,150 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
   const { profile, invoke } = useAi();
   const provider = profile?.routes?.automation ?? profile?.writer;
   const guide = useReplies(id)?.current.rules.rule;
-  const [consent, remember] = useState(false);
-  async function propose() {
-    if (!isProvider(provider) || !profile || !q.trim()) return;
-    const key = JSON.stringify([
-      provider,
-      profile.models[provider],
-      profile.revision,
-      "workflow",
-    ]);
+  const model = isProvider(provider) ? profile?.models[provider] : undefined;
+  const [consent, remember] = useState(false),
+    [useAiHere, allowAi] = useState(true),
+    [daily, cap] = useState(20),
+    [reply, tell] = useState<{ text: string; from: typeof list }>();
+  /** Shared by planning and questions. The user sees what leaves the computer. */
+  async function permit(name: string, message: string) {
+    if (!isProvider(provider) || !profile) return false;
+    const key = JSON.stringify([provider, model, profile.revision, name]);
+    const { allowed } = await request<{ allowed: boolean }>("permissions", {
+      id,
+      key,
+      op: "check",
+    });
+    if (allowed) return true;
+    if (!confirm(message)) return false;
+    if (consent) await request("permissions", { id, key, op: "allow" });
+    return true;
+  }
+  /** Answer from the inbox list first, then read up to five messages. */
+  async function question() {
+    if (!isProvider(provider) || !list.length) return;
     wait(true);
     say("");
+    tell(undefined);
+    answer(undefined);
+    set(undefined);
     try {
-      const { allowed } = await request<{ allowed: boolean }>("permissions", {
-        id,
-        key,
-        op: "check",
-      });
-      if (!allowed) {
-        if (
-          !confirm(
+      const items = list.slice(0, 100);
+      if (
+        !(await permit(
+          "mailbox-question",
+          t("Send to ", "¿Enviar a ") +
+            names[provider] +
+            " · " +
+            model +
             t(
-              "Share only these instructions with ",
-              "¿Compartir solo estas instrucciones con ",
+              ": your question, the sender, subject and date of up to ",
+              ": tu pregunta, el remitente, el asunto y la fecha de hasta ",
             ) +
-              names[provider] +
-              " · " +
-              profile.models[provider] +
-              "?\n" +
-              q +
-              "\n" +
-              (guide || "") +
-              "\n" +
-              t(
-                "Up to two API calls. No mail included.",
-                "Hasta dos solicitudes. Sin correos.",
-              ),
-          )
-        )
-          return;
-        if (consent) await request("permissions", { id, key, op: "allow" });
+            items.length +
+            t(
+              " messages, and the text of up to 5 of them? Two to four paid requests.",
+              " correos y el texto de hasta 5 de ellos? De dos a cuatro solicitudes con coste.",
+            ),
+        ))
+      )
+        return;
+      const language = es ? "es" : "en";
+      const found = JSON.parse(
+        await invoke("write", {
+          task: "find",
+          language,
+          text: q.trim().slice(0, 1000),
+          today: new Date().toLocaleDateString(language, {
+            dateStyle: "full",
+          }),
+          context: items
+            .map((r, i) =>
+              [
+                i + 1,
+                r.date ? new Date(r.date).toISOString().slice(0, 10) : "",
+                r.from.slice(0, 60),
+                r.subject.slice(0, 120),
+                r.unread ? t("unread", "sin leer") : "",
+              ].join(" | "),
+            )
+            .join("\n"),
+        }),
+      ) as { answer: string; read: string[] };
+      // Numbers point back to the list that was sent. Nothing else can be opened.
+      const from = items
+        .filter((_, i) => found.read.includes(String(i + 1)))
+        .slice(0, 5);
+      if (!from.length) {
+        tell({
+          text:
+            found.answer ||
+            t("I found nothing about that.", "No encontré nada sobre eso."),
+          from: [],
+        });
+        return;
       }
+      const texts: string[] = [];
+      for (const r of from) {
+        const body = await request<{ runs: { text: string }[] }>("open", {
+          id,
+          message: r.id,
+          epoch: r.epoch,
+        });
+        texts.push(
+          (
+            r.from +
+            " · " +
+            r.subject +
+            "\n" +
+            body.runs.map((x) => x.text).join("")
+          ).slice(0, 4600),
+        );
+      }
+      tell({
+        text: await invoke("write", {
+          task: "ask",
+          provider,
+          language,
+          text: q.trim().slice(0, 1000),
+          context: texts.join("\n\n---\n\n"),
+        }),
+        from,
+      });
+    } catch (e) {
+      say(errorText(e, t));
+    } finally {
+      wait(false);
+    }
+  }
+  async function propose() {
+    if (!isProvider(provider) || !profile || !q.trim()) return;
+    wait(true);
+    say("");
+    tell(undefined);
+    try {
+      if (
+        !(await permit(
+          "workflow",
+          t(
+            "Share only these instructions with ",
+            "¿Compartir solo estas instrucciones con ",
+          ) +
+            names[provider] +
+            " · " +
+            model +
+            "?\n" +
+            q +
+            "\n" +
+            (guide || "") +
+            "\n" +
+            t(
+              "Up to two API calls. No mail included.",
+              "Hasta dos solicitudes. Sin correos.",
+            ),
+        ))
+      )
+        return;
       const v: unknown = JSON.parse(
         await invoke("write", {
           task: "workflow",
@@ -231,6 +341,10 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
     }
   }
   const row = list.find((r) => r.id === uid);
+  const readable = !!plan?.steps.some((k) =>
+    ["classify", "summary", "extract", "reply", "report"].includes(k),
+  );
+  const withAi = useAiHere && readable && isProvider(provider);
   const pending = view.events.filter((e) => e.status === "pending");
   const state: Record<string, string> = {
     queued: t("Waiting to read", "En cola de lectura"),
@@ -276,8 +390,12 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
     say("");
     display(undefined);
     try {
+      const ai =
+        plan && withAi && isProvider(provider)
+          ? { provider, model, daily }
+          : undefined;
       const data = {
-        plan,
+        plan: plan && { ...plan, ai },
         message: uid,
         epoch: row?.epoch,
         confirm: true,
@@ -297,7 +415,11 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
           );
         }
       }
-    } catch {
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith("ai:")) {
+        say(errorText(Error(e.message.slice(3)), t));
+        return;
+      }
       say(
         t(
           "Check the account, PDF and folder. Refresh before continuing.",
@@ -321,7 +443,20 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
   function interpret() {
     const s = q.trim().toLowerCase();
     if (!s) return;
-    if (/^(cada|cuando|siempre|every|when)/.test(s)) {
+    tell(undefined);
+    const rule = /^(cada|cuando|siempre|av[ií]same|every|when|always|notify)/;
+    if (isProvider(provider)) {
+      // Direct mailbox actions keep their reviewed editor. The rest is read.
+      if (rule.test(s)) {
+        void propose();
+        return;
+      }
+      if (!/^(marca|destaca|recu[eé]rdame|mark|star|remind)/.test(s)) {
+        void question();
+        return;
+      }
+    }
+    if (rule.test(s)) {
       template(
         /factur|invoice/.test(s)
           ? 0
@@ -394,7 +529,24 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
         {e.matches === false && (
           <b>{t("Condition not met", "No cumple la condición")}</b>
         )}
-        <small>{e.steps.map((k) => labels[k]).join(" → ")}</small>
+        <small>
+          {e.steps.map((k) => labels[k]).join(" → ")}
+          {e.engine &&
+            " · " +
+              (e.engine === "ai"
+                ? t("With AI", "Con IA")
+                : t("Without AI", "Sin IA"))}
+        </small>
+        {e.reason && (
+          <p role="note">
+            {e.reason === "cap"
+              ? t(
+                  "Daily maximum for this agent reached. It continues tomorrow.",
+                  "Este agente llegó a su máximo diario. Continúa mañana.",
+                )
+              : errorText(Error(e.reason), t)}
+          </p>
+        )}
         {e.type && (
           <p>
             {
@@ -411,7 +563,12 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
             · {e.issuer}
           </p>
         )}
-        {e.summary && <p>{e.summary}</p>}
+        {e.request && (
+          <p>
+            <b>{t("They ask you", "Te piden")}:</b> {e.request}
+          </p>
+        )}
+        {e.summary && <p style={{ whiteSpace: "pre-line" }}>{e.summary}</p>}
         {e.pdf && <small>PDF</small>}
         <InvoiceReview tr={t} proof={e} />
         {e.draft && <p style={{ whiteSpace: "pre-line" }}>{e.draft}</p>}
@@ -463,8 +620,8 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
                 value={q}
                 onChange={(e) => ask(e.target.value)}
                 placeholder={t(
-                  "Find invoices, summarize, every time…",
-                  "Busca facturas, resume, cada vez que…",
+                  "What did Ana ask for? · Every time an invoice arrives…",
+                  "¿Qué me pidió Ana? · Cada vez que llegue una factura…",
                 )}
               />
             </label>
@@ -472,22 +629,46 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
               <ArrowUp />
             </button>
           </form>
-          {isProvider(provider) && q.trim() && (
-            <div className="deskLine">
-              <button disabled={busy} onClick={propose}>
-                <Sparkles />
-                {t("Plan with ", "Planear con ")}
-                {names[provider]}
-              </button>
-              <label>
-                <input
-                  type="checkbox"
-                  style={{ display: "inline", width: "auto" }}
-                  checked={consent}
-                  onChange={(e) => remember(e.target.checked)}
-                />
-                {t("Remember permission", "Recordar permiso")}
-              </label>
+          {isProvider(provider) ? (
+            q.trim() && (
+              <div className="deskLine">
+                <button disabled={busy} onClick={propose}>
+                  <Sparkles />
+                  {t("Create an agent from this", "Crear un agente con esto")}
+                </button>
+                <label>
+                  <input
+                    type="checkbox"
+                    style={{ display: "inline", width: "auto" }}
+                    checked={consent}
+                    onChange={(e) => remember(e.target.checked)}
+                  />
+                  {t("Remember permission", "Recordar permiso")}
+                </label>
+              </div>
+            )
+          ) : (
+            <small>
+              {t(
+                "Without AI: only keyword search and templates. Connect a provider in Settings → AI.",
+                "Sin IA: solo búsqueda por palabras y plantillas. Conecta un proveedor en Ajustes → IA.",
+              )}
+            </small>
+          )}
+          {reply && (
+            <div className="deskCard" role="status">
+              <p style={{ whiteSpace: "pre-line" }} dir="auto">
+                {reply.text}
+              </p>
+              {reply.from.map((r) => (
+                <button
+                  key={r.id}
+                  className="deskLink"
+                  onClick={() => open(id, r.id, r.epoch)}
+                >
+                  {r.from} · {r.subject} <ChevronRight />
+                </button>
+              ))}
             </div>
           )}
           <div className="deskLine">
@@ -584,11 +765,51 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
                   ))}
                 </select>
               </label>
+              {readable && isProvider(provider) && (
+                <>
+                  <label className="deskAi">
+                    <input
+                      type="checkbox"
+                      checked={useAiHere}
+                      onChange={(e) => {
+                        allowAi(e.target.checked);
+                        display(undefined);
+                      }}
+                    />
+                    {t("Read with ", "Leer con ")}
+                    {names[provider]} · {model}
+                  </label>
+                  {useAiHere && (
+                    <label className="deskAi">
+                      {t("Maximum per day", "Máximo de correos al día")}
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={daily}
+                        onChange={(e) =>
+                          cap(
+                            Math.min(
+                              100,
+                              Math.max(1, Math.round(+e.target.value) || 1),
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                  )}
+                </>
+              )}
               <small>
-                {t(
-                  "Local only. Extraction reads the first PDF. Mailbox changes and replies require approval.",
-                  "Procesamiento local. Extraer lee el primer PDF. Los cambios de buzón y respuestas pasan por aprobación.",
-                )}
+                {withAi
+                  ? t(
+                      "The sender, subject, text and first PDF of each matching message are sent to this provider, with cost. Mailbox changes and replies always wait for your approval.",
+                      "Se envían a este proveedor el remitente, asunto, texto y primer PDF de cada correo que coincida, con coste. Los cambios y las respuestas siempre esperan tu aprobación.",
+                    )
+                  : t(
+                      "Without AI: fixed rules on this computer. Mailbox changes and replies always wait for your approval.",
+                      "Sin IA: reglas fijas en este equipo. Los cambios y las respuestas siempre esperan tu aprobación.",
+                    )}
               </small>
               <div className="deskLine">
                 <button
@@ -614,7 +835,9 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
                   disabled={busy || !plan.steps.length}
                   onClick={() => run("create")}
                 >
-                  {t("Activate agent", "Activar agente")}
+                  {withAi
+                    ? t("Activate with AI", "Activar con IA")
+                    : t("Activate agent", "Activar agente")}
                 </button>
               </div>
               {preview && (
@@ -633,6 +856,22 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
                 {j.match || t("All", "Todos")} ·{" "}
                 {j.steps.map((k) => labels[k]).join(" → ")}
               </b>
+              <small>
+                {j.ai
+                  ? t("With AI", "Con IA") +
+                    " · " +
+                    j.ai.model +
+                    " · " +
+                    j.ai.daily +
+                    t(" per day", " al día") +
+                    (j.ai.provider !== provider || j.ai.model !== model
+                      ? t(
+                          " · Paused: your model changed. Create the agent again.",
+                          " · IA detenida: cambiaste de modelo. Crea de nuevo el agente.",
+                        )
+                      : "")
+                  : t("Without AI", "Sin IA")}
+              </small>
               <button onClick={() => run("remove", { job: j.id })}>
                 {t("Remove", "Quitar")}
               </button>

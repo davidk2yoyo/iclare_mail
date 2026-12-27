@@ -1,5 +1,9 @@
 # Verification
 
+## Desktop 0.21.0
+
+`tests/helpers/nebius.mjs` imitates a reasoning model: thinking before the answer, seven-byte network pieces, cut answers, refused parameters and account errors. `tests/ai-nebius.mjs` runs every task and the agents against it. After `npm run build:desktop`, `node scripts/ai-ui.mjs` presses each AI button in Chrome with an IMAP server on this computer. `MAIL_SHOTS=1` saves captures in screens/ai. None of this uses a real provider. Use **Probar todas las funciones** in the app for that.
+
 ## Desktop 0.20.0
 
 tests/helpers/imap.mjs is an in-memory IMAP server. tests/folders.mjs runs the real imapflow client and the gateway against it: listing, tree, counts, paging, search, move, undo, expunge, folder management, servers without MOVE, Gmail naming, concurrent sync and dropped connections. scripts/folders-ui.mjs drives the packaged UI with two accounts on the same server and writes screens/folders. It does not replace a check against the owner's provider.

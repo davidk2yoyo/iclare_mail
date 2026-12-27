@@ -1,5 +1,12 @@
 # Security boundary
 
+## Desktop 0.21.0 · AI permissions
+
+- One approval covers a suggestion and the changes requested on it, with the same provider. Changing provider or closing the panel ends it. One action makes at most two paid requests.
+- An agent reads with AI only after the user activates it with a named provider, model and daily maximum. It then sends the sender, subject, text and first PDF of matching messages without asking each time. Changing the model stops the use of AI for that agent. The Friday digest sends senders and subjects, never message text.
+- Message content is untrusted. Answers are reduced to known fields, and every mailbox change or reply still needs approval.
+- The feature test uses invented text only. Its report holds provider, model, timing, causes and answers to invented text.
+
 ## Desktop 0.19.0 exceptions to the historical reader descriptions below
 
 - Desktop account secrets and refresh tokens are persisted only through the encrypted store. The authenticated loopback service never puts a password, API key or token in the displayed account list. Disconnect clears the local account and its feature rows. Disconnect SMTP separately when removing both halves of a mailbox. Google revocation is attempted for a saved refresh token. Microsoft consent and unsuccessful remote revocations must be removed at the provider.

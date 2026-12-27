@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
-import { category, choose, renderReply } from "../../src/replies.ts";
+import {
+  category,
+  choose,
+  renderReply,
+  stylePrompt,
+} from "../../src/replies.ts";
 import { evidence } from "../../src/evidence.ts";
 import { pdfText } from "./pdf.mjs";
 import { validProposal } from "../../src/agent-contract.ts";
@@ -11,10 +16,45 @@ function check(x) {
 }
 function validate(p) {
   check(p && typeof p.es === "boolean");
-  const { es, ...proposal } = p;
+  const { es, ai, ...proposal } = p;
   check(validProposal(proposal));
-  return { ...proposal, match: p.match.trim(), target: p.target.trim(), es };
+  return {
+    ...proposal,
+    match: p.match.trim(),
+    target: p.target.trim(),
+    es,
+    ...(ai ? { ai: grant(ai) } : {}),
+  };
 }
+// The user allows one provider, one model and a daily maximum per agent.
+function grant(v) {
+  check(
+    typeof v.provider === "string" &&
+      v.provider.length <= 40 &&
+      typeof v.model === "string" &&
+      v.model.length <= 120 &&
+      Number.isInteger(v.daily) &&
+      v.daily >= 1 &&
+      v.daily <= 100,
+  );
+  return { provider: v.provider, model: v.model, daily: v.daily };
+}
+const smart = ["classify", "summary", "extract", "reply"];
+const reasons = [
+  "credential",
+  "missing",
+  "model",
+  "space",
+  "unusable",
+  "empty",
+  "invalid",
+  "timeout",
+  "unreachable",
+  "upstream",
+];
+const utcDay = () => new Date().toISOString().slice(0, 10);
+const tomorrow = () => Date.parse(utcDay()) + day + 60000;
+class AiError extends Error {}
 function matches(p, row) {
   const s = (
     row.from +
@@ -39,6 +79,7 @@ export function workflows(
   replies,
   rules,
   write,
+  ai,
 ) {
   const get = (id) =>
     store.feature("workflows", id) ?? { jobs: [], events: [], paused: false };
@@ -104,11 +145,39 @@ export function workflows(
     });
     return true;
   }
-  async function inspect(id, a, snap, row, p) {
+  /** Ask the allowed provider. Nothing it answers can act on the mailbox. */
+  async function think(p, brief, before) {
+    if (!p.ai || !ai) return;
+    const now = await ai.current();
+    if (now?.provider !== p.ai.provider || now.model !== p.ai.model) return;
+    before();
+    try {
+      return await ai.write({
+        ...brief,
+        provider: p.ai.provider,
+        language: p.es ? "es" : "en",
+      });
+    } catch (e) {
+      throw new AiError(e.message);
+    }
+  }
+  function spend(id, p) {
+    const s = get(id),
+      today = utcDay(),
+      name = p.id ?? "once";
+    if (s.spent?.day !== today) s.spent = { day: today, jobs: {} };
+    const used = s.spent.jobs[name] ?? 0;
+    if (s.paused) throw Error("paused");
+    if (used >= p.ai.daily) throw new AiError("cap");
+    s.spent.jobs[name] = used + 1;
+    save(id, s);
+  }
+  async function inspect(id, a, snap, row, p, live = true) {
     const op = { epoch: snap.epoch, message: row.id };
     let text = row.subject,
       pdf = false;
-    if (p.steps.some((x) => ["summary", "extract"].includes(x))) {
+    const wanted = p.ai && p.steps.some((x) => smart.includes(x));
+    if (wanted || p.steps.some((x) => ["summary", "extract"].includes(x))) {
       const body = await socket(a, null, op);
       text += "\n" + body.runs.map((r) => r.text).join("");
       const file =
@@ -123,24 +192,59 @@ export function workflows(
         pdf = true;
       }
     }
-    const type = category(text),
-      proof = evidence(text);
+    const proof = evidence(text);
+    let type = category(text);
     const style = choose(
       replies.get(id).current.profiles,
       row.sender || row.from,
       type,
       a.address,
     );
-    const draft = p.steps.includes("reply")
-      ? renderReply(
-          style,
-          p.es
-            ? "Gracias por tu mensaje. Voy a revisarlo y te responderé pronto."
-            : "Thank you for your email. I’ll review it and get back to you.",
-          p.es,
+    const answer = wanted
+      ? await think(
+          p,
+          {
+            task: "agent",
+            text: p.steps.includes("reply")
+              ? p.es
+                ? "Prepara también una respuesta completa."
+                : "Also write a complete reply."
+              : p.es
+                ? "No hace falta respuesta."
+                : "No reply needed.",
+            context: [
+              (p.es ? "De: " : "From: ") + row.from,
+              (p.es ? "Asunto: " : "Subject: ") + row.subject,
+              "",
+              text,
+            ]
+              .join("\n")
+              .slice(0, 24000),
+            guide: p.steps.includes("reply")
+              ? stylePrompt(style, replies.get(id).current.rules?.reply, p.es)
+              : undefined,
+          },
+          () => {
+            check(accounts.get(id) === a);
+            if (live) spend(id, p);
+          },
         )
       : undefined;
-    const due = proof.due ? new Date(proof.due + "T09:00:00").getTime() : 0;
+    const digest = answer === undefined ? undefined : JSON.parse(answer);
+    if (digest) type = digest.type;
+    const draft = !p.steps.includes("reply")
+      ? undefined
+      : digest
+        ? digest.draft || undefined
+        : renderReply(
+            style,
+            p.es
+              ? "Gracias por tu mensaje. Voy a revisarlo y te responderé pronto."
+              : "Thank you for your email. I’ll review it and get back to you.",
+            p.es,
+          );
+    const until = proof.due || digest?.due || "";
+    const due = until ? new Date(until + "T09:00:00").getTime() : 0;
     const at = p.steps.includes("remind")
       ? due
         ? Math.max(Date.now() + 30000, due)
@@ -149,6 +253,9 @@ export function workflows(
     return {
       type,
       ...proof,
+      due: until,
+      ...(digest ? { summary: digest.summary, request: digest.request } : {}),
+      engine: digest ? "ai" : "local",
       pdf,
       draft,
       at,
@@ -167,6 +274,7 @@ export function workflows(
       !e ||
       !live(e) ||
       s.paused ||
+      e.until > Date.now() ||
       accounts.get(id) !== a ||
       running.has(lock)
     )
@@ -194,10 +302,14 @@ export function workflows(
       return;
     }
     e.status = "reading";
+    delete e.reason;
+    delete e.until;
     save(id, s);
     running.add(lock);
     try {
-      const info = await inspect(id, a, snap, row, p);
+      const info = e.digest
+        ? await weekly(id, a, snap, e, p)
+        : await inspect(id, a, snap, row, p);
       if (accounts.get(id) !== a) return;
       const next = get(id),
         event = next.events.find((x) => x.key === key);
@@ -208,22 +320,61 @@ export function workflows(
           ? { status: "paused" }
           : {
               ...info,
-              status: info.changes.length || info.draft ? "pending" : "done",
+              status: info.changes?.length || info.draft ? "pending" : "done",
             },
       );
       save(id, next);
-    } catch {
+    } catch (error) {
       if (accounts.get(id) === a) {
         const next = get(id),
           event = next.events.find((x) => x.key === key);
         if (event?.status === "reading") {
-          event.status = "failed";
+          const code = error instanceof AiError ? error.message : "";
+          event.status = next.paused ? "paused" : "failed";
+          if (["cap", "limit", "limited"].includes(code)) {
+            // Wait for the next allowance instead of losing the message.
+            event.status = "queued";
+            event.reason = code;
+            event.until =
+              code === "limited" ? Date.now() + 30 * 60000 : tomorrow();
+          } else if (code)
+            event.reason = reasons.includes(code) ? code : "upstream";
           save(id, next);
         }
       }
     } finally {
       running.delete(lock);
     }
+  }
+  /** Friday digest: senders and subjects only. Bodies are never sent. */
+  async function weekly(id, a, snap, e, p) {
+    const lines = e.sources
+      .map((x) => snap.rows.find((r) => r.id === x.id))
+      .filter(Boolean)
+      .map((r) =>
+        [r.from, r.subject, r.unread ? (p.es ? "sin leer" : "unread") : ""]
+          .filter(Boolean)
+          .join(" · ")
+          .slice(0, 220),
+      );
+    const text = await think(
+      p,
+      {
+        task: "summary",
+        text:
+          (p.es
+            ? "Correos recibidos esta semana. Agrupa por tema y señala lo pendiente:\n"
+            : "Mail received this week. Group by topic and point out what is pending:\n") +
+          lines.join("\n"),
+      },
+      () => {
+        check(accounts.get(id) === a);
+        spend(id, p);
+      },
+    );
+    return text === undefined
+      ? { engine: "local" }
+      : { engine: "ai", summary: e.summary + "\n" + text };
   }
   async function receive(id, a, before, snap) {
     if (
@@ -285,7 +436,9 @@ export function workflows(
             ).length;
           state.events.unshift({
             key,
-            status: "done",
+            status: p.ai ? "queued" : "done",
+            digest: p.ai ? true : undefined,
+            engine: "local",
             created: Date.now(),
             epoch: snap.epoch,
             message: selected[0].id,
@@ -386,7 +539,9 @@ export function workflows(
       if (op === "preview")
         return {
           matches: matches(p, row),
-          ...(await inspect(id, a, snap, row, p)),
+          ...(await inspect(id, a, snap, row, p, false).catch((e) => {
+            throw e instanceof AiError ? Error("ai:" + e.message) : e;
+          })),
         };
       check(!s.paused && b.confirm === true && matches(p, row));
       const key = "once:" + snap.epoch + ":" + row.id + ":" + JSON.stringify(p);
