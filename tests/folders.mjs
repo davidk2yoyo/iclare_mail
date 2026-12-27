@@ -350,3 +350,97 @@ test("Personal folders use the server separator, reparent, count and rescue mail
     assert.equal(subjects("Clientes").length, 3);
   }
 });
+test("Filters bind exact existing targets, preview all matches, apply in batches and undo one item", async (t) => {
+  const { call, id, folder, subjects } = await setup(t, {
+    folders: { INBOX: { messages: letters(106) }, Clients: {} },
+  });
+  const doIt = (op, v = {}) => call("filters", { id, op, ...v });
+  const input = {
+    from: "ana@example.test",
+    mode: "all",
+    read: true,
+    star: true,
+    move: "Clients",
+    label: "Test",
+  };
+  const p = await doIt("preview", { input });
+  assert.equal(p.count, 106);
+  assert.equal(p.rows.length, 100);
+  await assert.rejects(
+    doIt("preview", { input: { ...input, move: "Missing" } }),
+  );
+  await assert.rejects(doIt("preview", { input: { ...input, send: true } }));
+  await assert.rejects(doIt("activate", { ticket: p.ticket, apply: true }));
+  const v = await doIt("activate", {
+    ticket: p.ticket,
+    apply: true,
+    confirm: true,
+  });
+  assert.equal(subjects("Clients").length, 106);
+  assert.equal(v.events.length, 106);
+  await doIt("undo", { key: v.events[0].key });
+  assert.equal(subjects("INBOX").length, 1);
+  await folder({ kind: "rename", folder: "Clients", name: "New" });
+  const state = await doIt("list");
+  assert.ok(state.rules[0].paused || state.rules[0].input.move === "New");
+});
+test("New matching mail moves with the authorized rule, undo is not re-filtered, no MOVE fallback is scoped", async (t) => {
+  const { id, server, subjects, call } = await setup(t, {
+    move: false,
+    folders: { INBOX: { messages: letters(1) }, Saved: {} },
+  });
+  const run = (op, v = {}) => call("filters", { id, op, ...v });
+  const p = await run("preview", {
+    input: {
+      mode: "all",
+      to: "alex",
+      contains: "Hola",
+      excludes: "ignore",
+      subject: "Mensaje",
+      star: true,
+      move: "Saved",
+    },
+  });
+  assert.equal(p.count, 1);
+  await run("activate", { ticket: p.ticket, confirm: true });
+  const box = server.boxes.get("INBOX");
+  const first = box.messages[0];
+  for (const body of ["Hola", "Hola ignore"])
+    box.messages.push({
+      ...first,
+      uid: box.next++,
+      subject: "Mensaje " + box.next,
+      body,
+      flags: new Set(),
+    });
+  await call("sync", { id });
+  assert.equal(subjects("Saved").length, 1);
+  assert.equal(subjects("INBOX").length, 2);
+  const v = await run("list");
+  await run("undo", { key: v.events[0].key });
+  await call("sync", { id });
+  assert.equal(subjects("Saved").length, 0);
+  assert.equal(subjects("INBOX").length, 3);
+});
+test("A disconnect after a batch was accepted pauses the filter without retry or loss", async (t) => {
+  const { id, call, subjects } = await setup(t, {
+    disconnectMove: 2,
+    folders: { INBOX: { messages: letters(108) }, Saved: {} },
+  });
+  const run = (op, v = {}) => call("filters", { id, op, ...v });
+  const p = await run("preview", {
+    input: { mode: "any", subject: "Missing", from: "ana", move: "Saved" },
+  });
+  const result = await run("activate", {
+    ticket: p.ticket,
+    confirm: true,
+    apply: true,
+  });
+  assert.equal(result.rules[0].paused, true);
+  assert.equal(subjects("Saved").length, 100);
+  await call("sync", { id });
+  await call("sync", { id });
+  assert.equal(subjects("Saved").length, 100);
+  assert.equal(new Set([...subjects("Saved"), ...subjects("INBOX")]).size, 108);
+  assert.equal(subjects("INBOX").length, 8);
+});

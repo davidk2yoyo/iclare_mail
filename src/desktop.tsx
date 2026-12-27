@@ -1,3 +1,4 @@
+import { MailFilters } from "./MailFilters";
 import { Backup } from "./Backup";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -25,13 +26,14 @@ import { DraftWindow, detached } from "./DraftWindow";
 import "./draft.css";
 
 import { MyReplies } from "./MyReplies";
-import { MessagesSquare } from "lucide-react";
+import { MessagesSquare, ListFilter } from "lucide-react";
 type Page = "replies" | "inbox" | "accounts" | "settings" | "ai";
 
 function Desktop() {
   const [lang, language] = useState(localStorage.lang === "en" ? "en" : "es");
   const [dark, theme] = useState(localStorage.theme === "dark");
   const [privacy, hide] = useState(localStorage.privateList === "yes");
+  const [filters, filter] = useState(false);
   const [adding, add] = useState(false);
   const [page, show] = useState<Page>();
   const [failed, error] = useState(false);
@@ -186,6 +188,10 @@ function Desktop() {
             role="group"
             aria-label={tr("Settings categories", "Secciones de ajustes")}
           >
+            <button disabled={busy} onClick={() => filter(true)}>
+              <ListFilter size={17} />
+              {tr("Filters", "Filtros")}
+            </button>
             {tabs.map(([id, Icon, label]) => (
               <button
                 key={id}
@@ -198,6 +204,13 @@ function Desktop() {
               </button>
             ))}
           </div>
+        )}
+        {filters && (
+          <MailFilters
+            tr={tr}
+            close={() => filter(false)}
+            privateList={privacy}
+          />
         )}
         {page === "accounts" && (
           <div className="history studio nativeAccounts">

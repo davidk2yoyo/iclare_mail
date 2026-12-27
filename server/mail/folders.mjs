@@ -1,3 +1,4 @@
+import { matching } from "./filters.mjs";
 import { validateFilters } from "./searches.mjs";
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
@@ -112,6 +113,8 @@ export async function folderOperation(client, op) {
   const epoch = String(box.uidValidity);
   check(box.uidValidity && (!op.epoch || epoch === op.epoch));
   if (write) check(!box.readOnly);
+  if (op.kind === "identity") return { epoch };
+  if (op.kind === "match") return matching(client, box, op, attachment);
   if (op.kind === "inspect") {
     const ids = box.exists
       ? await client.search({ all: true }, { uid: true })
@@ -151,6 +154,7 @@ export async function folderOperation(client, op) {
     const flags = found.filter((m) => op.ids.includes(String(m.uid)));
     check(flags.length > 0 && flags.length === found.length);
     const present = flags.map((m) => String(m.uid));
+    if (op.strict) check(present.length === op.ids.length);
     const range = present.join(",");
     if (op.action === "delete") {
       await erase(client, present);
@@ -164,9 +168,15 @@ export async function folderOperation(client, op) {
         !client.capabilities.has("UIDPLUS")
       )
         throw Error("scope");
+      if (op.targetEpoch) {
+        const verify = await client.mailboxOpen(op.target, { readOnly: true });
+        check(String(verify.uidValidity) === op.targetEpoch);
+        const again = await client.mailboxOpen(op.folder, { readOnly: false });
+        check(!again.readOnly && String(again.uidValidity) === epoch);
+      }
       const receipt = await client.messageMove(range, op.target, { uid: true });
       if (!receipt) throw Error("uncertain");
-      const ids = present
+      const ids = (op.strict ? op.ids : present)
         .map((id) => receipt.uidMap?.get(Number(id)))
         .filter(Boolean)
         .map(String);

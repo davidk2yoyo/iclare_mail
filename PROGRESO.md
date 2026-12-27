@@ -108,3 +108,7 @@ El instalador de 531eab1 no incluye estas correcciones: importes con porcentaje 
 Rama fix/desktop-correo desde origin/main 323bc0d. Se revisaron capturas en Mobbin y se documentó qué conservar y descartar en docs/correo-referencias.md. Antes de editar la aplicación se presentaron cinco propuestas de interfaz con datos ficticios. En la base se reprodujeron 16 ausencias visibles y tres fallos de contrato de carpetas, filtros y fragmentos.
 
 La interfaz ofrece el selector compartido, creación al mover, V, menús de mensaje y carpeta, arrastre y selección con Mayús. Se verificó la reubicación de una subcarpeta con acentos en dos jerarquías y la retirada de una carpeta tras rescatar sus tres mensajes. El servidor vuelve a comprobar la lista de identificadores y el recuento antes de eliminar. La carpeta debe estar vacía y sin subcarpetas. El recorrido de dos cuentas pasó con el selector nuevo.
+
+## Correo · paso 3
+
+Filtros en la bandeja, Ajustes y el mensaje abierto. La revisión enlaza cuenta, condiciones, acciones, destino y conjunto de mensajes. Se probaron 106 coincidencias con marcado, etiqueta y traslado, deshacer individual, cambio de carpeta, mensajes futuros sin MOVE y corte de conexión tras el segundo lote. Los 108 mensajes del último caso siguieron presentes una sola vez tras dos sincronizaciones. Las reglas antiguas mantienen su aprobación individual. El primer recorrido web creó un filtro desde el mensaje y lo pausó. Solo se usaron cuentas ficticias.

@@ -665,3 +665,140 @@
   align-items: center;
   padding: 5px;
 }
+
+.nativeMail .mailPanel.filterCenter {
+  width: min(850px, 96vw);
+  padding: 22px;
+}
+.filterCenter > header {
+  font-size: 22px;
+}
+.filterField {
+  border: 0;
+  min-inline-size: 0;
+  padding: 0;
+  margin: 12px 0 0;
+}
+.filterTop,
+.filterFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.filterCenter button {
+  font-size: 13px;
+  gap: 6px;
+  min-height: 34px;
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+}
+.filterCenter select,
+.filterCenter input:not([type="checkbox"]) {
+  font-size: 14px;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  background: var(--bg);
+  border-radius: 8px;
+  color: inherit;
+}
+.filterColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 18px;
+  font-size: 14px;
+}
+.filterCenter .filterLine {
+  display: grid;
+  grid-template-columns: 98px 1fr;
+  align-items: center;
+  gap: 6px;
+  margin: 7px 0;
+}
+.filterColumns label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0;
+}
+.filterColumns input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: #185af2;
+}
+.filterChecks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin-top: 6px;
+}
+.filterCenter h3 {
+  margin: 12px 0 6px;
+  font-size: 15px;
+}
+.filterSamples,
+.sessionHint {
+  padding: 14px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  background: var(--bg);
+}
+.matchList {
+  max-height: 285px;
+  overflow: auto;
+  margin: 10px 0;
+}
+.matchList > div,
+.filterItem {
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.matchList small {
+  margin: 3px 0;
+}
+.filterFoot {
+  margin-top: 14px;
+  justify-content: flex-end;
+  position: sticky;
+  bottom: -22px;
+  background: var(--solid);
+  padding: 10px 0;
+}
+.filterItem p,
+.sessionHint {
+  font-size: 13px;
+  margin: 5px 0;
+}
+.filterItem button {
+  margin: 2px;
+}
+.nativeMail .liveReader .makeFilter {
+  font-size: 12px;
+  color: var(--blue);
+  min-height: 28px;
+  padding: 5px 16px;
+  align-self: flex-start;
+}
+.nativeMail .folderRail .railFilters {
+  color: var(--blue);
+  font-weight: 600;
+}
+@media (max-width: 690px) {
+  .filterColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nativeMail .mailPanel.filterCenter {
+    padding: 14px;
+  }
+  .filterFoot {
+    bottom: -14px;
+  }
+  .matchList {
+    max-height: 150px;
+  }
+}

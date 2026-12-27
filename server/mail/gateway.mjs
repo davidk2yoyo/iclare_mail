@@ -1,3 +1,4 @@
+import { mailFilters } from "./filters.mjs";
 import { savedSearches } from "./searches.mjs";
 import { workflows } from "./workflows.mjs";
 import { documentText } from "./pdf.mjs";
@@ -67,6 +68,7 @@ export function mailGateway(
   const agents = new Map();
   const images = imageAccess(sessions);
   const history = new Map();
+  const filters = mailFilters(sessions, accounts, cache, socket);
   const folders = folderService(socket, cache, history);
   const writeAction = async (a, op) => {
     const id = identity(a);
@@ -86,7 +88,27 @@ export function mailGateway(
     }
     cache.commit(id, snap, snap);
   };
-  const rules = automations(sessions, writeAction);
+  const rules = automations(
+    sessions,
+    writeAction,
+    manual
+      ? async (a, target) => {
+          const all = await socket(a, null, {
+            kind: "folders",
+            folderOp: true,
+          });
+          if (
+            !all.some(
+              (f) =>
+                !f.closed &&
+                f.path === target &&
+                !["trash", "junk", "inbox"].includes(f.role),
+            )
+          )
+            throw Error("scope");
+        }
+      : undefined,
+  );
   const flows = workflows(
     sessions,
     accounts,
@@ -113,7 +135,10 @@ export function mailGateway(
     const snap = cache.commit(id, previous, data);
     a.at = snap.at;
     a.delta = snap.delta;
-    if (!manual || !flows.paused(id)) await rules.sync(id, a, snap);
+    if (manual && a.kind === "imap" && !flows.paused(id) && filters.active(id))
+      await filters.sync(id);
+    if (!manual || !flows.paused(id))
+      await rules.sync(id, a, cache.load(id) ?? snap);
     if (manual && a.kind === "imap" && a.remember)
       sessions.writeFeature("recent", id, cache.load(id) ?? snap, 86400000);
     if (manual) void flows.receive(id, a, previous, snap).catch(() => {});
@@ -131,6 +156,7 @@ export function mailGateway(
         a.kind === "smtp" ||
         (manual && flows.paused(id)) ||
         (!rules.active(id, a) &&
+          !filters.active(id) &&
           !replies.get(id).current.away.active &&
           !(manual && flows.active(id)))
       )
@@ -264,6 +290,8 @@ export function mailGateway(
         const snap = cache.load(id);
         if (snap) {
           windows[id] = rules.badges(id, a, snap);
+          if (manual && a.kind === "imap")
+            filters.decorate(id, "INBOX", windows[id]);
           if (manual && a.kind === "imap") {
             const events = flows.list(id).events;
             for (const row of windows[id].rows) {
@@ -390,6 +418,7 @@ export function mailGateway(
       const prior = accounts.get(b.id);
       images.drop(b.id);
       folders.drop(b.id);
+      filters.drop(b.id);
       sessions.clearFeatures(b.id);
       rules.drop(b.id);
       agents.delete(b.id);
@@ -440,6 +469,18 @@ export function mailGateway(
       }
       return result(list);
     }
+    if (
+      u.pathname === "/api/mail/filters" &&
+      manual &&
+      accounts.get(b.id)?.kind === "imap"
+    ) {
+      await turn(b.id);
+      try {
+        return result(await filters.run(b));
+      } finally {
+        locks.delete(b.id);
+      }
+    }
     if (u.pathname === "/api/mail/folder") {
       if (!manual || !accounts.has(b.id)) throw Error("expired");
       // Counting runs on its own connection and never delays a click.
@@ -448,6 +489,10 @@ export function mailGateway(
       const a = await turn(b.id);
       try {
         const content = await folders.run(a, b);
+        if (["rename", "remove", "rescue"].includes(b.kind))
+          filters.changed(b.id, b.folder);
+        if (b.kind === "view")
+          filters.decorate(b.id, b.folder ?? "INBOX", content);
         if (accounts.get(b.id) !== a) throw Error("expired");
         if (b.kind === "body" && b.part && b.extract === true)
           return result({ text: await documentText(content) });
@@ -615,7 +660,7 @@ export function mailGateway(
     locks.add(id);
     try {
       if (b.id) await ensureToken(id, account);
-      if (b.id && rules.active(id, account)) {
+      if (b.id && (rules.active(id, account) || filters.active(id))) {
         const snap = await refreshRules(id, account);
         return result({
           ...state(),
@@ -646,7 +691,11 @@ export function mailGateway(
         if (!b.id) {
           if (account.kind === "smtp")
             account.signature = accounts.get(id)?.signature;
-          if (!account.remember || !accounts.get(id)?.remember) rules.drop(id);
+          if (!account.remember || !accounts.get(id)?.remember) {
+            rules.drop(id);
+            filters.drop(id);
+            sessions.writeFeature("filters", id, { rules: [], events: [] });
+          }
           history.delete(id);
           agents.delete(id);
           outbox.forget(id);

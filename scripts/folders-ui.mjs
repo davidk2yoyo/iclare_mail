@@ -234,6 +234,25 @@ try {
     .click({ button: "right" });
   await page.getByRole("button", { name: "Nueva subcarpeta" }).waitFor();
   await page.keyboard.press("Escape");
+  // Create a scoped filter from the reader in three clicks, then undo one move.
+  await row("Presupuesto").click();
+  await page.locator(".liveReader .makeFilter").click();
+  await page.getByText("Coincide con 4 correos").waitFor();
+  assert.equal(
+    await page.locator(".filterLine input").first().inputValue(),
+    "ana@example.test",
+  );
+  await page.locator(".pickFilterFolder").click();
+  await page
+    .locator(".destination .pickerList")
+    .getByText("Temporal", { exact: true })
+    .last()
+    .click();
+  await page.locator(".filterFoot .primary:enabled").click();
+  await page.locator(".filterItem").first().waitFor();
+  await page.locator(".filterItem").getByText("Pausar").click();
+  await page.locator(".filterItem").getByText("Revisar y reanudar").waitFor();
+  await page.keyboard.press("Escape");
   // Actions work from the unified inbox, undo included.
   await row("Contrato").click();
   await page.locator(".liveBody", { hasText: "Contrato" }).waitFor();

@@ -1,3 +1,4 @@
+import { MailFilters } from "./MailFilters";
 import { Panel } from "./FolderPicker";
 import { SearchMail } from "./SearchMail";
 import { AgentDesk } from "./AgentDesk";
@@ -76,6 +77,27 @@ export function LiveMail({
   const [flows, manage] = useState<{ id: string; subject: string }>();
   const [desk, workspace] = useState(false),
     [pendingReply, reviewReply] = useState<{ key: string; text: string }>();
+  const [filtersFor, filterFor] = useState<{
+    initial?: string;
+    sender?: string;
+  }>();
+  const makeFilter = (row: Row) => (
+    <button
+      className="makeFilter"
+      onClick={() => {
+        setContext(undefined);
+        filterFor({
+          initial: row.a.id,
+          sender: row.sender || (row.from.includes("@") ? row.from : ""),
+        });
+      }}
+    >
+      {tr(
+        "Create filter from messages like this",
+        "Crear filtro con correos como este",
+      )}
+    </button>
+  );
   const [context, setContext] = useState<{ row: Row; x: number; y: number }>();
   const anchor = useRef<string>("");
   const [assistant, agent] = useState(startAgent);
@@ -706,6 +728,19 @@ export function LiveMail({
         </div>
       </div>
       <MoveMail s={folders} tr={tr} />
+      {filtersFor && (
+        <MailFilters
+          {...filtersFor}
+          privateList={privateList}
+          tr={tr}
+          close={() => {
+            filterFor(undefined);
+            for (const a of accounts)
+              if (a.kind === "imap") void folders.list(a.id);
+            void refresh([], false, true);
+          }}
+        />
+      )}
       {context && (
         <Panel
           cls="messageMenu"
@@ -738,6 +773,7 @@ export function LiveMail({
               tr={tr}
             />
           </div>
+          {makeFilter(context.row)}
         </Panel>
       )}
       {message && (
@@ -787,6 +823,7 @@ export function LiveMail({
         <div className={"livePanes glass" + (folders.on ? " withRail" : "")}>
           {folders.on && (
             <FolderRail
+              filters={() => filterFor({ initial: folders.id })}
               state={folders}
               scope={scope}
               color={color}
@@ -1143,6 +1180,9 @@ export function LiveMail({
                     }}
                   />
                 )}
+                {folders.on &&
+                  selected.a.kind === "imap" &&
+                  makeFilter(selected)}
                 <LiveReader
                   key={active}
                   {...{

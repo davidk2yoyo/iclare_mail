@@ -8,6 +8,7 @@ import {
   Inbox,
   Folder as FolderIcon,
   FolderPlus,
+  ListFilter,
   Star,
   Trash2,
   ShieldAlert,
@@ -477,6 +478,7 @@ function NameForm({
   );
 }
 export function FolderRail({
+  filters,
   state: s,
   scope,
   all,
@@ -484,6 +486,7 @@ export function FolderRail({
   tr,
 }: {
   state: FolderState;
+  filters: () => void;
   scope: string;
   all: () => void;
   color: (a: Account) => string;
@@ -615,6 +618,10 @@ export function FolderRail({
           <span>{tr("All inboxes", "Todas las entradas")}</span>
         </button>
       )}
+      <button className="railFilters" onClick={filters}>
+        <ListFilter size={17} />
+        {tr("Filters", "Filtros")}
+      </button>
       {s.accounts.map((a) => {
         const tree = s.trees[a.id];
         const { main, own } = folderTree(tree?.folders ?? []);

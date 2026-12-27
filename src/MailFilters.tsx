@@ -1,0 +1,586 @@
+// SPDX-License-Identifier: Apache-2.0
+import { useEffect, useState } from "react";
+import {
+  FolderInput,
+  Plus,
+  ArrowUp,
+  ArrowDown,
+  ListFilter,
+  Undo2,
+} from "lucide-react";
+import { request, type Account, type Status } from "./MailConnections";
+import type { Tr } from "./AiSession";
+import { Panel, FolderPicker } from "./FolderPicker";
+import type { Folder } from "./mail-tools";
+import { reason } from "./mail-read";
+import { Automations } from "./Automations";
+type Spec = {
+  name?: string;
+  mode: "all" | "any";
+  from?: string;
+  to?: string;
+  subject?: string;
+  contains?: string;
+  excludes?: string;
+  file?: boolean;
+  read?: boolean;
+  star?: boolean;
+  move?: string;
+  archive?: boolean;
+  trash?: boolean;
+  label?: string;
+};
+type Rule = {
+  id: string;
+  paused: boolean;
+  input: Spec;
+  error?: string;
+  target?: { path: string };
+};
+type Log = {
+  status: string;
+  subject?: string;
+  key: string;
+  at: number;
+  rule: string;
+  message: string;
+  folder?: string;
+  label?: string;
+};
+type State = { persistent: boolean; rules: Rule[]; events: Log[] };
+type Preview = {
+  count: number;
+  rows: { subject: string; from: string; id: string }[];
+  ticket: string;
+  target?: string;
+};
+type Props = {
+  tr: Tr;
+  initial?: string;
+  sender?: string;
+  close: () => void;
+  privateList: boolean;
+};
+export function MailFilters(p: Props) {
+  const [accounts, set] = useState<Account[]>(),
+    [id, choose] = useState(p.initial || ""),
+    [legacy, old] = useState(false);
+  const t = p.tr;
+  useEffect(() => {
+    let alive = true;
+    void request<Status>("status")
+      .then(({ accounts }) => {
+        if (!alive) return;
+        const a = accounts.filter((a) => a.kind === "imap");
+        set(a);
+        choose(
+          (current) => a.find((v) => v.id === current)?.id || a[0]?.id || "",
+        );
+      })
+      .catch(() => set([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return (
+    <Panel cls="filterCenter" close={p.close} title={t("Filters", "Filtros")}>
+      {accounts?.length === 0 ? (
+        <p>
+          {t(
+            "Add an IMAP account in Settings.",
+            "Añade una cuenta IMAP en Ajustes.",
+          )}
+        </p>
+      ) : (
+        accounts && (
+          <>
+            <div className="filterTop">
+              <select
+                value={id}
+                aria-label={t("Account", "Cuenta")}
+                onChange={(e) => choose(e.target.value)}
+              >
+                {accounts.map((a) => (
+                  <option value={a.id} key={a.id}>
+                    {a.address}
+                  </option>
+                ))}
+              </select>
+              <button onClick={() => old(true)}>
+                {t("Previous rules", "Reglas anteriores")}
+              </button>
+            </div>
+            <small>
+              {t(
+                "Filters work while the app is open, including in the background.",
+                "Los filtros funcionan con la aplicación abierta, incluso en segundo plano.",
+              )}
+            </small>
+            <Editor
+              key={id}
+              {...p}
+              id={id}
+              sender={id === p.initial ? p.sender : undefined}
+            />
+            {legacy && (
+              <Automations
+                accounts={accounts}
+                initial={id}
+                privateList={p.privateList}
+                tr={t}
+                close={() => old(false)}
+                open={() => old(false)}
+                subject=""
+              />
+            )}
+          </>
+        )
+      )}
+    </Panel>
+  );
+}
+function Editor({ id, tr: t, sender, privateList }: Props & { id: string }) {
+  const [state, show] = useState<State>(),
+    [boxes, set] = useState<Folder[]>([]),
+    [edit, change] = useState<Spec | undefined>(
+      sender !== undefined ? { mode: "all", from: sender } : undefined,
+    ),
+    [rule, select] = useState<string>(),
+    [preview, see] = useState<Preview>(),
+    [apply, include] = useState(false),
+    [picker, choose] = useState(false),
+    [busy, wait] = useState(false),
+    [error, warn] = useState(""),
+    [log, history] = useState(false);
+  const api = <T,>(op: string, args = {}) =>
+    request<T>("filters", { id, op, ...args });
+  function start(input?: Spec, key?: string) {
+    select(key);
+    see(undefined);
+    include(false);
+    warn("");
+    change(input);
+  }
+  async function run(op: string, args = {}) {
+    wait(true);
+    warn("");
+    try {
+      const next = await api<State>(op, args);
+      show(next);
+      start();
+      if (op === "activate") history(false);
+    } catch (e) {
+      warn(reason(e, t));
+    } finally {
+      wait(false);
+    }
+  }
+  useEffect(() => {
+    void request<{ folders: Folder[] }>("folder", { id, kind: "folders" })
+      .then((r) => set(r.folders))
+      .catch((e) => warn(reason(e, t)));
+    void api<State>("list")
+      .then(show)
+      .catch((e) => warn(reason(e, t)));
+  }, [id]);
+  const hasConditions = !!(
+    edit &&
+    (edit.from?.trim() ||
+      edit.to?.trim() ||
+      edit.subject?.trim() ||
+      edit.contains?.trim() ||
+      edit.excludes?.trim() ||
+      edit.file)
+  );
+  useEffect(() => {
+    if (!edit || !hasConditions) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      void api<Preview>("preview", { input: edit, rule })
+        .then((p) => {
+          if (alive) see(p);
+        })
+        .catch((e) => {
+          if (alive)
+            warn(
+              e instanceof Error && e.message === "scope"
+                ? t(
+                    "Choose an existing folder in this account.",
+                    "Elige una carpeta existente de esta cuenta.",
+                  )
+                : reason(e, t),
+            );
+        });
+    }, 280);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [edit, rule]);
+  function patch(v: Partial<Spec>) {
+    warn("");
+    see(undefined);
+    include(false);
+    change({ ...edit!, ...v });
+  }
+  const labels = {
+    from: t("From", "De"),
+    to: t("To", "Para"),
+    subject: t("Subject", "Asunto"),
+    contains: t("Contains", "Contiene"),
+    excludes: t("Does not contain", "No contiene"),
+  };
+  const actions = (v: Spec) =>
+    [
+      v.read && t("Mark read", "Marcar como leído"),
+      v.star && t("Star", "Destacar"),
+      v.archive && t("Archive", "Archivar"),
+      v.trash && t("Move to trash", "Enviar a papelera"),
+      v.move && t("Move to ", "Mover a ") + v.move,
+      v.label?.trim() && t("Label ", "Etiqueta ") + v.label,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const summary = (v: Spec) =>
+    v.name ||
+    Object.entries(labels)
+      .map(([k, label]) =>
+        v[k as keyof typeof labels]
+          ? label + " · " + v[k as keyof typeof labels]
+          : "",
+      )
+      .filter(Boolean)
+      .join(v.mode === "all" ? t(" and ", " y ") : t(" or ", " o ")) ||
+    t("With attachment", "Con adjunto");
+  return (
+    <>
+      {state && !state.persistent && (
+        <p className="sessionHint">
+          {t(
+            "This account is temporary. Its filters last only for this session.",
+            "Esta cuenta es temporal. Sus filtros solo durarán esta sesión.",
+          )}
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <fieldset disabled={busy} className="filterField">
+        {edit ? (
+          <>
+            <div className="filterColumns">
+              <div>
+                <div className="filterTop">
+                  <strong>
+                    {rule
+                      ? t("Edit filter", "Editar filtro")
+                      : t("Create filter", "Crear filtro")}
+                  </strong>
+                  <select
+                    aria-label={t("Match", "Cumplir")}
+                    value={edit.mode}
+                    onChange={(e) =>
+                      patch({ mode: e.target.value as Spec["mode"] })
+                    }
+                  >
+                    <option value="all">
+                      {t("All conditions", "Todas las condiciones")}
+                    </option>
+                    <option value="any">
+                      {t("Any condition", "Cualquier condición")}
+                    </option>
+                  </select>
+                </div>
+                {(Object.keys(labels) as (keyof typeof labels)[]).map((key) => (
+                  <label className="filterLine" key={key}>
+                    {labels[key]}
+                    <input
+                      maxLength={160}
+                      value={edit[key] || ""}
+                      onChange={(e) => patch({ [key]: e.target.value })}
+                    />
+                  </label>
+                ))}
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={!!edit.file}
+                    onChange={(e) => patch({ file: e.target.checked })}
+                  />
+                  {t("Has attachment", "Tiene adjunto")}
+                </label>
+                <h3>{t("Actions", "Acciones")}</h3>
+                <div className="filterTop">
+                  <button
+                    className="pickFilterFolder"
+                    onClick={() => choose(true)}
+                  >
+                    <FolderInput size={16} />
+                    {edit.move || t("Move to…", "Mover a…")}
+                  </button>
+                  {edit.move && (
+                    <button onClick={() => patch({ move: "" })}>×</button>
+                  )}
+                </div>
+                <div className="filterChecks">
+                  {(["read", "star", "archive", "trash"] as const).map((k) => (
+                    <label key={k}>
+                      <input
+                        type="checkbox"
+                        checked={!!edit[k]}
+                        onChange={(e) =>
+                          patch({
+                            ...(k === "trash" || k === "archive"
+                              ? { move: "", trash: false, archive: false }
+                              : {}),
+                            [k]: e.target.checked,
+                          })
+                        }
+                      />
+                      {actions({ mode: "all", [k]: true })}
+                    </label>
+                  ))}
+                </div>
+                <label className="filterLine">
+                  {t("Label", "Etiqueta")}
+                  <input
+                    maxLength={100}
+                    value={edit.label || ""}
+                    onChange={(e) => patch({ label: e.target.value })}
+                  />
+                </label>
+              </div>
+              <div className="filterSamples">
+                <strong role="status">
+                  {preview
+                    ? t("Matches ", "Coincide con ") +
+                      preview.count +
+                      t(" messages", " correos")
+                    : hasConditions
+                      ? error
+                        ? t("Check the filter", "Revisa el filtro")
+                        : t("Looking for matches…", "Buscando coincidencias…")
+                      : t("Choose a condition", "Elige una condición")}
+                </strong>
+                {preview && (
+                  <>
+                    <div className="matchList">
+                      {preview.rows.map((r) => (
+                        <div key={r.id}>
+                          <b>{r.from}</b>
+                          <small>
+                            {privateList
+                              ? t("Hidden subject", "Asunto oculto")
+                              : r.subject}
+                          </small>
+                        </div>
+                      ))}
+                    </div>
+                    {preview.count > 100 && (
+                      <small>
+                        {t(
+                          "Showing the most recent 100",
+                          "Se muestran los 100 más recientes",
+                        )}
+                      </small>
+                    )}
+                    {!!preview.count && (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={apply}
+                          onChange={(e) => include(e.target.checked)}
+                        />
+                        {t(
+                          "Also apply to existing messages",
+                          "Aplicar también a los correos que ya tengo",
+                        )}{" "}
+                        ({preview.count})
+                      </label>
+                    )}
+                  </>
+                )}
+                <p>{actions(edit)}</p>
+                {preview?.target && (
+                  <b>
+                    {t("Destination", "Destino")} · {preview.target}
+                  </b>
+                )}
+                <small>
+                  {t(
+                    "Activation allows these actions on future matches without asking again.",
+                    "Al activar, autorizas estas acciones en las próximas coincidencias sin volver a preguntar.",
+                  )}
+                </small>
+              </div>
+            </div>
+            <div className="filterFoot">
+              <button onClick={() => start()}>{t("Cancel", "Cancelar")}</button>
+              <button
+                className="primary"
+                disabled={!preview || !actions(edit)}
+                onClick={() =>
+                  run("activate", {
+                    ticket: preview?.ticket,
+                    confirm: true,
+                    apply,
+                    rule,
+                  })
+                }
+              >
+                {t("Activate filter", "Activar filtro")}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="filterTop">
+              <button
+                className="primary"
+                onClick={() => start({ mode: "all" })}
+              >
+                <Plus size={16} />
+                {t("New filter", "Nuevo filtro")}
+              </button>
+              <button onClick={() => history(!log)}>
+                <ListFilter size={16} />
+                {log
+                  ? t("My filters", "Mis filtros")
+                  : t("History", "Historial")}
+              </button>
+            </div>
+            {log
+              ? state?.events.map((e) => (
+                  <div className="filterItem" key={e.key}>
+                    <b>
+                      {(!privateList && e.subject) ||
+                        t("Message", "Correo") + " " + e.message}
+                    </b>
+                    <small>
+                      {new Date(e.at).toLocaleString()} ·{" "}
+                      {e.folder || e.label || t("Inbox", "Entrada")}
+                    </small>
+                    {e.status === "done" ? (
+                      <button onClick={() => run("undo", { key: e.key })}>
+                        <Undo2 size={15} />
+                        {t("Undo", "Deshacer")}
+                      </button>
+                    ) : e.status === "undone" ? (
+                      t("Undone", "Deshecho")
+                    ) : (
+                      t(
+                        "Verify on server. No retry.",
+                        "Verifica en el servidor. No se repetirá.",
+                      )
+                    )}
+                  </div>
+                ))
+              : state?.rules.map((r, i) => (
+                  <div className="filterItem" key={r.id}>
+                    <b>{summary(r.input)}</b> ·{" "}
+                    {r.paused ? t("Paused", "En pausa") : t("Active", "Activo")}
+                    <p>{actions(r.input)}</p>
+                    {r.error && (
+                      <p role="alert">
+                        {r.error === "destination"
+                          ? t(
+                              "The folder changed. Select it again.",
+                              "La carpeta cambió. Vuelve a elegirla.",
+                            )
+                          : t(
+                              "Check the mailbox before reactivating. No changes will be retried.",
+                              "Comprueba el buzón antes de reactivar. No se repetirán cambios.",
+                            )}
+                      </p>
+                    )}
+                    <button onClick={() => start(r.input, r.id)}>
+                      {t("Edit", "Editar")}
+                    </button>
+                    <button onClick={() => start({ ...r.input })}>
+                      {t("Duplicate", "Duplicar")}
+                    </button>
+                    <button
+                      onClick={() =>
+                        r.paused
+                          ? start(r.input, r.id)
+                          : run("pause", { rule: r.id })
+                      }
+                    >
+                      {r.paused
+                        ? t("Review and resume", "Revisar y reanudar")
+                        : t("Pause", "Pausar")}
+                    </button>
+                    {([-1, 1] as const).map((step) => (
+                      <button
+                        key={step}
+                        aria-label={
+                          step < 0
+                            ? t("Move up", "Subir")
+                            : t("Move down", "Bajar")
+                        }
+                        disabled={!state.rules[i + step]}
+                        onClick={() => run("order", { rule: r.id, step })}
+                      >
+                        {step < 0 ? (
+                          <ArrowUp size={15} />
+                        ) : (
+                          <ArrowDown size={15} />
+                        )}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => {
+                        if (
+                          confirm(
+                            t("Delete this filter?", "¿Eliminar este filtro?"),
+                          )
+                        )
+                          void run("remove", { rule: r.id });
+                      }}
+                    >
+                      {t("Delete", "Eliminar")}
+                    </button>
+                  </div>
+                ))}
+            {state && !(log ? state.events : state.rules).length && (
+              <p>
+                {log
+                  ? t("No activity yet", "Todavía no hay actividad")
+                  : t(
+                      "Create a filter to organize incoming mail.",
+                      "Crea un filtro para organizar los correos que recibas.",
+                    )}
+              </p>
+            )}
+          </>
+        )}
+      </fieldset>
+      {picker && (
+        <FolderPicker
+          id={id}
+          close={() => choose(false)}
+          tr={t}
+          folders={boxes.filter(
+            (f) =>
+              ![
+                "inbox",
+                "flagged",
+                "sent",
+                "drafts",
+                "all",
+                "junk",
+                "trash",
+              ].includes(f.role),
+          )}
+          create={async (name) => {
+            const r = await request<{ folders: Folder[]; path: string }>(
+              "folder",
+              { id, kind: "create", name },
+            );
+            set(r.folders);
+            return r.path;
+          }}
+          pick={(move) => patch({ move, trash: false, archive: false })}
+        />
+      )}
+    </>
+  );
+}

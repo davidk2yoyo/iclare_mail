@@ -38,7 +38,7 @@ const matches = (r, m) =>
   normal(m.subject).includes(normal(r.subject));
 const remote = (r) => ["read", "star", "move"].includes(r.action);
 const empty = () => ({ rules: [], events: [], seen: [], high: 0 });
-export function automations(store, write) {
+export function automations(store, write, checkMove) {
   const temporary = new Map(),
     plans = new Map();
   const durable = (a) => !!(a.remember && store.persistent);
@@ -141,6 +141,8 @@ export function automations(store, write) {
           )
         )
           throw Error("duplicate");
+        if (p.input.action === "move" && checkMove)
+          await checkMove(a, p.input.target);
         if (s.rules.length >= 100) throw Error("quota");
         s.rules.push({ ...p.input, id: randomUUID(), paused: false });
         break;
@@ -149,6 +151,8 @@ export function automations(store, write) {
       case "resume":
       case "remove":
         if (!rule) throw Error("stale");
+        if (b.op === "resume" && rule.action === "move" && checkMove)
+          await checkMove(a, rule.target);
         if (b.op === "remove") {
           s.rules = s.rules.filter((r) => r !== rule);
           s.events = s.events.filter((e) => e.rule !== rule.id);

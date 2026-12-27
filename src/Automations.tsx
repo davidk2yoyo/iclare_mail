@@ -134,13 +134,13 @@ function Editor({
   const writer = profile?.routes?.automation ?? profile?.writer;
   const imap = account.kind === "imap";
   const actions: Record<string, string> = {
-    follow: t("Create a local follow-up", "Crear seguimiento local"),
-    label: t("Add a local label", "Añadir etiqueta local"),
+    follow: t("Follow up", "Crear seguimiento"),
+    label: t("Add label", "Añadir etiqueta"),
     ...(imap
       ? {
-          star: t("Star in IMAP", "Destacar en IMAP"),
+          star: t("Star", "Destacar"),
           read: t("Mark as read in IMAP", "Marcar como leído en IMAP"),
-          move: t("Propose an IMAP move", "Proponer traslado IMAP"),
+          move: t("Move with approval", "Mover con aprobación"),
         }
       : {}),
   };
