@@ -1,5 +1,5 @@
 import { audioTypes, type ProviderId } from "../src/ai-contract.ts";
-import { writingPrompt, type Brief } from "../src/assistant.ts";
+import { finalWriting, writingPrompt, type Brief } from "../src/assistant.ts";
 
 import { streamText, type Delta } from "./ai-stream.ts";
 export class ServiceError extends Error {}
@@ -134,7 +134,16 @@ async function call(
           output: [{ content: [{ type: "output_text", text }] }],
         };
       }
-      return (await res.json()) as {
+      const payload = await res.json();
+      if (
+        payload.status === "incomplete" ||
+        payload.done_reason === "length" ||
+        payload.stop_reason === "max_tokens" ||
+        payload.choices?.[0]?.finish_reason === "length" ||
+        payload.candidates?.[0]?.finishReason === "MAX_TOKENS"
+      )
+        throw new ServiceError("unusable");
+      return payload as {
         capabilities?: string[];
         remote_host?: string;
         remote_model?: string;
@@ -148,7 +157,9 @@ async function call(
         }[];
         text?: string;
       };
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message === "unusable")
+        throw new ServiceError("unusable");
       throw new ServiceError(
         controller.signal.aborted ? "timeout" : "upstream",
       );
@@ -160,7 +171,8 @@ async function call(
 }
 function result(v: unknown) {
   if (typeof v !== "string" || !v.trim()) throw new ServiceError("empty");
-  return v.trim().slice(0, 12000);
+  if (v.trim().length > 12000) throw new ServiceError("unusable");
+  return v.trim();
 }
 export async function writeText(
   provider: ProviderId,
@@ -172,8 +184,67 @@ export async function writeText(
   signal: AbortSignal,
   delta?: Delta,
 ) {
+  const prose = brief && !["rule", "plan", "workflow"].includes(brief.task);
+  for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted();
+    try {
+      const raw = await requestText(
+        provider,
+        key,
+        model,
+        brief,
+        style,
+        send,
+        signal,
+        delta ? () => {} : undefined,
+        attempt,
+      );
+      signal.throwIfAborted();
+      if (!prose) return raw;
+      const safe = finalWriting(raw, brief);
+      delta?.(safe);
+      return safe;
+    } catch (e) {
+      if (
+        !(e instanceof Error) ||
+        !["unusable", "unchanged", "empty"].includes(e.message)
+      )
+        throw e;
+      if (
+        provider === "ollamaLocal" &&
+        brief?.task === "polish" &&
+        !attempt &&
+        e.message !== "unchanged"
+      )
+        continue;
+      throw new ServiceError(e.message);
+    }
+  }
+}
+async function requestText(
+  provider: ProviderId,
+  key: string,
+  model: string,
+  brief: Brief | null,
+  style: string,
+  send: Transport,
+  signal: AbortSignal,
+  delta?: Delta,
+  attempt = 0,
+) {
   const prompt = brief
-    ? (style ? "User writing preferences: " + style + "\n" : "") +
+    ? (attempt
+        ? brief.language === "es"
+          ? 'Solo JSON válido con un campo "texto". No incluyas razonamiento.\n'
+          : 'Only valid JSON with one field "texto". No reasoning.\n'
+        : "") +
+      (style && brief.task !== "polish"
+        ? (brief.language === "es"
+            ? "Preferencias del autor: "
+            : "User writing preferences: ") +
+          style +
+          "\n"
+        : "") +
       writingPrompt(brief)
     : "Reply with only OK.";
   const max = !brief
@@ -271,7 +342,7 @@ export async function writeText(
           [model, info.details.family].some((name) =>
             /^(qwen3|gemma4)/i.test(name),
           );
-        // Warm up separately. Never retry a prompt or fall back to a remote model.
+        // Warm up separately. Never fall back to another model or service.
         try {
           await call(
             base + "/chat",
@@ -301,11 +372,22 @@ export async function writeText(
         {
           model,
           stream: !!delta,
-          ...(fast ? { think: false } : {}),
-          ...(local ? { keep_alive: "10m" } : {}),
-          ...(brief && ["rule", "plan", "workflow"].includes(brief.task)
-            ? { format: "json" }
+          ...(fast || (!local && /^(qwen3|gemma4)/i.test(model))
+            ? { think: false }
             : {}),
+          ...(local ? { keep_alive: "10m" } : {}),
+          ...(local && brief?.task === "polish"
+            ? {
+                format: {
+                  type: "object",
+                  properties: { texto: { type: "string" } },
+                  required: ["texto"],
+                  additionalProperties: false,
+                },
+              }
+            : brief && ["rule", "plan", "workflow"].includes(brief.task)
+              ? { format: "json" }
+              : {}),
           messages: [{ role: "user", content: prompt }],
           options: local
             ? { num_ctx: 4096, num_predict: !brief ? 16 : max }

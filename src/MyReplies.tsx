@@ -241,7 +241,7 @@ function Settings({ id, tr }: { id: string; tr: Tr }) {
         "\n" +
         sample
       : sample;
-    const guide = learn ? "" : stylePrompt(p, v.rules[task]);
+    const guide = learn ? "" : stylePrompt(p, v.rules[task], es);
     if (
       !confirm(
         tr(

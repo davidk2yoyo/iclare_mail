@@ -22,18 +22,23 @@ export async function streamText(
     }
     if (!line.startsWith("{")) return;
     const event = JSON.parse(line);
-    if (
-      event.error ||
-      /^(response.failed|response.incomplete|error)$/.test(event.type)
-    )
+    if (event.error || /^(response.failed|error)$/.test(event.type))
       throw Error();
+    if (
+      event.done_reason === "length" ||
+      event.choices?.[0]?.finish_reason === "length" ||
+      event.type === "response.incomplete" ||
+      event.response?.status === "incomplete"
+    )
+      throw Error("unusable");
     if (event.done === true || event.type === "response.completed")
       finished = true;
     const token =
       event.type === "response.output_text.delta"
         ? event.delta
         : (event.message?.content ?? event.choices?.[0]?.delta?.content);
-    if (typeof token === "string" && token && text.length < 12000) {
+    if (typeof token === "string" && token) {
+      if (text.length + token.length > 12000) throw Error("unusable");
       const part = token.slice(0, 12000 - text.length);
       text += part;
       if (part.includes("<")) suppress = true;

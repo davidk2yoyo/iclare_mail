@@ -29,9 +29,7 @@ import { MessagesSquare } from "lucide-react";
 type Page = "replies" | "inbox" | "accounts" | "settings" | "ai";
 
 function Desktop() {
-  const [lang, language] = useState(
-    localStorage.lang ?? (navigator.language.startsWith("es") ? "es" : "en"),
-  );
+  const [lang, language] = useState(localStorage.lang === "en" ? "en" : "es");
   const [dark, theme] = useState(localStorage.theme === "dark");
   const [privacy, hide] = useState(localStorage.privateList === "yes");
   const [adding, add] = useState(false);
@@ -257,7 +255,7 @@ function Desktop() {
                   "Windows · Desde el icono junto al reloj puedes ocultar la aplicación o iniciar con Windows.",
                 )}
               </p>
-              <small>iClare Mail · 0.19.0</small>
+              <small>iClare Mail · 0.20.0</small>
             </section>
           </div>
         )}

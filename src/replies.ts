@@ -132,21 +132,23 @@ export function renderReply(style: Style, text: string, es: boolean) {
     .filter(Boolean)
     .join("\n\n");
 }
-export function stylePrompt(p: Style, rule = "") {
+export function stylePrompt(p: Style, rule = "", es = true) {
   return [
     rule,
     p.tone,
     p.length,
     p.address,
-    p.lang || "Match sender language",
+    p.lang || (es ? "Usa el idioma del remitente" : "Match sender language"),
     p.hello,
     p.bye,
     p.signature,
     p.emoji,
     p.always,
-    p.never && "Never: " + p.never,
+    p.never && (es ? "Nunca digas: " : "Never: ") + p.never,
     p.learned,
-    "Only use verified facts. Leave [PENDIENTE] for unknown details.",
+    es
+      ? "Usa solo datos verificados. Escribe [PENDIENTE] cuando falte información."
+      : "Only use verified facts. Leave [PENDING] for unknown details.",
     p.facts,
   ]
     .filter(Boolean)

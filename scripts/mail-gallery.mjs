@@ -198,7 +198,21 @@ try {
               ? Response.json({
                   models: [{ name: "fiction:3b" }, { name: "model:custom" }],
                 })
-              : send(url, opts),
+              : process.env.GALLERY === "mejorar" && url.endsWith("/show")
+                ? Response.json({
+                    details: { family: "qwen3" },
+                    capabilities: ["thinking"],
+                  })
+                : process.env.GALLERY === "mejorar" && url.endsWith("/chat")
+                  ? Response.json({
+                      message: {
+                        thinking: "private",
+                        content: JSON.stringify({
+                          texto: "Hola, Ana. ¿Cómo estás?",
+                        }),
+                      },
+                    })
+                  : send(url, opts),
           )
         : await worker.fetch(req, store.env);
     await route.fulfill({
@@ -348,6 +362,23 @@ try {
       await button("Mis respuestas").click();
       await page.locator(".replyColumns").waitFor();
     }
+    if (dest === "mejorar") {
+      await button("Responder").click();
+      await page.locator(".ProseMirror").fill("hola ana como estas");
+      await button("Escribir con IA").click();
+      await page.locator(".aiCard select").selectOption("ollamaLocal");
+      await button("Mejorar").click();
+      await button("Autorizar una vez").click();
+      await page.locator(".aiPreview").waitFor();
+      assert.equal(
+        await page.locator(".aiPreview").inputValue(),
+        "Hola, Ana. ¿Cómo estás?",
+      );
+      assert.match(
+        await page.locator(".ProseMirror").innerText(),
+        /hola ana como estas/,
+      );
+    }
     if (dest === "phase2") {
       await button("Responder").click();
       await page
@@ -379,6 +410,10 @@ try {
             width,
             height: width < 500 ? 844 : 900,
           });
+          if (dest === "mejorar")
+            await page
+              .locator(".aiCard")
+              .evaluate((el) => el.scrollIntoView({ block: "center" }));
           if (dest === "phase2")
             await page
               .locator(".inlineReply")
@@ -400,6 +435,14 @@ try {
         if (dest === "phase5") await page.keyboard.press("Escape");
       }
     }
+  }
+  if (process.env.GALLERY === "mejorar") {
+    await page.locator(".aiCard .aiActions .primary").click();
+    await page
+      .locator(".ProseMirror")
+      .getByText("Hola, Ana. ¿Cómo estás?")
+      .waitFor();
+    assert.equal(deliveries.length, 0);
   }
   assert.deepEqual(failures, []);
 } finally {

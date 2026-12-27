@@ -72,6 +72,16 @@ export function errorText(error: unknown, tr: Tr) {
         "Daily request limit reached.",
         "Alcanzaste el límite diario de solicitudes.",
       );
+    case "unchanged":
+      return tr(
+        "No clear correction was found. Add context or select another sentence.",
+        "No encontré una corrección clara. El texto sigue intacto. Añade contexto o selecciona otra frase.",
+      );
+    case "unusable":
+      return tr(
+        "The model did not return usable text. Your original is intact. Try a shorter selection or another model.",
+        "El modelo no entregó un texto utilizable. Se conserva el original. Selecciona una frase más corta o cambia de modelo.",
+      );
     case "empty":
       return tr(
         "The provider returned no text. Check your model or recording.",

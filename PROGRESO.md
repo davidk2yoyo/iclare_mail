@@ -61,3 +61,9 @@ Se amplió la fase de correo de uso diario con búsquedas cifradas por cuenta y 
 Rama fix/desktop-folders. Fallos corregidos: las carpetas se pedían una sola vez y no aparecían si coincidían con la sincronización. Con varias cuentas la vista unificada no mostraba carpetas ni acciones. El aviso Deshacer desaparecía al cerrarse el mensaje y el correo recuperado no volvía a la lista. En Gmail no existía Archivar. Los mensajes archivados desde páginas anteriores seguían en pantalla. Cada clic abría una conexión nueva.
 
 Verificado con un servidor IMAP en memoria y el cliente real, más un recorrido con dos cuentas en Chrome. Pendiente comprobar con el proveedor del propietario y probar el instalador de Windows de esta versión.
+
+## 9 · Mejorar en español
+
+Se reprodujo con texto ficticio el análisis en inglés que llegaba al editor. La acción ya pide una corrección breve en el idioma de la interfaz, sin incorporar firmas ni instrucciones del perfil. En español pide explícitamente español, incluso si el sistema operativo está en otro idioma. La preferencia explícita de inglés se conserva. Solo se admite una respuesta estructurada con un campo de texto. Se revisa completa antes de transmitirla al editor. El original se conserva hasta que la persona acepte. Si no hay corrección clara, se informa en lugar de mostrar una propuesta idéntica.
+
+Verificado en Chrome con un modelo simulado, desde una respuesta en línea hasta aplicar la sugerencia sin enviar. Capturas en screens/mejorar. Se probaron el corte por longitud, explicaciones fragmentadas, el editor del dispositivo y un único intento de reparación local. No se repite una solicitud de pago. Falta evaluar el vocabulario del modelo instalado.

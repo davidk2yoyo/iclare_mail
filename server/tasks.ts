@@ -1,12 +1,6 @@
 import { validProposal } from "../src/agent-contract.ts";
 // SPDX-License-Identifier: Apache-2.0
-export function cleanAnswer(s: string) {
-  return s
-    .replace(/<(think|thinking|reasoning)>[\s\S]*?(?:<\/\1>|$)/gi, "")
-    .trim()
-    .replace(/^```(?:json|text|markdown)?\s*([\s\S]*?)\s*```$/i, "$1")
-    .trim();
-}
+import { cleanAnswer } from "../src/assistant.ts";
 export function structured(task: string) {
   return (answer: string) => {
     try {

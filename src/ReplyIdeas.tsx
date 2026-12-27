@@ -203,7 +203,11 @@ export function ProfileTools({
         p.address) &&
       (!form.guide || p.name !== form.profile)
     )
-      change(p.name, stylePrompt(p, rule), p.signature);
+      change(
+        p.name,
+        stylePrompt(p, rule, tr("en", "es") === "es"),
+        p.signature,
+      );
   }, [p?.name, settings]);
   if (
     !settings ||
@@ -227,7 +231,11 @@ export function ProfileTools({
             const style = settings.profiles.find(
               (x) => x.name === e.target.value,
             )!;
-            change(style.name, stylePrompt(style, rule), style.signature);
+            change(
+              style.name,
+              stylePrompt(style, rule, tr("en", "es") === "es"),
+              style.signature,
+            );
           }}
         >
           {settings.profiles.map((x) => (
