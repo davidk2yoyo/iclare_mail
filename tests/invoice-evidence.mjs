@@ -32,6 +32,17 @@ test("Totals use decimal minor units and conflicting amounts remain reviewable",
     "balanced",
   );
 });
+test("Tax rates are not amounts and unlisted charges never raise a false alarm", () => {
+  for (const [sample, check] of [
+    ["Subtotal: 100.000 IVA 19%: 19.000 Total: 119.000 COP", "balanced"],
+    ["Subtotal 100 USD IVA (19%) 19 USD Total 119 USD", "balanced"],
+    ["Subtotal: 100 Tax 8.25%: 8.25 Total: 108.25", "balanced"],
+    ["Subtotal: 100 IVA 19%: 19 Total: 120", "mismatch"],
+    ["Subtotal 100 Retención 10 Total 90 COP", ""],
+    ["Subtotal: 100 IVA 19% incluido Total: 119", ""],
+  ])
+    assert.equal(evidence(sample).check, check, sample);
+});
 test("Only bounded UTF-8 text attachments are decoded as plain data", async () => {
   const file = (v) => ({
     name: "detail.csv",

@@ -166,7 +166,7 @@ export function canReply(
   return !!(
     away.active &&
     away.text.trim() &&
-    !/\{\{|\[PENDIENTE/i.test(away.text) &&
+    !/\{\{|\[(?:PENDIENTE|PENDING|MISSING)/i.test(away.text) &&
     +new Date(away.start) <= now &&
     now < +new Date(away.end) &&
     now - last >= 345600000 &&

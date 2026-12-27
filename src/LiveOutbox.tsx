@@ -149,7 +149,9 @@ export function useOutbox(
     if (freeze.current) return;
     if (
       !form.text.trim() ||
-      /\{\{[^}]*\}\}|\[(PENDIENTE|MISSING)/i.test(form.text + form.subject)
+      /\{\{[^}]*\}\}|\[(PENDIENTE|PENDING|MISSING)/i.test(
+        form.text + form.subject,
+      )
     ) {
       fail(
         tr(

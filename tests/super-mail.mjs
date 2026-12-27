@@ -110,6 +110,8 @@ test("Encrypted draft survives restart, undo sends nothing, accepted or ambiguou
   assert.throws(() =>
     cmd("send", undefined, { ...form, text: "Hola {{nombre}}" }),
   );
+  for (const gap of ["[PENDIENTE]", "[PENDING: date]", "[MISSING date]"])
+    assert.throws(() => cmd("send", undefined, { ...form, text: "On " + gap }));
   const at = cmd("send").at;
   await q.tick(at - 10);
   cmd("undo");

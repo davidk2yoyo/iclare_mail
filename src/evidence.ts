@@ -59,7 +59,7 @@ function invoiceAmounts(s: string) {
   let invalid = false,
     total = "";
   const pattern =
-    /\b(subtotal|sub-total|descuento|discount|iva|vat|tax|impuesto|total(?: a pagar| due)?|amount due|importe)\s*[:=;]?\s*(USD|COP|EUR|MXN|GBP|€)?\s*\$?\s*(\d[\d.,]*\d|\d)(?![\d.,]\d)(?!\s*%)\s*(USD|COP|EUR|MXN|GBP|€)?/gi;
+    /\b(subtotal|sub-total|descuento|discount|iva|vat|tax|impuesto|total(?: a pagar| due)?|amount due|importe)(?:\s*\(?\s*\d{1,2}(?:[.,]\d{1,2})?\s*%\s*\)?)?\s*[:=;]?\s*(USD|COP|EUR|MXN|GBP|€)?\s*\$?\s*(\d[\d.,]*\d|\d)(?![.,]?\d)(?!\s*%)\s*(USD|COP|EUR|MXN|GBP|€)?/gi;
   for (const m of s.matchAll(pattern)) {
     const key = /^sub/i.test(m[1])
       ? "base"
@@ -90,11 +90,18 @@ function invoiceAmounts(s: string) {
   const sum =
     base === undefined ? undefined : base + (tax ?? 0) - (discount ?? 0);
   const conflict = invalid || currencies.size > 1;
+  // Withholdings, shipping or a rate without its amount cannot be reconciled.
+  const partial =
+    /\b(?:rete(?:nci[oó]n|fuente|iva|ica)|withholding|propina|tip|env[ií]o|shipping|flete|recargo|surcharge)\b/i.test(
+      s,
+    ) ||
+    (tax === undefined && /\b(?:iva|vat|tax|impuesto)\b/i.test(s));
+  const matched = sum !== undefined && sum === amounts.get("total");
   const check = conflict
     ? "ambiguous"
-    : !total || sum === undefined
+    : !total || sum === undefined || (partial && !matched)
       ? ""
-      : sum === amounts.get("total")
+      : matched
         ? "balanced"
         : "mismatch";
   return {

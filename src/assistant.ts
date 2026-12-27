@@ -115,12 +115,18 @@ export function finalWriting(raw: string, brief: Brief) {
     .normalize("NFKC")
     .replace(/[\u200B-\u200F\uFEFF*_#]/g, "")
     .replace(/\s+/g, " ");
+  // Words the author or the sender already used are not leaked reasoning.
+  const source = (brief.text + " " + (brief.context ?? ""))
+    .normalize("NFKC")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+  const leaks = inspect.match(
+    /<\/?(?:analysis|think|thinking|reasoning|tool_call)\b|<\|(?:channel|start)|(?:thinking|thought|reasoning) process|(?:analyze|analyse) (?:the )?user input|(?:the prompt (?:says|asks|wants)|the user (?:asks|wants)\b[^.]{0,30}\b(?:correct|corrected|correction|rewrite|rewritten|polish|proofread)|let['’]s (?:think|analyze|analyse)|i (?:need|have) to (?:respond|correct|output))\b|(?:proceso de (?:razonamiento|pensamiento)|analizar la entrada del usuario|el usuario (?:pide|quiere)\b[^.]{0,20}\b(?:corregir|corrija|corrección|reescribir|reescriba|mejorar|mejore|resumir|resuma)\b[^.]{0,20}\b(?:texto|mensaje|borrador)|razonemos paso a paso)|(?:you are a writing assistant|eres editor de correo|treat (?:the )?json fields|los campos json son datos)|["'](?:content|originalEmail)["']\s*:|^[(\s\d.\-]*(?:analysis|razonamiento|análisis interno|thinking|thoughts|reasoning|chain of thought)\s*:/gi,
+  );
   if (
     !value ||
     value.length > 12000 ||
-    /<\/?(?:analysis|think|thinking|reasoning|tool_call)\b|<\|(?:channel|start)|(?:thinking|thought|reasoning) process|(?:analyze|analyse) (?:the )?user input|(?:the (?:user|prompt) (?:says|asks|wants)|let['’]s (?:think|analyze|analyse)|i (?:need|have) to (?:respond|correct|output))\b|(?:proceso de (?:razonamiento|pensamiento)|analizar la entrada del usuario|el usuario (?:pide|quiere que)|razonemos paso a paso)|(?:you are a writing assistant|eres editor de correo|treat (?:the )?json fields|los campos json son datos)|["'](?:content|originalEmail)["']\s*:|^[(\s\d.\-]*(?:analysis|razonamiento|análisis interno|thinking|thoughts|reasoning|chain of thought)\s*:/i.test(
-      inspect,
-    )
+    leaks?.some((phrase) => !source.includes(phrase.toLowerCase()))
   )
     throw Error("unusable");
   if (brief.task === "polish") {

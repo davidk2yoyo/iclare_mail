@@ -98,3 +98,7 @@ Se descargó el ZIP al equipo del propietario sin ejecutarlo. Se conservó la ma
 - screens/Comparar-0.20.0.html
 - screens/Resultados-0.20.0.txt
 - screens/Capturas-y-pruebas-0.20.0.zip
+
+## 12 · Revisión posterior al instalador 0.20.0
+
+El instalador de 531eab1 no incluye estas correcciones: importes con porcentaje de IVA, descarte de textos legítimos que mencionan a un usuario y bloqueo de envío con [PENDING]. Se añadieron pruebas para los tres casos.

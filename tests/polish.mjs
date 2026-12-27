@@ -35,6 +35,30 @@ test("Mejorar isolates the original and asks for a Spanish correction even witho
   ])
     assert.throws(() => finalWriting(output, brief));
 });
+test("Ordinary mail about users is kept while model reasoning is still refused", () => {
+  const summary = { task: "summary", language: "es", text: "Necesito acceso" };
+  for (const text of [
+    "El usuario pide acceso al portal antes del lunes.",
+    "El usuario quiere que le reenvíen la factura.",
+    "The user asks for access to the portal.",
+  ])
+    assert.equal(finalWriting(text, summary), text);
+  for (const text of [
+    "El usuario pide corregir este texto. Empiezo.",
+    "The user wants a correction of the draft.",
+    bad,
+  ])
+    assert.throws(() => finalWriting(text, summary), /unusable/);
+  const own = "I need to respond by friday";
+  assert.equal(
+    finalWriting('{"texto":"I need to respond by Friday."}', {
+      task: "polish",
+      language: "en",
+      text: own,
+    }),
+    "I need to respond by Friday.",
+  );
+});
 test("Device editor never shows analysis and releases its session", async () => {
   let closed = false;
   await assert.rejects(

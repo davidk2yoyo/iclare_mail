@@ -4,6 +4,7 @@
 
 - **Mejorar** solicita una sola propuesta en español cuando la interfaz está en español. Se valida antes de mostrarla. Una respuesta truncada, sin cambios o con análisis no sustituye el original.
 - Búsquedas guardadas por cuenta y carpeta. Los agentes registran cada lote antes de leer y distinguen entre una lectura recuperable y una escritura incierta.
+- El porcentaje de IVA ya no se confunde con su importe, y las retenciones o el envío no generan un aviso falso. Los textos que hablan de un usuario no se descartan. El envío se detiene también ante [PENDING].
 - Revisión local de documentos y comprobación de sumas simples. El lector identifica el adjunto y separa el permiso para compartir su texto con IA del permiso del mensaje.
 
 

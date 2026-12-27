@@ -9,7 +9,7 @@ const uid = /^[a-f0-9]{32}$/;
 export function envelope(id, a, data) {
   requireValid(
     uid.test(data.composeId) &&
-      !/(\{\{[^}]*\}\}|\[PENDIENTE[^\]]*\]|\[MISSING[^\]]*\])/i.test(
+      !/(\{\{[^}]*\}\}|\[PENDIENTE[^\]]*\]|\[PENDING[^\]]*\]|\[MISSING[^\]]*\])/i.test(
         data.text + "\n" + data.subject,
       ),
   );
