@@ -1,0 +1,277 @@
+dialog.mailAgent.desk:has(.mailChat) {
+  width: min(820px, 96vw);
+  overflow: hidden;
+}
+.desk > div:has(.mailChat) {
+  display: flex;
+  flex-direction: column;
+  height: min(780px, 92dvh);
+}
+.desk section.mailChat {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 10px;
+}
+.chatLog {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 6px 4px 2px;
+}
+.chatEmpty {
+  margin: auto;
+  max-width: 460px;
+  text-align: center;
+  color: var(--mid);
+  line-height: 1.6;
+  font-size: 14px;
+}
+.chatEmpty h3 {
+  color: var(--text);
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.chatTurn {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.mailAgent .chatTurn > p {
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.mailAgent .chatTurn[data-who="user"] > p {
+  width: fit-content;
+  justify-self: end;
+  max-width: 85%;
+  background: var(--hover);
+  border-radius: 14px 14px 4px 14px;
+  padding: 9px 14px;
+}
+.mailChat ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.mailChat li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+}
+.mailChat li + li {
+  border-top: 1px solid var(--line);
+}
+.mailChat li:hover {
+  background: color-mix(in srgb, var(--hover) 55%, transparent);
+}
+.mailChat li.chatGone {
+  color: var(--mid);
+  font-size: 13px;
+  padding: 10px 14px;
+}
+.mailAgent button.chatMail {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  justify-content: stretch;
+  gap: 2px;
+  text-align: start;
+  padding: 10px 14px;
+  border-radius: 0;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.chatMail > span:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.chatMail b,
+.chatSubject {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.mailChat time,
+.chatFacts {
+  color: var(--mid);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.chatSummary {
+  color: var(--mid);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chatFacts {
+  display: flex;
+  gap: 10px;
+  overflow: hidden;
+}
+.chatFacts em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--accent);
+}
+.mailAgent .chatReply,
+.mailAgent .chatMore,
+.chatProblem button,
+.chatWork button {
+  color: var(--accent);
+  font-size: 13px;
+  gap: 5px;
+  padding: 7px 9px;
+  flex: none;
+}
+.mailChat button svg {
+  width: 15px;
+  height: 15px;
+}
+.chatGroup summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 4px 0 8px;
+}
+.chatGroup summary span,
+.chatChips button span {
+  color: var(--mid);
+  font-weight: 500;
+}
+.chatGroup[data-group="urgent"] summary {
+  color: #d23b54;
+}
+.dark .chatGroup[data-group="urgent"] summary {
+  color: #ff93a3;
+}
+.chatDraft,
+.chatAsk {
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: 14px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+.mailAgent .chatDraft p {
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.chatDraft button {
+  justify-self: end;
+}
+.chatAsk p {
+  color: var(--mid);
+  line-height: 1.55;
+}
+.chatAsk label {
+  display: flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  font-weight: 400 !important;
+}
+.desk .chatAsk input {
+  width: auto;
+  flex: none;
+  margin: 0;
+}
+.chatAsk > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chatWork,
+.chatProblem {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--mid);
+  font-size: 14px;
+}
+.chatWork > svg {
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+}
+.chatProblem {
+  border-inline-start: 3px solid #de405b;
+  padding-inline-start: 12px;
+  color: var(--text);
+}
+.chatFoot {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.chatChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mailAgent .chatChips button {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 7px 10px;
+  gap: 6px;
+}
+.chatInput {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  padding: 5px 6px 5px 12px;
+}
+.chatInput:focus-within {
+  border-color: var(--accent);
+}
+.chatInput textarea {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  padding: 6px 0;
+  max-height: 120px;
+  field-sizing: content;
+}
+.chatInput > button.primary {
+  padding: 9px;
+  flex: none;
+}
+@media (max-width: 550px) {
+  .mailChat li {
+    flex-wrap: wrap;
+  }
+  .mailChat .chatReply {
+    margin: 0 0 8px 6px;
+  }
+}

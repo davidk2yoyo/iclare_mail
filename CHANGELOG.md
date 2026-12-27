@@ -1,5 +1,13 @@
 # iClare Mail
 
+## 0.22.0 · Conversar con tu correo
+
+- **Agente de correo → Conversar** mantiene una conversación sobre las bandejas de todas las cuentas. Entiende referencias como «esos», «el segundo» o «solo los de Ana», abre hasta cinco correos cuando la pregunta lo necesita y muestra siempre de qué correos sale la respuesta.
+- Resumen de hoy, sin leer, últimos siete días o toda la bandeja. Lee hasta 100 correos por vez en grupos de diez y los separa en urgente, por responder, por pagar y solo informativo. Antes de leer indica cuántos son y cuántas solicitudes cuesta. Lo ya leído no se vuelve a pagar mientras la aplicación siga abierta.
+- Pide una respuesta a un correo y ajústala en la misma conversación. Se abre en el editor para revisarla. El chat nunca envía, mueve, marca ni borra correos.
+- Una petición repetida, como «cada vez que llegue una factura», pasa a **Agentes** para revisarla. Al crear un agente se propone probarlo con un correo que coincida.
+- **Probar todas las funciones** incluye el resumen y la conversación.
+
 ## 0.21.0 · IA que responde de verdad
 
 - Los modelos que razonan antes de escribir (DeepSeek, Qwen, GPT-OSS…) disponen de más espacio. Si lo gastan pensando, iClare repite una vez con el razonamiento reducido y cuenta las dos solicitudes. Se aceptan textos correctos aunque lleguen sin JSON, con una frase previa o sin la marca final. Cada fallo explica su causa y ofrece **Reintentar**.

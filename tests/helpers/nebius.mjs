@@ -22,7 +22,17 @@ export const answers = {
     due: "",
     draft: "Hola, Ana: te enviaré el contrato. El lunes: [PENDIENTE]",
   }),
-  find: JSON.stringify({ answer: "", read: ["1"] }),
+  digest: JSON.stringify({
+    items: [{ id: "1", group: "urgent", summary: "Pide el contrato", due: "" }],
+  }),
+  chat: JSON.stringify({
+    answer: "Ana pide el contrato.",
+    read: [],
+    show: ["1"],
+    reply: "",
+    note: "",
+    digest: "",
+  }),
   workflow: JSON.stringify({
     trigger: "arrival",
     match: "contrato",
@@ -32,7 +42,8 @@ export const answers = {
 };
 const marks = [
   ["agent", "cinco claves de texto"],
-  ["find", "Usa solo id de la lista"],
+  ["digest", "La publicidad nunca es urgente"],
+  ["chat", "Eres el asistente del buzón"],
   ["ask", "Cita entre comillas"],
   ["revise", "aplicando el cambio pedido"],
   ["learn", "Describe el estilo"],
@@ -62,6 +73,8 @@ export function nebius(script = () => ({})) {
     const text = plan.text ?? answers[task] ?? "OK",
       finish = plan.finish ?? "stop",
       reasoning_content = "El usuario quiere algo. Lo pienso.";
+    if (plan.wait && !body.stream)
+      await new Promise((r) => setTimeout(r, plan.wait));
     if (!body.stream)
       return Response.json({
         choices: [

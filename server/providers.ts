@@ -1,5 +1,10 @@
 import { audioTypes, type ProviderId } from "../src/ai-contract.ts";
-import { finalWriting, writingPrompt, type Brief } from "../src/assistant.ts";
+import {
+  finalWriting,
+  writingPrompt,
+  type Brief,
+  structuredTasks,
+} from "../src/assistant.ts";
 
 import { CutError, streamText, type Delta, type Phase } from "./ai-stream.ts";
 import { schemas } from "./tasks.ts";
@@ -203,7 +208,6 @@ function result(v: unknown, cut = false) {
 }
 // Optional parameters a model refused during this session.
 const refused = new Map<string, Set<string>>();
-const structuredTasks = ["rule", "plan", "workflow", "agent", "find"];
 export async function writeText(
   provider: ProviderId,
   key: string,
@@ -280,13 +284,17 @@ function room(brief: Brief | null, local: boolean, attempt: number) {
         ? 1800
         : ["write", "reply"].includes(brief.task)
           ? 2048
-          : 2400;
+          : brief.task === "digest"
+            ? 3600
+            : 2400;
   if (local) return !brief ? 16 : visible;
   const thinking = !brief ? 1500 : deep(brief.task) ? 8000 : 4000;
   return (visible + thinking) * (attempt ? 2 : 1);
 }
 const deep = (task: string) =>
-  ["write", "reply", "ask", "workflow", "agent", "find"].includes(task);
+  ["write", "reply", "ask", "workflow", "agent", "digest", "chat"].includes(
+    task,
+  );
 async function requestText(
   provider: ProviderId,
   key: string,

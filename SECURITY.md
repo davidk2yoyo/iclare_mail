@@ -1,5 +1,12 @@
 # Security boundary
 
+## Desktop 0.22.0 · Mailbox conversation
+
+- The conversation asks once before sending the account, sender, subject, date and known summary of recent messages from every connected inbox, plus the full text of up to five per question. Permission is bound to provider, model, profile revision and set of accounts, and can be remembered per account. Reset it in My replies.
+- Every overview that reads messages asks separately and states the count and number of paid requests. This is never remembered.
+- Message text can influence an answer, but not act. It cannot send, move, mark or delete, and numbers outside the list are ignored. Reading for the assistant does not mark mail as read.
+- POP3 messages are judged by subject only, because reading one would download it whole.
+
 ## Desktop 0.21.0 · AI permissions
 
 - One approval covers a suggestion and the changes requested on it, with the same provider. Changing provider or closing the panel ends it. One action makes at most two paid requests.

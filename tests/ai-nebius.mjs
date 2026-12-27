@@ -56,10 +56,11 @@ test("Every feature works with a model that reasons first", async () => {
     "translate",
     "learn",
     "agent",
-    "find",
+    "digest",
+    "chat",
     "workflow",
   ]) {
-    const context = ["ask", "revise", "agent", "find"].includes(task)
+    const context = ["ask", "revise", "agent", "digest", "chat"].includes(task)
       ? letter
       : undefined;
     const r = await write({ task, context });
@@ -67,17 +68,19 @@ test("Every feature works with a model that reasons first", async () => {
     const { body } = calls.at(-1);
     assert.equal(
       body.reasoning_effort,
-      ["write", "reply", "ask", "agent", "find", "workflow"].includes(task)
+      ["write", "reply", "ask", "agent", "digest", "chat", "workflow"].includes(
+        task,
+      )
         ? "low"
         : "none",
     );
     assert.equal(
       !!body.response_format,
-      ["agent", "find", "workflow"].includes(task),
+      ["agent", "digest", "chat", "workflow"].includes(task),
     );
     assert.ok(body.max_tokens >= 4000);
   }
-  assert.equal(calls.length, 15);
+  assert.equal(calls.length, 16);
 });
 test("Thinking until the limit is retried once with more room, and counted", async () => {
   const { write, calls } = await connect((_, n) =>

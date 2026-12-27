@@ -10,7 +10,12 @@ import {
   type Profile,
   type ProviderId,
 } from "../src/ai-contract.ts";
-import { jobs, tongues, type Brief } from "../src/assistant.ts";
+import {
+  jobs,
+  structuredTasks,
+  tongues,
+  type Brief,
+} from "../src/assistant.ts";
 import type { Phase } from "./ai-stream.ts";
 import {
   ServiceError,
@@ -327,9 +332,7 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
   }
   const test = url.pathname === "/api/ai/test";
   insist(test || url.pathname === "/api/ai/write");
-  const rule = ["rule", "plan", "workflow", "agent", "find"].includes(
-    body.task,
-  );
+  const rule = structuredTasks.includes(body.task);
   const reading = ["summary", "reply", "ask"].includes(body.task);
   const target = rule
     ? prefs.routes?.automation
@@ -354,10 +357,10 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
     test && body.model !== undefined
       ? checkedModel(id, body.model)
       : prefs.models[id];
-  const { text, task, language, first, context, subject, me, to } =
+  const { text, task, language, first, context, subject, me, to, talk } =
     body as Brief;
   // Whole messages are read. Notes and drafts keep the shorter limit.
-  const long = ["summary", "reply", "ask", "agent", "find"].includes(task);
+  const long = ["summary", "reply", "ask", "agent"].includes(task);
   const short = (v: unknown, max: number) =>
     v === undefined || (typeof v === "string" && v.length <= max);
   if (!test) {
@@ -371,13 +374,17 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
         text.trim() &&
         text.length <= (long ? 24000 : 6000) &&
         (context === undefined ||
-          (["write", "ask", "revise", "agent", "find"].includes(task) &&
+          (["write", "ask", "revise", "agent", "digest", "chat"].includes(
+            task,
+          ) &&
             typeof context === "string" &&
             context.length <= 24000)) &&
         short(first || undefined, 120) &&
         short(subject, 300) &&
         short(me, 120) &&
         short(body.today, 60) &&
+        (talk === undefined ||
+          (["ask", "chat"].includes(task) && short(talk, 8000))) &&
         (to === undefined || Object.hasOwn(tongues, to)),
     );
   }
@@ -416,6 +423,7 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
                 me,
                 today: body.today,
                 to,
+                talk,
               },
           rule
             ? ["workflow", "agent"].includes(task) &&

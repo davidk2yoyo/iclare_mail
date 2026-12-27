@@ -1,5 +1,9 @@
 # Verification
 
+## Desktop 0.22.0
+
+`tests/mail-chat.mjs` covers numbering, list and history limits, ranges, excerpts and the reduction of model answers. `scripts/ai-ui.mjs` also holds a conversation over 23 messages: permission, an overview with one failed batch, follow-ups, a draft and its correction, stop and retry.
+
 ## Desktop 0.21.0
 
 `tests/helpers/nebius.mjs` imitates a reasoning model: thinking before the answer, seven-byte network pieces, cut answers, refused parameters and account errors. `tests/ai-nebius.mjs` runs every task and the agents against it. After `npm run build:desktop`, `node scripts/ai-ui.mjs` presses each AI button in Chrome with an IMAP server on this computer. `MAIL_SHOTS=1` saves captures in screens/ai. None of this uses a real provider. Use **Probar todas las funciones** in the app for that.

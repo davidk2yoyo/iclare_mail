@@ -1,5 +1,11 @@
 # Architecture and storage decision
 
+## Desktop 0.22.0
+
+`src/mail-chat.ts` holds the conversation without any network. Messages get a number that stays fixed during the conversation, and only numbers from the list that was sent lead back to a message. `src/MailChat.tsx` decides what is sent and asks first.
+
+Two structured tasks support it. `chat` returns a brief answer, numbers to read or show, a reply target with a note, or a request for an overview. `digest` returns a group, a summary and a stated date per message. Neither has a field for an action. Replies reuse `reply`, `write` and `revise`, and open in the normal editor. Overviews run two batches of ten at a time and keep partial results. The conversation and summaries live in memory and are lost when the application closes.
+
 ## Desktop 0.21.0
 
 `server/providers.ts` turns every provider answer into a phase (thinking or writing), text, or a cause. Output room includes reasoning tokens. A rejected `reasoning_effort` or `response_format` is dropped once per model. `server/tasks.ts` makes at most two paid requests per action, and the daily limit applies to each.

@@ -27,6 +27,20 @@ const imap = await imapServer({
           subject: "Contrato",
           body: letter,
         },
+        ...[
+          ["luis", "Horario", "¿Te viene bien el martes?"],
+          ["eva", "Factura 12", "Adjunto la factura de 80 euros."],
+          ...Array.from({ length: 20 }, (_, i) => [
+            "avisos",
+            "Boletín " + (i + 1),
+            "Novedades de la semana.",
+          ]),
+        ].map(([from, subject, body]) => ({
+          from: from + "@example.test",
+          to: address,
+          subject,
+          body,
+        })),
       ],
     },
   },
@@ -266,25 +280,191 @@ try {
   await button("Cerrar asistente").click();
   assert.equal(deliveries.length, 0);
 
-  // Agent: a question about the mailbox, then an agent that reads with AI.
+  // Chat: an overview in batches, a follow-up, a full read and a draft.
   await button("Agente de correo").click();
   const desk = page.locator("dialog[open]").last();
-  script = (task) =>
-    task === "find"
-      ? { text: JSON.stringify({ answer: "", read: [1, "999"] }) }
-      : {};
-  await desk.locator(".deskAsk input").fill("¿Qué me pidió Ana?");
-  await page.keyboard.press("Enter");
-  await desk.getByText(answers.ask, { exact: true }).waitFor();
-  await desk
-    .getByRole("button", { name: /Contrato/ })
-    .first()
+  const chat = desk.locator(".mailChat");
+  const inbox = 23;
+  const numbers = (prompt) =>
+    [...prompt.matchAll(/\[(\d+)\]\\n(?:De|From): ([^·\\]+)/g)].map((m) => ({
+      id: m[1],
+      from: m[2].trim(),
+    }));
+  let broken = 1;
+  const turn = (v) => ({
+    text: JSON.stringify({
+      answer: "",
+      read: [],
+      show: [],
+      reply: "",
+      note: "",
+      digest: "",
+      ...v,
+    }),
+  });
+  const line = (prompt, name) =>
+    new RegExp("(\\d+) \\| [\\d-]+ \\| [^|]+ \\| " + name).exec(prompt)?.[1];
+  script = (task, n, body) => {
+    const prompt = body.messages[0].content;
+    if (task === "digest") {
+      if (broken-- === 1) return { status: 503 };
+      return {
+        text: JSON.stringify({
+          items: numbers(prompt).map((m) => ({
+            id: m.id,
+            group:
+              { ana: "urgent", luis: "reply", eva: "pay" }[m.from] ?? "info",
+            summary: "Resumen de " + m.from,
+            due: m.from === "eva" ? "2027-01-20" : "",
+          })),
+        }),
+      };
+    }
+    if (task !== "chat") return {};
+    const data = JSON.parse(prompt.split("\n").at(-1));
+    if (/qué hay/i.test(data.content)) return turn({ digest: "all" });
+    if (/solo los de Luis/i.test(data.content)) {
+      assert.match(data.conversation, /Mostrados en orden: \d+/);
+      return turn({
+        answer: "Este es el de Luis.",
+        show: [line(data.originalEmail, "luis"), "999"],
+      });
+    }
+    if (/pidió Ana/i.test(data.content))
+      return turn({ read: [line(data.originalEmail, "ana")] });
+    if (/responde a Ana/i.test(data.content))
+      return turn({ reply: line(data.originalEmail, "ana"), note: "que sí" });
+    if (/más corta/i.test(data.content)) {
+      assert.match(data.conversation, /Respuesta preparada para/);
+      return turn({
+        reply: line(data.originalEmail, "ana"),
+        note: "más corta",
+      });
+    }
+    return turn({ answer: "Listo" });
+  };
+  await shot("chat-vacio");
+  const say = async (words) => {
+    await chat.getByLabel("Mensaje", { exact: true }).fill(words);
+    await page.keyboard.press("Enter");
+  };
+  let before = provider.calls.length;
+  await say("¿Qué hay en mi correo?");
+  await chat.getByText(/¿Permitir que Nebius/).waitFor();
+  assert.equal(provider.calls.length, before);
+  await shot("chat-permiso");
+  await button("Permitir en esta conversación").click();
+  await chat.getByText("¿Leer " + inbox + " correos?").waitFor();
+  await chat.getByText(/3 solicitudes con coste, hasta 6/).waitFor();
+  assert.equal(provider.calls.length, before + 1);
+  await button("Leerlos").click();
+  // One batch fails. The rest is shown and only the missing part is repeated.
+  await chat.getByText(/correos no se pudieron resumir/).waitFor();
+  const partly = await chat.locator(".chatMail").count();
+  assert.ok(partly > 0 && partly < inbox);
+  await button("Reintentar").click();
+  await chat
+    .getByText(/1 solicitud con coste|solicitud/)
+    .last()
     .waitFor();
-  await shot("pregunta-buzon");
-  await desk
-    .locator(".deskAsk input")
-    .fill("Cada vez que llegue un contrato, resume y prepara una respuesta");
-  await page.keyboard.press("Enter");
+  await button("Leerlos").click();
+  await chat.getByText(inbox + " correos · Toda la bandeja").waitFor();
+  assert.equal(provider.calls.filter((c) => c.task === "digest").length, 4);
+  const full = chat.locator(".chatTurn").last();
+  assert.deepEqual(
+    await full
+      .locator(".chatGroup")
+      .evaluateAll((all) =>
+        all.map((g) => [g.dataset.group, g.querySelectorAll("li").length]),
+      ),
+    [
+      ["urgent", 1],
+      ["reply", 1],
+      ["pay", 1],
+      ["info", 20],
+    ],
+  );
+  await full.getByText("Para el 20 ene").waitFor();
+  await full.locator(".chatGroup").first().scrollIntoViewIfNeeded();
+  await shot("chat-resumen");
+  if (process.env.MAIL_SHOTS) {
+    const dark = (on) =>
+      page
+        .locator(".app")
+        .evaluate((el, on) => el.classList.toggle("dark", on), on);
+    await dark(true);
+    await shot("chat-oscuro");
+    await dark(false);
+  }
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.ok(
+    await chat.evaluate((el) =>
+      [el, ...el.querySelectorAll(".chatLog,.chatFoot,li")].every(
+        (x) => x.scrollWidth <= x.clientWidth + 1,
+      ),
+    ),
+  );
+  await shot("chat-estrecho");
+  await page.setViewportSize({ width: 1280, height: 860 });
+  // The same overview again costs nothing.
+  before = provider.calls.length;
+  await chat.getByRole("button", { name: /^Toda la bandeja/ }).click();
+  await page.waitForFunction(
+    () => document.querySelectorAll('.chatTurn[data-who="user"]').length === 2,
+  );
+  assert.equal(provider.calls.length, before);
+  await say("solo los de Luis");
+  await chat.getByText("Este es el de Luis.").waitFor();
+  const luis = chat.locator(".chatTurn").last();
+  assert.equal(await luis.locator(".chatMail").count(), 1);
+  await luis.getByText("Resumen de luis").waitFor();
+  await say("¿Qué me pidió Ana?");
+  await chat.getByText(answers.ask, { exact: true }).waitFor();
+  assert.match(provider.calls.at(-1).body.messages[0].content, /firmado/);
+  await shot("chat-pregunta");
+  await say("responde a Ana que sí");
+  await chat.locator(".chatDraft").waitFor();
+  await say("hazla más corta");
+  await chat.locator(".chatDraft").nth(1).waitFor();
+  assert.equal(provider.calls.at(-1).task, "revise");
+  await shot("chat-borrador");
+  // Closing the panel keeps the conversation.
+  await desk.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await button("Agente de correo").click();
+  assert.equal(await chat.locator(".chatDraft").count(), 2);
+  await chat
+    .locator(".chatDraft")
+    .last()
+    .getByRole("button", { name: "Abrir en el editor" })
+    .click();
+  await page
+    .locator(".ProseMirror")
+    .getByText(/por Teams/)
+    .waitFor();
+  assert.equal(deliveries.length, 0);
+  // Only the message the person opened is read on the server.
+  assert.equal(
+    imap.boxes.get("INBOX").messages.filter((m) => m.flags.has("\\Seen"))
+      .length,
+    1,
+  );
+  // Stop leaves the conversation usable.
+  await button("Agente de correo").click();
+  script = () => ({ wait: 1500 });
+  await say("espera");
+  await button("Detener").click();
+  await chat.locator(".chatWork").waitFor({ state: "detached" });
+  assert.equal(await chat.locator(".chatProblem").count(), 0);
+  script = () => ({ status: 429 });
+  await say("otra");
+  await chat.locator(".chatProblem").waitFor();
+  await shot("chat-error");
+  script = () => ({});
+  await chat.getByRole("button", { name: "Reintentar" }).click();
+  await chat.getByText("Ana pide el contrato.").waitFor();
+
+  // A repeated task becomes an agent that is reviewed before it runs.
+  await say("Cada vez que llegue un contrato, resume y prepara una respuesta");
   await button("Ejecutar una vez").waitFor();
   await desk.getByText(/Leer con/).waitFor();
   await shot("agente-plan");
@@ -313,7 +493,7 @@ try {
   script = (task) => (task === "summary" ? { status: 503 } : {});
   await button("Probar todas las funciones").click();
   await button("Copiar informe").waitFor();
-  assert.equal(await page.locator(".aiCheck li").count(), 11);
+  assert.equal(await page.locator(".aiCheck li").count(), 13);
   assert.equal(await page.locator('.aiCheck li[data-state="fail"]').count(), 1);
   await page.locator(".aiCheck").scrollIntoViewIfNeeded();
   await shot("prueba");

@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   allowedSteps,
+  groups,
+  ranges,
   jsonIn,
   pick,
   readDigest,
+  readItems,
+  readTurn,
   validProposal,
 } from "../src/agent-contract.ts";
 import { cleanAnswer } from "../src/assistant.ts";
@@ -45,7 +49,25 @@ export const schemas: Record<string, object> = {
     due: text,
     draft: text,
   }),
-  find: object({ answer: text, read: { type: "array", items: text } }),
+  digest: object({
+    items: {
+      type: "array",
+      items: object({
+        id: text,
+        group: { type: "string", enum: [...groups] },
+        summary: text,
+        due: text,
+      }),
+    },
+  }),
+  chat: object({
+    answer: text,
+    read: { type: "array", items: text },
+    show: { type: "array", items: text },
+    reply: text,
+    note: text,
+    digest: { type: "string", enum: [...ranges, ""] },
+  }),
 };
 const fields: Record<string, string[]> = {
   plan: ["command"],
@@ -62,15 +84,13 @@ export function structured(task: string) {
         const digest = readDigest(raw);
         return digest && JSON.stringify(digest);
       }
-      if (task === "find") {
-        const o = pick(raw, ["answer", "read"]);
-        if (!o || typeof o.answer !== "string" || !Array.isArray(o.read))
-          return;
-        const read = [
-          ...new Set(o.read.map(String).filter((x) => x.length <= 40)),
-        ].slice(0, 5);
-        if (!read.length && !o.answer.trim()) return;
-        return JSON.stringify({ answer: o.answer.trim().slice(0, 4000), read });
+      if (task === "digest") {
+        const items = readItems(raw);
+        return items && JSON.stringify({ items });
+      }
+      if (task === "chat") {
+        const turn = readTurn(raw);
+        return turn && JSON.stringify(turn);
       }
       if (raw && typeof raw === "object" && !Object.keys(raw).length)
         return "{}";

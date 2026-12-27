@@ -108,3 +108,9 @@ El instalador de 531eab1 no incluye estas correcciones: importes con porcentaje 
 Causa del texto pobre y de los errores: el espacio de respuesta se agotaba razonando, y las respuestas correctas se rechazaban si no llegaban en un formato exacto. Los agentes no llamaban a ningún modelo, solo rellenaban plantillas. Las tres cosas están corregidas.
 
 Verificado con un proveedor simulado que razona, se corta y falla, y con un recorrido en Chrome que pulsa cada botón de IA. Pendiente comprobar la calidad y la latencia con la clave del propietario mediante **Probar todas las funciones**.
+
+## 14 · Conversar con el correo · 0.22.0
+
+Conversación seguida y resumen por grupos sobre las bandejas de todas las cuentas, hasta 100 encabezados recientes por cuenta. Verificado con un modelo simulado. Falta medir la calidad de la clasificación con el modelo del propietario.
+
+Queda para después de integrar `fix/desktop-correo`: proponer carpetas, mover con una sola aprobación y deshacer, convertir esa organización en filtros y aprender de los cambios manuales.

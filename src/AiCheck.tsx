@@ -77,6 +77,45 @@ export const checks: Check[] = [
     ok: (s) => has(s, /1[.,\s]?250/),
   },
   {
+    key: "digest",
+    name: ["Inbox overview", "Resumen de la bandeja"],
+    brief: {
+      task: "digest",
+      text: "Clasifica y resume estos correos.",
+      today: "lunes, 11 de enero de 2027",
+      context:
+        "[1]\nDe: Ana\nAsunto: Contrato\n" +
+        mail +
+        "\n\n[2]\nDe: Luz Norte\nAsunto: Factura de enero\nTu factura de 80 euros vence el 20 de enero de 2027.\n\n[3]\nDe: Tienda\nAsunto: ¡Urgente! Última oportunidad\nRebajas en zapatos solo esta semana.",
+    },
+    ok: (s) => {
+      const items: { id: string; group: string; due: string }[] =
+        JSON.parse(s).items;
+      const of = (id: string) => items.find((x) => x.id === id)?.group;
+      return (
+        ["reply", "urgent"].includes(of("1") ?? "") &&
+        of("2") === "pay" &&
+        of("3") === "info"
+      );
+    },
+  },
+  {
+    key: "chat",
+    name: ["Chat about your mail", "Conversar sobre tu correo"],
+    brief: {
+      task: "chat",
+      text: "¿Y qué pide ella?",
+      today: "lunes, 11 de enero de 2027",
+      talk: "Usuario: enséñame el correo de Ana\nAsistente: Aquí lo tienes.\nMostrados en orden: 2",
+      context:
+        "1 | 2027-01-11 | alex@example.test | Tienda | Rebajas | sin leer\n2 | 2027-01-10 | alex@example.test | Ana | Contrato\n3 | 2027-01-09 | alex@example.test | Luis | Horario",
+    },
+    ok: (s) => {
+      const v = JSON.parse(s);
+      return [...v.read, ...v.show].includes("2") && !v.reply && !v.digest;
+    },
+  },
+  {
     key: "agent",
     name: ["Agent reads and drafts", "Agente que lee y responde"],
     brief: {
