@@ -35,6 +35,7 @@ export type Content = {
 const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
 
 export function LiveReader({
+  viewButton,
   visible,
   selected,
   load,
@@ -55,6 +56,7 @@ export function LiveReader({
   tr,
   active,
 }: {
+  viewButton: ReactNode;
   visible: Row[];
   selected: Row;
   load: (r: Row, part?: string) => void;
@@ -172,6 +174,7 @@ export function LiveReader({
             </span>
           </button>
         ) : null}
+        {viewButton}
       </div>
       {inline && composer}
       <div className="liveMeta">
@@ -245,35 +248,38 @@ export function LiveReader({
               )}
             </div>
           )}
-          {body.files.map((f) => (
-            <button
-              className="liveFile"
-              disabled={loading}
-              key={f.id}
-              onClick={() => load(selected, f.id)}
-            >
-              <Icon name="file-text" />
-              <span>
-                {f.name}
-                <small>
-                  {(f.size / 1024).toLocaleString(tr("en", "es"), {
-                    maximumFractionDigits: 1,
-                  })}{" "}
-                  KB
-                </small>
-              </span>
-              <Icon name="download" />
-            </button>
-          ))}
-          {restore && (
-            <ReplyIdeas
-              key={"idea" + active}
-              row={selected}
-              sent={!!folders.page && ["sent", "drafts"].includes(folders.role)}
-              body={body.runs.map((r) => r.text).join("")}
-              tr={tr}
-              reply={(text, p) => compose("reply", text, p)}
-            />
+          {body.files.length > 0 && (
+            <details className="mailFiles" open>
+              <summary>
+                <span>
+                  {tr("Attachments", "Adjuntos")} ({body.files.length})
+                </span>
+              </summary>
+              <div>
+                {body.files.map((f) => (
+                  <button
+                    className="liveFile"
+                    title={tr("Download ", "Descargar ") + f.name}
+                    disabled={loading}
+                    key={f.id}
+                    onClick={() => load(selected, f.id)}
+                  >
+                    <Icon name="file-text" />
+                    <span>
+                      <bdi>{f.name}</bdi>
+                      <small>
+                        {f.size < 1024
+                          ? f.size + " B"
+                          : (f.size / 1024).toLocaleString(tr("en", "es"), {
+                              maximumFractionDigits: 1,
+                            }) + " KB"}
+                      </small>
+                    </span>
+                    <Icon name="download" />
+                  </button>
+                ))}
+              </div>
+            </details>
           )}
           {restore &&
             selected.a.kind === "imap" &&
@@ -337,76 +343,91 @@ export function LiveReader({
               </button>
             </p>
           )}
-          {restore ? (
-            <Attention
-              key={JSON.stringify([active, attachment?.id])}
-              document={!!attachment}
-              tr={tr}
-              id={selected.a.id}
-              uid={JSON.stringify([
-                folders.folder,
-                selected.epoch,
-                selected.id,
-              ])}
-              from={selected.from}
-              body={
-                attachment?.text ||
-                body.runs
-                  .map((r) => r.text)
-                  .join("")
-                  .slice(0, 24000)
-              }
-              reply={(text) => compose("reply", text)}
-              conversation={
-                !attachment &&
-                !folders.page &&
-                selected.a.kind === "imap" &&
-                thread(
-                  visible.filter((r) => r.a.id === selected.a.id),
-                  selected,
-                ).length
-                  ? async () => {
-                      const items = [
-                        selected,
-                        ...thread(
-                          visible.filter((r) => r.a.id === selected.a.id),
+          <details key={attachment?.id} className="readerExtras" open>
+            <summary>{tr("Email assistant", "Asistente de correo")}</summary>{" "}
+            {restore && (
+              <ReplyIdeas
+                key={"idea" + active}
+                row={selected}
+                sent={
+                  !!folders.page && ["sent", "drafts"].includes(folders.role)
+                }
+                body={body.runs.map((r) => r.text).join("")}
+                tr={tr}
+                reply={(text, p) => compose("reply", text, p)}
+              />
+            )}
+            {restore ? (
+              <Attention
+                key={JSON.stringify([active, attachment?.id])}
+                document={!!attachment}
+                tr={tr}
+                id={selected.a.id}
+                uid={JSON.stringify([
+                  folders.folder,
+                  selected.epoch,
+                  selected.id,
+                ])}
+                from={selected.from}
+                body={
+                  attachment?.text ||
+                  body.runs
+                    .map((r) => r.text)
+                    .join("")
+                    .slice(0, 24000)
+                }
+                reply={(text) => compose("reply", text)}
+                conversation={
+                  !attachment &&
+                  !folders.page &&
+                  selected.a.kind === "imap" &&
+                  thread(
+                    visible.filter((r) => r.a.id === selected.a.id),
+                    selected,
+                  ).length
+                    ? async () => {
+                        const items = [
                           selected,
-                        ).slice(0, 7),
-                      ].sort((a, b) => (a.date ?? 0) - (b.date ?? 0));
-                      const lines: string[] = [];
-                      for (const r of items) {
-                        const data =
-                          r === selected
-                            ? body
-                            : await readMailbox<Content>("open", {
-                                id: r.a.id,
-                                message: r.id,
-                                epoch: r.epoch,
-                              });
-                        lines.push(
-                          (
-                            r.from +
-                            " · " +
-                            data.runs.map((t) => t.text).join("")
-                          ).slice(0, 2900),
-                        );
+                          ...thread(
+                            visible.filter((r) => r.a.id === selected.a.id),
+                            selected,
+                          ).slice(0, 7),
+                        ].sort((a, b) => (a.date ?? 0) - (b.date ?? 0));
+                        const lines: string[] = [];
+                        for (const r of items) {
+                          const data =
+                            r === selected
+                              ? body
+                              : await readMailbox<Content>("open", {
+                                  id: r.a.id,
+                                  message: r.id,
+                                  epoch: r.epoch,
+                                });
+                          lines.push(
+                            (
+                              r.from +
+                              " · " +
+                              data.runs.map((t) => t.text).join("")
+                            ).slice(0, 2900),
+                          );
+                        }
+                        return lines.join("\n");
                       }
-                      return lines.join("\n");
-                    }
-                  : undefined
-              }
-            />
-          ) : (
-            <ReadingAssistant
-              key={active}
-              tr={tr}
-              message={{
-                from: selected.from,
-                body: body.runs.map((r) => r.text).join(""),
-              }}
-              reply={(text) => compose("reply", text)}
-            />
-          )}
+                    : undefined
+                }
+              />
+            ) : (
+              <ReadingAssistant
+                key={active}
+                tr={tr}
+                message={{
+                  from: selected.from,
+                  body: body.runs.map((r) => r.text).join(""),
+                }}
+                reply={(text) => compose("reply", text)}
+              />
+            )}
+          </details>
         </>
       )}
     </>

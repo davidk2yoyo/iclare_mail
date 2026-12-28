@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { Bookmark, Trash2, SlidersHorizontal, X } from "lucide-react";
 import type { Tr } from "./AiSession";
 import { request } from "./MailConnections";
@@ -8,8 +8,10 @@ import type { Filters } from "./mail-tools";
 type Saved = { key: string; name: string; filters: Filters; folder: string };
 export function SearchMail({
   state: s,
+  field,
   tr,
 }: {
+  field: ReactNode;
   state: ReturnType<typeof useFolders>;
   tr: Tr;
 }) {
@@ -152,16 +154,18 @@ export function SearchMail({
   return (
     <>
       <div className="searchHead">
+        {field}
         <button
           className="filterBtn"
+          title={active?.name || tr("Advanced search", "Búsqueda avanzada")}
+          aria-label={
+            active?.name || tr("Advanced search", "Búsqueda avanzada")
+          }
           aria-expanded={open}
           onClick={() => toggle(!open)}
         >
           <SlidersHorizontal size={15} />
-          {active?.name ||
-            (typeof filters?.text === "string" && "«" + filters.text + "»") ||
-            tr("Advanced search", "Búsqueda avanzada")}
-          {!active && items.length > 0 && " · " + items.length}
+          {!active && items.length > 0 && <small>{items.length}</small>}
         </button>
         {filters && Object.keys(filters).length > 0 && (
           <button
@@ -201,6 +205,12 @@ export function SearchMail({
       </div>
       {filters && (
         <div className="queryChips">
+          {(active || typeof filters.text === "string") && (
+            <button onClick={clear}>
+              {active?.name || "«" + filters.text + "»"}
+              <X size={13} />
+            </button>
+          )}
           {Object.entries(filters).map(
             ([k, v]) =>
               typeof v === "string" &&

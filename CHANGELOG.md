@@ -8,6 +8,12 @@
 - **Automático → Clara ordena lo que llega** elige una de tus carpetas para cada correo nuevo. No crea carpetas y deja en la bandeja lo que no encaja. Lo que devuelves a la bandeja no se vuelve a mover.
 - **Otras IA** permite usar el correo desde Claude, Codex, Cursor y otras aplicaciones con MCP, o desde la terminal. Son 18 herramientas con permisos separados para leer, organizar y preparar borradores. Está desactivado de forma predeterminada. Ninguna herramienta envía correos ni los borra definitivamente.
 
+## 0.23.1 · Lectura y descargas
+
+- Windows muestra el resultado de la descarga y la ruta que devuelve WebView2. En el navegador el aviso indica que la descarga se inició.
+- Barra de cuentas compacta, búsqueda avanzada junto al buscador y preferencias de la cuenta junto al título de Entrada.
+- Carpetas plegables y lectura ampliada. Los adjuntos y el asistente se pliegan por separado. La recarga está disponible también en ventanas estrechas.
+
 ## 0.23.0 · Correo e IA integrados
 
 - La misma compilación incluye el chat sobre los correos, las respuestas asistidas, la clasificación de la bandeja y los agentes de 0.22.0 junto con las funciones de correo que se describen a continuación.

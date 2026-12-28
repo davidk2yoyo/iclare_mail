@@ -139,6 +139,19 @@ El 28 de diciembre de 2026 se reunieron e4be90c (correo) y 4fcac25 (IA) en fix/d
 
 Se verificaron 129 pruebas de Node, los recorridos de escritorio y carpetas y 15 tareas de IA simulada. En la prueba conjunta, un filtro movió un mensaje de una bandeja de 24 sin usar el proveedor de IA. El resumen posterior incluyó 23 mensajes, sin el asunto ni el texto del trasladado. La captura a 390 px agotó el tiempo en el primer recorrido. Al desactivar las animaciones durante la captura y separar su plazo del de las acciones se pudo revisar la pantalla. npm registró cero vulnerabilidades, 80 firmas y 38 certificaciones verificadas. Las pruebas no miden la latencia, la disponibilidad ni la calidad de una cuenta de IA real.
 
-## 16 · Clara y MCP · 0.24.0
+## 16 · Bandeja y descargas · 0.23.1
+
+28 de diciembre de 2026. Rama de revisión `fix/desktop-lectura`, basada en la integración 8371df7. En la captura de 1234 × 647 con dos cuentas ficticias se ven cinco mensajes completos donde antes cabían dos. Hay controles para plegar carpetas, lista, adjuntos y asistente. La actualización sigue accesible en lectura.
+
+El aviso de guardado en Windows espera el resultado de WebView2. En Chrome se verificaron descargas de archivos ficticios y se simularon los eventos de Windows, incluidos cancelación y nombre duplicado. Falta comprobar el resultado con una descarga interactiva en la aplicación instalada.
+
+[Desktop 52341627057](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52341627057) compiló 3a3485d en Windows, Linux y macOS. [Verify](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52341627234) pasó. En el equipo temporal de Windows se verificaron instalación, servicio local, apertura, cierre y desinstalación. Defender no detectó amenazas en la distribución, el instalador ni los archivos instalados.
+
+- [ZIP de Windows](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52341627057/artifacts/18068079980) · SHA-256 `c28db18dd99f9f214fec32b625a244b70a07c3cd0a5be1ed21f036c4f897be40`
+- iClare-Mail-Setup.exe · SHA-256 `fc1893673e54168a3bda8f1dbde05c945efb01959265fe2a1e9aeea9ae37ab9f`
+
+La verificación local pasó las 129 pruebas y los recorridos de cuentas, carpetas e IA (15 tareas con datos ficticios). También se comprobó que la barra de carpetas mantiene su estado al recargar, que la lectura ampliada permite sincronizar y que el botón de recarga se ve a 390, 820, 1000 y 1081 px. Capturas en español e inglés y revisión de los temas claro y oscuro. La comprobación de licencias no cambió el inventario de npm. La auditoría de npm registró cero vulnerabilidades, 80 firmas válidas y 38 certificaciones.
+
+## 17 · Clara y MCP · 0.24.0
 
 La rama fix/desktop-clara parte de 8371df7. Añade las herramientas comunes, Clara, la ordenación automática y el acceso para otras IA. Se verificaron 139 pruebas de Node y los recorridos de escritorio, carpetas e IA con correos y proveedores ficticios. Queda fuera la comprobación con cuentas, modelos y clientes MCP reales.

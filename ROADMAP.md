@@ -78,3 +78,7 @@ La compilación para Windows se obtiene en el flujo Desktop de GitHub Actions. E
 La rama de correo incluye organización y filtros para escritorio IMAP. Antes de integrarla, verificar con autorización una cuenta de producción con etiquetas de Gmail y un servidor sin MOVE. Comprobar los resultados de operaciones concurrentes de dos clientes y la recuperación de una copia interrumpida. La búsqueda remota de cuentas POP y de servicios que usan API propias queda fuera de esta entrega.
 
 Desde 0.24.0 Clara propone una organización en carpetas y la convierte en filtros. Queda pendiente comprobarla con una bandeja y un proveedor de IA reales, y verificar la conexión MCP con cada aplicación.
+
+### Validación de Windows después de 0.23.1
+
+Queda comprobar la ruta final con la carpeta Descargas redirigida y con archivos duplicados en un equipo con WebView2. El aviso de guardado y la vista ampliada ya forman parte de la rama de revisión. Abrir la carpeta desde el aviso queda fuera de esta entrega.
