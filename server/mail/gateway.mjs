@@ -125,6 +125,10 @@ export function mailGateway(
     Object.assign(a, value);
     sessions.remember(id, a);
   }
+  function rememberHeaders(id, snap) {
+    const rows = snap.rows.map(({ snippet, ...header }) => header);
+    sessions.writeFeature("recent", id, { ...snap, rows }, 86400000);
+  }
   async function refreshRules(id, a) {
     await ensureToken(id, a);
     const previous = cache.load(id);
@@ -140,7 +144,7 @@ export function mailGateway(
     if (!manual || !flows.paused(id))
       await rules.sync(id, a, cache.load(id) ?? snap);
     if (manual && a.kind === "imap" && a.remember)
-      sessions.writeFeature("recent", id, cache.load(id) ?? snap, 86400000);
+      rememberHeaders(id, cache.load(id) ?? snap);
     if (manual) void flows.receive(id, a, previous, snap).catch(() => {});
     if (!manual || !flows.paused(id))
       void replies.receive(id, a, previous, snap).catch(() => {});
@@ -476,7 +480,14 @@ export function mailGateway(
     ) {
       await turn(b.id);
       try {
-        return result(await filters.run(b));
+        const state = await filters.run(b);
+        if (b.op === "undo") {
+          const a = accounts.get(b.id);
+          const before = cache.load(b.id);
+          const next = await socket(a, before, undefined, 100);
+          if (accounts.get(b.id) === a) cache.commit(b.id, before, next);
+        }
+        return result(state);
       } finally {
         locks.delete(b.id);
       }
@@ -490,7 +501,7 @@ export function mailGateway(
       try {
         const content = await folders.run(a, b);
         if (["rename", "remove", "rescue"].includes(b.kind))
-          filters.changed(b.id, b.folder);
+          content.pausedFilters = filters.changed(b.id, b.folder);
         if (b.kind === "view")
           filters.decorate(b.id, b.folder ?? "INBOX", content);
         if (accounts.get(b.id) !== a) throw Error("expired");
@@ -708,7 +719,7 @@ export function mailGateway(
         if (b.id && (!manual || !flows.paused(id)))
           void replies.receive(id, account, previous, snap).catch(() => {});
         if (account.kind === "imap" && account.remember)
-          sessions.writeFeature("recent", id, snap, 86400000);
+          rememberHeaders(id, snap);
         agents.get(id)?.onSync(snap);
       }
       return result({

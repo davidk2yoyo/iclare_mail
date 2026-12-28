@@ -72,3 +72,7 @@ La revisión abarcó las entradas web y de escritorio, el servicio de correo, el
 ## Distribución
 
 La compilación para Windows se obtiene en el flujo Desktop de GitHub Actions. El ejecutable no lleva firma de editor. La web estática en website/public y la rama de preparación para publicar el código tienen un ciclo distinto. El sitio contiene enlaces privados anteriores. No confundir su publicación con la distribución de este instalador.
+
+## Correo · validación pendiente
+
+La rama de correo incluye organización y filtros para escritorio IMAP. Antes de integrarla, verificar con autorización una cuenta de producción con etiquetas de Gmail y un servidor sin MOVE. Comprobar los resultados de operaciones concurrentes de dos clientes y la recuperación de una copia interrumpida. La búsqueda remota de cuentas POP y de servicios que usan API propias queda fuera de esta entrega.

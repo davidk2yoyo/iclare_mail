@@ -170,6 +170,10 @@ function Editor({ id, tr: t, sender, privateList }: Props & { id: string }) {
       start();
       if (op === "activate") history(false);
     } catch (e) {
+      if (op === "activate" && edit) {
+        see(undefined);
+        change({ ...edit });
+      }
       warn(reason(e, t));
     } finally {
       wait(false);
@@ -198,7 +202,10 @@ function Editor({ id, tr: t, sender, privateList }: Props & { id: string }) {
     const timer = setTimeout(() => {
       void api<Preview>("preview", { input: edit, rule })
         .then((p) => {
-          if (alive) see(p);
+          if (alive) {
+            warn("");
+            see(p);
+          }
         })
         .catch((e) => {
           if (alive)

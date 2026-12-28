@@ -384,6 +384,7 @@ export function DraftList({
         }}
       >
         <FolderOpen size={17} />
+        {tr("Drafts", "Borradores")}
       </button>
       <dialog ref={ref} className="commandList">
         <button onClick={() => ref.current?.close()}>

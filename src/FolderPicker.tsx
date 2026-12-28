@@ -197,7 +197,7 @@ export function FolderPicker({
             {last.map((f) => row(f, true))}
           </>
         )}
-        <small>{tr("Folders", "Carpetas")}</small>
+        {list.length > 0 && <small>{tr("Folders", "Carpetas")}</small>}
         {list.map((f) => row(f))}
         {!list.length && !canMake && (
           <p>{tr("No available destinations", "Sin destinos disponibles")}</p>

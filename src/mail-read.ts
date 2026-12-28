@@ -39,6 +39,11 @@ export function reason(e: unknown, tr: Tr) {
         "This account is syncing. Retry in a moment.",
         "La cuenta se está sincronizando. Vuelve a intentarlo en un momento.",
       );
+    case "stale":
+      return tr(
+        "Review these changes again before applying them.",
+        "Vuelve a revisar los cambios antes de aplicarlos.",
+      );
     case "notEmpty":
       return tr(
         "Empty this folder and its subfolders before deleting it.",

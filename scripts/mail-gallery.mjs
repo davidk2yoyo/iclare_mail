@@ -363,7 +363,7 @@ try {
     if (dest === "search") {
       await page.setViewportSize({ width: 820, height: 900 });
       await button("Volver").click();
-      await button("Buscar en servidor").click();
+      await button("Búsqueda avanzada").click();
       await page.locator(".searchPanel input[name=subject]").fill("Factura");
       await page.locator(".searchPanel input[name=file]").check();
       await button("Guardar búsqueda").click();
@@ -473,6 +473,8 @@ try {
   }
   assert.deepEqual(failures, []);
 } finally {
+  for (const context of browser.contexts())
+    await context.unrouteAll({ behavior: "wait" });
   assets.close();
   store.close();
   await browser.close();

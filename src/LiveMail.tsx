@@ -1,3 +1,4 @@
+import { Paperclip, Folders } from "lucide-react";
 import { MailFilters } from "./MailFilters";
 import { Panel } from "./FolderPicker";
 import { SearchMail } from "./SearchMail";
@@ -136,6 +137,7 @@ export function LiveMail({
     note,
     reload: async () => set(await request<Inbox>("inbox")),
     enter: (id) => {
+      setDrawer(false);
       if (accounts.length > 1) filter(id);
     },
     applied: (keys, change) =>
@@ -176,9 +178,16 @@ export function LiveMail({
     ? accounts.find((a) => a.id === folders.page!.id)
     : single;
   const list: Row[] = (
-    previous && owner
-      ? previous.rows.map((m) => ({ ...m, a: owner, epoch: previous.epoch }))
-      : rows
+    folders.multi
+      ? folders.multi.pages
+          .flatMap((p) => {
+            const a = accounts.find((x) => x.id === p.id);
+            return a ? p.rows.map((m) => ({ ...m, a, epoch: p.epoch })) : [];
+          })
+          .sort((a, b) => (b.date ?? 0) - (a.date ?? 0))
+      : previous && owner
+        ? previous.rows.map((m) => ({ ...m, a: owner, epoch: previous.epoch }))
+        : rows
   )
     .map((m) => ({ ...m, ...folders.overlay[key(m)] }))
     .filter((m) => !folders.overlay[key(m)]?.gone);
@@ -193,7 +202,8 @@ export function LiveMail({
   );
   const selected = visible.find((m) => key(m) === active);
   const picked = visible.filter((m) => folders.checked.includes(key(m)));
-  const selectedRows = (r: Row) => (picked.includes(r) ? picked : [r]);
+  const selectedRows = (r: Row) =>
+    picked.some((m) => key(m) === key(r)) ? picked : [r];
   const movable = (items: Row[]) => {
     if (
       items.length &&
@@ -222,6 +232,7 @@ export function LiveMail({
     wait(false);
   }
   async function older() {
+    if (folders.multi) return folders.find(folders.multi.filters, true);
     if (folders.page)
       return folders.visit(
         folders.folder,
@@ -353,6 +364,8 @@ export function LiveMail({
     )
       return;
     const seq = ++generation.current;
+    const source =
+      folders.page ?? folders.multi?.pages.find((p) => p.id === row.a.id);
     if (!part) {
       pick(key(row));
       show(undefined);
@@ -370,11 +383,11 @@ export function LiveMail({
       };
       if (!part) {
         const data =
-          !inboxOnly && folders.page
+          !inboxOnly && source
             ? await readMailbox<Content>("folder", {
                 ...args,
-                view: folders.page.view,
-                folder: folders.folder,
+                view: source.view,
+                folder: source.folder,
                 kind: "body",
               })
             : local
@@ -395,11 +408,11 @@ export function LiveMail({
             folders.edit([row], "read", {}, true);
         }
       } else {
-        const file = folders.page
+        const file = source
           ? await readMailbox<{ name: string; data: string }>("folder", {
               ...args,
-              view: folders.page.view,
-              folder: folders.folder,
+              view: source.view,
+              folder: source.folder,
               kind: "body",
             })
           : local
@@ -589,6 +602,72 @@ export function LiveMail({
       }}
     />
   );
+  const [drawer, setDrawer] = useState(false),
+    [narrow, setNarrow] = useState(
+      () => matchMedia("(max-width: 1080px)").matches,
+    );
+  useEffect(() => {
+    const media = matchMedia("(max-width: 1080px)");
+    const listener = () => {
+      setNarrow(media.matches);
+      setDrawer(false);
+    };
+    media.addEventListener("change", listener);
+    return () => media.removeEventListener("change", listener);
+  }, []);
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => note(""), 8000);
+    return () => clearTimeout(timer);
+  }, [message]);
+  useEffect(() => {
+    if (!folders.toast?.undo.length) return;
+    const key = (e: KeyboardEvent) => {
+      if (
+        !(e.ctrlKey || e.metaKey) ||
+        e.key.toLowerCase() !== "z" ||
+        e.repeat ||
+        e.shiftKey ||
+        e.altKey ||
+        e.defaultPrevented ||
+        document.querySelector("dialog[open]") ||
+        (e.target as Element)?.closest?.(
+          "input,textarea,select,[contenteditable]",
+        )
+      )
+        return;
+      e.preventDefault();
+      void folders.reverse();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [folders.toast]);
+  const rail = (
+    <FolderRail
+      filters={() => {
+        setDrawer(false);
+        filterFor({ initial: folders.id });
+      }}
+      state={folders}
+      scope={scope}
+      color={color}
+      all={() => {
+        setDrawer(false);
+        folders.home();
+        filter("");
+        browse(undefined);
+        search("");
+        clear();
+      }}
+      tr={tr}
+    />
+  );
+  const folderButton = narrow && folders.on && (
+    <button className="showFolders" onClick={() => setDrawer(true)}>
+      <Folders size={16} />
+      {tr("Folders", "Carpetas")}
+    </button>
+  );
   const all = tr("All accounts", "Todas las cuentas");
   const targets = (account ? [account] : accounts).map((a) => a.id);
   const last = Math.max(0, ...targets.map((id) => box?.windows[id]?.at || 0));
@@ -627,6 +706,7 @@ export function LiveMail({
           ))}
         </div>
         <div className="liveTools">
+          {folderButton}
           {restore && !!senders.length && (
             <DraftList
               senders={senders}
@@ -700,7 +780,8 @@ export function LiveMail({
             title={tr("Sync mail", "Sincronizar correo")}
             disabled={syncing || !targets.length}
             onClick={() => {
-              if (folders.page) {
+              if (folders.multi) void folders.find(folders.multi.filters);
+              else if (folders.page) {
                 void folders.visit(folders.folder, folders.page.filters);
                 folders.recount(folders.page.id);
                 return;
@@ -776,7 +857,7 @@ export function LiveMail({
           {makeFilter(context.row)}
         </Panel>
       )}
-      {message && (
+      {message && !folders.toast && (
         <div className="liveNotice" role="status">
           {message}
           <button onClick={() => note("")} aria-label={tr("Dismiss", "Cerrar")}>
@@ -788,7 +869,11 @@ export function LiveMail({
         <div className="liveNotice undoNotice" role="status">
           {folders.toast.text}
           {folders.toast.undo.length > 0 && (
-            <button onClick={() => void folders.reverse()}>
+            <button
+              title="Ctrl + Z"
+              aria-keyshortcuts="Control+z Meta+z"
+              onClick={() => void folders.reverse()}
+            >
               {tr("Undo", "Deshacer")}
             </button>
           )}
@@ -821,22 +906,18 @@ export function LiveMail({
         </div>
       ) : (
         <div className={"livePanes glass" + (folders.on ? " withRail" : "")}>
-          {folders.on && (
-            <FolderRail
-              filters={() => filterFor({ initial: folders.id })}
-              state={folders}
-              scope={scope}
-              color={color}
-              all={() => {
-                folders.home();
-                filter("");
-                browse(undefined);
-                search("");
-                clear();
-              }}
-              tr={tr}
-            />
-          )}
+          {folders.on &&
+            (!narrow
+              ? rail
+              : drawer && (
+                  <Panel
+                    title={tr("Folders", "Carpetas")}
+                    cls="folderDrawer"
+                    close={() => setDrawer(false)}
+                  >
+                    {rail}
+                  </Panel>
+                ))}
           <div className="liveIndex">
             <label className="liveFind">
               <Icon name="search" />
@@ -859,19 +940,11 @@ export function LiveMail({
                 onKeyDown={(e) => {
                   if (e.key !== "Enter" || !folders.on || !query.trim()) return;
                   e.preventDefault();
-                  if (folders.id)
-                    void folders.visit(folders.folder, { text: query.trim() });
-                  else
-                    note(
-                      tr(
-                        "Choose an account to search all its mail.",
-                        "Elige una cuenta para buscar en todo su correo.",
-                      ),
-                    );
+                  void folders.find({ text: query.trim() });
                 }}
               />
             </label>
-            {folders.id && (
+            {folders.on && (!account || account.kind === "imap") && (
               <SearchMail key={folders.id} state={folders} tr={tr} />
             )}
             {folders.on && (
@@ -980,7 +1053,10 @@ export function LiveMail({
             <div
               className={"liveRows" + (folders.pending ? " waiting" : "")}
               aria-busy={!!folders.pending}
-              key={(folders.page?.view ?? "") + (page?.rows[0]?.id ?? "recent")}
+              key={
+                (folders.page?.view ?? folders.multi?.pages[0]?.view ?? "") +
+                (page?.rows[0]?.id ?? "recent")
+              }
             >
               {folders.pending && (
                 <p role="status">{tr("Loading…", "Cargando…")}</p>
@@ -1081,6 +1157,9 @@ export function LiveMail({
                           ? tr("Subject hidden", "Asunto oculto")
                           : r.subject || tr("No subject", "Sin asunto")}
                       </span>
+                      {!privateList && r.snippet && (
+                        <small className="snippet">{r.snippet}</small>
+                      )}
                       <small>
                         <i style={{ background: color(r.a) }} />
                         {r.a.address}
@@ -1091,27 +1170,40 @@ export function LiveMail({
                       </small>
                     </span>
                     <time title={date(r.date, true)}>
-                      {date(r.date)}
+                      {date(r.date)}{" "}
+                      {r.hasFile && (
+                        <Paperclip
+                          size={14}
+                          aria-label={tr("Attachment", "Adjunto")}
+                        />
+                      )}
                       {r.unread && <i aria-label={tr("Unread", "No leído")} />}
                     </time>
                   </button>
                 </div>
               ))}
-              {local && owner?.kind === "imap" && current?.hasMore && (
-                <button
-                  className="historyPage"
-                  disabled={paging || !!folders.pending}
-                  onClick={older}
-                >
-                  {paging
-                    ? tr("Loading…", "Cargando…")
-                    : tr("Older messages", "Mensajes anteriores")}
-                </button>
-              )}
+              {local &&
+                ((owner?.kind === "imap" && current?.hasMore) ||
+                  folders.multi?.pages.some((p) => p.hasMore)) && (
+                  <button
+                    className="historyPage"
+                    disabled={paging || !!folders.pending}
+                    onClick={older}
+                  >
+                    {paging
+                      ? tr("Loading…", "Cargando…")
+                      : tr("Older messages", "Mensajes anteriores")}
+                  </button>
+                )}
               {!visible.length && !folders.pending && (
                 <p>
-                  {query || Object.keys(folders.page?.filters ?? {}).length
-                    ? tr("No matches", "Sin resultados")
+                  {query ||
+                  folders.multi ||
+                  Object.keys(folders.page?.filters ?? {}).length
+                    ? tr(
+                        "No matches in this list",
+                        "Sin resultados en esta lista",
+                      )
                     : syncing
                       ? tr("Loading messages…", "Cargando correos…")
                       : folders.page
@@ -1144,6 +1236,7 @@ export function LiveMail({
             </div>
           </div>
           <section className="liveReader" key={active}>
+            {selected && folderButton}
             {!selected ? (
               <div className="liveEmpty">
                 <img width="68" src="/brand/envelope.svg" alt="" />

@@ -20,7 +20,63 @@ export function SearchMail({
     [saving, save] = useState(false),
     [msg, note] = useState(""),
     [busy, wait] = useState(false);
-  const filters = s.page?.filters;
+  const filters = s.page?.filters ?? s.multi?.filters;
+  const [elsewhere, results] = useState<
+    { id: string; path: string; label: string }[]
+  >([]);
+  const [looking, lookup] = useState(false),
+    [partial, skipped] = useState(false);
+  const targets = s.accounts.filter(
+    (a) => a.kind === "imap" && (!s.id || s.id === a.id),
+  );
+  const scope = JSON.stringify(
+    targets.map((a) => [a.id, s.trees[a.id]?.folders]),
+  );
+  // Each account searches one folder at a time. No extra envelopes or message bodies.
+  useEffect(() => {
+    results([]);
+    skipped(false);
+    lookup(false);
+    if (!filters || !Object.keys(filters).length || s.pending) return;
+    let live = true;
+    lookup(true);
+    void Promise.all(
+      targets.map(async (a) => {
+        const tree = s.trees[a.id];
+        if (!tree?.folders) {
+          skipped(true);
+          return;
+        }
+        for (const f of tree.folders) {
+          if (!live) return;
+          if (f.closed || f.path === s.folder) continue;
+          try {
+            const match = await s.send<{ found: boolean }>(a.id, {
+              kind: "matches",
+              folder: f.path,
+              filters,
+            });
+            if (live && match.found)
+              results((v) => [
+                ...v,
+                {
+                  id: a.id,
+                  path: f.path,
+                  label: f.path + (targets.length > 1 ? " · " + a.address : ""),
+                },
+              ]);
+          } catch {
+            if (live) skipped(true);
+          }
+        }
+      }),
+    ).then(() => {
+      if (live) lookup(false);
+    });
+    return () => {
+      live = false;
+    };
+  }, [filters, scope, s.folder, !!s.pending]);
   useEffect(() => {
     edit(filters ?? {});
     note("");
@@ -30,6 +86,7 @@ export function SearchMail({
   const api = (op: string, more: object = {}) =>
     request<Saved[]>("searches", { id: s.id, op, ...more });
   useEffect(() => {
+    if (!s.id) return;
     let live = true;
     void api("list")
       .then((v) => {
@@ -90,7 +147,7 @@ export function SearchMail({
     label("");
     save(false);
     toggle(false);
-    void s.visit(s.folder);
+    void s.find();
   }
   return (
     <>
@@ -103,7 +160,7 @@ export function SearchMail({
           <SlidersHorizontal size={15} />
           {active?.name ||
             (typeof filters?.text === "string" && "«" + filters.text + "»") ||
-            tr("Search server", "Buscar en servidor")}
+            tr("Advanced search", "Búsqueda avanzada")}
           {!active && items.length > 0 && " · " + items.length}
         </button>
         {filters && Object.keys(filters).length > 0 && (
@@ -115,6 +172,97 @@ export function SearchMail({
           </button>
         )}
       </div>
+      <div className="quickViews">
+        {(
+          [
+            ["", "All", "Todos"],
+            ["unread", "Unread", "Sin leer"],
+            ["star", "Starred", "Destacados"],
+            ["file", "Attachments", "Con adjuntos"],
+          ] as const
+        ).map(([k, en, es]) => (
+          <button
+            key={k}
+            aria-pressed={
+              k ? !!filters?.[k] : !Object.keys(filters ?? {}).length
+            }
+            onClick={() => {
+              toggle(false);
+              const next = { ...filters };
+              if (!k) return void s.find();
+              if (next[k]) delete next[k];
+              else next[k] = true;
+              void s.find(next);
+            }}
+          >
+            {tr(en, es)}
+          </button>
+        ))}
+      </div>
+      {filters && (
+        <div className="queryChips">
+          {Object.entries(filters).map(
+            ([k, v]) =>
+              typeof v === "string" &&
+              k !== "text" && (
+                <button
+                  key={k}
+                  onClick={() => {
+                    const next = { ...filters };
+                    delete next[k as keyof typeof next];
+                    void s.find(next);
+                  }}
+                >
+                  {
+                    (
+                      {
+                        subject: tr("Subject", "Asunto"),
+                        person: tr("From or to", "De o para"),
+                        body: tr("Contains", "Contiene"),
+                        since: tr("From", "Desde"),
+                        before: tr("Before", "Antes de"),
+                      } as Record<string, string>
+                    )[k]
+                  }{" "}
+                  · {v} ×
+                </button>
+              ),
+          )}
+        </div>
+      )}
+      {!open && (looking || partial || elsewhere.length > 0) && (
+        <div className="moreMatches">
+          {looking && (
+            <small role="status">
+              {tr("Searching other folders…", "Buscando en otras carpetas…")}
+            </small>
+          )}
+          {partial && (
+            <small>
+              {tr(
+                "Some folders could not be searched.",
+                "No se pudo buscar en algunas carpetas.",
+              )}
+            </small>
+          )}
+          {elsewhere.length > 0 && (
+            <strong>
+              {tr(
+                "Matches in other folders",
+                "Coincidencias en otras carpetas",
+              )}
+            </strong>
+          )}
+          {elsewhere.map((x) => (
+            <button
+              key={JSON.stringify([x.id, x.path])}
+              onClick={() => void s.visit(x.path, filters, undefined, x.id)}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+      )}
       {open && (
         <form
           className="mailFilters searchPanel"
@@ -124,7 +272,7 @@ export function SearchMail({
               if (name.trim() && canSearch) void change();
             } else if (canSearch) {
               toggle(false);
-              void s.visit(s.folder, values);
+              void s.find(values);
             }
           }}
         >
@@ -237,7 +385,8 @@ export function SearchMail({
             </button>
             <button
               type="button"
-              disabled={!saving && !canSearch}
+              hidden={!s.id}
+              disabled={!s.id || (!saving && !canSearch)}
               onClick={() => save(!saving)}
             >
               {saving

@@ -600,6 +600,8 @@ try {
     "Desktop account creation, restart, refresh, password update and SMTP removal passed",
   );
 } finally {
+  for (const context of browser.contexts())
+    await context.unrouteAll({ behavior: "wait" });
   assets.close();
   store.close();
   await browser.close();

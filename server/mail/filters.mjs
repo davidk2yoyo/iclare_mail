@@ -88,13 +88,11 @@ export async function matching(client, box, op, hasAttachment) {
     epoch,
     high,
     ids: ids.map(String),
-    rows: rows
-      .reverse()
-      .map((m) => ({
-        id: String(m.uid),
-        subject: String(m.envelope?.subject || "").slice(0, 200),
-        from: m.envelope?.from?.[0]?.address || "",
-      })),
+    rows: rows.reverse().map((m) => ({
+      id: String(m.uid),
+      subject: String(m.envelope?.subject || "").slice(0, 200),
+      from: m.envelope?.from?.[0]?.address || "",
+    })),
   };
 }
 export function mailFilters(store, accounts, cache, socket) {
@@ -140,6 +138,7 @@ export function mailFilters(store, accounts, cache, socket) {
   function changed(id, path) {
     const state = get(id);
     plans.delete(id);
+    let affected = 0;
     for (const r of state.rules)
       if (
         r.target &&
@@ -147,20 +146,24 @@ export function mailFilters(store, accounts, cache, socket) {
           r.target.path.startsWith(path + "/") ||
           r.target.path.startsWith(path + "."))
       ) {
+        affected++;
         r.paused = true;
         r.error = "destination";
       }
-    if (state.rules.length) save(id, state);
+    if (affected) save(id, state);
+    return affected;
   }
-  function trim(id, epoch, uid, v, target) {
+  function trim(id, epoch, ids, action) {
     const snap = cache.load(id);
     if (!snap || snap.epoch !== epoch) return;
-    if (target) snap.rows = snap.rows.filter((m) => m.id !== uid);
-    const row = snap.rows.find((m) => m.id === uid);
-    if (row) {
-      if (v.read) row.unread = false;
-      if (v.star) row.flagged = true;
-    }
+    const set = new Set(ids);
+    if (action === "move") snap.rows = snap.rows.filter((m) => !set.has(m.id));
+    else
+      for (const row of snap.rows) {
+        if (!set.has(row.id)) continue;
+        if (action === "read") row.unread = false;
+        if (action === "star") row.flagged = true;
+      }
     cache.commit(id, snap, snap);
   }
   async function apply(id, s, r, batch) {
@@ -213,8 +216,8 @@ export function mailFilters(store, accounts, cache, socket) {
               e.destEpoch = receipt.epoch;
             } else if (receipt?.ids.includes(e.message))
               e.undo.push({ ...receipt, ids: [e.message] });
-            trim(id, r.epoch, e.message, v, target);
           }
+          trim(id, r.epoch, ids, action);
         }
         for (const e of group) e.status = "done";
         save(id, s);

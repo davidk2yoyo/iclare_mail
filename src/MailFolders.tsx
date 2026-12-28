@@ -44,7 +44,12 @@ const icons: Record<string, typeof Inbox> = {
   flagged: Star,
   all: Mails,
 };
-export type Row = Header & { a: Account; epoch: string };
+export type Row = Header & {
+  a: Account;
+  epoch: string;
+  snippet?: string;
+  hasFile?: boolean;
+};
 export const rowKey = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
 export type Patch = { gone?: boolean; unread?: boolean; flagged?: boolean };
 type Destination = { target?: string; role?: "archive" | "trash" | "junk" };
@@ -74,6 +79,7 @@ export function useFolders(
   const [trees, plant] = useState<Record<string, Tree>>({}),
     [counts, count] = useState<Record<string, Record<string, number>>>({}),
     [page, put] = useState<FolderPage>(),
+    [multi, merge] = useState<{ filters: Filters; pages: FolderPage[] }>(),
     [pending, expect] = useState<{ id: string; path: string }>(),
     [checked, check] = useState<string[]>([]),
     [overlay, cover] = useState<Record<string, Patch>>({}),
@@ -141,6 +147,7 @@ export function useFolders(
     };
   }, []);
   useEffect(() => {
+    merge(undefined);
     const present = ids.split(",").filter(Boolean);
     for (const known of [...asked.current])
       if (!present.includes(known)) {
@@ -169,6 +176,7 @@ export function useFolders(
     if (!account) return;
     const token = ++seq.current;
     live.current.reset();
+    merge(undefined);
     live.current.enter(account);
     check([]);
     if (path === "INBOX" && !Object.keys(filters).length && !older) {
@@ -195,24 +203,73 @@ export function useFolders(
       if (seq.current === token) expect(undefined);
     }
   }
-  function patchPage(keys: string[], change: Patch) {
-    put(
-      (p) =>
-        p && {
-          ...p,
-          rows: p.rows
-            .filter(
-              (m) =>
-                !change.gone ||
-                !keys.includes(JSON.stringify([p.id, p.epoch, m.id])),
-            )
-            .map((m) =>
-              keys.includes(JSON.stringify([p.id, p.epoch, m.id]))
-                ? { ...m, ...change }
-                : m,
-            ),
-        },
+  async function find(filters: Filters = {}, older = false) {
+    if (id) return visit(folder, filters);
+    const token = ++seq.current;
+    live.current.reset();
+    check([]);
+    put(undefined);
+    if (!Object.keys(filters).length) {
+      merge(undefined);
+      expect(undefined);
+      return;
+    }
+    expect({ id: "", path: "INBOX" });
+    const pages = await Promise.allSettled(
+      imap.map(async (a) => {
+        const prev = older
+          ? multi?.pages.find((p) => p.id === a.id)
+          : undefined;
+        if (older && !prev?.hasMore) return;
+        const data = await send<FolderPage>(a.id, {
+          kind: "view",
+          folder: "INBOX",
+          filters,
+          before: prev?.cursor,
+          epoch: prev?.epoch,
+        });
+        return { ...data, id: a.id };
+      }),
     );
+    if (seq.current !== token || !mounted.current) return;
+    expect(undefined);
+    merge({
+      filters,
+      pages: pages.flatMap((p) =>
+        p.status === "fulfilled" && p.value ? [p.value] : [],
+      ),
+    });
+    const failed = imap.filter((_, i) => pages[i].status === "rejected");
+    if (failed.length)
+      note(
+        tr("Could not search: ", "No se pudo buscar en: ") +
+          failed.map((a) => a.address).join(", "),
+      );
+    else if (imap.length !== accounts.length)
+      note(
+        tr(
+          "Search covers IMAP inboxes only.",
+          "La búsqueda incluye solo las bandejas IMAP.",
+        ),
+      );
+  }
+  function patchPage(keys: string[], change: Patch) {
+    const patch = (p: FolderPage) => ({
+      ...p,
+      rows: p.rows
+        .filter(
+          (m) =>
+            !change.gone ||
+            !keys.includes(JSON.stringify([p.id, p.epoch, m.id])),
+        )
+        .map((m) =>
+          keys.includes(JSON.stringify([p.id, p.epoch, m.id]))
+            ? { ...m, ...change }
+            : m,
+        ),
+    });
+    put((p) => p && patch(p));
+    merge((v) => v && { ...v, pages: v.pages.map(patch) });
     live.current.applied(keys, change);
   }
   /** Apply at once on screen, then confirm with each account in order. */
@@ -255,7 +312,8 @@ export function useFolders(
         failure: unknown;
       for (const group of groups.values()) {
         const { a, epoch } = group[0];
-        const view = from?.id === a.id ? from : undefined;
+        const view =
+          from?.id === a.id ? from : multi?.pages.find((p) => p.id === a.id);
         const source = view?.folder ?? "INBOX";
         const mine = group.map(rowKey);
         try {
@@ -316,6 +374,7 @@ export function useFolders(
       await live.current.reload();
       const p = latest.current;
       if (p) await visit(p.folder, p.filters, undefined, p.id);
+      else if (multi) await find(multi.filters);
       note(tr("Change undone", "Cambio deshecho"));
     } catch (e) {
       note(reason(e, tr));
@@ -336,7 +395,19 @@ export function useFolders(
   async function manage(account: string, body: object) {
     showError("");
     try {
-      const r = await send<{ folders: Folder[]; path?: string }>(account, body);
+      const r = await send<{
+        folders: Folder[];
+        path?: string;
+        pausedFilters?: number;
+      }>(account, body);
+      if (r.pausedFilters)
+        tell({
+          text: tr(
+            "Folder changed. Review paused filters.",
+            "La carpeta cambió. Revisa los filtros en pausa.",
+          ),
+          undo: [],
+        });
       plant((v) => ({ ...v, [account]: { folders: r.folders } }));
       recount(account, 100);
       if (r.path) {
@@ -388,6 +459,8 @@ export function useFolders(
     counts,
     boxes,
     page,
+    multi,
+    find,
     pending,
     folder,
     role,
@@ -424,6 +497,7 @@ export function useFolders(
     busy: !!pending,
     home: () => {
       seq.current++;
+      merge(undefined);
       check([]);
       put(undefined);
       expect(undefined);
@@ -1051,6 +1125,7 @@ export function Commands({
         onClick={() => dialog.current?.showModal()}
       >
         <Command size={16} />
+        {tr("Commands", "Comandos")}
       </button>
       <dialog className="commandList" ref={dialog}>
         <button onClick={() => dialog.current?.close()}>×</button>
@@ -1080,7 +1155,11 @@ export function MoveMail({ s, tr }: { s: FolderState; tr: Tr }) {
       id={id}
       tr={tr}
       description={
-        address + " · " + rows.length + " " + tr("selected", "seleccionados")
+        address +
+        " · " +
+        rows.length +
+        " " +
+        tr("selected", rows.length === 1 ? "seleccionado" : "seleccionados")
       }
       close={() => s.move(undefined)}
       folders={(s.trees[id]?.folders ?? []).filter(

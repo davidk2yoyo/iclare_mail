@@ -1,5 +1,11 @@
 # iClare Mail
 
+## Sin publicar · correo de escritorio
+
+- Mover con búsqueda, recientes, creación al vuelo, V y arrastre. Menús contextuales, selección con Mayús, cuentas plegables y traslado antes de retirar carpetas.
+- Filtros IMAP por cuenta con vista previa, varias acciones, aplicación al correo existente, pausa, orden, edición, duplicado e historial reversible. Las reglas de traslado anteriores siguen requiriendo revisión.
+- Búsqueda avanzada desde Todas las cuentas, coincidencias en otras carpetas, vistas rápidas, fragmentos opcionales y adjuntos. Avisos flotantes, Ctrl+Z y acceso a carpetas en pantalla estrecha.
+
 ## 0.20.0 · Carpetas, redacción y seguimiento
 
 - **Mejorar** solicita una sola propuesta en español cuando la interfaz está en español. Se valida antes de mostrarla. Una respuesta truncada, sin cambios o con análisis no sustituye el original.

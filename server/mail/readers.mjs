@@ -1,4 +1,10 @@
-import { folderOperation, threadFields, threadHeaders } from "./folders.mjs";
+import {
+  mailSummaries,
+  summaryFields,
+  folderOperation,
+  threadFields,
+  threadHeaders,
+} from "./folders.mjs";
 import { publicServer } from "./endpoint.mjs";
 import { imapContent, popContent } from "./content.mjs";
 // Desktop-only transports. A sync reads a rolling INBOX window, never bodies.
@@ -86,10 +92,11 @@ export async function imapWindow(client, previous, limit = 20, cursor) {
     .filter((x) => !old.has(String(x.uid)))
     .map((x) => x.uid);
   if (missing.length) {
-    const items = await client.fetchAll(
+    const items = await mailSummaries(
+      client,
       missing.join(","),
-      { uid: true, envelope: true, headers: threadHeaders },
-      { uid: true },
+      false,
+      limit > 20,
     );
     for (const m of items) {
       if (!missing.includes(m.uid)) throw Error("envelope");
@@ -97,6 +104,7 @@ export async function imapWindow(client, previous, limit = 20, cursor) {
         id = String(m.uid);
       old.set(id, {
         ...threadFields(m),
+        ...summaryFields(m),
         ...header(
           id,
           e.from?.[0]?.name || e.from?.[0]?.address,

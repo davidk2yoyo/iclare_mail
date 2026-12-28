@@ -112,3 +112,11 @@ La interfaz ofrece el selector compartido, creación al mover, V, menús de mens
 ## Correo · paso 3
 
 Filtros en la bandeja, Ajustes y el mensaje abierto. La revisión enlaza cuenta, condiciones, acciones, destino y conjunto de mensajes. Se probaron 106 coincidencias con marcado, etiqueta y traslado, deshacer individual, cambio de carpeta, mensajes futuros sin MOVE y corte de conexión tras el segundo lote. Los 108 mensajes del último caso siguieron presentes una sola vez tras dos sincronizaciones. Las reglas antiguas mantienen su aprobación individual. El primer recorrido web creó un filtro desde el mensaje y lo pausó. Solo se usaron cuentas ficticias.
+
+## Correo · paso 4
+
+Se añadieron búsqueda avanzada desde Todas las cuentas y accesos a coincidencias fuera de la bandeja. Se leen fragmentos de texto plano mediante PEEK por lotes. En una ventana estrecha, Carpetas abre un panel sin salir del lector. Los avisos flotan durante ocho segundos y Deshacer responde a Ctrl+Z.
+
+La inspección visual detectó títulos partidos letra por letra en Mover y en el menú de carpetas, un botón de cierre demasiado ancho y demasiado espacio entre campos del filtro. Se aislaron los estilos de los diálogos y se compactaron campos y acciones. En 390 px la vista previa sigue a las condiciones y se llega a ella desplazándose. En 820 y 1000 px hay acceso directo a Carpetas desde el lector.
+
+Base 323bc0d. 114 pruebas de Node aprobadas, incluidas 107 preexistentes. Se comprobó el reinicio con SQLite cifrado temporal, sin credenciales reales. Una interrupción simulada conservó los 108 mensajes únicos y pausó el filtro. Licencias correctas, cero vulnerabilidades notificadas por npm, 80 firmas de registro y 38 certificaciones verificadas. La compilación de Windows corresponde a la rama, sin incrementar versión ni publicar en main.

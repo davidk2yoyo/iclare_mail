@@ -17,6 +17,12 @@ const letters = (from, names) =>
     from: from + "@example.test",
     to: "alex@example.test",
     subject,
+    attachment: subject === "Factura marzo",
+    ...(subject === "Contrato"
+      ? { messageId: "<contract@example.test>" }
+      : subject === "Presupuesto"
+        ? { references: "<contract@example.test>" }
+        : {}),
     body: "Hola Alex, te escribo por " + subject + ".",
   }));
 const servers = {
@@ -35,6 +41,14 @@ const servers = {
       Papelera: { use: "\\Trash", messages: letters("eva", ["Viejo"]) },
       Spam: { use: "\\Junk", messages: letters("promo", ["Gana ya"]) },
       Clientes: {},
+      ...(process.env.CORREO_SHOTS
+        ? Object.fromEntries(
+            Array.from({ length: 38 }, (_, i) => [
+              "Proyectos internacionales y conciliación de pagos " + (i + 1),
+              {},
+            ]),
+          )
+        : {}),
       "Clientes/Norte": { messages: letters("luis", ["Plano", "Medidas"]) },
     },
   }),
@@ -169,214 +183,348 @@ try {
   await account(0).getByText("Norte").waitFor();
   await account(0).locator("b", { hasText: "4" }).waitFor();
   await shot("unificada");
-  if (process.env.CORREO_RED) {
-    const failures = [];
-    async function expect(name, loc) {
-      if (!(await loc.first().isVisible())) failures.push(name);
+  if (process.env.CORREO_SHOTS) {
+    mkdirSync("screens/correo", { recursive: true });
+    const snap = async (name) => {
+      await page.waitForTimeout(110);
+      await page.screenshot({
+        path: "screens/correo/" + name + ".png",
+        animations: "disabled",
+      });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+    };
+    for (const lang of ["es", "en"]) {
+      await page.locator(".nativeOptions select").selectOption(lang);
+      for (const theme of ["light", "dark"]) {
+        if (
+          (await page
+            .locator(".app")
+            .evaluate((el) => el.classList.contains("dark"))) !==
+          (theme === "dark")
+        )
+          await page.locator(".nativeOptions button").click();
+        for (const width of [1360, 1000, 820, 390]) {
+          const name = lang + "-" + theme + "-" + width + "-";
+          await page.setViewportSize({
+            width,
+            height: width === 390 ? 844 : 850,
+          });
+          await page.waitForTimeout(100);
+          await snap(name + "bandeja");
+          await row("Presupuesto").click({ button: "right" });
+          await snap(name + "mensaje");
+          await page.keyboard.press("Escape");
+          await row("Presupuesto").click();
+          await page.locator(".liveBody").waitFor();
+          await snap(name + "lector");
+          await page.keyboard.press("v");
+          await page.locator(".destination input").fill("Contabilidad");
+          await snap(name + "mover");
+          await page.locator(".destination input").fill("");
+          await page.keyboard.press("Escape");
+          await page.locator(".liveReader .makeFilter").click();
+          await page.locator(".filterLine input").first().waitFor();
+          await page.locator(".pickFilterFolder").click();
+          await page
+            .locator(".destination .pickerList")
+            .getByText("Norte", { exact: true })
+            .last()
+            .click();
+          await page.locator(".filterFoot .primary:enabled").waitFor();
+          await snap(name + "filtro");
+          await page.keyboard.press("Escape");
+          if (width <= 1080)
+            await page.locator(".liveReader .showFolders").click();
+          await account(0)
+            .getByText("Norte", { exact: true })
+            .click({ button: "right" });
+          await snap(name + "carpeta");
+          await page.locator(".folderOptions .danger").click();
+          await page.locator(".folderOptions .primary").waitFor();
+          await snap(name + "rescatar");
+          await page.keyboard.press("Escape");
+          if (width <= 1080) {
+            await page.keyboard.press("Escape");
+            await page.locator(".liveBack").first().click();
+          } else await rail.getByRole("button").first().click();
+          await row("Presupuesto").waitFor();
+        }
+      }
     }
-    const named = (name) => page.getByRole("button", { name, exact: true });
-    await expect("Filtros", named("Filtros"));
-    await expect("Búsqueda avanzada", named("Búsqueda avanzada"));
-    for (const s of [
-      "Todos",
-      "Sin leer",
-      "Destacados",
-      "Con adjuntos",
-      "Borradores",
-      "Comandos",
-    ])
-      await expect(s, page.getByText(s, { exact: true }));
-    await expect("Fragmento", row("Contrato").locator(".snippet"));
-    await expect("Arrastrar", page.locator(".messageLine[draggable=true]"));
-    await row("Contrato").click({ button: "right" });
-    await expect("Menú de mensaje", page.locator(".messageMenu"));
-    await page.keyboard.press("Escape");
-    await row("Contrato").click();
-    await page.locator(".liveBody").waitFor();
-    await expect("Crear filtro", named("Crear filtro con correos como este"));
-    await page.keyboard.press("v");
-    await expect("Buscador de Mover", page.locator(".destination input"));
-    await page.keyboard.press("Escape");
-    await account(0).getByText("Norte").click({ button: "right" });
-    for (const name of [
-      "Nueva subcarpeta",
-      "Mover carpeta…",
-      "Cambiar nombre",
-      "Eliminar carpeta",
-    ])
-      await expect(name, named(name));
-    await page.keyboard.press("Escape");
-    await page.setViewportSize({ width: 820, height: 800 });
-    await expect("Carpetas en ventana estrecha", named("Carpetas"));
-    assert.deepEqual(failures, []);
-  }
+    console.log("Gallery passed");
+  } else {
+    {
+      const failures = [];
+      async function expect(name, loc) {
+        if (!(await loc.first().isVisible())) failures.push(name);
+      }
+      const named = (name) => page.getByRole("button", { name, exact: true });
+      await expect("Filtros", named("Filtros"));
+      await expect("Búsqueda avanzada", named("Búsqueda avanzada"));
+      for (const s of [
+        "Todos",
+        "Sin leer",
+        "Destacados",
+        "Con adjuntos",
+        "Borradores",
+        "Comandos",
+      ])
+        await expect(s, page.getByText(s, { exact: true }));
+      await expect("Fragmento", row("Contrato").locator(".snippet"));
+      await expect("Arrastrar", page.locator(".messageLine[draggable=true]"));
+      await row("Contrato").click({ button: "right" });
+      await expect("Menú de mensaje", page.locator(".messageMenu"));
+      await page.keyboard.press("Escape");
+      await row("Contrato").click();
+      await page.locator(".liveBody").waitFor();
+      await expect("Crear filtro", named("Crear filtro con correos como este"));
+      await page.keyboard.press("v");
+      await expect("Buscador de Mover", page.locator(".destination input"));
+      await page.keyboard.press("Escape");
+      await account(0).getByText("Norte").click({ button: "right" });
+      for (const name of [
+        "Nueva subcarpeta",
+        "Mover carpeta…",
+        "Cambiar nombre",
+        "Eliminar carpeta",
+      ])
+        await expect(name, named(name));
+      await page.keyboard.press("Escape");
+      await page.setViewportSize({ width: 820, height: 800 });
+      await page.waitForTimeout(130);
+      await expect("Carpetas en ventana estrecha", named("Carpetas"));
+      assert.deepEqual(failures, []);
+      await page.setViewportSize({ width: 1360, height: 860 });
+    }
 
-  // A focused message needs two clicks, including creating its destination.
-  await row("Presupuesto").click();
-  await tool("Mover").last().click();
-  await page.locator(".destination input").fill("Temporal");
-  await page.locator(".newTarget").click();
-  await until(
-    () => titles("alex@example.test", "Temporal")?.includes("Presupuesto"),
-    "create and move",
-  );
-  await page.locator(".undoNotice").getByText("Deshacer").click();
-  await row("Presupuesto").waitFor();
-  await row("Presupuesto").click();
-  await page.keyboard.press("v");
-  await page.locator(".destination").getByText("Recientes").waitFor();
-  await page.keyboard.press("Escape");
-  await row("Presupuesto").click({ button: "right" });
-  await page.locator(".messageMenu").getByText("Archivar").waitFor();
-  await page.keyboard.press("Escape");
-  await account(0)
-    .getByText("Temporal", { exact: true })
-    .click({ button: "right" });
-  await page.getByRole("button", { name: "Nueva subcarpeta" }).waitFor();
-  await page.keyboard.press("Escape");
-  // Create a scoped filter from the reader in three clicks, then undo one move.
-  await row("Presupuesto").click();
-  await page.locator(".liveReader .makeFilter").click();
-  await page.getByText("Coincide con 4 correos").waitFor();
-  assert.equal(
-    await page.locator(".filterLine input").first().inputValue(),
-    "ana@example.test",
-  );
-  await page.locator(".pickFilterFolder").click();
-  await page
-    .locator(".destination .pickerList")
-    .getByText("Temporal", { exact: true })
-    .last()
-    .click();
-  await page.locator(".filterFoot .primary:enabled").click();
-  await page.locator(".filterItem").first().waitFor();
-  await page.locator(".filterItem").getByText("Pausar").click();
-  await page.locator(".filterItem").getByText("Revisar y reanudar").waitFor();
-  await page.keyboard.press("Escape");
-  // Actions work from the unified inbox, undo included.
-  await row("Contrato").click();
-  await page.locator(".liveBody", { hasText: "Contrato" }).waitFor();
-  await until(
-    () =>
-      servers["alex@example.test"].boxes
-        .get("INBOX")
-        .messages.some((m) => m.flags.has("\\Seen")),
-    "auto read",
-  );
-  await tool("Mover a papelera").click();
-  await row("Contrato").waitFor({ state: "detached" });
-  await page.getByText("Movido a la papelera").waitFor();
-  await until(
-    () => titles("alex@example.test", "Papelera").includes("Contrato"),
-    "trash",
-  );
-  await shot("deshacer");
-  await page.locator(".undoNotice").getByText("Deshacer").click();
-  await row("Contrato").waitFor();
-  assert.ok(titles("alex@example.test", "INBOX").includes("Contrato"));
-
-  // Bulk archive across two accounts, one without MOVE or an Archive folder.
-  for (const s of ["Factura marzo", "Pedido 12"])
-    await page.locator(".messageLine", { hasText: s }).locator("input").check();
-  await shot("seleccion");
-  await page
-    .locator(".folderHead")
-    .getByRole("button", { name: "Archivar" })
-    .click();
-  await until(
-    () =>
-      titles("alex@example.test", "Archive")?.includes("Factura marzo") &&
-      titles("ventas@example.test", "Archive")?.includes("Pedido 12"),
-    "archive",
-  );
-
-  // Folders, search on the server and mail moved with the menu.
-  await open(0, "Norte");
-  await row("Plano").waitFor();
-  await page.locator(".liveFind input").fill("medidas");
-  await page.keyboard.press("Enter");
-  await row("Plano").waitFor({ state: "detached" });
-  await row("Medidas").click();
-  await page.locator(".liveBody", { hasText: "Medidas" }).waitFor();
-  await tool("Mover").last().click();
-  await page
-    .locator(".destination .pickerList")
-    .getByText("Entrada", { exact: true })
-    .last()
-    .click();
-  await until(
-    () => titles("alex@example.test", "INBOX").includes("Medidas"),
-    "move",
-  );
-  await open(0, "Norte");
-  await row("Plano").waitFor();
-  await shot("carpeta");
-
-  // Create, rename and remove.
-  await account(0).getByRole("button", { name: "Nueva carpeta" }).click();
-  await rail.getByLabel("Nombre de la carpeta").fill("Facturas");
-  await rail.getByRole("button", { name: "Guardar" }).click();
-  await account(0).getByText("Facturas", { exact: true }).waitFor();
-  await account(0).getByLabel("Editar carpeta Facturas").click();
-  await page.locator(".folderOptions").getByText("Cambiar nombre").click();
-  await shot("editar");
-  await rail.getByLabel("Nombre de la carpeta").fill("Pagos");
-  await rail.getByRole("button", { name: "Guardar" }).click();
-  await account(0).getByLabel("Editar carpeta Pagos").click();
-  await rail.getByRole("button", { name: "Eliminar carpeta" }).click();
-  await account(0).getByText("Pagos").waitFor({ state: "detached" });
-
-  // Sent shows who received it. Drafts open for editing.
-  await open(0, "Enviados");
-  await row("Para: alex").waitFor();
-  await open(0, "Borradores");
-  await row("A medias").click();
-  await page.getByRole("button", { name: "Continuar borrador" }).waitFor();
-  await shot("borradores");
-
-  // Spam back to the inbox, keyboard delete, then empty the trash.
-  await open(0, "Spam");
-  await row("Gana ya").click();
-  await tool("No es spam").click();
-  await until(
-    () => titles("alex@example.test", "INBOX").includes("Gana ya"),
-    "not spam",
-  );
-  await open(0, "Entrada");
-  await row("Gana ya").click();
-  await page.keyboard.press("Delete");
-  await until(
-    () => titles("alex@example.test", "Papelera").includes("Gana ya"),
-    "keyboard delete",
-  );
-  await open(0, "Papelera");
-  await row("Viejo").waitFor();
-  await page.getByRole("button", { name: "Vaciar" }).click();
-  await page.getByText("Esta carpeta está vacía").waitFor();
-  assert.deepEqual(titles("alex@example.test", "Papelera"), []);
-  await page.getByLabel("Modo oscuro").click();
-  await open(0, "Entrada");
-  await row("Medidas").waitFor();
-  await shot("oscuro");
-  for (const [width, height] of [
-    [1000, 800],
-    [390, 850],
-  ]) {
-    await page.setViewportSize({ width, height });
-    assert.ok(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
+    // Search both server inboxes by text only present inside the message.
+    const quick = page.locator(".quickViews");
+    await page.locator(".liveFind input").fill("te escribo");
+    await page.keyboard.press("Enter");
+    await page.getByText("«te escribo»").waitFor();
+    assert.equal(await page.locator(".messageLine").count(), 5);
+    await row("Pedido 12").click();
+    await page.locator(".liveBody", { hasText: "Pedido 12" }).waitFor();
+    await quick.getByText("Todos").click();
+    await page.locator(".liveFind input").fill("Medidas");
+    await page.keyboard.press("Enter");
+    await page
+      .locator(".moreMatches button")
+      .filter({ hasText: "Norte" })
+      .click();
+    await row("Medidas").waitFor();
+    await rail.getByRole("button").first().click();
+    await row("Presupuesto").waitFor();
+    await quick.getByText("Con adjuntos").click();
+    await row("Presupuesto").waitFor({ state: "detached" });
+    await row("Factura marzo").getByLabel("Adjunto").waitFor();
+    assert.equal(await page.locator(".messageLine").count(), 1);
+    await quick.getByText("Todos").click();
+    await row("Contrato").waitFor();
+    const checks = page.locator(".messageLine input[type=checkbox]");
+    await checks.first().click();
+    await checks.nth(2).click({ modifiers: ["Shift"] });
+    assert.equal(await page.locator(".messageLine input:checked").count(), 3);
+    await page
+      .locator(".messageLine")
+      .first()
+      .dragTo(account(0).getByText("Norte"));
+    await page.locator(".undoNotice").waitFor();
+    assert.equal(titles("alex@example.test", "Clientes/Norte").length, 5);
+    assert.equal(
+      await page
+        .locator(".undoNotice")
+        .evaluate((el) => getComputedStyle(el).position),
+      "fixed",
     );
-    await shot("ancho-" + width);
+    await page.keyboard.press("Control+z");
+    await until(
+      () => titles("alex@example.test", "INBOX").length === 4,
+      "keyboard undo",
+    );
+    await row("Presupuesto").waitFor();
+    await account(1).locator(".railTitle").click();
+    await page.reload();
+    await row("Presupuesto").waitFor();
+    await account(1).locator(".railTitle[aria-expanded=false]").waitFor();
+    await account(1).locator(".railTitle").click();
+    // A focused message needs two clicks, including creating its destination.
+    await row("Presupuesto").click();
+    await page.locator(".threadItem", { hasText: "Contrato" }).waitFor();
+    await tool("Mover").last().click();
+    await page.locator(".destination input").fill("Temporal");
+    await page.locator(".newTarget").click();
+    await until(
+      () => titles("alex@example.test", "Temporal")?.includes("Presupuesto"),
+      "create and move",
+    );
+    await page.locator(".undoNotice").getByText("Deshacer").click();
+    await row("Presupuesto").waitFor();
+    await row("Presupuesto").click();
+    await page.keyboard.press("v");
+    await page.locator(".destination").getByText("Recientes").waitFor();
+    await page.keyboard.press("Escape");
+    await row("Presupuesto").click({ button: "right" });
+    await page.locator(".messageMenu").getByText("Archivar").waitFor();
+    await page.keyboard.press("Escape");
+    await account(0)
+      .getByText("Temporal", { exact: true })
+      .click({ button: "right" });
+    await page.getByRole("button", { name: "Nueva subcarpeta" }).waitFor();
+    await page.keyboard.press("Escape");
+    // Create a scoped filter from the reader in three clicks, then undo one move.
+    await row("Presupuesto").click();
+    await page.locator(".liveReader .makeFilter").click();
+    await page.getByText("Coincide con 4 correos").waitFor();
+    assert.equal(
+      await page.locator(".filterLine input").first().inputValue(),
+      "ana@example.test",
+    );
+    await page.locator(".pickFilterFolder").click();
+    await page
+      .locator(".destination .pickerList")
+      .getByText("Temporal", { exact: true })
+      .last()
+      .click();
+    await page.locator(".filterFoot .primary:enabled").click();
+    await page.locator(".filterItem").first().waitFor();
+    await page.locator(".filterItem").getByText("Pausar").click();
+    await page.locator(".filterItem").getByText("Revisar y reanudar").waitFor();
+    await page.keyboard.press("Escape");
+    // Actions work from the unified inbox, undo included.
+    await row("Contrato").click();
+    await page.locator(".liveBody", { hasText: "Contrato" }).waitFor();
+    await until(
+      () =>
+        servers["alex@example.test"].boxes
+          .get("INBOX")
+          .messages.some((m) => m.flags.has("\\Seen")),
+      "auto read",
+    );
+    await tool("Mover a papelera").click();
+    await row("Contrato").waitFor({ state: "detached" });
+    await page.getByText("Movido a la papelera").waitFor();
+    await until(
+      () => titles("alex@example.test", "Papelera").includes("Contrato"),
+      "trash",
+    );
+    await shot("deshacer");
+    await page.locator(".undoNotice").getByText("Deshacer").click();
+    await row("Contrato").waitFor();
+    assert.ok(titles("alex@example.test", "INBOX").includes("Contrato"));
+
+    // Bulk archive across two accounts, one without MOVE or an Archive folder.
+    for (const s of ["Factura marzo", "Pedido 12"])
+      await page
+        .locator(".messageLine", { hasText: s })
+        .locator("input")
+        .check();
+    await shot("seleccion");
+    await page
+      .locator(".folderHead")
+      .getByRole("button", { name: "Archivar" })
+      .click();
+    await until(
+      () =>
+        titles("alex@example.test", "Archive")?.includes("Factura marzo") &&
+        titles("ventas@example.test", "Archive")?.includes("Pedido 12"),
+      "archive",
+    );
+
+    // Folders, search on the server and mail moved with the menu.
+    await open(0, "Norte");
+    await row("Plano").waitFor();
+    await page.locator(".liveFind input").fill("medidas");
+    await page.keyboard.press("Enter");
+    await row("Plano").waitFor({ state: "detached" });
+    await row("Medidas").click();
+    await page.locator(".liveBody", { hasText: "Medidas" }).waitFor();
+    await tool("Mover").last().click();
+    await page
+      .locator(".destination .pickerList")
+      .getByText("Entrada", { exact: true })
+      .last()
+      .click();
+    await until(
+      () => titles("alex@example.test", "INBOX").includes("Medidas"),
+      "move",
+    );
+    await open(0, "Norte");
+    await row("Plano").waitFor();
+    await shot("carpeta");
+
+    // Create, rename and remove.
+    await account(0).getByRole("button", { name: "Nueva carpeta" }).click();
+    await rail.getByLabel("Nombre de la carpeta").fill("Facturas");
+    await rail.getByRole("button", { name: "Guardar" }).click();
+    await account(0).getByText("Facturas", { exact: true }).waitFor();
+    await account(0).getByLabel("Editar carpeta Facturas").click();
+    await page.locator(".folderOptions").getByText("Cambiar nombre").click();
+    await shot("editar");
+    await rail.getByLabel("Nombre de la carpeta").fill("Pagos");
+    await rail.getByRole("button", { name: "Guardar" }).click();
+    await account(0).getByLabel("Editar carpeta Pagos").click();
+    await rail.getByRole("button", { name: "Eliminar carpeta" }).click();
+    await account(0).getByText("Pagos").waitFor({ state: "detached" });
+
+    // Sent shows who received it. Drafts open for editing.
+    await open(0, "Enviados");
+    await row("Para: alex").waitFor();
+    await open(0, "Borradores");
+    await row("A medias").click();
+    await page.getByRole("button", { name: "Continuar borrador" }).waitFor();
+    await shot("borradores");
+
+    // Spam back to the inbox, keyboard delete, then empty the trash.
+    await open(0, "Spam");
+    await row("Gana ya").click();
+    await tool("No es spam").click();
+    await until(
+      () => titles("alex@example.test", "INBOX").includes("Gana ya"),
+      "not spam",
+    );
+    await open(0, "Entrada");
+    await row("Gana ya").click();
+    await page.keyboard.press("Delete");
+    await until(
+      () => titles("alex@example.test", "Papelera").includes("Gana ya"),
+      "keyboard delete",
+    );
+    await open(0, "Papelera");
+    await row("Viejo").waitFor();
+    await page.getByRole("button", { name: "Vaciar" }).click();
+    await page.getByText("Esta carpeta está vacía").waitFor();
+    assert.deepEqual(titles("alex@example.test", "Papelera"), []);
+    await page.getByLabel("Modo oscuro").click();
+    await open(0, "Entrada");
+    await row("Medidas").waitFor();
+    await shot("oscuro");
+    for (const [width, height] of [
+      [1000, 800],
+      [390, 850],
+    ]) {
+      await page.setViewportSize({ width, height });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await shot("ancho-" + width);
+    }
+    assert.deepEqual(failures, []);
+    console.log("Folder journey passed");
   }
-  assert.deepEqual(failures, []);
-  console.log("Folder journey passed");
 } catch (e) {
   await page?.screenshot({ path: "screens/folders/error.png" });
   console.error(failures);
   throw e;
 } finally {
+  for (const context of browser.contexts())
+    await context.unrouteAll({ behavior: "wait" });
   await browser.close();
   mail.close();
   pool.drain();

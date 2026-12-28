@@ -10,6 +10,7 @@ export async function imapServer({
   delimiter = "/",
   disconnectMove = 0,
   gmail = false,
+  rejectPeek = false,
   uidplus = true,
   prefix = "",
   folders,
@@ -117,6 +118,8 @@ export async function imapServer({
         : "NIL";
     function item(m, i, want) {
       const out = ["UID " + m.uid];
+      if (gmail && /X-GM-LABELS/i.test(want))
+        out.push("X-GM-LABELS (" + (m.labels ?? []).map(q).join(" ") + ")");
       if (/FLAGS/i.test(want))
         out.push("FLAGS (" + [...m.flags].join(" ") + ")");
       if (/ENVELOPE/i.test(want)) {
@@ -133,7 +136,7 @@ export async function imapServer({
               "NIL",
               "NIL",
               "NIL",
-              q("<" + m.uid + "." + m.date + "@example.test>"),
+              q(m.messageId || "<" + m.uid + "." + m.date + "@example.test>"),
             ].join(" ") +
             ")",
         );
@@ -152,7 +155,8 @@ export async function imapServer({
         /BODY(?:\.PEEK)?\[([^\]]*)\](<[\d.]+>)?/gi,
       )) {
         const value = /HEADER/i.test(part)
-          ? "\r\n"
+          ? (m.references ? "References: " + m.references + "\r\n" : "") +
+            "\r\n"
           : /MIME/i.test(part)
             ? "Content-Type: text/plain; charset=utf-8\r\n\r\n"
             : range && !range.startsWith("<0")
@@ -271,6 +275,8 @@ export async function imapServer({
         case "FETCH":
         case "UID FETCH": {
           const want = args.slice(args.indexOf(" ") + 1);
+          if (rejectPeek && /BODY\.PEEK\[\d/.test(want))
+            return no("unsupported");
           for (const m of pick(t[0], uid))
             say(item(m, selected.messages.indexOf(m), want));
           return ok();

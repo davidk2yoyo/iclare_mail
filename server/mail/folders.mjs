@@ -37,6 +37,106 @@ export const threadHeaders = [
   "Precedence",
   "Auto-Submitted",
 ];
+// Only a bounded PEEK of the first plain-text part. Never request attachments.
+export async function mailSummaries(
+  client,
+  uids,
+  flags = false,
+  detail = true,
+) {
+  const fields = {
+    uid: true,
+    envelope: true,
+    headers: threadHeaders,
+    ...(flags ? { flags: true } : {}),
+  };
+  if (!detail) return client.fetchAll(uids, fields, { uid: true });
+  let messages;
+  try {
+    messages = await client.fetchAll(
+      uids,
+      { ...fields, bodyStructure: true },
+      { uid: true },
+    );
+  } catch {
+    return client.fetchAll(uids, fields, { uid: true });
+  }
+  const groups = new Map();
+  for (const m of messages) {
+    if (attachment(m.bodyStructure)) m.hasFile = true;
+    let p = m.bodyStructure;
+    while (
+      p?.childNodes?.length &&
+      p.disposition !== "attachment" &&
+      p.type?.startsWith("multipart/")
+    )
+      p = p.childNodes[0];
+    if (
+      p?.type !== "text/plain" ||
+      attachment(p) ||
+      p.parameters?.name ||
+      !Number.isSafeInteger(m.uid)
+    )
+      continue;
+    const part = p.part || "1";
+    if (!/^\d+(\.\d+)*$/.test(part)) continue;
+    if (!groups.has(part)) groups.set(part, []);
+    groups.get(part).push({ m, p });
+  }
+  for (const [part, list] of groups) {
+    for (let i = 0; i < list.length; i += 50) {
+      const batch = new Map(list.slice(i, i + 50).map((x) => [x.m.uid, x]));
+      try {
+        const result = await client.fetchAll(
+          [...batch.keys()].join(","),
+          { uid: true, bodyParts: [{ key: part, start: 0, maxLength: 512 }] },
+          { uid: true },
+        );
+        for (const item of result) {
+          const entry = batch.get(item.uid),
+            raw = item.bodyParts?.get(part);
+          if (!entry || !raw?.length || raw.length > 512) continue;
+          const { p, m } = entry;
+          try {
+            const enc = p.encoding?.toLowerCase();
+            const bytes =
+              enc === "base64"
+                ? Buffer.from(raw.toString("ascii"), "base64")
+                : enc === "quoted-printable"
+                  ? Buffer.from(
+                      raw
+                        .toString("latin1")
+                        .replace(/=\r?\n/g, "")
+                        .replace(/=([0-9a-f]{2})/gi, (_, h) =>
+                          String.fromCharCode(parseInt(h, 16)),
+                        ),
+                      "latin1",
+                    )
+                  : raw;
+            const text = new TextDecoder(p.parameters?.charset || "utf-8")
+              .decode(bytes)
+              .replace(/[\s\p{Cc}\p{Cf}]+/gu, " ")
+              .trim()
+              .slice(0, 140)
+              .replace(/\uFFFD$/, "");
+            if (text) m.snippet = text;
+          } catch {
+            /* unknown charset */
+          }
+        }
+      } catch {
+        /* Optional on servers with no partial FETCH. */
+      }
+    }
+  }
+  return messages;
+}
+export function summaryFields(m) {
+  return {
+    ...(m.snippet ? { snippet: m.snippet } : {}),
+    ...(m.hasFile ? { hasFile: true } : {}),
+  };
+}
 function attachment(part) {
   return (
     !!part &&
@@ -89,16 +189,17 @@ async function manageFolder(client, op) {
     const made = await client.mailboxCreate(
       op.parent ? op.parent + op.delimiter + op.name : op.name,
     );
-    return { path: made?.path };
+    if (!made) throw Error("scope");
+    return { path: made.path };
   }
   if (op.kind === "rename") {
-    await client.mailboxRename(op.folder, op.path);
+    if (!(await client.mailboxRename(op.folder, op.path))) throw Error("scope");
     return { path: op.path };
   }
   // Removing a folder that still has mail would erase it on most servers.
   const s = await client.status(op.folder, { messages: true });
   if (s?.messages !== 0) throw Error("notEmpty");
-  await client.mailboxDelete(op.folder);
+  if (!(await client.mailboxDelete(op.folder))) throw Error("scope");
   return {};
 }
 const roleFolder = { archive: "Archive", trash: "Trash", junk: "Junk" };
@@ -232,22 +333,25 @@ export async function folderOperation(client, op) {
   if (q.file) where.header = { "Content-Type": "multipart/" };
   const ids = box.exists ? await client.search(where, { uid: true }) : [];
   check(Array.isArray(ids));
+  if (op.kind === "matches") {
+    if (!q.file) return { found: ids.length > 0 };
+    for (let i = 0; i < ids.length; i += 100) {
+      const parts = await client.fetchAll(
+        ids.slice(i, i + 100).join(","),
+        { uid: true, bodyStructure: true },
+        { uid: true },
+      );
+      if (parts.some((m) => attachment(m.bodyStructure)))
+        return { found: true };
+    }
+    return { found: false };
+  }
   ids.sort((a, b) => a - b);
   const hits = ids
     .filter((id) => !op.before || id < Number(op.before))
     .slice(-100);
   const msgs = hits.length
-    ? await client.fetchAll(
-        hits.join(","),
-        {
-          uid: true,
-          envelope: true,
-          headers: threadHeaders,
-          flags: true,
-          bodyStructure: !!q.file,
-        },
-        { uid: true },
-      )
+    ? await mailSummaries(client, hits.join(","), true)
     : [];
   return {
     epoch,
@@ -273,6 +377,7 @@ export async function folderOperation(client, op) {
         unread: !m.flags.has("\\Seen"),
         flagged: m.flags.has("\\Flagged"),
         ...threadFields(m),
+        ...summaryFields(m),
       })),
   };
 }
@@ -443,6 +548,11 @@ export function folderService(socket, cache, history) {
       removals.delete(id);
       views.delete(id);
       return { folders: await refresh() };
+    }
+    if (kind === "matches") {
+      validateFilters(b.filters);
+      check(Object.keys(b.filters).length > 0);
+      return call({ kind, folder, filters: b.filters });
     }
     if (kind === "view") {
       const filters = b.filters ?? {};

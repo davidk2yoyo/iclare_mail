@@ -1,3 +1,8 @@
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { checkpoints } from "../server/mail/cache.mjs";
 // Folder operations against the real IMAP client and an in-memory server.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -39,11 +44,23 @@ async function setup(t, options) {
           },
           (client) => imapWork(client, previous, op, size),
         );
-  const mail = mailGateway({ ICLARE_DESKTOP: "1" }, undefined, socket);
+  const dir = options.saved
+    ? mkdtempSync(join(tmpdir(), "mail-filters-"))
+    : undefined;
+  const secret = randomBytes(32).toString("base64");
+  const make = () =>
+    mailGateway(
+      { ICLARE_DESKTOP: "1" },
+      undefined,
+      socket,
+      dir ? checkpoints(join(dir, "vault.sqlite"), secret) : undefined,
+    );
+  let mail = make();
   t.after(() => {
     mail.close();
     pool.drain();
     server.close();
+    if (dir) rmSync(dir, { recursive: true, force: true });
   });
   async function call(route, body) {
     const text = JSON.stringify(body);
@@ -70,9 +87,17 @@ async function setup(t, options) {
     approvedHost: "imap.example.test:993",
     address: "alex@example.test",
     password: "fictional",
+    remember: !!options.saved,
   });
   return {
     server,
+    restart: () => {
+      mail.close();
+      assert.ok(
+        !readFileSync(join(dir, "vault.sqlite")).includes("ana@example.test"),
+      );
+      mail = make();
+    },
     call,
     id,
     folder: (body) => call("folder", { id, ...body }),
@@ -264,8 +289,9 @@ test("Servers without MOVE, without Trash or using Gmail names still archive and
   assert.deepEqual(old.subjects("Trash"), ["Mensaje 2"]);
   assert.deepEqual(old.subjects("INBOX"), ["Mensaje 1"]);
   const gmail = await setup(t, {
+    gmail: true,
     folders: {
-      INBOX: { messages: letters(1) },
+      INBOX: { messages: letters(1, { labels: ["Viajes"] }) },
       "[Gmail]": { noselect: true },
       "[Gmail]/Todos": { use: "\\All" },
       "[Gmail]/Papelera": { use: "\\Trash" },
@@ -443,4 +469,72 @@ test("A disconnect after a batch was accepted pauses the filter without retry or
   assert.equal(subjects("Saved").length, 100);
   assert.equal(new Set([...subjects("Saved"), ...subjects("INBOX")]).size, 108);
   assert.equal(subjects("INBOX").length, 8);
+});
+test("Scan bounded non-seen snippets and attachment metadata", async (t) => {
+  const { inbox, server } = await setup(t, {
+    folders: {
+      INBOX: {
+        messages: letters(2, { body: "Mensaje de muestra", attachment: true }),
+      },
+    },
+  });
+  const row = (await inbox()).rows[0];
+  assert.ok(server.log.some((line) => /BODY\.PEEK\[1\]<0\.512>/.test(line)));
+  assert.match(row.snippet, /Mensaje de muestra/);
+  assert.equal(row.hasFile, true);
+  assert.ok(
+    server.boxes.get("INBOX").messages.every((m) => !m.flags.has("\\Seen")),
+  );
+});
+
+test("Saved filters survive restart, edit, duplicate, reorder and trash reversibly without sending", async (t) => {
+  const { id, restart, call, subjects } = await setup(t, {
+    saved: true,
+    folders: {
+      INBOX: { messages: letters(2, { attachment: true }) },
+      Papelera: { use: "\\Trash" },
+    },
+  });
+  const run = (op, v = {}) => call("filters", { id, op, ...v });
+  const input = { mode: "any", from: "absent", file: true, trash: true };
+  for (const k of ["forward", "delete", "send"])
+    await assert.rejects(run("preview", { input: { ...input, [k]: true } }));
+  const activate = async (input, rule, apply = false) => {
+    const p = await run("preview", { input, rule });
+    assert.equal(p.count, 2);
+    return run("activate", { ticket: p.ticket, confirm: true, apply, rule });
+  };
+  const first = await activate(input);
+  assert.ok(first.persistent);
+  const rule = first.rules[0].id;
+  restart();
+  assert.equal((await run("list")).rules[0].id, rule);
+  await activate({ ...input, read: true }, rule);
+  const copy = await activate(input);
+  assert.equal(copy.rules.length, 2);
+  const other = copy.rules[1].id;
+  assert.equal(
+    (await run("order", { rule: other, step: -1 })).rules[0].id,
+    other,
+  );
+  await run("pause", { rule: other });
+  await run("remove", { rule: other });
+  const applied = await activate(input, rule, true);
+  assert.equal(subjects("Papelera").length, 2);
+  restart();
+  await run("undo", { key: applied.events[0].key });
+  await call("sync", { id });
+  assert.equal(subjects("Papelera").length, 1);
+  assert.equal(subjects("INBOX").length, 1);
+});
+
+test("Servers denying partial PEEK still return headers and keep mail unread", async (t) => {
+  const { inbox } = await setup(t, {
+    rejectPeek: true,
+    folders: { INBOX: { messages: letters(1) } },
+  });
+  const [row] = (await inbox()).rows;
+  assert.equal(row.subject, "Mensaje 1");
+  assert.ok(row.unread);
+  assert.equal(row.snippet, undefined);
 });

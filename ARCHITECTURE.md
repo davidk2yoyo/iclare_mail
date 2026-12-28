@@ -187,3 +187,9 @@ Local Whisper serializes speculative snapshots and final phrases, dropping stale
 El servicio de redacción mantiene la lectura incremental del proveedor para detectar progreso y cancelación. El texto visible se libera después de validar la respuesta completa. El editor integrado y el servidor comparten la validación. Ollama local recibe un esquema de un solo campo para la corrección. Una respuesta sin una edición verificable conserva el original y muestra el motivo.
 
 Los agentes reservan las lecturas antes de consultar el contenido del primer mensaje. El registro guarda hasta 250 tareas por cuenta y una lista acotada de identificadores recientes para evitar duplicados. Si todas las plazas están protegidas aparece un aviso. La recuperación depende de que el mensaje siga en la ventana sincronizada. Las escrituras se tratan por separado. El lector de facturas compara cantidades en unidades menores y remite al original cuando no puede establecer un total único.
+
+## Filtros de correo de escritorio
+
+MailFilters usa el selector de FolderPicker. La ruta local de filtros comparte la exclusión por cuenta de gateway, el almacén de sesiones y el cliente de correo. La vista previa usa UID SEARCH y confirma los identificadores, la carpeta y UIDVALIDITY antes de aplicar cambios. Cada lote guarda la intención y el historial permite compensar mensajes individuales. Las reglas de automations mantienen su autorización anterior. No interviene un modelo.
+
+La búsqueda unificada lee páginas de cada bandeja IMAP. Para localizar más resultados consulta por separado las carpetas seleccionables que devuelve el servidor. Se muestran accesos por cuenta y ruta, y los mensajes se piden al abrirlos. Cada fragmento usa hasta 512 bytes de una parte text/plain, hasta 50 mensajes por solicitud y 140 caracteres visibles. Se omite ante error y se excluye de la copia de cabeceras recordada en la bóveda.
