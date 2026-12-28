@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readItems, readTurn } from "../src/agent-contract.ts";
 import { writingPrompt } from "../src/assistant.ts";
 import {
+  always,
   batches,
   byNumbers,
   excerpt,
@@ -13,6 +14,7 @@ import {
   mailList,
   newTalk,
   pairs,
+  planOf,
 } from "../src/mail-chat.ts";
 const a = { id: "x", address: "alex@example.test", kind: "imap" };
 const now = new Date(2027, 0, 15, 10).getTime();
@@ -144,7 +146,97 @@ test("Model answers are reduced to known fields", () => {
       digest: "delete",
       send: "all",
     }),
-    { answer: "", read: [], show: ["3"], reply: "7", note: "", digest: "" },
+    {
+      actions: [],
+      answer: "",
+      read: [],
+      show: ["3"],
+      reply: "7",
+      note: "",
+      digest: "",
+    },
   );
   assert.equal(readTurn({ answer: " " }), undefined);
+});
+
+test("What Clara may change is a closed list and incomplete orders are dropped", () => {
+  const turn = readTurn({
+    answer: "Propongo esto",
+    actions: [
+      { do: "send", mails: ["1"] },
+      { do: "move", mails: ["1"], folder: "" },
+      { do: "trash", mails: [] },
+      { do: "filter", folder: "Facturas" },
+      { do: "Mover", mails: "1, 2, x", folder: " Facturas ", bcc: "z" },
+    ],
+    search: { text: "luz", since: "2027-13-40", unread: "true", sql: "x" },
+  });
+  assert.deepEqual(turn.actions, [
+    {
+      do: "move",
+      mails: ["1", "2"],
+      folder: "Facturas",
+      from: "",
+      subject: "",
+      contains: "",
+    },
+  ]);
+  assert.equal(turn.search.since, "");
+  assert.equal(turn.search.unread, true);
+  assert.equal("sql" in turn.search, false);
+});
+test("A plan uses folders that exist, moves each message once and stays in its account", () => {
+  const talk = newTalk();
+  const b = { id: "y", address: "otra@example.test", kind: "imap" };
+  const all = [
+    mail("1", "luz@example.test", 1),
+    mail("2", "Tienda", 2, { sender: "tienda@example.test" }),
+    { ...mail("3", "Banco", 3), a: b },
+  ];
+  mailList(talk, all, 9000, true);
+  const shelves = {
+    x: [{ path: "Casa/Facturas", name: "Facturas", role: "custom" }],
+    y: [],
+  };
+  const empty = { from: "", subject: "", contains: "" };
+  const steps = planOf(
+    talk,
+    all,
+    [
+      { do: "move", mails: ["1", "3"], folder: "facturas", ...empty },
+      { do: "move", mails: ["1", "2"], folder: "Compras", ...empty },
+      { do: "folder", mails: [], folder: "Facturas", ...empty },
+    ],
+    shelves,
+    "x",
+  );
+  assert.deepEqual(
+    steps.map((s) => [s.account, s.folder, !!s.fresh, s.mails.length]),
+    [
+      ["x", "Casa/Facturas", false, 1],
+      ["y", "facturas", true, 1],
+      ["x", "Compras", true, 1],
+    ],
+  );
+  assert.equal(steps[0].mails[0].ref, "x:1:1:INBOX");
+  steps[1].mails[0].out = true;
+  assert.deepEqual(
+    always({ steps, state: "done", undo: [] }).map((s) => [s.from, s.folder]),
+    [
+      ["luz@example.test", "Casa/Facturas"],
+      ["tienda@example.test", "Compras"],
+    ],
+  );
+});
+test("Pending is this week and what was never opened in the last month", () => {
+  const more = [
+    ...rows,
+    mail("905", "Boletín", 24 * 20, { unread: true, robot: true }),
+    mail("906", "Vieja", 24 * 40, { unread: true }),
+    mail("907", "Leída", 24 * 20),
+  ];
+  assert.deepEqual(
+    inRange(more, "pending", now).map((m) => m.id),
+    ["901", "902", "903"],
+  );
 });

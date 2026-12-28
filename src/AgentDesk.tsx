@@ -9,7 +9,8 @@ import { X, Sparkles, ArrowUp, Pause, Play, ChevronRight } from "lucide-react";
 import { request, type Account, type Header } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import { calendar } from "./MailAgent";
-import { MailChat } from "./MailChat";
+import { MailChat, tool } from "./MailChat";
+import { ClaraConnect } from "./ClaraConnect";
 import "./desk.css";
 type Plan = {
   match: string;
@@ -17,8 +18,10 @@ type Plan = {
   target: string;
   steps: string[];
   es: boolean;
+  auto?: boolean;
 };
 type Event = {
+  actions?: string[];
   engine?: "ai" | "local";
   request?: string;
   reason?: string;
@@ -58,7 +61,14 @@ type Props = {
   rows: (Header & { a: Account; epoch: string })[];
   initial: string;
   close: () => void;
-  open: (id: string, msg: string, epoch: string, text?: string) => void;
+  open: (
+    id: string,
+    msg: string,
+    epoch: string,
+    text?: string,
+    place?: { folder: string; subject: string },
+  ) => void;
+  changed: () => void;
   legacy: (id: string, flows: boolean) => void;
 };
 export function AgentDesk(props: Props) {
@@ -67,7 +77,7 @@ export function AgentDesk(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const { profile } = useAi();
   const smart = isProvider(profile?.routes?.automation ?? profile?.writer);
-  const [chosen, view] = useState<"chat" | "agents">();
+  const [chosen, view] = useState<"chat" | "agents" | "connect">();
   // Text handed from one side to the other. The key starts it only once.
   const [handed, hand] = useState<{ text: string; n: number }>();
   const mode = chosen ?? (smart ? "chat" : "agents");
@@ -82,19 +92,19 @@ export function AgentDesk(props: Props) {
     <dialog
       ref={dialog}
       className="mailAgent desk"
-      aria-label={t("Inbox agent", "Agente de correo")}
+      aria-label="Clara"
       onCancel={close}
     >
       <div>
         <div className="agentHeading">
           <Sparkles />
-          <h2>{t("Inbox agent", "Agente de correo")}</h2>
+          <h2>Clara</h2>
           <button aria-label={t("Close", "Cerrar")} onClick={close}>
             <X />
           </button>
         </div>
         <div className="agentTabs" role="group">
-          {(["chat", "agents"] as const).map((v) => (
+          {(["chat", "agents", "connect"] as const).map((v) => (
             <button
               key={v}
               aria-pressed={mode === v}
@@ -103,16 +113,24 @@ export function AgentDesk(props: Props) {
                 view(v);
               }}
             >
-              {v === "chat" ? t("Chat", "Conversar") : t("Agents", "Agentes")}
+              {v === "chat"
+                ? t("Chat", "Conversar")
+                : v === "agents"
+                  ? t("Automatic", "Automático")
+                  : t("Other AIs", "Otras IA")}
             </button>
           ))}
         </div>
-        {mode === "chat" ? (
+        {mode === "connect" ? (
+          <ClaraConnect tr={t} accounts={accounts} />
+        ) : mode === "chat" ? (
           <MailChat
             key={handed?.n ?? 0}
             tr={t}
             rows={props.rows}
             open={props.open}
+            main={props.initial}
+            changed={props.changed}
             initial={handed?.text}
             automate={(text) => pass("agents", text)}
           />
@@ -163,6 +181,7 @@ function Studio({
   id,
   open,
   chat,
+  changed,
   wish,
 }: Props & { id: string; wish?: string; chat: (text: string) => void }) {
   const es = t("en", "es") === "es",
@@ -178,6 +197,7 @@ function Studio({
     remind: t("Remind", "Recordar"),
     reply: t("Draft reply", "Preparar respuesta"),
     report: t("Report", "Reporte"),
+    sort: t("Sort into my folders", "Ordenar en mis carpetas"),
   };
   const samples: [string, string, string[], string][] = [
     [
@@ -209,6 +229,12 @@ function Studio({
       "",
       ["summary", "report"],
       "friday",
+    ],
+    [
+      t("Clara sorts what arrives", "Clara ordena lo que llega"),
+      "",
+      ["sort"],
+      "arrival",
     ],
   ];
   const [q, ask] = useState(wish ?? ""),
@@ -303,9 +329,14 @@ function Studio({
   }
   const row = list.find((r) => r.id === uid);
   const readable = !!plan?.steps.some((k) =>
-    ["classify", "summary", "extract", "reply", "report"].includes(k),
+    ["classify", "summary", "extract", "reply", "report", "sort"].includes(k),
   );
-  const withAi = useAiHere && readable && isProvider(provider);
+  const sorting = !!plan?.steps.includes("sort");
+  const withAi = (useAiHere || sorting) && readable && isProvider(provider);
+  const acts = !!plan?.steps.some((k) =>
+    ["sort", "move", "read", "star"].includes(k),
+  );
+  const blocked = sorting && !withAi;
   const pending = view.events.filter((e) => e.status === "pending");
   const state: Record<string, string> = {
     queued: t("Waiting to read", "En cola de lectura"),
@@ -356,7 +387,11 @@ function Studio({
           ? { provider, model, daily }
           : undefined;
       const data = {
-        plan: plan && { ...plan, ai },
+        plan: plan && {
+          ...plan,
+          auto: (acts && plan.auto) || undefined,
+          ai,
+        },
         message: uid,
         epoch: row?.epoch,
         confirm: true,
@@ -372,7 +407,7 @@ function Studio({
           say(
             op === "once"
               ? t("See activity", "Consulta la actividad")
-              : t("Agent saved", "Agente guardado"),
+              : t("Saved", "Guardado"),
           );
         }
       }
@@ -410,7 +445,14 @@ function Studio({
   }
   function template(i: number) {
     const [, match, steps, trigger] = samples[i];
-    edit({ match, steps, trigger, target: i === 3 ? samples[3][0] : "", es });
+    edit({
+      match,
+      steps,
+      trigger,
+      target: i === 3 ? samples[3][0] : "",
+      es,
+      ...(i === 5 ? { auto: true } : {}),
+    });
   }
   function interpret() {
     const s = q.trim().toLowerCase();
@@ -513,7 +555,7 @@ function Studio({
             {e.reason === "cap"
               ? t(
                   "Daily maximum for this agent reached. It continues tomorrow.",
-                  "Este agente llegó a su máximo diario. Continúa mañana.",
+                  "Llegó a su máximo diario. Continúa mañana.",
                 )
               : errorText(Error(e.reason), t)}
           </p>
@@ -556,7 +598,7 @@ function Studio({
     <section>
       <div className="deskLine">
         {[
-          t("My agents", "Mis agentes"),
+          t("My automations", "Lo que hace sola"),
           t("To approve", "Por aprobar") + " · " + pending.length,
           t("Activity", "Actividad"),
         ].map((v, i) => (
@@ -605,7 +647,7 @@ function Studio({
               <div className="deskLine">
                 <button disabled={busy} onClick={() => propose(q)}>
                   <Sparkles />
-                  {t("Create an agent from this", "Crear un agente con esto")}
+                  {t("Prepare it", "Prepararlo")}
                 </button>
                 <label>
                   <input
@@ -686,7 +728,15 @@ function Studio({
                         ...plan,
                         steps: plan.steps.includes(k)
                           ? plan.steps.filter((x) => x !== k)
-                          : [...plan.steps, k],
+                          : [
+                              // One destination: a folder, or the one Clara picks.
+                              ...plan.steps.filter(
+                                (x) =>
+                                  !["move", "sort"].includes(k) ||
+                                  !["move", "sort"].includes(x),
+                              ),
+                              k,
+                            ],
                       })
                     }
                   >
@@ -720,12 +770,34 @@ function Studio({
                   ))}
                 </select>
               </label>
+              {acts && (
+                <label className="deskAi">
+                  <input
+                    type="checkbox"
+                    checked={!!plan.auto}
+                    onChange={(e) => edit({ ...plan, auto: e.target.checked })}
+                  />
+                  {t(
+                    "Do it without asking me. I can undo it.",
+                    "Hacerlo sin preguntarme. Lo puedo deshacer.",
+                  )}
+                </label>
+              )}
+              {blocked && (
+                <small role="alert">
+                  {t(
+                    "Connect an AI provider in Settings to sort into folders.",
+                    "Conecta un proveedor de IA en Ajustes para ordenar en carpetas.",
+                  )}
+                </small>
+              )}
               {readable && isProvider(provider) && (
                 <>
                   <label className="deskAi">
                     <input
                       type="checkbox"
-                      checked={useAiHere}
+                      checked={useAiHere || sorting}
+                      disabled={sorting}
                       onChange={(e) => {
                         allowAi(e.target.checked);
                         display(undefined);
@@ -758,17 +830,23 @@ function Studio({
               <small>
                 {withAi
                   ? t(
-                      "The sender, subject, text and first PDF of each matching message are sent to this provider, with cost. Mailbox changes and replies always wait for your approval.",
-                      "Se envían a este proveedor el remitente, asunto, texto y primer PDF de cada correo que coincida, con coste. Los cambios y las respuestas siempre esperan tu aprobación.",
-                    )
+                      "The sender, subject, text and first PDF of each matching message are sent to this provider, with cost. Replies always wait for your approval.",
+                      "Se envían a este proveedor el remitente, asunto, texto y primer PDF de cada correo que coincida, con coste. Las respuestas siempre esperan tu aprobación.",
+                    ) +
+                    (sorting
+                      ? t(
+                          " Your folder names are sent too. Mail that fits no folder stays in the inbox.",
+                          " También los nombres de tus carpetas. Lo que no encaje en ninguna se queda en la bandeja.",
+                        )
+                      : "")
                   : t(
-                      "Without AI: fixed rules on this computer. Mailbox changes and replies always wait for your approval.",
-                      "Sin IA: reglas fijas en este equipo. Los cambios y las respuestas siempre esperan tu aprobación.",
+                      "Without AI: fixed rules on this computer. Replies always wait for your approval.",
+                      "Sin IA: reglas fijas en este equipo. Las respuestas siempre esperan tu aprobación.",
                     )}
               </small>
               <div className="deskLine">
                 <button
-                  disabled={!row || busy || !plan.steps.length}
+                  disabled={!row || busy || blocked || !plan.steps.length}
                   onClick={() => run("preview")}
                 >
                   {t("Test now", "Probar ahora")}
@@ -777,6 +855,7 @@ function Studio({
                   disabled={
                     !row ||
                     busy ||
+                    blocked ||
                     !plan.steps.length ||
                     view.paused ||
                     preview?.matches === false
@@ -787,12 +866,12 @@ function Studio({
                 </button>
                 <button
                   className="primary"
-                  disabled={busy || !plan.steps.length}
+                  disabled={busy || blocked || !plan.steps.length}
                   onClick={() => run("create")}
                 >
                   {withAi
                     ? t("Activate with AI", "Activar con IA")
-                    : t("Activate agent", "Activar agente")}
+                    : t("Activate", "Activar")}
                 </button>
               </div>
               {preview && (
@@ -822,11 +901,19 @@ function Studio({
                     (j.ai.provider !== provider || j.ai.model !== model
                       ? t(
                           " · Paused: your model changed. Create the agent again.",
-                          " · IA detenida: cambiaste de modelo. Crea de nuevo el agente.",
+                          " · IA detenida: cambiaste de modelo. Créala de nuevo.",
                         )
                       : "")
                   : t("Without AI", "Sin IA")}
               </small>
+              {j.auto && (
+                <small>
+                  {t(
+                    "Acts without asking. You can undo it in Activity.",
+                    "Actúa sin preguntar. Puedes deshacerlo en Actividad.",
+                  )}
+                </small>
+              )}
               <button onClick={() => run("remove", { job: j.id })}>
                 {t("Remove", "Quitar")}
               </button>
@@ -865,6 +952,12 @@ function Studio({
                 <ChevronRight />
               </button>
               {details(e)}
+              {!!e.actions?.length && e.target && (
+                <small>
+                  {t("Moved to ", "Movido a ")}
+                  {e.target}
+                </small>
+              )}
               {e.sources && (
                 <details>
                   <summary>{t("Source messages", "Correos incluidos")}</summary>
@@ -907,6 +1000,32 @@ function Studio({
                   {t("Review reply", "Revisar respuesta")}
                 </button>
               ) : null}
+              {!!e.actions?.length && e.status !== "dismissed" && (
+                <button
+                  disabled={busy}
+                  onClick={async () => {
+                    wait(true);
+                    try {
+                      for (const action of [...e.actions!].reverse())
+                        await tool("undo_action", { action });
+                      show(await api("dismiss", { key: e.key }));
+                      changed();
+                      say(t("Undone", "Deshecho"));
+                    } catch {
+                      say(
+                        t(
+                          "It could not be undone. The message may have moved.",
+                          "No se pudo deshacer. Puede que el correo ya no esté ahí.",
+                        ),
+                      );
+                    } finally {
+                      wait(false);
+                    }
+                  }}
+                >
+                  {t("Undo", "Deshacer")}
+                </button>
+              )}
               {["done", "pending", "failed"].includes(e.status) && (
                 <button onClick={() => run("dismiss", { key: e.key })}>
                   {t("Dismiss", "Cerrar tarea")}
@@ -920,14 +1039,14 @@ function Studio({
       <div className="deskLine">
         <small>
           {t(
-            "Agents work while the app is open.",
-            "Los agentes trabajan con la aplicación abierta.",
+            "This works while the app is open.",
+            "Esto funciona con la aplicación abierta.",
           )}
         </small>
         <button onClick={() => run(view.paused ? "resume" : "pause")}>
           {view.paused ? <Play /> : <Pause />}
           {view.paused
-            ? t("Resume agents", "Reanudar agentes")
+            ? t("Resume all", "Reanudar todo")
             : t("Pause all", "Pausar todo")}
         </button>
       </div>

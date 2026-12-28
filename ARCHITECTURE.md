@@ -210,6 +210,12 @@ MailFilters usa el selector de FolderPicker. La ruta local de filtros comparte l
 
 La búsqueda unificada lee páginas de cada bandeja IMAP. Para localizar más resultados consulta por separado las carpetas seleccionables que devuelve el servidor. Se muestran accesos por cuenta y ruta, y los mensajes se piden al abrirlos. Cada fragmento usa hasta 512 bytes de una parte text/plain, hasta 50 mensajes por solicitud y 140 caracteres visibles. Se omite ante error y se excluye de la copia de cabeceras recordada en la bóveda.
 
+## Clara y MCP en 0.24.0
+
+server/mail/tools.mjs reúne las operaciones del buzón con un único registro de cambios. Lo llaman tres clientes: la pantalla (POST /api/mail/tools, con los permisos de la aplicación), los flujos automáticos y server/mail/mcp.mjs (POST /mcp, con clave propia y permisos elegidos). server/clara.mjs traduce la entrada y salida estándar a ese servicio y ofrece las mismas órdenes en la terminal. Cada identificador de mensaje incluye cuenta, UIDVALIDITY, UID y carpeta, por lo que uno antiguo se rechaza en lugar de afectar a otro correo.
+
+El chat admite hasta cuatro solicitudes por turno para buscar antes de contestar. La búsqueda y las propuestas se resuelven en la aplicación. El modelo solo ve números de la conversación.
+
 ## Integración con el asistente de correo en 0.23.0
 
 La sincronización ejecuta primero los filtros IMAP activos y las reglas anteriores. Los agentes, las respuestas de ausencia y la copia de cabeceras usan la bandeja que queda después de esos cambios. El chat recibe la lista de entradas de la aplicación. El permiso de chat no activa filtros ni autoriza envíos. La carpeta de destino y el conjunto de mensajes de una aplicación retroactiva siguen sujetos a la revisión de cada filtro.

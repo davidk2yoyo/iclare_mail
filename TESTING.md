@@ -1,5 +1,9 @@
 # Verification
 
+## Desktop 0.24.0
+
+tests/clara.mjs ejecuta las herramientas, el servidor MCP en sus dos generaciones de protocolo, el puente server/clara.mjs como proceso aparte y la ordenación automática contra el servidor IMAP en memoria. scripts/ai-ui.mjs organiza una bandeja en carpetas desde el chat, excluye un correo, deshace, repite, crea filtros, encuentra un mensaje en otra carpeta y activa **Otras IA**. No se ha probado con una cuenta real, con un proveedor de IA real ni con Claude Desktop, Codex o Cursor instalados.
+
 ## Desktop 0.23.0
 
 Ejecutar npm run check:mail con Node 24 y Chrome. El recorrido scripts/ai-ui.mjs crea un filtro desde el lector, aplica el traslado y abre el chat con las 23 filas restantes. Debe haber cero solicitudes al proveedor antes de usar la IA y ningún contenido del mensaje trasladado en la conversación. MAIL_SHOTS=1 guarda las capturas en screens/ai. El trabajo Linux de Desktop prueba la cuenta, la gestión de carpetas y la IA con correos y proveedores ficticios.

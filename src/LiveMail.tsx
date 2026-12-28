@@ -437,6 +437,16 @@ export function LiveMail({
       if (seq === generation.current) wait(false);
     }
   }
+  const [sought, seek] = useState("");
+  useEffect(() => {
+    const row = sought && list.find((m) => key(m) === sought);
+    if (sought) seek("");
+    if (row) void load(row);
+    else if (sought)
+      note(
+        tr("Message no longer available", "Ese correo ya no está disponible"),
+      );
+  }, [sought]);
   const excluded = new Set(
     [
       body?.reply,
@@ -775,7 +785,7 @@ export function LiveMail({
             onClick={() => (restore ? workspace(true) : agent(true))}
           >
             <Icon name="sparkles" />
-            {tr("Inbox agent", "Agente de correo")}
+            Clara
           </button>
           <button
             aria-label={tr("Sync mail", "Sincronizar correo")}
@@ -1347,17 +1357,42 @@ export function LiveMail({
           initial={scope || selected?.a.id || ""}
           tr={tr}
           close={() => workspace(false)}
+          changed={() => {
+            for (const a of accounts)
+              if (a.kind === "imap") void folders.list(a.id);
+            void refresh([], false, true);
+          }}
           legacy={(id, flows) => {
             workspace(false);
             filter(id);
             if (flows) manage({ id, subject: "" });
             else agent(true);
           }}
-          open={(id, message, epoch, text) => {
-            const row = rows.find(
-              (r) => r.a.id === id && r.id === message && r.epoch === epoch,
-            );
+          open={(id, message, epoch, text, place) => {
+            const row =
+              place && place.folder !== "INBOX"
+                ? undefined
+                : rows.find(
+                    (r) =>
+                      r.a.id === id && r.id === message && r.epoch === epoch,
+                  );
             workspace(false);
+            if (!row && place && accounts.some((a) => a.id === id)) {
+              // Found by Clara outside the synced inbox: go to its folder.
+              const k = JSON.stringify([id, epoch, message]);
+              if (text) reviewReply({ key: k, text });
+              search("");
+              const words = place.subject.replace(/\s+/g, " ").trim();
+              void folders
+                .visit(
+                  place.folder,
+                  words ? { subject: words.slice(0, 120) } : {},
+                  undefined,
+                  id,
+                )
+                .then(() => seek(k));
+              return;
+            }
             if (!row) {
               note(tr("Sync this mailbox", "Sincroniza esta cuenta"));
               return;

@@ -307,7 +307,7 @@ try {
   assert.equal(deliveries.length, 0);
 
   // Chat: an overview in batches, a follow-up, a full read and a draft.
-  await button("Agente de correo").click();
+  await button("Clara").click();
   const desk = page.locator("dialog[open]").last();
   const chat = desk.locator(".mailChat");
   const inbox = 23;
@@ -349,6 +349,42 @@ try {
     if (task !== "chat") return {};
     const data = JSON.parse(prompt.split("\n").at(-1));
     if (/qué hay/i.test(data.content)) return turn({ digest: "all" });
+    if (/^Organízame/.test(data.content)) {
+      assert.match(data.originalEmail, /Carpetas de .*ArchivoPersonal/);
+      const all = [
+        ...data.originalEmail.matchAll(/^(\d+) \| [^\n]*Bolet/gm),
+      ].map((m) => m[1]);
+      const none = { from: "", subject: "", contains: "" };
+      return turn({
+        answer: "Separo la factura y los boletines.",
+        actions: [
+          {
+            do: "move",
+            mails: [line(data.originalEmail, "eva")],
+            folder: "Facturas",
+            ...none,
+          },
+          { do: "move", mails: all, folder: "Boletines", ...none },
+        ],
+      });
+    }
+    if (/registro 781/i.test(data.content)) {
+      const hit = /^(\d+) \|[^\n]*Registro privado 781/m.exec(
+        data.originalEmail,
+      );
+      if (hit) return turn({ answer: "Está en tu archivo.", show: [hit[1]] });
+      return turn({
+        search: {
+          text: "781",
+          from: "",
+          subject: "",
+          since: "",
+          before: "",
+          folder: "",
+          unread: false,
+        },
+      });
+    }
     if (/solo los de Luis/i.test(data.content)) {
       assert.match(data.conversation, /Mostrados en orden: \d+/);
       return turn({
@@ -369,6 +405,7 @@ try {
     }
     return turn({ answer: "Listo" });
   };
+  await chat.getByRole("heading", { name: "Hola, soy Clara" }).waitFor();
   await shot("chat-vacio");
   const say = async (words) => {
     await chat.getByLabel("Mensaje", { exact: true }).fill(words);
@@ -458,9 +495,70 @@ try {
   await chat.locator(".chatDraft").nth(1).waitFor();
   assert.equal(provider.calls.at(-1).task, "revise");
   await shot("chat-borrador");
+  // Organizing: reviewed first, one message left out, done, undone and done again.
+  await say("Organízame la bandeja en carpetas");
+  const plan = chat.locator(".chatPlan").last();
+  await plan.getByText("Mover a Boletines").waitFor();
+  assert.equal(await plan.getByText("carpeta nueva").count(), 2);
+  await plan.getByText("Ver correos").last().click();
+  await plan.locator("details").last().locator("input").first().uncheck();
+  await plan.getByText("19 correos").waitFor();
+  await plan.scrollIntoViewIfNeeded();
+  await shot("chat-organizar");
+  assert.ok(!imap.boxes.has("Boletines"));
+  await plan.getByRole("button", { name: "Hacerlo", exact: true }).click();
+  await plan.getByText("Hecho", { exact: true }).waitFor();
+  assert.equal(imap.boxes.get("Boletines").messages.length, 19);
+  assert.equal(imap.boxes.get("Facturas").messages.length, 1);
+  await plan.scrollIntoViewIfNeeded();
+  await shot("chat-organizado");
+  await plan.getByRole("button", { name: "Deshacer" }).click();
+  await plan.getByText("Deshecho", { exact: true }).waitFor();
+  assert.equal(imap.boxes.get("Boletines").messages.length, 0);
+  assert.equal(imap.boxes.get("INBOX").messages.length, inbox);
+  await page.waitForTimeout(600);
+  await say("Organízame la bandeja en carpetas");
+  const again = chat.locator(".chatPlan").nth(1);
+  await again.getByRole("button", { name: "Hacerlo", exact: true }).click();
+  await again.getByRole("button", { name: "Hacerlo siempre" }).click();
+  const always = chat.locator(".chatPlan").nth(2);
+  await always.getByText("Mover siempre a Boletines").waitFor();
+  await always.scrollIntoViewIfNeeded();
+  await shot("chat-siempre");
+  await always.getByRole("button", { name: "Hacerlo", exact: true }).click();
+  await always.getByText("Hecho", { exact: true }).waitFor();
+  assert.equal(imap.boxes.get("INBOX").messages.length, 2);
+  // Searching reaches the messages that are not in the inbox.
+  await say("busca el registro 781");
+  await chat.getByText("Está en tu archivo.").waitFor();
+  const kept = chat.locator(".chatTurn").last().locator(".chatMail");
+  await kept.getByText("ArchivoPersonal").waitFor();
+  await shot("chat-buscar");
+  await kept.click();
+  await page.locator(".liveBody").getByText("Solo para archivo 781.").waitFor();
+  // The unsent reply is still there. Close it to go on.
+  await page
+    .locator(".liveEditor[open]")
+    .getByRole("button", { name: "Cerrar", exact: true })
+    .first()
+    .click();
+  await button("Clara").click();
+  // Other assistants: off by default, and the key is hidden on screen.
+  await button("Otras IA").click();
+  await button("Activar").click();
+  await button("Copiar con mi clave").waitFor();
+  assert.match(await desk.locator("pre").innerText(), /••••/);
+  await shot("otras-ia");
+  await button("Claude Code").click();
+  await desk.getByText(/claude mcp add/).waitFor();
+  await button("Automático").click();
+  await button("Clara ordena lo que llega").click();
+  await desk.getByText("Hacerlo sin preguntarme. Lo puedo deshacer.").waitFor();
+  await shot("automatico");
+  await button("Conversar").click();
   // Closing the panel keeps the conversation.
   await desk.getByRole("button", { name: "Cerrar", exact: true }).click();
-  await button("Agente de correo").click();
+  await button("Clara").click();
   assert.equal(await chat.locator(".chatDraft").count(), 2);
   await chat
     .locator(".chatDraft")
@@ -479,7 +577,7 @@ try {
     1,
   );
   // Stop leaves the conversation usable.
-  await button("Agente de correo").click();
+  await button("Clara").click();
   script = () => ({ wait: 1500 });
   await say("espera");
   await button("Detener").click();
@@ -523,7 +621,7 @@ try {
   script = (task) => (task === "summary" ? { status: 503 } : {});
   await button("Probar todas las funciones").click();
   await button("Copiar informe").waitFor();
-  assert.equal(await page.locator(".aiCheck li").count(), 13);
+  assert.equal(await page.locator(".aiCheck li").count(), 14);
   assert.equal(await page.locator('.aiCheck li[data-state="fail"]').count(), 1);
   await page.locator(".aiCheck").scrollIntoViewIfNeeded();
   await shot("prueba");

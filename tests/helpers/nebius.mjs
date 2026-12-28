@@ -21,11 +21,13 @@ export const answers = {
     request: "Enviar el contrato firmado",
     due: "",
     draft: "Hola, Ana: te enviaré el contrato. El lunes: [PENDIENTE]",
+    folder: "",
   }),
   digest: JSON.stringify({
     items: [{ id: "1", group: "urgent", summary: "Pide el contrato", due: "" }],
   }),
   chat: JSON.stringify({
+    actions: [],
     answer: "Ana pide el contrato.",
     read: [],
     show: ["1"],
@@ -41,9 +43,9 @@ export const answers = {
   }),
 };
 const marks = [
-  ["agent", "cinco claves de texto"],
+  ["agent", "seis claves de texto"],
   ["digest", "La publicidad nunca es urgente"],
-  ["chat", "Eres el asistente del buzón"],
+  ["chat", "Eres Clara, la asistente"],
   ["ask", "Cita entre comillas"],
   ["revise", "aplicando el cambio pedido"],
   ["learn", "Describe el estilo"],

@@ -1,5 +1,15 @@
 # Security boundary
 
+## Desktop 0.24.0 · Clara and other assistants
+
+- One catalogue of tools (server/mail/tool-list.mjs) serves Clara, the automatic sorting and MCP. No tool sends mail, erases it permanently or creates a forwarding rule. Filters made through it can move, archive, label, mark or star only.
+- Clara's answer is reduced to a closed list of actions on numbered messages from the conversation. They run after approval. **Organizar sin preguntarme** skips it for moves, marks and folders, never for trash or filters. Folder names are now sent to the chosen provider, and search results from any folder.
+- Each change is recorded before it is made. A lost connection leaves it as uncertain and it is never repeated. Undo uses the exact receipt from the server.
+- MCP is off by default. It listens on the same loopback port and requires a random 256-bit key, compared in constant time. Requests with an Origin or fetch metadata are refused, so web pages cannot use it. The key only opens /mcp, not the application API. Changing it disconnects everyone.
+- The person chooses the accounts and whether other assistants may organize or prepare drafts. Drafts wait in the application until the person sends them. Uses are listed with the name each client declares, which is not verified.
+- Text read by another assistant is processed under that assistant's terms and may contain instructions written by third parties. Tool descriptions say to treat it as information. The absence of a sending tool limits the damage, not the reading.
+- Any program running as the same user can read the key from the configuration of the connected application.
+
 ## Desktop 0.22.0 · Mailbox conversation
 
 - The conversation asks once before sending the account, sender, subject, date and known summary of recent messages from every connected inbox, plus the full text of up to five per question. Permission is bound to provider, model, profile revision and set of accounts, and can be remembered per account. Reset it in My replies.

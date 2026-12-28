@@ -41,7 +41,7 @@ try {
     };
     if (width <= 950) await page.locator("header button").first().click();
     await page.locator("nav").getByText("Correo unificado").click();
-    await click("Agente de correo");
+    await click("Clara");
     await page.locator(".grantChoice button").nth(1).click();
     await snap("access");
     await click("Permitir acceso");
@@ -63,7 +63,7 @@ try {
     await click("Reanudar");
     await page.locator(".agentHeading button").click();
     await click("Sincronizar correo");
-    await click("Agente de correo");
+    await click("Clara");
     await page.locator(".agentTabs button").nth(1).click();
     await page.getByText(/Restantes 4/).waitFor();
     await snap("tasks");

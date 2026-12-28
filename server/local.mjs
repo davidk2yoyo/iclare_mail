@@ -77,6 +77,19 @@ createServer(async (req, res) => {
         .end(JSON.stringify({ connected, vault: !!vault }));
       return;
     }
+    if (path === "/mcp") {
+      const response = await mail.mcp(
+        new Request(origin + req.url, {
+          method: req.method,
+          headers: req.headers,
+          ...(req.method === "POST" ? { body: req, duplex: "half" } : {}),
+        }),
+      );
+      res
+        .writeHead(response.status, Object.fromEntries(response.headers))
+        .end(Buffer.from(await response.arrayBuffer()));
+      return;
+    }
     if (
       launch &&
       path.startsWith("/api/") &&

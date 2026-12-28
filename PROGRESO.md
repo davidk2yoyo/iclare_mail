@@ -138,3 +138,7 @@ Queda pendiente para una fase posterior de IA proponer carpetas, mover con una s
 El 28 de diciembre de 2026 se reunieron e4be90c (correo) y 4fcac25 (IA) en fix/desktop-integrado. La versión de revisión distingue este instalador de los anteriores. Las funciones de filtros y los agentes comparten el servicio de correo y conservan autorizaciones independientes.
 
 Se verificaron 129 pruebas de Node, los recorridos de escritorio y carpetas y 15 tareas de IA simulada. En la prueba conjunta, un filtro movió un mensaje de una bandeja de 24 sin usar el proveedor de IA. El resumen posterior incluyó 23 mensajes, sin el asunto ni el texto del trasladado. La captura a 390 px agotó el tiempo en el primer recorrido. Al desactivar las animaciones durante la captura y separar su plazo del de las acciones se pudo revisar la pantalla. npm registró cero vulnerabilidades, 80 firmas y 38 certificaciones verificadas. Las pruebas no miden la latencia, la disponibilidad ni la calidad de una cuenta de IA real.
+
+## 16 · Clara y MCP · 0.24.0
+
+La rama fix/desktop-clara parte de 8371df7. Añade las herramientas comunes, Clara, la ordenación automática y el acceso para otras IA. Se verificaron 139 pruebas de Node y los recorridos de escritorio, carpetas e IA con correos y proveedores ficticios. Queda fuera la comprobación con cuentas, modelos y clientes MCP reales.

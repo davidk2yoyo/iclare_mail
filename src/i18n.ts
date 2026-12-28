@@ -74,7 +74,7 @@ export const labels: Record<string, [string, string]> = {
   approve: ["Approve", "Aprobar"],
   see: ["View all", "Ver todo"],
   results: ["Results", "Resultados"],
-  assistant: ["Inbox Agent", "Agente de correo"],
+  assistant: ["Clara", "Clara"],
   bills: ["Finance Agent", "Agente financiero"],
   reminder: ["Follow-up Agent", "Agente de seguimiento"],
   add: ["Add", "Añadir"],

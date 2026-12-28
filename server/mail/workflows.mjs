@@ -9,6 +9,7 @@ import {
 import { evidence } from "../../src/evidence.ts";
 import { pdfText } from "./pdf.mjs";
 import { validProposal } from "../../src/agent-contract.ts";
+import { encodeId } from "./tools.mjs";
 const changes = ["star", "read", "move"];
 const day = 86400000;
 function check(x) {
@@ -16,13 +17,16 @@ function check(x) {
 }
 function validate(p) {
   check(p && typeof p.es === "boolean");
-  const { es, ai, ...proposal } = p;
+  const { es, ai, auto, ...proposal } = p;
   check(validProposal(proposal));
+  check(auto === undefined || typeof auto === "boolean");
+  check(!p.steps.includes("sort") || (ai && !p.steps.includes("move")));
   return {
     ...proposal,
     match: p.match.trim(),
     target: p.target.trim(),
     es,
+    ...(auto ? { auto: true } : {}),
     ...(ai ? { ai: grant(ai) } : {}),
   };
 }
@@ -39,7 +43,7 @@ function grant(v) {
   );
   return { provider: v.provider, model: v.model, daily: v.daily };
 }
-const smart = ["classify", "summary", "extract", "reply"];
+const smart = ["classify", "summary", "extract", "reply", "sort"];
 const reasons = [
   "credential",
   "missing",
@@ -80,6 +84,7 @@ export function workflows(
   rules,
   write,
   ai,
+  box,
 ) {
   const get = (id) =>
     store.feature("workflows", id) ?? { jobs: [], events: [], paused: false };
@@ -192,6 +197,14 @@ export function workflows(
         pdf = true;
       }
     }
+    // Clara may only choose among folders the person already has.
+    const shelves =
+      wanted && p.steps.includes("sort")
+        ? (await socket(a, null, { kind: "folders", folderOp: true }))
+            .filter((f) => f.role === "custom" && !f.closed)
+            .slice(0, 60)
+            .map((f) => f.path)
+        : [];
     const proof = evidence(text);
     let type = category(text);
     const style = choose(
@@ -205,13 +218,18 @@ export function workflows(
           p,
           {
             task: "agent",
-            text: p.steps.includes("reply")
-              ? p.es
-                ? "Prepara también una respuesta completa."
-                : "Also write a complete reply."
-              : p.es
-                ? "No hace falta respuesta."
-                : "No reply needed.",
+            text:
+              (p.steps.includes("reply")
+                ? p.es
+                  ? "Prepara también una respuesta completa."
+                  : "Also write a complete reply."
+                : p.es
+                  ? "No hace falta respuesta."
+                  : "No reply needed.") +
+              (shelves.length
+                ? (p.es ? " Carpetas: " : " Folders: ") +
+                  JSON.stringify(shelves)
+                : ""),
             context: [
               (p.es ? "De: " : "From: ") + row.from,
               (p.es ? "Asunto: " : "Subject: ") + row.subject,
@@ -231,6 +249,8 @@ export function workflows(
         )
       : undefined;
     const digest = answer === undefined ? undefined : JSON.parse(answer);
+    // Without the AI nobody can choose a folder. Say so instead of "done".
+    if (!digest && p.steps.includes("sort")) throw new AiError("model");
     if (digest) type = digest.type;
     const draft = !p.steps.includes("reply")
       ? undefined
@@ -243,6 +263,7 @@ export function workflows(
               : "Thank you for your email. I’ll review it and get back to you.",
             p.es,
           );
+    const shelf = shelves.find((f) => f === digest?.folder);
     const until = proof.due || digest?.due || "";
     const due = until ? new Date(until + "T09:00:00").getTime() : 0;
     const at = p.steps.includes("remind")
@@ -262,8 +283,12 @@ export function workflows(
       issuer: proof.issuer || row.from,
       subject: row.subject,
       steps: p.steps,
-      target: p.target,
-      changes: p.steps.filter((x) => changes.includes(x)),
+      target: shelf ?? p.target,
+      // Moving goes last: it gives the message a new number.
+      changes: [
+        ...changes.filter((x) => x !== "move" && p.steps.includes(x)),
+        ...(shelf || p.steps.includes("move") ? ["move"] : []),
+      ],
     };
   }
   async function execute(id, a, snap, key) {
@@ -324,6 +349,7 @@ export function workflows(
             },
       );
       save(id, next);
+      if (p.auto && event.status === "pending") await settle(id, key);
     } catch (error) {
       if (accounts.get(id) === a) {
         const next = get(id),
@@ -344,6 +370,48 @@ export function workflows(
       }
     } finally {
       running.delete(lock);
+    }
+  }
+  /** The person allowed this agent to act alone. Each change can be undone. */
+  async function settle(id, key) {
+    while (box) {
+      const s = get(id),
+        e = s.events.find((x) => x.key === key),
+        change = e?.changes?.[0];
+      // A message with a reply to review stays in the inbox.
+      if (
+        !change ||
+        s.paused ||
+        e.status !== "pending" ||
+        (change === "move" && e.draft)
+      )
+        return;
+      e.status = "uncertain";
+      save(id, s);
+      const ids = [encodeId(id, e.epoch, e.message, "INBOX")];
+      const result = await box
+        .call(
+          change === "move" ? "move_mail" : "mark_mail",
+          change === "move" ? { ids, folder: e.target } : { ids, as: change },
+          id,
+        )
+        .catch((error) => ({ error }));
+      const now = get(id),
+        item = now.events.find((x) => x.key === key);
+      if (!item) return;
+      if (result.error) {
+        // Nothing happened: leave it for the person. Otherwise do not repeat it.
+        if (result.error.code !== "uncertain") item.status = "pending";
+        save(id, now);
+        return;
+      }
+      item.changes.shift();
+      item.actions = [
+        ...(item.actions ?? []),
+        ...result.actions.filter((x) => x.can_undo).map((x) => x.action),
+      ];
+      item.status = item.changes.length || item.draft ? "pending" : "done";
+      save(id, now);
     }
   }
   /** Friday digest: senders and subjects only. Bodies are never sent. */
@@ -469,6 +537,7 @@ export function workflows(
       const rows = snap.rows.filter(
         (r) =>
           matches(p, r) &&
+          !box?.restored(id, snap.epoch, r.id) &&
           (p.trigger === "friday" ||
             (p.trigger === "delay"
               ? !r.robot &&

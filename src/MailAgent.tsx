@@ -65,7 +65,7 @@ export function MailAgent(props: Props) {
   useEffect(() => {
     ref.current?.showModal();
   }, []);
-  const title = tr("Inbox agent", "Agente de correo");
+  const title = tr("Follow-ups and queries", "Seguimientos y consultas");
   return (
     <dialog ref={ref} className="mailAgent" aria-label={title} onCancel={close}>
       <div>

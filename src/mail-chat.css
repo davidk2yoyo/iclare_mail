@@ -275,3 +275,216 @@ dialog.mailAgent.desk:has(.mailChat) {
     margin: 0 0 8px 6px;
   }
 }
+.chatEmpty > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+.mailAgent .chatEmpty button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 9px 14px;
+  font-size: 14px;
+  color: var(--text);
+}
+.mailAgent .chatEmpty button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.chatPlan {
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: 14px;
+  overflow: hidden;
+  font-size: 14px;
+}
+.planStep {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.planStep[data-off="true"] > :not(label:first-child) {
+  opacity: 0.45;
+}
+.desk section.mailChat .planStep label,
+.desk section.mailChat .chatAuto {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 0;
+  gap: 10px;
+  margin: 0;
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.desk .planStep input,
+.desk .chatAuto input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.desk section.mailChat .chatAuto {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.planStep i {
+  white-space: nowrap;
+}
+.planStep > label > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.planStep b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.planStep em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.planStep i,
+.planStep small,
+.planStep > p {
+  font-style: normal;
+  color: var(--mid);
+  font-size: 13px;
+}
+.planStep > p,
+.planStep details {
+  padding-inline-start: 26px;
+}
+.planStep > p {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.planStep summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+  padding: 2px 0;
+}
+.planStep details {
+  max-height: 260px;
+  overflow-y: auto;
+}
+.desk section.mailChat .planStep details label {
+  padding: 5px 0;
+}
+.planStep details span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--mid);
+}
+.planStep details b {
+  color: var(--text);
+  margin-inline-end: 6px;
+}
+.chatPlan > p[role="alert"] {
+  padding: 10px 14px 0;
+  color: var(--text);
+}
+.planFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  color: var(--mid);
+}
+.planFoot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 600;
+}
+.mailAgent .planFoot button {
+  gap: 6px;
+  padding: 8px 12px;
+}
+.desk section.claraConnect {
+  border: 0;
+  gap: 16px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.claraConnect h3 {
+  font-size: 18px;
+  margin: 0 0 6px;
+}
+.claraConnect p {
+  color: var(--mid);
+}
+.claraConnect > button {
+  justify-self: start;
+}
+.claraConnect fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.claraConnect legend {
+  font-weight: 600;
+  padding: 0 0 6px;
+}
+.desk section.claraConnect label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0;
+  gap: 10px;
+  font-weight: 400;
+}
+.desk .claraConnect input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+}
+.claraConnect pre {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.claraConnect summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.claraConnect ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.claraConnect li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.claraConnect time {
+  margin-inline-start: auto;
+  color: var(--mid);
+}

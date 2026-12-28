@@ -401,9 +401,21 @@ export function mailFilters(store, accounts, cache, socket) {
         ];
     }
   };
+  /** Messages a person put back are not sorted again. */
+  function restored(id, epoch, uids) {
+    const s = get(id);
+    s.restored = [
+      ...uids.map((uid) => epoch + ":" + uid),
+      ...(s.restored ?? []),
+    ].slice(0, 1250);
+    save(id, s);
+  }
   return {
     run,
     sync,
+    restored,
+    isRestored: (id, epoch, uid) =>
+      !!get(id).restored?.includes(epoch + ":" + uid),
     decorate,
     changed,
     active: (id) => get(id).rules.some((r) => !r.paused),

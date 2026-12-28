@@ -416,9 +416,7 @@ try {
         )
           await page.locator(".nativeOptions button").click();
         if (dest === "phase5" || dest === "agents") {
-          await button(
-            lang === "es" ? "Agente de correo" : "Inbox agent",
-          ).click();
+          await button("Clara").click();
           if (dest === "agents" && lang === "es" && theme === "dark") {
             await button("Facturas").click();
             await button("Ejecutar una vez").click();

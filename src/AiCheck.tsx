@@ -101,7 +101,7 @@ export const checks: Check[] = [
   },
   {
     key: "chat",
-    name: ["Chat about your mail", "Conversar sobre tu correo"],
+    name: ["Chat with Clara", "Conversar con Clara"],
     brief: {
       task: "chat",
       text: "¿Y qué pide ella?",
@@ -116,8 +116,28 @@ export const checks: Check[] = [
     },
   },
   {
+    key: "organize",
+    name: ["Clara organizes in folders", "Clara organiza en carpetas"],
+    brief: {
+      task: "chat",
+      text: "Mueve las facturas a la carpeta Facturas",
+      today: "lunes, 11 de enero de 2027",
+      context:
+        "Carpetas de alex@example.test: INBOX, Facturas\n\nEntrada, más recientes:\n1 | 2027-01-11 | alex@example.test | Tienda | Rebajas | sin leer\n2 | 2027-01-10 | alex@example.test | Luz Norte | Factura de enero\n3 | 2027-01-09 | alex@example.test | Agua | Factura de diciembre",
+    },
+    ok: (s) => {
+      const [a, ...more] = JSON.parse(s).actions;
+      return (
+        !more.length &&
+        a?.do === "move" &&
+        a.folder === "Facturas" &&
+        a.mails.join() === "2,3"
+      );
+    },
+  },
+  {
     key: "agent",
-    name: ["Agent reads and drafts", "Agente que lee y responde"],
+    name: ["Clara reads and drafts", "Clara lee y prepara respuestas"],
     brief: {
       task: "agent",
       text: "Prepara también una respuesta completa.",
@@ -130,7 +150,7 @@ export const checks: Check[] = [
   },
   {
     key: "workflow",
-    name: ["Create an agent", "Crear un agente"],
+    name: ["Automate a task", "Automatizar una tarea"],
     brief: {
       task: "workflow",
       text: "Cuando llegue una factura, extrae los datos y recuérdame el vencimiento",

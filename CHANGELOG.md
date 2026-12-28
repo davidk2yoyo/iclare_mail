@@ -1,5 +1,13 @@
 # iClare Mail
 
+## 0.24.0 · Clara
+
+- El agente de correo se llama **Clara**. Busca en el servidor y en todas las carpetas, propone cómo organizar la bandeja, mueve, archiva, envía a la papelera, marca, destaca, crea carpetas y crea filtros. Los cambios se revisan juntos, se pueden quitar correos sueltos y los traslados y las marcas se deshacen.
+- **Hacerlo siempre** convierte una organización en filtros por remitente que funcionan sin IA. **Organizar sin preguntarme** omite la revisión, salvo para la papelera y los filtros.
+- **Pendiente** sustituye a **Hoy** como primera consulta: los últimos siete días y lo que sigue sin leer del último mes. Si hoy no llegó nada, Clara lo dice y revisa lo pendiente.
+- **Automático → Clara ordena lo que llega** elige una de tus carpetas para cada correo nuevo. No crea carpetas y deja en la bandeja lo que no encaja. Lo que devuelves a la bandeja no se vuelve a mover.
+- **Otras IA** permite usar el correo desde Claude, Codex, Cursor y otras aplicaciones con MCP, o desde la terminal. Son 18 herramientas con permisos separados para leer, organizar y preparar borradores. Está desactivado de forma predeterminada. Ninguna herramienta envía correos ni los borra definitivamente.
+
 ## 0.23.0 · Correo e IA integrados
 
 - La misma compilación incluye el chat sobre los correos, las respuestas asistidas, la clasificación de la bandeja y los agentes de 0.22.0 junto con las funciones de correo que se describen a continuación.

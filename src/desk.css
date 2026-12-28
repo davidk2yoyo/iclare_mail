@@ -52,12 +52,22 @@ dialog.mailAgent.desk {
   align-items: end;
   gap: 8px;
 }
-.deskAsk label {
+.desk .deskAsk label {
   flex: 1;
   min-width: 0;
+  padding: 0;
 }
-.deskAsk button {
-  padding: 8px;
+.mailAgent .deskAsk button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+}
+.deskAsk button svg {
+  width: 18px;
+  height: 18px;
 }
 .deskCard {
   border: 1px solid var(--line);
@@ -105,6 +115,8 @@ dialog.mailAgent.desk {
 }
 .desk .deskAsk input {
   width: 100%;
+  height: 42px;
+  margin: 6px 0 0;
 }
 .desk .deskCard select {
   max-width: 100%;

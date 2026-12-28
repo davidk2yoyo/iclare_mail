@@ -383,7 +383,7 @@ export async function mailChecks(browser, base = "http://127.0.0.1:4197") {
     await by("Abrir bandeja unificada").click();
     await page.locator(".liveScope").getByText("a@example.test").click();
     await page.locator(".livePrefs input[type=color]").fill("#336699");
-    await by("Agente de correo").click();
+    await by("Clara").click();
     await page.locator(".grantChoice>button").nth(1).click();
     await by("Permitir acceso").click();
     const agentInput = page.getByLabel("Instrucción del agente", {

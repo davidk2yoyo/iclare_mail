@@ -10,6 +10,7 @@ export const allowedSteps = [
   "remind",
   "reply",
   "report",
+  "sort",
 ] as const;
 /** Read one JSON object even when a model adds a sentence or a code block. */
 export function jsonIn(answer: string): unknown {
@@ -39,12 +40,20 @@ const plain = (v: unknown, max: number) =>
         .trim()
         .slice(0, max)
     : "";
+// Some models write "1, 2" or 3 where a list was asked for.
 const ids = (v: unknown, max: number) =>
-  Array.isArray(v)
-    ? [...new Set(v.map((x) => String(x).trim()))]
-        .filter((x) => /^\d{1,6}$/.test(x))
-        .slice(0, max)
-    : [];
+  [
+    ...new Set(
+      (Array.isArray(v)
+        ? v
+        : ["string", "number"].includes(typeof v)
+          ? String(v).split(/[\s,;]+/)
+          : []
+      ).map((x) => String(x).trim()),
+    ),
+  ]
+    .filter((x) => /^\d{1,6}$/.test(x))
+    .slice(0, max);
 export const groups = ["urgent", "reply", "pay", "info"] as const;
 export type Group = (typeof groups)[number];
 export type Item = { id: string; group: Group; summary: string; due: string };
@@ -71,9 +80,52 @@ export function readItems(v: unknown): Item[] | undefined {
   });
   return items.length ? items : undefined;
 }
-export const ranges = ["today", "unread", "week", "all"] as const;
+export const ranges = ["pending", "today", "unread", "week", "all"] as const;
 export type Range = (typeof ranges)[number];
+export const deeds = [
+  "move",
+  "archive",
+  "trash",
+  "read",
+  "unread",
+  "star",
+  "unstar",
+  "folder",
+  "filter",
+] as const;
+// The same order in Spanish, or with the usual synonym.
+const alias: Record<(typeof deeds)[number], string[]> = {
+  move: ["mover", "label", "etiquetar"],
+  archive: ["archivar"],
+  trash: ["papelera", "delete", "borrar", "eliminar"],
+  read: ["mark_read", "leer", "leído"],
+  unread: ["mark_unread", "no leído"],
+  star: ["destacar", "flag"],
+  unstar: ["unflag"],
+  folder: ["create_folder", "carpeta", "crear carpeta"],
+  filter: ["create_filter", "filtro", "crear filtro"],
+};
+/** Something the person asked to change. It is shown before it happens. */
+export type Deed = {
+  do: (typeof deeds)[number];
+  mails: string[];
+  folder: string;
+  from: string;
+  subject: string;
+  contains: string;
+};
+export type Find = {
+  text: string;
+  from: string;
+  subject: string;
+  since: string;
+  before: string;
+  folder: string;
+  unread: boolean;
+};
 export type Turn = {
+  search?: Find;
+  actions: Deed[];
   answer: string;
   read: string[];
   show: string[];
@@ -83,9 +135,71 @@ export type Turn = {
 };
 /** What the assistant may ask for: text, and messages by their number. */
 export function readTurn(v: unknown): Turn | undefined {
-  const o = pick(v, ["answer", "read", "show", "reply", "note", "digest"]);
+  const o = pick(v, [
+    "answer",
+    "read",
+    "show",
+    "reply",
+    "note",
+    "digest",
+    "search",
+    "actions",
+  ]);
   if (!o) return;
+  const words = (x: Record<string, unknown> | undefined, k: string, n = 160) =>
+    plain(x?.[k], n).replace(/\s+/g, " ");
+  const q = pick(o.search, [
+    "text",
+    "from",
+    "subject",
+    "since",
+    "before",
+    "folder",
+    "unread",
+  ]);
+  const date = (k: string) => (realDate(words(q, k)) ? words(q, k) : "");
+  const search: Find = {
+    text: words(q, "text"),
+    from: words(q, "from"),
+    subject: words(q, "subject"),
+    since: date("since"),
+    before: date("before"),
+    folder: words(q, "folder", 200),
+    unread: q?.unread === true || q?.unread === "true",
+  };
+  const actions = (Array.isArray(o.actions) ? o.actions : [])
+    .slice(0, 25)
+    .flatMap((raw): Deed[] => {
+      const x = pick(raw, [
+        "do",
+        "mails",
+        "folder",
+        "from",
+        "subject",
+        "contains",
+      ]);
+      const said = words(x, "do", 30).toLowerCase();
+      const what = deeds.find((d) => d === said || alias[d].includes(said));
+      if (!x || !what) return [];
+      const deed: Deed = {
+        do: what,
+        mails: ids(x.mails, 100),
+        folder: words(x, "folder", 200),
+        from: words(x, "from"),
+        subject: words(x, "subject"),
+        contains: words(x, "contains"),
+      };
+      const complete =
+        what === "folder"
+          ? deed.folder
+          : what === "filter"
+            ? deed.folder && (deed.from || deed.subject || deed.contains)
+            : deed.mails.length && (what !== "move" || deed.folder);
+      return complete ? [deed] : [];
+    });
   const turn: Turn = {
+    ...(Object.values(search).some(Boolean) ? { search } : {}),
+    actions,
     answer: plain(o.answer, 4000),
     read: ids(o.read, 5),
     show: ids(o.show, 30),
@@ -97,6 +211,8 @@ export function readTurn(v: unknown): Turn | undefined {
     turn.read.length ||
     turn.show.length ||
     turn.reply ||
+    turn.search ||
+    turn.actions.length ||
     turn.digest
     ? turn
     : undefined;
@@ -107,10 +223,11 @@ export type Digest = {
   request: string;
   due: string;
   draft: string;
+  folder: string;
 };
 /** What a model may say about one message. It is text, never an action. */
 export function readDigest(v: unknown): Digest | undefined {
-  const o = pick(v, ["type", "summary", "request", "due", "draft"]);
+  const o = pick(v, ["type", "summary", "request", "due", "draft", "folder"]);
   if (!o || typeof o.summary !== "string" || !o.summary.trim()) return;
   const text = (k: string, max: number) =>
     typeof o[k] === "string" && !unsafe.test(o[k])
@@ -127,6 +244,7 @@ export function readDigest(v: unknown): Digest | undefined {
     request: text("request", 400),
     due: realDate(due) ? due : "",
     draft: text("draft", 6000),
+    folder: text("folder", 512),
   };
 }
 type Proposal = {

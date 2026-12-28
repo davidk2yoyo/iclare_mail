@@ -349,7 +349,7 @@ export async function folderOperation(client, op) {
   ids.sort((a, b) => a - b);
   const hits = ids
     .filter((id) => !op.before || id < Number(op.before))
-    .slice(-100);
+    .slice(-Math.min(100, op.size ?? 100));
   const msgs = hits.length
     ? await mailSummaries(client, hits.join(","), true)
     : [];

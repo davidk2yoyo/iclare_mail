@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
   allowedSteps,
+  deeds,
   groups,
   ranges,
   jsonIn,
@@ -48,6 +49,7 @@ export const schemas: Record<string, object> = {
     request: text,
     due: text,
     draft: text,
+    folder: text,
   }),
   digest: object({
     items: {
@@ -67,6 +69,26 @@ export const schemas: Record<string, object> = {
     reply: text,
     note: text,
     digest: { type: "string", enum: [...ranges, ""] },
+    search: object({
+      text,
+      from: text,
+      subject: text,
+      since: text,
+      before: text,
+      folder: text,
+      unread: { type: "boolean" },
+    }),
+    actions: {
+      type: "array",
+      items: object({
+        do: { type: "string", enum: [...deeds] },
+        mails: { type: "array", items: text },
+        folder: text,
+        from: text,
+        subject: text,
+        contains: text,
+      }),
+    },
   }),
 };
 const fields: Record<string, string[]> = {

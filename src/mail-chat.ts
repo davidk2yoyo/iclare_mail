@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Conversation about the inbox. No network here: the screen decides what is sent.
-import type { Item, Range } from "./agent-contract.ts";
+import type { Deed, Item, Range } from "./agent-contract.ts";
 export type Mail = {
   id: string;
   from: string;
@@ -9,7 +9,39 @@ export type Mail = {
   date?: number | null;
   unread?: boolean;
   epoch: string;
+  /** Only for messages found outside the synced inbox. */
+  folder?: string;
+  robot?: boolean;
   a: { id: string; address: string; kind: string };
+};
+export type Piece = {
+  key: string;
+  ref: string;
+  from: string;
+  address: string;
+  subject: string;
+  /** The person left it out. */
+  out?: boolean;
+};
+export type Step = {
+  do: Deed["do"];
+  mails: Piece[];
+  account: string;
+  folder: string;
+  fresh?: boolean;
+  from: string;
+  subject: string;
+  contains: string;
+  /** For a filter: how many inbox messages match, and whether to move them. */
+  count?: number;
+  existing?: boolean;
+  off?: boolean;
+};
+export type Plan = {
+  steps: Step[];
+  state: "ask" | "doing" | "done" | "part" | "no" | "undone";
+  undo: string[];
+  note?: string;
 };
 export type Said = {
   who: "user" | "ai";
@@ -18,20 +50,139 @@ export type Said = {
   mails?: string[];
   draft?: { key: string; text: string; cut?: boolean };
   digest?: { range: Range; keys: string[]; more: number };
+  plan?: Plan;
 };
 export type Talk = {
   said: Said[];
   /** Numbers stay the same during a conversation even if new mail arrives. */
   numbers: Map<string, number>;
   read: Map<string, Omit<Item, "id">>;
+  /** Messages found by searching, outside the list on screen. */
+  found: Map<string, Mail>;
   allowed?: string;
 };
 export const newTalk = (): Talk => ({
   said: [],
   numbers: new Map(),
   read: new Map(),
+  found: new Map(),
 });
-export const mailKey = (m: Mail) => JSON.stringify([m.a.id, m.epoch, m.id]);
+export const mailKey = (m: Mail) =>
+  JSON.stringify(
+    m.folder && m.folder !== "INBOX"
+      ? [m.a.id, m.epoch, m.id, m.folder]
+      : [m.a.id, m.epoch, m.id],
+  );
+/** The id used by the mail tools. */
+export const mailRef = (m: Mail) =>
+  [
+    m.a.id.slice(0, 12),
+    m.epoch,
+    encodeURIComponent(m.id),
+    m.folder ?? "INBOX",
+  ].join(":");
+const alike = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
+export type Shelf = { path: string; name: string; role: string };
+/** Turns what the assistant asked for into steps the person can review. */
+export function planOf(
+  talk: Talk,
+  rows: Mail[],
+  deeds: Deed[],
+  shelves: Record<string, Shelf[]>,
+  main?: string,
+): Step[] {
+  const taken = new Set<string>();
+  const steps: Step[] = [];
+  const known = (account: string, name: string) =>
+    (shelves[account] ?? []).find((f) => alike(f.path, name)) ??
+    (shelves[account] ?? []).find((f) => alike(f.name, name));
+  const add = (d: Deed, account: string, mails: Mail[]) => {
+    const named = d.folder && known(account, d.folder);
+    steps.push({
+      do: d.do,
+      account,
+      mails: mails.map((m) => ({
+        key: mailKey(m),
+        ref: mailRef(m),
+        from: m.from || m.sender || "",
+        address: m.sender || (m.from.includes("@") ? m.from : ""),
+        subject: m.subject,
+      })),
+      folder: named ? named.path : d.folder,
+      ...(d.folder && !named ? { fresh: true } : {}),
+      from: d.from,
+      subject: d.subject,
+      contains: d.contains,
+      ...(d.do === "filter" ? { existing: true } : {}),
+    });
+  };
+  const imap = Object.keys(shelves);
+  for (const d of deeds) {
+    const mails = byNumbers(talk, rows, d.mails).filter(
+      (m) => m.a.kind === "imap",
+    );
+    if (d.do === "filter" || d.do === "folder") {
+      const hit = (m: Mail) =>
+        m.a.kind === "imap" &&
+        (!d.from ||
+          [m.from, m.sender]
+            .join(" ")
+            .toLowerCase()
+            .includes(d.from.toLowerCase())) &&
+        (!d.subject ||
+          m.subject.toLowerCase().includes(d.subject.toLowerCase()));
+      const from = mails.length
+        ? mails
+        : d.do === "filter"
+          ? rows.filter(hit)
+          : [];
+      const accounts = [...new Set(from.map((m) => m.a.id))];
+      const fallback = main && imap.includes(main) ? main : imap[0];
+      for (const id of accounts.length ? accounts : fallback ? [fallback] : [])
+        if (d.do === "filter" || !known(id, d.folder)) add(d, id, []);
+      continue;
+    }
+    // Moving is exclusive: the first folder proposed keeps the message.
+    const leaves = ["move", "archive", "trash"].includes(d.do);
+    const free = mails.filter((m) => {
+      const key = mailKey(m);
+      if (!leaves) return true;
+      if (taken.has(key)) return false;
+      taken.add(key);
+      return true;
+    });
+    for (const id of new Set(free.map((m) => m.a.id)))
+      add(
+        d,
+        id,
+        free.filter((m) => m.a.id === id),
+      );
+  }
+  return steps;
+}
+/** Senders worth a filter after moving their mail by hand. */
+export function always(plan: Plan): Step[] {
+  const out = new Map<string, Step>();
+  for (const s of plan.steps)
+    if (s.do === "move" && !s.off)
+      for (const m of s.mails)
+        if (!m.out && m.address) {
+          const key = s.account + " " + m.address.toLowerCase();
+          if (!out.has(key))
+            out.set(key, {
+              do: "filter",
+              mails: [],
+              account: s.account,
+              folder: s.folder,
+              from: m.address,
+              subject: "",
+              contains: "",
+              existing: true,
+            });
+        }
+  return [...out.values()].slice(0, 12);
+}
 export function numberOf(talk: Talk, key: string) {
   let n = talk.numbers.get(key);
   if (!n) talk.numbers.set(key, (n = talk.numbers.size + 1));
@@ -71,6 +222,7 @@ export function mailList(talk: Talk, rows: Mail[], max: number, es: boolean) {
       line(m.a.address, 60),
       line(m.from || m.sender || "", 60),
       line(m.subject, 120),
+      m.folder && m.folder !== "INBOX" ? "[" + line(m.folder, 60) + "]" : "",
       m.unread ? (es ? "sin leer" : "unread") : "",
       known ? known.group + ": " + line(known.summary, 200) : "",
       known?.due ? (es ? "límite " : "due ") + known.due : "",
@@ -82,6 +234,29 @@ export function mailList(talk: Talk, rows: Mail[], max: number, es: boolean) {
     lines.push(text);
   }
   return { text: lines.join("\n"), count: lines.length };
+}
+function told(p: Plan, es: boolean) {
+  const what = p.steps
+    .map(
+      (s) =>
+        s.do +
+        (s.mails.length ? " " + s.mails.length : "") +
+        (s.from || s.subject || s.contains
+          ? " " + [s.from, s.subject, s.contains].filter(Boolean).join(" ")
+          : "") +
+        (s.folder ? " → " + s.folder : ""),
+    )
+    .join("; ")
+    .slice(0, 700);
+  const state = {
+    ask: ["Proposed, waiting", "Propuesto, sin aprobar"],
+    doing: ["In progress", "En curso"],
+    done: ["Done", "Hecho"],
+    part: ["Partly done", "Hecho en parte"],
+    no: ["Rejected by the user", "Rechazado por el usuario"],
+    undone: ["Undone", "Deshecho"],
+  }[p.state][es ? 1 : 0];
+  return state + ": " + what;
 }
 /** The latest turns that fit, oldest first. */
 export function history(talk: Talk, es: boolean, max = 7000) {
@@ -103,6 +278,7 @@ export function history(talk: Talk, es: boolean, max = 7000) {
             .map((k) => numberOf(talk, k))
             .join(", ")
         : "",
+      s.plan ? told(s.plan, es) : "",
       s.draft
         ? (es ? "Respuesta preparada para " : "Reply prepared for ") +
           numberOf(talk, s.draft.key) +
@@ -121,7 +297,15 @@ export function history(talk: Talk, es: boolean, max = 7000) {
 export function inRange(rows: Mail[], range: Range, now = Date.now()) {
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
-  if (range === "week") start.setDate(start.getDate() - 6);
+  if (range === "week" || range === "pending")
+    start.setDate(start.getDate() - 6);
+  // Pending: this week, and what nobody has opened in the last month.
+  if (range === "pending")
+    return rows.filter(
+      (m) =>
+        (m.date ?? 0) >= start.getTime() ||
+        (m.unread && !m.robot && (m.date ?? 0) >= now - 30 * 86400000),
+    );
   return rows.filter(
     (m) =>
       range === "all" ||

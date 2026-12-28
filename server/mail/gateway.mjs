@@ -7,6 +7,8 @@ import { replySettings } from "./replies.mjs";
 import { outgoing } from "./outgoing.mjs";
 import { imageAccess } from "./media.mjs";
 import { folderService } from "./folders.mjs";
+import { mailTools, ToolError } from "./tools.mjs";
+import { mcpService } from "./mcp.mjs";
 import { automations } from "./automations.mjs";
 import { inboxAgent } from "../../src/inbox-agent.ts";
 import { webContent } from "./content.mjs";
@@ -119,7 +121,42 @@ export function mailGateway(
     rules,
     writeAction,
     ai,
+    {
+      restored: (id, epoch, uid) => filters.isRestored(id, epoch, uid),
+      call: (name, args, id) =>
+        tools.call(name, args, {
+          by: "Agente",
+          levels: ["read", "organize"],
+          accounts: [id],
+        }),
+    },
   );
+  const tools = mailTools({
+    store: sessions,
+    accounts,
+    cache,
+    socket,
+    turn,
+    release: (id) => locks.delete(id),
+    folders,
+    filters,
+    outgoing: { run: (b) => queue.run(b) },
+    async content(id, a, { folder, epoch, uid, part }) {
+      if (a.kind === "imap")
+        return socket(a, null, {
+          folderOp: true,
+          kind: "body",
+          folder,
+          epoch,
+          message: uid,
+          part,
+        });
+      const op = { epoch, message: uid, ...(part ? { part } : {}) };
+      await ensureToken(id, a);
+      return a.token ? webContent(a, op, send) : socket(a, null, op);
+    },
+  });
+  const mcp = mcpService(sessions, tools, accounts);
   async function ensureToken(id, a) {
     if (!a.refresh || a.renewAt > Date.now() + 60000) return;
     const value = await auth.renew(a);
@@ -332,13 +369,21 @@ export function mailGateway(
             ? 18000000
             : u.pathname === "/api/mail/replies"
               ? 200000
-              : u.pathname === "/api/mail/prepare"
+              : ["/api/mail/prepare", "/api/mail/tools"].includes(u.pathname)
                 ? 160000
                 : 8192)
       )
     )
       return result({ error: "invalid" }, 400);
     const b = await req.json();
+    if (u.pathname === "/api/mail/tools" && manual)
+      return result(
+        await tools.call(b.tool, b.args, {
+          by: "Clara",
+          levels: ["read", "organize", "draft"],
+        }),
+      );
+    if (u.pathname === "/api/mail/mcp" && manual) return result(mcp.admin(b));
     if (
       u.pathname === "/api/mail/searches" &&
       manual &&
@@ -428,6 +473,7 @@ export function mailGateway(
       sessions.clearFeatures(b.id);
       rules.drop(b.id);
       agents.delete(b.id);
+      tools.drop(b.id);
       cache.drop("agent:" + b.id);
       cache.drop(b.id);
       sessions.forget(b.id);
@@ -737,6 +783,10 @@ export function mailGateway(
   }
   return {
     poll,
+    mcp: (req) =>
+      manual
+        ? mcp.request(req)
+        : Promise.resolve(new Response(null, { status: 404 })),
     close: () => {
       clearInterval(deliveries);
       clearInterval(scheduler);
@@ -751,6 +801,8 @@ export function mailGateway(
       try {
         return await handle(req);
       } catch (e) {
+        if (e instanceof ToolError)
+          return result({ error: "tool:" + e.message }, 400);
         const code =
           e.authenticationFailed || e.code === "EAUTH"
             ? "auth"

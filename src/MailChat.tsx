@@ -1,11 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, LoaderCircle, Plus, Reply, Square } from "lucide-react";
+import {
+  ArrowUp,
+  Check,
+  FolderInput,
+  FolderTree,
+  LoaderCircle,
+  Plus,
+  Reply,
+  Square,
+  Undo2,
+} from "lucide-react";
 import { useAi, errorText, type Tr } from "./AiSession";
 import {
   groups,
   readItems,
   readTurn,
+  type Find,
+  type Turn,
   type Group,
   type Range,
 } from "./agent-contract";
@@ -14,6 +26,7 @@ import type { Brief } from "./assistant";
 import { Dictation } from "./Dictation";
 import { request, type Account, type Header } from "./MailConnections";
 import {
+  always,
   batches,
   byNumbers,
   excerpt,
@@ -23,16 +36,45 @@ import {
   mailList,
   newTalk,
   numberOf,
+  mailRef,
   pairs,
+  planOf,
+  type Mail,
+  type Plan,
   type Said,
+  type Shelf,
+  type Step,
 } from "./mail-chat";
 import "./mail-chat.css";
-type Row = Header & { a: Account; epoch: string };
+type Row = Header & { a: Account; epoch: string; folder?: string };
+type Found = {
+  id: string;
+  account: string;
+  folder: string;
+  from: string;
+  address?: string;
+  subject: string;
+  date: string | null;
+  unread: boolean;
+};
+type Done = { actions: { action: string; can_undo: boolean }[] };
+export const tool = <T,>(name: string, args: object) =>
+  request<T>("tools", { tool: name, args });
 type Props = {
   tr: Tr;
   rows: Row[];
   initial?: string;
-  open: (id: string, msg: string, epoch: string, text?: string) => void;
+  open: (
+    id: string,
+    msg: string,
+    epoch: string,
+    text?: string,
+    place?: { folder: string; subject: string },
+  ) => void;
+  /** Account on screen, for folders and filters without a clear owner. */
+  main?: string;
+  /** Folders or messages changed. */
+  changed: () => void;
   /** A repeated task is created and reviewed as an agent. */
   automate: (text: string) => void;
 };
@@ -49,7 +91,15 @@ const perRequest = 10;
 const most = 100;
 const fatal = ["limit", "limited", "credential", "missing", "model", "stale"];
 class Stopped extends Error {}
-export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
+export function MailChat({
+  tr: t,
+  rows,
+  initial,
+  main,
+  changed,
+  open,
+  automate,
+}: Props) {
   const es = t("en", "es") === "es",
     language = es ? "es" : "en";
   const { profile, invoke } = useAi();
@@ -89,7 +139,61 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
       turn.scrollIntoView({ block: "start" });
     else end.current?.scrollIntoView({ block: "end" });
   }, [talk.said.length, ask, problem, !!work]);
-  const find = (key: string) => latest.current.find((m) => mailKey(m) === key);
+  const find = (key: string) =>
+    latest.current.find((m) => mailKey(m) === key) ??
+    (talk.found.get(key) as Row | undefined);
+  const everything = () => [
+    ...latest.current,
+    ...([...talk.found.values()] as Row[]),
+  ];
+  const [auto, setAuto] = useState(localStorage.claraAuto === "yes");
+  const go = (m: Row, text?: string) =>
+    open(m.a.id, m.id, m.epoch, text, {
+      folder: m.folder ?? "INBOX",
+      subject: m.subject,
+    });
+  const shelves = useRef<{ at: number; all: Record<string, Shelf[]> }>(
+    undefined,
+  );
+  async function folders() {
+    if (shelves.current && Date.now() - shelves.current.at < 60000)
+      return shelves.current.all;
+    const all: Record<string, Shelf[]> = {};
+    for (const a of new Map(latest.current.map((r) => [r.a.id, r.a])).values())
+      if (a.kind === "imap")
+        all[a.id] = await request<{ folders: Shelf[] }>("folder", {
+          id: a.id,
+          kind: "folders",
+        })
+          .then((r) => r.folders)
+          .catch(() => []);
+    shelves.current = { at: Date.now(), all };
+    return all;
+  }
+  /** What went wrong in the mailbox, in the person's language. */
+  function trouble(e: unknown) {
+    const m = e instanceof Error ? e.message : "";
+    if (!m.startsWith("tool:")) return errorText(e, t);
+    if (/changed|no longer|moved since/.test(m))
+      return t(
+        "The mailbox changed. Sync it and try again.",
+        "La bandeja cambió. Sincroniza y vuelve a intentarlo.",
+      );
+    if (/connection was lost/.test(m))
+      return t(
+        "The connection was lost halfway. Check the folder before repeating.",
+        "Se cortó la conexión a medias. Revisa la carpeta antes de repetirlo.",
+      );
+    if (/reached|busy/.test(m))
+      return t(
+        "The mail server did not answer. Try again.",
+        "El servidor de correo no respondió. Inténtalo de nuevo.",
+      );
+    return t(
+      "Your mail server did not accept the change.",
+      "Tu servidor de correo no aceptó el cambio.",
+    );
+  }
   const many = new Set(rows.map((r) => r.a.id)).size > 1;
   function say(s: Said) {
     talk.said.push(s);
@@ -133,8 +237,8 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
         engine +
         t(" answer about your mail?", " responda sobre tu correo?"),
       t(
-        "It gets what you write here, the account, sender, subject, date and summary of your recent messages, and the full text of up to 5 when a question needs it. ",
-        "Recibe lo que escribas aquí, la cuenta, el remitente, el asunto, la fecha y el resumen de tus correos recientes, y el texto completo de hasta 5 cuando la pregunta lo necesite. ",
+        "It gets what you write here, your folder names, the account, sender, subject, date and summary of your recent messages and of the ones it searches for, and the full text of up to 5 when a question needs it. ",
+        "Recibe lo que escribas aquí, los nombres de tus carpetas, la cuenta, el remitente, el asunto, la fecha y el resumen de tus correos recientes y de los que busque, y el texto completo de hasta 5 cuando la pregunta lo necesite. ",
       ) +
         (free
           ? t(
@@ -142,8 +246,8 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
               "Todo queda en este equipo.",
             )
           : t(
-              "Each message you send uses 1 to 4 paid requests.",
-              "Cada mensaje tuyo usa de 1 a 4 solicitudes con coste.",
+              "Each message you send usually uses 1 to 4 paid requests, and never more than 10.",
+              "Cada mensaje tuyo suele usar de 1 a 4 solicitudes con coste, y nunca más de 10.",
             )),
       t("Allow in this conversation", "Permitir en esta conversación"),
       true,
@@ -171,7 +275,7 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
                   "The mailbox changed. Sync it and try again.",
                   "La bandeja cambió. Sincroniza y vuelve a intentarlo.",
                 )
-              : errorText(e, t),
+              : trouble(e),
           again: () => void busy(label, job),
         });
     } finally {
@@ -197,6 +301,14 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
   const cut = useRef(false);
   async function body(m: Row) {
     if (m.a.kind === "pop") return "";
+    if (m.a.kind === "imap") {
+      const r = await tool<{ messages: { text?: string }[] }>("read_mail", {
+        ids: [mailRef(m)],
+        max_chars: 24000,
+      });
+      if (r.messages[0].text === undefined) throw Error("changed");
+      return r.messages[0].text;
+    }
     const data = await request<{ runs: { text: string }[] }>("open", {
       id: m.a.id,
       message: m.id,
@@ -210,6 +322,20 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
   // ---- Overview: read messages in batches and sort them by what they need.
   async function overview(range: Range, c: AbortController) {
     const all = inRange(latest.current, range) as Row[];
+    if (
+      !all.length &&
+      range === "today" &&
+      inRange(latest.current, "pending").length
+    ) {
+      say({
+        who: "ai",
+        text: t(
+          "Nothing new today. I'll check what is still pending from the last days.",
+          "Hoy no ha llegado nada nuevo. Miro lo que sigue pendiente de estos días.",
+        ),
+      });
+      return overview("pending", c);
+    }
     if (!all.length) {
       say({
         who: "ai",
@@ -414,32 +540,151 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
       draft: { key, text: value, cut: cut.current },
     });
   }
+  /** Looks on the mail server, first in the inbox and then everywhere. */
+  async function look(q: Find) {
+    const { folder, unread, ...words } = q;
+    const args = {
+      ...Object.fromEntries(Object.entries(words).filter(([, v]) => v)),
+      ...(unread ? { unread } : {}),
+      limit: free ? 12 : 40,
+    };
+    let r = await tool<{ total: number; messages: Found[] }>("search_mail", {
+      ...args,
+      ...(folder ? { folder } : {}),
+    });
+    if (!r.messages.length && !folder)
+      r = await tool("search_mail", { ...args, folder: "all" });
+    const keys: string[] = [];
+    for (const m of r.messages) {
+      const [short, epoch, uid] = m.id.split(":");
+      const a = latest.current.find((x) => x.a.id.startsWith(short))?.a;
+      if (!a) continue;
+      const row = {
+        id: decodeURIComponent(uid),
+        epoch,
+        from: m.from,
+        sender: m.address,
+        subject: m.subject,
+        date: m.date ? Date.parse(m.date) : null,
+        unread: m.unread,
+        folder: m.folder,
+        a,
+      };
+      const key = mailKey(row);
+      if (!latest.current.some((x) => mailKey(x) === key))
+        talk.found.set(key, row);
+      keys.push(key);
+    }
+    return { total: r.total, keys };
+  }
   async function answer(said: string, before: string, c: AbortController) {
     await permit();
     doing({ label: t("Thinking", "Pensando") });
-    const list = mailList(talk, latest.current, free ? 4500 : 23000, es);
-    const turn = readTurn(
-      JSON.parse(
-        await ai(
-          {
-            task: "chat",
-            text: said,
-            context: list.text || (es ? "(sin correos)" : "(no messages)"),
-            talk: free ? before.slice(-1500) : before || undefined,
-            today: now(),
-          },
-          c,
+    const places = await folders();
+    const shelf = Object.entries(places)
+      .map(
+        ([id, all]) =>
+          (es ? "Carpetas de " : "Folders of ") +
+          (latest.current.find((r) => r.a.id === id)?.a.address ?? "") +
+          ": " +
+          all
+            .filter((f) => !["all", "flagged"].includes(f.role))
+            .map((f) => f.path)
+            .join(", ")
+            .slice(0, free ? 400 : 1500),
+      )
+      .join("\n");
+    const asked = new Set<string>();
+    const results: string[] = [];
+    let hits: string[] = [];
+    let turn: Turn | undefined;
+    for (let round = 0; round < 4; round++) {
+      const found = results.join("\n\n").slice(-(free ? 2000 : 9000));
+      const room = (free ? 4500 : 23000) - shelf.length - found.length;
+      const list = mailList(talk, latest.current, room, es);
+      turn = readTurn(
+        JSON.parse(
+          await ai(
+            {
+              task: "chat",
+              text: said,
+              context: [
+                shelf,
+                found,
+                (es ? "Entrada, más recientes:\n" : "Inbox, newest:\n") +
+                  (list.text || (es ? "(sin correos)" : "(no messages)")),
+              ]
+                .filter(Boolean)
+                .join("\n\n"),
+              talk: free ? before.slice(-1500) : before || undefined,
+              today: now(),
+            },
+            c,
+          ),
         ),
-      ),
-    );
-    if (!turn) throw Error("invalid");
-    const rows = latest.current;
+      );
+      if (!turn) throw Error("invalid");
+      const q = turn.search && JSON.stringify(turn.search);
+      if (!turn.search || !q || asked.has(q) || round === 3) break;
+      asked.add(q);
+      const words = [
+        turn.search.text,
+        turn.search.from,
+        turn.search.subject,
+        turn.search.folder,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      doing({ label: t("Searching ", "Buscando ") + words });
+      const r = await look(turn.search).catch((e) => {
+        // A wrong folder or date: Clara reads why and corrects herself.
+        const m = e instanceof Error ? e.message : "";
+        if (!/^tool:.*(does not exist|Check the search)/.test(m)) throw e;
+        return { total: 0, keys: [] as string[], why: m.slice(5, 1200) };
+      });
+      if (c.signal.aborted) throw new Stopped();
+      if (r.keys.length) hits = r.keys;
+      const lines = r.keys.flatMap((k) => find(k) ?? []);
+      results.push(
+        (es ? "Resultados de buscar " : "Results of searching ") +
+          q +
+          " (" +
+          r.total +
+          "):\n" +
+          (mailList(talk, lines as Mail[], free ? 1800 : 5500, es).text ||
+            ("why" in r ? r.why : es ? "(nada)" : "(nothing)")),
+      );
+      doing({ label: t("Thinking", "Pensando") });
+    }
+    if (!turn) return;
+    const rows = everything();
     if (turn.digest) return overview(turn.digest, c);
+    if (turn.actions.length) {
+      const steps = planOf(talk, rows, turn.actions, places, main);
+      if (steps.length) return propose(steps, turn.answer, c);
+      say({
+        who: "ai",
+        text: t(
+          "I can only organize IMAP accounts, and I found nothing to change in them.",
+          "Solo puedo organizar cuentas IMAP, y no encontré nada que cambiar en ellas.",
+        ),
+      });
+      return;
+    }
     const [target] = byNumbers(talk, rows, [turn.reply]);
     if (target) return draft(target, turn.note, c);
     const read = byNumbers(talk, rows, turn.read);
     const show = byNumbers(talk, rows, turn.show);
     if (!read.length) {
+      // The search ended without an answer: what was found is still useful.
+      if (!turn.answer && !show.length && hits.length) {
+        say({
+          who: "ai",
+          text: t("This is what I found.", "Esto es lo que encontré."),
+          mails: hits.slice(0, 30),
+        });
+        return;
+      }
       say({
         who: "ai",
         text:
@@ -490,11 +735,289 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
       mails: [...new Set([...read, ...show].map(mailKey))],
     });
   }
+  // ---- Changes: shown first, done together, and reversible.
+  async function propose(steps: Step[], text: string, c: AbortController) {
+    for (const s of steps)
+      if (s.do === "filter") {
+        doing({ label: t("Checking the filter", "Comprobando el filtro") });
+        s.count = await tool<{ count: number }>("preview_filter", {
+          account: s.account,
+          ...terms(s),
+        })
+          .then((r) => r.count)
+          .catch(() => undefined);
+        if (c.signal.aborted) throw new Stopped();
+      }
+    const plan: Plan = { steps, state: "ask", undo: [] };
+    say({ who: "ai", text, plan });
+    if (auto && steps.every((s) => !["trash", "filter"].includes(s.do)))
+      await carry(plan);
+  }
+  const terms = (s: Step) =>
+    Object.fromEntries(
+      (["from", "subject", "contains"] as const)
+        .filter((k) => s[k])
+        .map((k) => [k, s[k]]),
+    );
+  async function carry(plan: Plan) {
+    plan.state = "doing";
+    plan.note = undefined;
+    refresh();
+    let done = 0;
+    try {
+      for (const s of plan.steps) {
+        if (s.off) continue;
+        const ids = s.mails.filter((m) => !m.out).map((m) => m.ref);
+        if (s.do === "folder")
+          await tool("create_folder", { account: s.account, name: s.folder });
+        else if (s.do === "filter")
+          await tool("create_filter", {
+            account: s.account,
+            ...terms(s),
+            move_to: s.folder,
+            create: true,
+            apply_to_existing: !!s.existing && !!s.count,
+          });
+        else if (!ids.length) continue;
+        else {
+          const r = await tool<Done>(
+            ["move", "archive", "trash"].includes(s.do)
+              ? "move_mail"
+              : "mark_mail",
+            ["move", "archive", "trash"].includes(s.do)
+              ? { ids, folder: s.folder || s.do, create: true }
+              : { ids, as: s.do },
+          );
+          plan.undo.unshift(
+            ...r.actions.filter((x) => x.can_undo).map((x) => x.action),
+          );
+        }
+        done++;
+      }
+      plan.state = "done";
+    } catch (e) {
+      plan.state = done ? "part" : "ask";
+      plan.note = trouble(e);
+    }
+    shelves.current = undefined;
+    changed();
+    refresh();
+  }
+  async function revert(plan: Plan) {
+    const before = plan.state;
+    plan.state = "doing";
+    plan.note = undefined;
+    refresh();
+    try {
+      while (plan.undo.length) {
+        await tool("undo_action", { action: plan.undo[0] });
+        plan.undo.shift();
+      }
+      plan.state = "undone";
+    } catch (e) {
+      plan.state = before;
+      plan.note = trouble(e);
+    }
+    changed();
+    refresh();
+  }
+  const verbs: Record<string, string> = {
+    move: t("Move to ", "Mover a "),
+    archive: t("Archive", "Archivar"),
+    trash: t("Move to trash", "Enviar a la papelera"),
+    read: t("Mark as read", "Marcar como leídos"),
+    unread: t("Mark as unread", "Marcar como no leídos"),
+    star: t("Star", "Destacar"),
+    unstar: t("Remove star", "Quitar destacado"),
+    folder: t("Create folder ", "Crear la carpeta "),
+    filter: t("Always move to ", "Mover siempre a "),
+  };
+  function planCard(plan: Plan) {
+    const asking = plan.state === "ask";
+    const live = plan.steps.filter(
+      (s) => !s.off && (!s.mails.length || s.mails.some((m) => !m.out)),
+    );
+    const again = always(plan);
+    return (
+      <div className="chatPlan" data-state={plan.state}>
+        {plan.steps.map((s, i) => {
+          const chosen = s.mails.filter((m) => !m.out).length;
+          return (
+            <div key={i} className="planStep" data-off={!!s.off}>
+              <label>
+                <input
+                  type="checkbox"
+                  disabled={!asking}
+                  checked={!s.off}
+                  onChange={(e) => {
+                    s.off = !e.target.checked;
+                    refresh();
+                  }}
+                />
+                <span>
+                  <b>
+                    {verbs[s.do]}
+                    {["move", "folder", "filter"].includes(s.do) && s.folder}
+                  </b>
+                  {s.fresh && s.do !== "folder" && (
+                    <em>{t("new folder", "carpeta nueva")}</em>
+                  )}
+                  {!!s.mails.length && (
+                    <i>
+                      {chosen}{" "}
+                      {chosen === 1
+                        ? t("message", "correo")
+                        : t("messages", "correos")}
+                    </i>
+                  )}
+                  {many && (
+                    <small>
+                      {rows.find((r) => r.a.id === s.account)?.a.address}
+                    </small>
+                  )}
+                </span>
+              </label>
+              {s.do === "filter" && (
+                <p>
+                  {[
+                    s.from && t("From ", "De ") + s.from,
+                    s.subject &&
+                      t("subject contains ", "asunto contiene ") + s.subject,
+                    s.contains && t("contains ", "contiene ") + s.contains,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  {!!s.count && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        disabled={!asking || s.off}
+                        checked={!!s.existing}
+                        onChange={(e) => {
+                          s.existing = e.target.checked;
+                          refresh();
+                        }}
+                      />
+                      {t("Also the ", "También los ")}
+                      {s.count}
+                      {t(
+                        " already in the inbox",
+                        " que ya están en la bandeja",
+                      )}
+                    </label>
+                  )}
+                </p>
+              )}
+              {!!s.mails.length && (
+                <details open={s.mails.length <= 4}>
+                  <summary>{t("See messages", "Ver correos")}</summary>
+                  {s.mails.map((m) => (
+                    <label key={m.key}>
+                      <input
+                        type="checkbox"
+                        disabled={!asking || s.off}
+                        checked={!m.out}
+                        onChange={(e) => {
+                          m.out = !e.target.checked;
+                          refresh();
+                        }}
+                      />
+                      <span>
+                        <b>{m.from}</b> {m.subject}
+                      </span>
+                    </label>
+                  ))}
+                </details>
+              )}
+            </div>
+          );
+        })}
+        {plan.note && <p role="alert">{plan.note}</p>}
+        <div className="planFoot" role="status">
+          {asking && (
+            <>
+              <button
+                className="primary"
+                disabled={!!work || !live.length}
+                onClick={() => void carry(plan)}
+              >
+                <Check />
+                {t("Do it", "Hacerlo")}
+              </button>
+              <button
+                onClick={() => {
+                  plan.state = "no";
+                  refresh();
+                }}
+              >
+                {t("Not now", "Ahora no")}
+              </button>
+            </>
+          )}
+          {plan.state === "doing" && (
+            <>
+              <LoaderCircle className="spin" />
+              {t("Organizing…", "Organizando…")}
+            </>
+          )}
+          {plan.state === "no" && t("Not done", "No se hizo")}
+          {plan.state === "undone" && t("Undone", "Deshecho")}
+          {["done", "part"].includes(plan.state) && (
+            <>
+              <span>
+                <Check />
+                {plan.state === "done"
+                  ? t("Done", "Hecho")
+                  : t("Partly done", "Hecho en parte")}
+              </span>
+              {!!plan.undo.length && (
+                <button onClick={() => void revert(plan)}>
+                  <Undo2 />
+                  {t("Undo", "Deshacer")}
+                </button>
+              )}
+              {plan.state === "done" && !!again.length && (
+                <button
+                  disabled={!!work}
+                  onClick={() => {
+                    say({
+                      who: "user",
+                      text: t(
+                        "Always do this with these senders",
+                        "Hazlo siempre con estos remitentes",
+                      ),
+                    });
+                    void busy(t("Preparing", "Preparando"), (c) =>
+                      propose(
+                        again,
+                        t(
+                          "These filters will sort new mail by themselves, even without AI.",
+                          "Estos filtros ordenarán solos los correos nuevos, incluso sin IA.",
+                        ),
+                        c,
+                      ),
+                    );
+                  }}
+                >
+                  <FolderInput />
+                  {t("Always do this", "Hacerlo siempre")}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
   async function send(value: string) {
     const said = value.trim().slice(0, 2000);
     if (!said || !ready || work) return;
     if (
       /^(cada (vez|d[ií]a|semana|lunes|martes|mi[eé]rcoles|jueves|viernes)|cuando (llegue|reciba|me)|siempre que|every (time|day|week|friday)|whenever|when (a|an|i|new) )/i.test(
+        said,
+      ) &&
+      // Sorting into folders is a filter. The rest needs an agent.
+      /resum|summar|respond|respuesta|repl|prepar|draft|av[ií]sa|notif|recu[eé]rd|remind|extra/i.test(
         said,
       )
     ) {
@@ -507,6 +1030,7 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
     await busy(t("Thinking", "Pensando"), (c) => answer(said, before, c));
   }
   const titles: Record<Range, string> = {
+    pending: t("Pending", "Pendiente"),
     today: t("Today", "Hoy"),
     unread: t("Unread", "Sin leer"),
     week: t("Last 7 days", "Últimos 7 días"),
@@ -534,10 +1058,7 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
     const known = talk.read.get(key);
     return (
       <li key={key}>
-        <button
-          className="chatMail"
-          onClick={() => open(m.a.id, m.id, m.epoch)}
-        >
+        <button className="chatMail" onClick={() => go(m)}>
           <span>
             <b>{m.from || m.sender}</b>
             {!!m.date && (
@@ -551,7 +1072,7 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
           </span>
           <span className="chatSubject">{m.subject}</span>
           {known && <span className="chatSummary">{known.summary}</span>}
-          {(known?.due || many) && (
+          {(known?.due || many || (m.folder && m.folder !== "INBOX")) && (
             <span className="chatFacts">
               {known?.due && (
                 <em>
@@ -562,6 +1083,7 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
                   })}
                 </em>
               )}
+              {m.folder && m.folder !== "INBOX" && <span>{m.folder}</span>}
               {many && m.a.address}
             </span>
           )}
@@ -640,18 +1162,36 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
   return (
     <section
       className="mailChat"
-      aria-label={t("Chat about your mail", "Conversación sobre tu correo")}
+      aria-label={t("Chat with Clara", "Conversación con Clara")}
     >
       <div className="chatLog" role="log" aria-busy={!!work}>
         {!talk.said.length && (
           <div className="chatEmpty">
-            <h3>{t("Ask about your mail", "Pregunta por tu correo")}</h3>
+            <h3>{t("Hi, I'm Clara", "Hola, soy Clara")}</h3>
             <p>
               {t(
-                "What did Ana ask me? · Which invoices are due this week? · Reply to Luis that I can make it on Monday",
-                "¿Qué me pidió Ana? · ¿Qué facturas vencen esta semana? · Responde a Luis que sí puedo el lunes",
+                "I find, summarize, answer and organize your mail. Tell me in your own words.",
+                "Busco, resumo, respondo y organizo tu correo. Dímelo con tus palabras.",
               )}
             </p>
+            <div>
+              {[
+                t("What is pending?", "¿Qué tengo pendiente?"),
+                t(
+                  "Organize my inbox into folders",
+                  "Organízame la bandeja en carpetas",
+                ),
+                t("Find my invoices", "Busca mis facturas"),
+                t(
+                  "Which newsletters could I archive?",
+                  "¿Qué boletines puedo archivar?",
+                ),
+              ].map((q) => (
+                <button key={q} onClick={() => void send(q)}>
+                  {q}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {talk.said.map((s, i) => (
@@ -673,7 +1213,7 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
                   disabled={!find(s.draft.key)}
                   onClick={() => {
                     const m = find(s.draft!.key);
-                    if (m) open(m.a.id, m.id, m.epoch, s.draft!.text);
+                    if (m) go(m, s.draft!.text);
                   }}
                 >
                   {t("Open in the editor", "Abrir en el editor")}
@@ -684,6 +1224,7 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
               <ul>{s.mails.map((k) => card(k))}</ul>
             )}
             {s.digest && digest(s.digest)}
+            {s.plan && planCard(s.plan)}
           </div>
         ))}
         {ask && (
@@ -740,12 +1281,28 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
         <div className="chatChips">
           {(Object.keys(titles) as Range[]).map((r) => {
             const n = inRange(rows, r).length;
-            return (
-              <button key={r} disabled={!!work || !n} onClick={() => start(r)}>
+            return !n ? null : (
+              <button key={r} disabled={!!work} onClick={() => start(r)}>
                 {titles[r]} <span>{n}</span>
               </button>
             );
           })}
+          {!!talk.said.length && (
+            <button
+              disabled={!!work}
+              onClick={() =>
+                void send(
+                  t(
+                    "Organize my inbox into folders",
+                    "Organízame la bandeja en carpetas",
+                  ),
+                )
+              }
+            >
+              <FolderTree />
+              {t("Organize", "Organizar")}
+            </button>
+          )}
           {!!talk.said.length && (
             <button
               disabled={!!work}
@@ -773,7 +1330,7 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
             maxLength={2000}
             value={text}
             aria-label={t("Message", "Mensaje")}
-            placeholder={t("Ask or request something", "Pregunta o pide algo")}
+            placeholder={t("Ask Clara for something", "Pídele algo a Clara")}
             onChange={(e) => type(e.target.value)}
             onKeyDown={(e) => {
               if (
@@ -810,11 +1367,22 @@ export function MailChat({ tr: t, rows, initial, open, automate }: Props) {
               (profile!.daily - profile!.used) +
               t(" requests left today", " solicitudes disponibles hoy")}
           {" · "}
-          {t(
-            "It never sends, moves or deletes mail.",
-            "Nunca envía, mueve ni borra correos.",
-          )}
+          {t("Never sends or erases mail.", "Nunca envía ni borra correos.")}
         </small>
+        <label className="chatAuto">
+          <input
+            type="checkbox"
+            checked={auto}
+            onChange={(e) => {
+              setAuto(e.target.checked);
+              localStorage.claraAuto = e.target.checked ? "yes" : "no";
+            }}
+          />
+          {t(
+            "Organize without asking me. I can undo it.",
+            "Organizar sin preguntarme. Lo puedo deshacer.",
+          )}
+        </label>
       </div>
     </section>
   );

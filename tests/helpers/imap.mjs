@@ -84,6 +84,10 @@ export async function imapServer({
         if (k === "UNDELETED") return (m) => !m.flags.has("\\Deleted");
         if (k === "UNSEEN") return (m) => !m.flags.has("\\Seen");
         if (k === "FLAGGED") return (m) => m.flags.has("\\Flagged");
+        if (["SINCE", "SENTSINCE", "BEFORE", "SENTBEFORE"].includes(k)) {
+          const at = Date.parse(next() + " UTC");
+          return (m) => (k.endsWith("SINCE") ? m.date >= at : m.date < at);
+        }
         if (k === "UID") {
           const set = next();
           return (m) => inSet(set, m.uid);
