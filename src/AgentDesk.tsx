@@ -4,9 +4,10 @@ import { useAi, errorText } from "./AiSession";
 import { useReplies } from "./MyReplies";
 import { isProvider, names } from "./ai-contract";
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import {
   X,
+  Minus,
   Sparkles,
   ArrowUp,
   Pause,
@@ -80,10 +81,11 @@ type Props = {
   /** Opens the AI settings, the only place where they are changed. */
   settings: (part?: AiPart) => void;
 };
-export function AgentDesk(props: Props) {
+export function AgentDesk(
+  props: Props & { minimize: () => void; minimized: boolean },
+) {
   const { tr: t, close, accounts } = props;
   const [id, pick] = useState(props.initial || accounts[0].id);
-  const dialog = useRef<HTMLDialogElement>(null);
   const [mode, view] = useState<"chat" | "agents">("chat");
   // Text handed from one side to the other. The key starts it only once.
   const [handed, hand] = useState<{ text: string; n: number }>();
@@ -91,15 +93,22 @@ export function AgentDesk(props: Props) {
     hand((h) => ({ text, n: (h?.n ?? 0) + 1 }));
     view(to);
   };
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
   return (
-    <dialog
-      ref={dialog}
+    <aside
+      id="claraDock"
       className="mailAgent desk"
       aria-label="Clara"
-      onCancel={close}
+      hidden={props.minimized}
+      onKeyDown={(e) => {
+        if (
+          e.key === "Escape" &&
+          !e.defaultPrevented &&
+          !document.querySelector("dialog:modal")
+        ) {
+          e.preventDefault();
+          props.minimize();
+        }
+      }}
     >
       <div>
         <div className="agentHeading">
@@ -112,7 +121,18 @@ export function AgentDesk(props: Props) {
           >
             <Settings />
           </button>
-          <button aria-label={t("Close", "Cerrar")} onClick={close}>
+          <button
+            aria-label={t("Minimize Clara", "Minimizar Clara")}
+            title={t("Minimize Clara", "Minimizar Clara")}
+            onClick={props.minimize}
+          >
+            <Minus />
+          </button>
+          <button
+            aria-label={t("Close", "Cerrar")}
+            title={t("Close Clara", "Cerrar Clara")}
+            onClick={close}
+          >
             <X />
           </button>
         </div>
@@ -174,7 +194,7 @@ export function AgentDesk(props: Props) {
           </>
         )}
       </div>
-    </dialog>
+    </aside>
   );
 }
 function Studio({

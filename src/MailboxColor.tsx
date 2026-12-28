@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import type { Tr } from "./AiSession";
 import "./mailbox-color.css";
 
@@ -14,9 +14,12 @@ const palette = [
 export function useMailboxColors() {
   const [changes, set] = useState<Record<string, string>>({});
   const [temporary, warn] = useState(false);
+  const cache = useRef(new Map<string, string | null>());
   function color(id: string, index: number) {
     if (changes[id]) return changes[id];
-    const saved = localStorage.getItem("mail.color." + id);
+    if (!cache.current.has(id))
+      cache.current.set(id, localStorage.getItem("mail.color." + id));
+    const saved = cache.current.get(id);
     return saved && /^#[0-9a-f]{6}$/i.test(saved)
       ? saved
       : palette[index % palette.length];

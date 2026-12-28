@@ -308,7 +308,7 @@ try {
 
   // Chat: an overview in batches, a follow-up, a full read and a draft.
   await button("Clara").click();
-  const desk = page.locator("dialog[open]").last();
+  const desk = page.locator("#claraDock");
   const chat = desk.locator(".mailChat");
   const inbox = 23;
   const numbers = (prompt) =>
@@ -403,9 +403,33 @@ try {
         note: "más corta",
       });
     }
+    if (data.content === "formato")
+      return turn({
+        answer:
+          "### Revisión\n1. **Clientes**: consultas\n2. **Pagos**: pendientes\n\n- Facturas\n- <img src=x> Registro",
+      });
     return turn({ answer: "Listo" });
   };
   await chat.getByRole("heading", { name: "Hola, soy Clara" }).waitFor();
+  assert.equal(await page.locator("dialog:modal").count(), 0);
+  const question = chat.getByLabel("Mensaje", { exact: true });
+  await question.fill("Conservar al minimizar");
+  await desk.getByRole("button", { name: "Minimizar Clara" }).click();
+  assert.ok(!(await desk.isVisible()));
+  await button("Clara").click();
+  assert.equal(await question.inputValue(), "Conservar al minimizar");
+  await question.fill("");
+  // The real list is reachable while the dock is open.
+  await page.locator(".liveFind input").focus();
+  assert.ok(
+    await page
+      .locator(".liveFind input")
+      .evaluate((el) => el === document.activeElement),
+  );
+  await button("Carpetas").click();
+  await page.locator(".folderDrawer .folderRail").waitFor();
+  await page.keyboard.press("Escape");
+  await desk.waitFor();
   await shot("chat-vacio");
   const say = async (words) => {
     await chat.getByLabel("Mensaje", { exact: true }).fill(words);
@@ -471,6 +495,7 @@ try {
       ),
     ),
   );
+  assert.ok(await chat.isVisible());
   await shot("chat-estrecho");
   await page.setViewportSize({ width: 1280, height: 860 });
   // The same overview again costs nothing.
@@ -489,6 +514,14 @@ try {
   await chat.getByText(answers.ask, { exact: true }).waitFor();
   assert.match(provider.calls.at(-1).body.messages[0].content, /firmado/);
   await shot("chat-pregunta");
+  await say("formato");
+  const formatted = chat
+    .locator(".claraAnswer")
+    .filter({ hasText: "Registro" });
+  await formatted.locator("h3").waitFor();
+  assert.equal(await formatted.locator("ol li strong").count(), 2);
+  assert.equal(await formatted.locator("ul li").count(), 2);
+  assert.equal(await formatted.locator("img").count(), 0);
   await say("responde a Ana que sí");
   await chat.locator(".chatDraft").waitFor();
   await say("hazla más corta");
@@ -542,6 +575,7 @@ try {
     .getByRole("button", { name: "Cerrar", exact: true })
     .first()
     .click();
+  await desk.getByRole("button", { name: "Minimizar Clara" }).click();
   await button("Clara").click();
   assert.equal(await desk.getByText(/Organizar sin preguntarme/).count(), 0);
   await shot("clara");
@@ -601,8 +635,9 @@ try {
       .length,
     1,
   );
+  // A draft can open without hiding the conversation.
+  assert.ok(await chat.isVisible());
   // Stop leaves the conversation usable.
-  await button("Clara").click();
   script = () => ({ wait: 1500 });
   await say("espera");
   await button("Detener").click();

@@ -280,9 +280,51 @@ try {
       const named = (name) => page.getByRole("button", { name, exact: true });
       await page.setViewportSize({ width: 1234, height: 647 });
       await page.locator(".liveScope").getByText("alex@example.test").click();
-      await named("Color y sincronización de la cuenta").click();
+      const own = account(0).locator(".myFolders");
+      assert.ok(
+        await own.evaluate((el) =>
+          el.previousElementSibling.textContent.includes("Entrada"),
+        ),
+      );
+      await own.getByText("Mis carpetas").click();
+      assert.equal(await own.getByText("Norte").isVisible(), false);
+      await own.getByText("Mis carpetas").click();
+      await own.getByText("Norte").waitFor();
+      await named("Color, logo y sincronización de la cuenta").click();
       await page.locator(".livePrefs input[type=checkbox]").waitFor();
-      await named("Color y sincronización de la cuenta").click();
+      const prefs = page.locator(".livePrefs");
+      await prefs.locator("input[type=color]").fill("#007766");
+      await prefs
+        .locator("input[type=file]")
+        .setInputFiles("public/brand/app-512.png");
+      const badge = page.locator(".liveScope .accountMark");
+      await badge.waitFor();
+      assert.equal(await badge.count(), 1);
+      const tint = () =>
+        page
+          .locator(".liveBar")
+          .evaluate((el) => getComputedStyle(el).backgroundColor);
+      const bg = await tint();
+      await shot("personalizada");
+      await page.reload();
+      await row("Factura marzo").waitFor();
+      await badge.waitFor();
+      assert.equal(await badge.count(), 1);
+      await page.locator(".liveScope").getByText("ventas@example.test").click();
+      assert.notEqual(await tint(), bg);
+      await page.locator(".liveScope").getByText("alex@example.test").click();
+      await named("Color, logo y sincronización de la cuenta").click();
+      assert.equal(await tint(), bg);
+      await prefs.locator("input[type=file]").setInputFiles({
+        name: "invalid.svg",
+        mimeType: "image/svg+xml",
+        buffer: Buffer.from("<svg></svg>"),
+      });
+      await prefs.locator('[role="alert"]').waitFor();
+      assert.ok(await badge.isVisible());
+      await named("Quitar logo").click();
+      await badge.waitFor({ state: "detached" });
+      await named("Color, logo y sincronización de la cuenta").click();
       checkDownloads = true;
       await row("Factura marzo").click();
       const file = page.locator(".liveFile");

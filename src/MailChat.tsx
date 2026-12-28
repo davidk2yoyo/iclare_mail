@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUp,
   Check,
@@ -48,6 +48,7 @@ import {
   type Step,
 } from "./mail-chat";
 import "./mail-chat.css";
+import { ClaraAnswer } from "./ClaraAnswer";
 type Row = Header & { a: Account; epoch: string; folder?: string };
 type Found = {
   id: string;
@@ -1046,6 +1047,17 @@ export function MailChat({
     week: t("Last 7 days", "Últimos 7 días"),
     all: t("Whole inbox", "Toda la bandeja"),
   };
+  const minute = Math.floor(Date.now() / 60000);
+  const counts = useMemo(
+    () =>
+      new Map(
+        (Object.keys(titles) as Range[]).map((r) => [
+          r,
+          inRange(rows, r).length,
+        ]),
+      ),
+    [rows, minute],
+  );
   const heads: Record<Group, string> = {
     urgent: t("Urgent", "Urgente"),
     reply: t("To answer", "Por responder"),
@@ -1212,7 +1224,12 @@ export function MailChat({
         )}
         {talk.said.map((s, i) => (
           <div key={i} className="chatTurn" data-who={s.who}>
-            {s.text && <p dir="auto">{s.text}</p>}
+            {s.text &&
+              (s.who === "ai" ? (
+                <ClaraAnswer text={s.text} />
+              ) : (
+                <p dir="auto">{s.text}</p>
+              ))}
             {s.draft && (
               <div className="chatDraft">
                 {s.draft.cut && (
@@ -1301,7 +1318,7 @@ export function MailChat({
       <div className="chatFoot">
         <div className="chatChips">
           {(Object.keys(titles) as Range[]).map((r) => {
-            const n = inRange(rows, r).length;
+            const n = counts.get(r);
             return !n ? null : (
               <button key={r} disabled={!!work} onClick={() => start(r)}>
                 {titles[r]} <span>{n}</span>

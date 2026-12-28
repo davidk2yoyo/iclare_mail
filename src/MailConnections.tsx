@@ -1,3 +1,4 @@
+import { MailboxLogo } from "./MailboxLogo";
 import { useState, useEffect, useRef } from "react";
 import { Brand, SymbolIcon as Icon } from "./Icons";
 import { useAi, type Tr } from "./AiSession";
@@ -272,6 +273,11 @@ export function MailConnections({
           "disconnect",
           { id: active },
         );
+        try {
+          localStorage.removeItem("mail.logo." + active);
+        } catch {
+          /* Local storage may be disabled. */
+        }
         set(res);
         reset(native && smtp ? "imap" : kind);
         if (res.revoked === false)
@@ -677,12 +683,15 @@ export function MailConnections({
             )}
             <div className="mailControls">
               {native && !smtp && (
-                <MailboxColor
-                  tr={tr}
-                  address={account.address}
-                  value={color(account.id, incoming.indexOf(account))}
-                  onChange={(hex) => change(account.id, hex)}
-                />
+                <>
+                  <MailboxColor
+                    tr={tr}
+                    address={account.address}
+                    value={color(account.id, incoming.indexOf(account))}
+                    onChange={(hex) => change(account.id, hex)}
+                  />
+                  <MailboxLogo key={account.id} id={account.id} tr={tr} />
+                </>
               )}
               {!web &&
                 state?.canSave &&

@@ -159,3 +159,9 @@ La rama fix/desktop-clara parte de 8371df7. Añade las herramientas comunes, Cla
 ## 18 · Una sola configuración de IA · 0.25.0
 
 La rama fix/desktop-clara reúne 0.23.1 y 0.24.0. Los ajustes de IA quedan en un único lugar y las dos ventanas anteriores salen de la aplicación. La demo web las conserva. Se comprobó con datos ficticios que una regla de una versión anterior sigue activa tras reiniciar y se puede pausar desde Filtros. Queda fuera la comprobación con cuentas y modelos reales.
+
+## 19 · Clara junto al correo · 0.26.0
+
+La rama de revisión `fix/desktop-clara-panel` parte de `origin/main` en 6e4b03d. Incluye las integraciones de Clara y los ajustes de IA de 0.25.0, además de la lectura y las descargas de 0.23.1.
+
+El chat presenta títulos, negritas, listas y viñetas sin interpretar HTML. Se puede minimizar sin perder el texto pendiente. En escritorio deja a la vista el correo y en ventanas estrechas se recoge desde abajo. Los colores y logos identifican cada cuenta. Mis carpetas se pliega debajo de Entrada y mantiene la estructura del servidor.

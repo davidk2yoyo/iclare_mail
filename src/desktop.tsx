@@ -249,8 +249,8 @@ function Desktop() {
               </label>
               <p>
                 {tr(
-                  "Messages open on demand. Remote images are blocked. Choose a mailbox in the inbox to change its color or pause periodic sync.",
-                  "Los mensajes se abren al seleccionarlos. Las imágenes remotas están bloqueadas. Elige una cuenta en la bandeja para cambiar su color o pausar la sincronización periódica.",
+                  "Messages open on demand. Remote images are blocked. Choose an account in the inbox to change its color, add a logo or pause periodic sync.",
+                  "Los mensajes se abren al seleccionarlos. Las imágenes remotas están bloqueadas. Elige una cuenta en la bandeja para cambiar su color, añadir un logo o pausar la sincronización periódica.",
                 )}
               </p>
               <label>
@@ -274,7 +274,7 @@ function Desktop() {
                   "Windows · Desde el icono junto al reloj puedes ocultar la aplicación o iniciar con Windows.",
                 )}
               </p>
-              <small>iClare Mail · 0.25.0</small>
+              <small>iClare Mail · 0.26.0</small>
             </section>
           </div>
         )}

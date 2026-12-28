@@ -1,5 +1,11 @@
 # iClare Mail
 
+## 0.26.0 · Clara junto al correo
+
+- Las respuestas de Clara muestran títulos, negritas, viñetas y numeración. El panel lateral permite leer y escribir mientras se conversa.
+- Se puede elegir un fondo suave por cuenta, añadir un logo local, cambiarlo o quitarlo.
+- Mis carpetas se puede plegar bajo Entrada. Los nombres largos pueden ocupar varias líneas.
+
 ## 0.25.0 · Una sola configuración de IA
 
 - **Ajustes → IA** reúne todo: modelo, clave y límite diario, qué puede hacer Clara, dictado, otras IA y un apartado avanzado para usar otro modelo en una tarea. Ninguna otra ventana cambia esos ajustes. El engranaje de Clara lleva allí.

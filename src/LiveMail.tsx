@@ -1,3 +1,4 @@
+import { MailboxLogo, MailboxMark } from "./MailboxLogo";
 import { useDownloads } from "./Downloads";
 import {
   FunnelPlus,
@@ -34,7 +35,7 @@ import { MailboxColor, useMailboxColors } from "./MailboxColor";
 import { inboxAgent } from "./inbox-agent";
 import { Automations } from "./Automations";
 import { MailAgent } from "./MailAgent";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import type { Tr } from "./AiSession";
 import { SymbolIcon as Icon } from "./Icons";
 import { Avatar } from "./ui";
@@ -44,6 +45,7 @@ import { LiveComposer, type Draft } from "./LiveComposer";
 import type { sample } from "./live-sample";
 import "./live.css";
 import "./reading.css";
+import "./mail-workspace.css";
 type WindowData = {
   hasMore?: boolean;
   at: number;
@@ -91,6 +93,7 @@ export function LiveMail({
     [draft, write] = useState<Draft>();
   const { color: swatch, change, temporary } = useMailboxColors();
   const [flows, manage] = useState<{ id: string; subject: string }>();
+  const [minimized, minimize] = useState(false);
   const [desk, workspace] = useState(false),
     [pendingReply, reviewReply] = useState<{ key: string; text: string }>();
   const [filtersFor, filterFor] = useState<{
@@ -143,14 +146,24 @@ export function LiveMail({
       }
   }, [sequence]);
   const box = local ? saved : preview;
-  const accounts = box?.accounts.filter((a) => a.kind !== "smtp") ?? [];
-  const senders = box?.accounts.filter((a) => a.kind === "smtp") ?? [];
-  const rows: Row[] = accounts
-    .flatMap((a) => {
-      const w = box?.windows[a.id];
-      return w ? w.rows.map((m) => ({ ...m, a, epoch: w.epoch })) : [];
-    })
-    .sort((a, b) => (b.date ?? 0) - (a.date ?? 0));
+  const accounts = useMemo(
+    () => box?.accounts.filter((a) => a.kind !== "smtp") ?? [],
+    [box?.accounts],
+  );
+  const senders = useMemo(
+    () => box?.accounts.filter((a) => a.kind === "smtp") ?? [],
+    [box?.accounts],
+  );
+  const rows: Row[] = useMemo(
+    () =>
+      accounts
+        .flatMap((a) => {
+          const w = box?.windows[a.id];
+          return w ? w.rows.map((m) => ({ ...m, a, epoch: w.epoch })) : [];
+        })
+        .sort((a, b) => (b.date ?? 0) - (a.date ?? 0)),
+    [accounts, box?.windows],
+  );
   const account = accounts.find((a) => a.id === scope);
   const single = account ?? (accounts.length === 1 ? accounts[0] : undefined);
   const folders = useFolders(restore ? accounts : [], single, tr, {
@@ -640,6 +653,33 @@ export function LiveMail({
       }}
     />
   );
+  const docked = desk && !minimized && accounts.length > 0;
+  const toggleClara = () => {
+    if (!restore) {
+      agent(true);
+      return;
+    }
+    if (!desk) workspace(true);
+    minimize(docked);
+    if (minimized && desk)
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLTextAreaElement>("#claraDock .chatInput textarea")
+          ?.focus({ preventScroll: true }),
+      );
+  };
+  const minimizeClara = () => {
+    minimize(true);
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLButtonElement>(
+          narrow && selected
+            ? ".mobileFolders .agentLaunch"
+            : ".liveTools .agentLaunch",
+        )
+        ?.focus({ preventScroll: true }),
+    );
+  };
   const downloads = useDownloads(tr);
   const [folded, fold] = useState(
     () => localStorage.getItem("mail.hideFolders") === "1",
@@ -647,17 +687,26 @@ export function LiveMail({
   const [expanded, expand] = useState(false);
   const [options, setOptions] = useState(false);
   const [drawer, setDrawer] = useState(false),
+    [compact, setCompact] = useState(
+      () => matchMedia("(max-width: 1439px)").matches,
+    ),
     [narrow, setNarrow] = useState(
       () => matchMedia("(max-width: 1080px)").matches,
     );
   useEffect(() => {
     const media = matchMedia("(max-width: 1080px)");
+    const small = matchMedia("(max-width: 1439px)");
     const listener = () => {
+      setCompact(small.matches);
       setNarrow(media.matches);
       setDrawer(false);
     };
     media.addEventListener("change", listener);
-    return () => media.removeEventListener("change", listener);
+    small.addEventListener("change", listener);
+    return () => {
+      small.removeEventListener("change", listener);
+      media.removeEventListener("change", listener);
+    };
   }, []);
   useEffect(() => {
     if (!message) return;
@@ -734,10 +783,11 @@ export function LiveMail({
     ? tr("Restore panels", "Restaurar paneles")
     : tr("Expand message", "Ampliar lectura");
   const prefLabel = tr(
-    "Account color and sync",
-    "Color y sincronización de la cuenta",
+    "Account color, logo and sync",
+    "Color, logo y sincronización de la cuenta",
   );
-  const folderButton = narrow && folders.on && (
+  const railDrawer = narrow || (docked && compact);
+  const folderButton = railDrawer && folders.on && (
     <button className="showFolders" onClick={() => setDrawer(true)}>
       <Folders size={16} />
       {tr("Folders", "Carpetas")}
@@ -805,10 +855,21 @@ export function LiveMail({
     </label>
   );
   return (
-    <div className={"liveMail" + (selected ? " liveReading" : "")}>
+    <div
+      className={
+        "liveMail" +
+        (selected ? " liveReading" : "") +
+        (single ? " tintedMail" : "")
+      }
+      style={
+        single
+          ? ({ "--mailbox": color(single) } as React.CSSProperties)
+          : undefined
+      }
+    >
       {downloads.messages}
       <div className="liveBar">
-        {!narrow && folders.on && !reading && (
+        {!railDrawer && folders.on && !reading && (
           <button
             className="toggleRail"
             title={toggleLabel}
@@ -852,7 +913,7 @@ export function LiveMail({
                 clear();
               }}
             >
-              <i style={{ background: color(a) }} />
+              <MailboxMark id={a.id} color={color(a)} />
               <span>{a.address}</span>
             </button>
           ))}
@@ -921,8 +982,9 @@ export function LiveMail({
           )}
           <button
             className="agentLaunch"
+            aria-expanded={docked}
             disabled={!accounts.length}
-            onClick={() => (restore ? workspace(true) : agent(true))}
+            onClick={toggleClara}
           >
             <Icon name="sparkles" />
             Clara
@@ -1011,453 +1073,534 @@ export function LiveMail({
           </button>
         </div>
       )}
-      {!accounts.length ? (
-        <div className="liveEmpty glass">
-          <img width="74" src="/brand/inbox.svg" alt="" />
-          <h2>
-            {syncing
-              ? tr("Checking sessions…", "Buscando sesiones…")
-              : tr("Bring your inboxes together", "Reúne tus bandejas")}
-          </h2>
-          <p>
-            {tr(
-              "Connect an account to see your recent messages. Content loads when you open a message.",
-              "Conecta una cuenta para ver los mensajes recientes. El contenido se carga al abrir cada mensaje.",
-            )}
-          </p>
-          <button className="primary" onClick={addAccount}>
-            <Icon name="circle-plus" />
-            {tr("Add account", "Añadir cuenta")}
-          </button>
-        </div>
-      ) : (
-        <div
-          className={
-            "livePanes glass" +
-            (folders.on && (!folded || narrow) ? " withRail" : "") +
-            (reading ? " focusReader" : "")
-          }
-        >
-          {folders.on &&
-            (!narrow
-              ? !folded && rail
-              : drawer && (
-                  <Panel
-                    title={tr("Folders", "Carpetas")}
-                    cls="folderDrawer"
-                    close={() => setDrawer(false)}
-                  >
-                    {rail}
-                  </Panel>
-                ))}
-          <div className="liveIndex">
-            {folders.on && (!account || account.kind === "imap") ? (
-              <SearchMail
-                key={folders.id}
-                state={folders}
-                tr={tr}
-                field={searchField}
-              />
-            ) : (
-              searchField
-            )}
-            {folders.on && (
-              <div className="folderHead">
-                <input
-                  type="checkbox"
-                  aria-label={tr("Select all", "Seleccionar todo")}
-                  disabled={!visible.length}
-                  checked={!!visible.length && picked.length === visible.length}
-                  ref={(el) => {
-                    if (el)
-                      el.indeterminate =
-                        picked.length > 0 && picked.length < visible.length;
-                  }}
-                  onChange={(e) =>
-                    folders.check(e.target.checked ? visible.map(key) : [])
-                  }
-                />
-                {picked.length ? (
-                  <>
-                    <b>{picked.length}</b>
-                    <MailTools state={folders} rows={picked} tr={tr} />
-                  </>
-                ) : (
-                  <>
-                    <strong title={folders.title}>{folders.title}</strong>
-                    {folders.page?.total !== undefined && (
-                      <small>{folders.page.total}</small>
-                    )}
-                    {folders.id &&
-                      visible.some((r) => r.unread) &&
-                      !Object.keys(folders.page?.filters ?? {}).length && (
-                        <button
-                          disabled={folders.working}
-                          onClick={() => void folders.whole("seen")}
-                        >
-                          {tr("Mark all read", "Marcar todo leído")}
-                        </button>
-                      )}
-                    {["trash", "junk"].includes(folders.role) &&
-                      !!folders.page?.total &&
-                      !Object.keys(folders.page.filters).length && (
-                        <button
-                          disabled={folders.working}
-                          onClick={() => {
-                            if (
-                              confirm(
-                                tr(
-                                  "Permanently delete every message here? This cannot be undone. ",
-                                  "¿Eliminar definitivamente todos los mensajes? No se puede deshacer. ",
-                                ) + folders.page!.total,
-                              )
-                            )
-                              void folders.whole("empty");
-                          }}
-                        >
-                          {tr("Empty", "Vaciar")}
-                        </button>
-                      )}
-                  </>
-                )}
-                {account && !folders.page && !picked.length && (
-                  <button
-                    className="mailOptions"
-                    title={prefLabel}
-                    aria-label={prefLabel}
-                    aria-expanded={options}
-                    onClick={() => setOptions(!options)}
-                  >
-                    <Settings2 size={16} />
-                  </button>
-                )}
-              </div>
-            )}
-            {account && !folders.page && (!folders.on || options) && (
-              <div className="livePrefs">
-                <MailboxColor
-                  tr={tr}
-                  address={account.address}
-                  value={color(account)}
-                  onChange={(hex) => change(account.id, hex)}
-                />
-                {temporary && (
-                  <small role="status">
-                    {tr(
-                      "Color could not be saved on this device.",
-                      "No se pudo guardar el color en el equipo.",
-                    )}
-                  </small>
-                )}
-                {local && (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={auto.includes(scope)}
-                      onChange={(e) => {
-                        if (restore && account.kind === "imap") {
-                          if (e.target.checked)
-                            localStorage.removeItem("manualSync:" + scope);
-                          else localStorage.setItem("manualSync:" + scope, "1");
-                        }
-                        enable(
-                          e.target.checked
-                            ? [...auto, scope]
-                            : auto.filter((x) => x !== scope),
-                        );
-                      }}
-                    />
-                    {tr(
-                      "Sync every 2 min while visible",
-                      "Cada 2 min en esta vista",
-                    )}
-                  </label>
-                )}
-              </div>
-            )}
-            <div
-              className={"liveRows" + (folders.pending ? " waiting" : "")}
-              aria-busy={!!folders.pending}
-              key={
-                (folders.page?.view ?? folders.multi?.pages[0]?.view ?? "") +
-                (page?.rows[0]?.id ?? "recent")
-              }
-            >
-              {folders.pending && (
-                <p role="status">{tr("Loading…", "Cargando…")}</p>
+      <div className={"mailSplit" + (docked ? " hasClara" : "")}>
+        {!accounts.length ? (
+          <div className="liveEmpty glass">
+            <img width="74" src="/brand/inbox.svg" alt="" />
+            <h2>
+              {syncing
+                ? tr("Checking sessions…", "Buscando sesiones…")
+                : tr("Bring your inboxes together", "Reúne tus bandejas")}
+            </h2>
+            <p>
+              {tr(
+                "Connect an account to see your recent messages. Content loads when you open a message.",
+                "Conecta una cuenta para ver los mensajes recientes. El contenido se carga al abrir cada mensaje.",
               )}
-              {folders.page && folders.role === "drafts" && (
-                <LocalDrafts
-                  senders={senders}
-                  tr={tr}
-                  open={(v) => {
-                    if (
-                      !openDraft(
-                        { initial: v, accounts: senders },
-                        () => write(v),
-                        note,
-                      )
-                    )
-                      write(v);
-                  }}
-                />
-              )}
-              {previous && (folders.folder === "INBOX" || page) && (
-                <button
-                  className="historyPage"
-                  onClick={() => {
-                    clear();
-                    folders.home();
-                    browse(undefined);
-                    search("");
-                  }}
-                >
-                  {tr("Back to latest", "Volver a los más recientes")}
-                </button>
-              )}
-              {visible.map((r) => (
-                <div
-                  className="messageLine"
-                  key={key(r)}
-                  draggable={folders.on && r.a.kind === "imap"}
-                  onDragStart={(e) => {
-                    folders.drag.current = selectedRows(r);
-                    e.dataTransfer.setData("application/x-iclare", "move");
-                    e.dataTransfer.effectAllowed = "move";
-                  }}
-                  onDragEnd={() => {
-                    folders.drag.current = [];
-                  }}
-                  onContextMenu={(e) => {
-                    if (folders.on && r.a.kind === "imap") {
-                      e.preventDefault();
-                      setContext({ row: r, x: e.clientX, y: e.clientY });
-                    }
-                  }}
-                >
-                  {folders.on && r.a.kind === "imap" && (
-                    <input
-                      aria-label={tr("Select ", "Seleccionar ") + r.from}
-                      type="checkbox"
-                      checked={folders.checked.includes(key(r))}
-                      onChange={(e) => {
-                        const start = visible.findIndex(
-                            (m) => key(m) === anchor.current,
-                          ),
-                          end = visible.indexOf(r);
-                        const keys =
-                          (e.nativeEvent as MouseEvent).shiftKey && start >= 0
-                            ? visible
-                                .slice(
-                                  Math.min(start, end),
-                                  Math.max(start, end) + 1,
-                                )
-                                .map(key)
-                            : [key(r)];
-                        anchor.current = key(r);
-                        folders.check(
-                          e.target.checked
-                            ? [...new Set([...folders.checked, ...keys])]
-                            : folders.checked.filter((x) => !keys.includes(x)),
-                        );
-                      }}
-                    />
-                  )}
-                  <button
-                    className={"liveRow" + (r.unread ? " unread" : "")}
-                    style={{ borderInlineStartColor: color(r.a) }}
-                    key={key(r)}
-                    aria-pressed={key(r) === active}
-                    onClick={() => load(r)}
-                  >
-                    <Avatar name={r.from || "?"} />
-                    <span>
-                      <b>
-                        {outgoing
-                          ? tr("To: ", "Para: ") + (r.to || "—")
-                          : r.from || "—"}
-                      </b>
-                      <span>
-                        {privateList
-                          ? tr("Subject hidden", "Asunto oculto")
-                          : r.subject || tr("No subject", "Sin asunto")}
-                      </span>
-                      {!privateList && r.snippet && (
-                        <small className="snippet">{r.snippet}</small>
-                      )}
-                      <small>
-                        {(!account || folders.multi) && (
-                          <>
-                            <i style={{ background: color(r.a) }} />
-                            {r.a.address}
-                          </>
-                        )}
-                        {r.flagged && " ★"}
-                        {r.follow && " · " + tr("Follow-up", "Seguimiento")}
-                        {!privateList &&
-                          r.automationLabels?.map((label) => " · " + label)}
-                      </small>
-                    </span>
-                    <time title={date(r.date, true)}>
-                      {date(r.date)}{" "}
-                      {r.hasFile && (
-                        <Paperclip
-                          size={14}
-                          aria-label={tr("Attachment", "Adjunto")}
-                        />
-                      )}
-                      {r.unread && <i aria-label={tr("Unread", "No leído")} />}
-                    </time>
-                  </button>
-                </div>
-              ))}
-              {local &&
-                ((owner?.kind === "imap" && current?.hasMore) ||
-                  folders.multi?.pages.some((p) => p.hasMore)) && (
-                  <button
-                    className="historyPage"
-                    disabled={paging || !!folders.pending}
-                    onClick={older}
-                  >
-                    {paging
-                      ? tr("Loading…", "Cargando…")
-                      : tr("Older messages", "Mensajes anteriores")}
-                  </button>
-                )}
-              {!visible.length && !folders.pending && (
-                <p>
-                  {query ||
-                  folders.multi ||
-                  Object.keys(folders.page?.filters ?? {}).length
-                    ? tr(
-                        "No matches in this list",
-                        "Sin resultados en esta lista",
-                      )
-                    : syncing
-                      ? tr("Loading messages…", "Cargando correos…")
-                      : folders.page
-                        ? tr(
-                            "This folder is empty.",
-                            "Esta carpeta está vacía.",
-                          )
-                        : tr(
-                            "No messages. Sync to check.",
-                            "Sin mensajes. Sincroniza para comprobar.",
-                          )}
-                </p>
-              )}
-            </div>
-            <div className="liveFoot">
-              <small>
-                <Icon name="clock" />
-                {last
-                  ? tr("Last sync", "Última sincronización") +
-                    " · " +
-                    date(last)
-                  : tr("No recent sync", "Sin sincronizar")}
-              </small>
-              <button
-                onClick={addAccount}
-                aria-label={tr("Add account", "Añadir cuenta")}
-              >
-                <Icon name="circle-plus" />
-              </button>
-            </div>
+            </p>
+            <button className="primary" onClick={addAccount}>
+              <Icon name="circle-plus" />
+              {tr("Add account", "Añadir cuenta")}
+            </button>
           </div>
-          <section className="liveReader" key={active}>
-            {selected && narrow && (
-              <div className="mobileFolders">
-                {folderButton}
-                {refreshButton}
-              </div>
-            )}
-            {!selected ? (
-              <div className="liveEmpty">
-                <img width="68" src="/brand/envelope.svg" alt="" />
-                <h2>{tr("Select a message", "Elige un mensaje")}</h2>
-                <p>
-                  {tr(
-                    "Open a message to read it here. Remote images stay blocked.",
-                    "Abre un mensaje para leerlo aquí. Las imágenes remotas se bloquean.",
+        ) : (
+          <div
+            className={
+              "livePanes glass" +
+              (folders.on && (narrow || (!railDrawer && !folded))
+                ? " withRail"
+                : "") +
+              (reading ? " focusReader" : "")
+            }
+          >
+            {folders.on &&
+              (!railDrawer
+                ? !folded && rail
+                : drawer && (
+                    <Panel
+                      title={tr("Folders", "Carpetas")}
+                      cls="folderDrawer"
+                      close={() => setDrawer(false)}
+                    >
+                      {rail}
+                    </Panel>
+                  ))}
+            <div className="liveIndex">
+              {folders.on && (!account || account.kind === "imap") ? (
+                <SearchMail
+                  key={folders.id}
+                  state={folders}
+                  tr={tr}
+                  field={searchField}
+                />
+              ) : (
+                searchField
+              )}
+              {folders.on && (
+                <div className="folderHead">
+                  <input
+                    type="checkbox"
+                    aria-label={tr("Select all", "Seleccionar todo")}
+                    disabled={!visible.length}
+                    checked={
+                      !!visible.length && picked.length === visible.length
+                    }
+                    ref={(el) => {
+                      if (el)
+                        el.indeterminate =
+                          picked.length > 0 && picked.length < visible.length;
+                    }}
+                    onChange={(e) =>
+                      folders.check(e.target.checked ? visible.map(key) : [])
+                    }
+                  />
+                  {picked.length ? (
+                    <>
+                      <b>{picked.length}</b>
+                      <MailTools state={folders} rows={picked} tr={tr} />
+                    </>
+                  ) : (
+                    <>
+                      <strong title={folders.title}>{folders.title}</strong>
+                      {folders.page?.total !== undefined && (
+                        <small>{folders.page.total}</small>
+                      )}
+                      {folders.id &&
+                        visible.some((r) => r.unread) &&
+                        !Object.keys(folders.page?.filters ?? {}).length && (
+                          <button
+                            disabled={folders.working}
+                            onClick={() => void folders.whole("seen")}
+                          >
+                            {tr("Mark all read", "Marcar todo leído")}
+                          </button>
+                        )}
+                      {["trash", "junk"].includes(folders.role) &&
+                        !!folders.page?.total &&
+                        !Object.keys(folders.page.filters).length && (
+                          <button
+                            disabled={folders.working}
+                            onClick={() => {
+                              if (
+                                confirm(
+                                  tr(
+                                    "Permanently delete every message here? This cannot be undone. ",
+                                    "¿Eliminar definitivamente todos los mensajes? No se puede deshacer. ",
+                                  ) + folders.page!.total,
+                                )
+                              )
+                                void folders.whole("empty");
+                            }}
+                          >
+                            {tr("Empty", "Vaciar")}
+                          </button>
+                        )}
+                    </>
                   )}
-                </p>
-              </div>
-            ) : (
-              <>
-                {folders.on && selected.a.kind === "imap" && (
-                  <div className="messageActions">
-                    {" "}
-                    <MailTools
-                      state={folders}
-                      rows={[selected]}
-                      tr={tr}
-                      snooze={() => schedule(true)}
-                    />
-                    {makeFilter(selected, true)}
-                  </div>
-                )}
-                {later && (
-                  <Reminder
+                  {account && !picked.length && (
+                    <button
+                      className="mailOptions"
+                      title={prefLabel}
+                      aria-label={prefLabel}
+                      aria-expanded={options}
+                      onClick={() => setOptions(!options)}
+                    >
+                      <Settings2 size={16} />
+                    </button>
+                  )}
+                </div>
+              )}
+              {account && (!folders.on || options) && (
+                <div className="livePrefs">
+                  <MailboxColor
                     tr={tr}
-                    onClose={() => schedule(false)}
-                    onSave={(at) => {
-                      void alerts.defer(
-                        selected.a.id,
-                        selected.epoch,
-                        selected.id,
-                        at,
-                      );
-                      schedule(false);
+                    address={account.address}
+                    value={color(account)}
+                    onChange={(hex) => change(account.id, hex)}
+                  />
+                  {restore && (
+                    <MailboxLogo key={account.id} id={account.id} tr={tr} />
+                  )}
+                  {temporary && (
+                    <small role="status">
+                      {tr(
+                        "Color could not be saved on this device.",
+                        "No se pudo guardar el color en el equipo.",
+                      )}
+                    </small>
+                  )}
+                  {local && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={auto.includes(scope)}
+                        onChange={(e) => {
+                          if (restore && account.kind === "imap") {
+                            if (e.target.checked)
+                              localStorage.removeItem("manualSync:" + scope);
+                            else
+                              localStorage.setItem("manualSync:" + scope, "1");
+                          }
+                          enable(
+                            e.target.checked
+                              ? [...auto, scope]
+                              : auto.filter((x) => x !== scope),
+                          );
+                        }}
+                      />
+                      {tr(
+                        "Sync every 2 min while visible",
+                        "Cada 2 min en esta vista",
+                      )}
+                    </label>
+                  )}
+                </div>
+              )}
+              <div
+                className={"liveRows" + (folders.pending ? " waiting" : "")}
+                aria-busy={!!folders.pending}
+                key={
+                  (folders.page?.view ?? folders.multi?.pages[0]?.view ?? "") +
+                  (page?.rows[0]?.id ?? "recent")
+                }
+              >
+                {folders.pending && (
+                  <p role="status">{tr("Loading…", "Cargando…")}</p>
+                )}
+                {folders.page && folders.role === "drafts" && (
+                  <LocalDrafts
+                    senders={senders}
+                    tr={tr}
+                    open={(v) => {
+                      if (
+                        !openDraft(
+                          { initial: v, accounts: senders },
+                          () => write(v),
+                          note,
+                        )
+                      )
+                        write(v);
                     }}
                   />
                 )}
-                <LiveReader
-                  viewButton={
-                    !narrow &&
-                    restore && (
-                      <button
-                        className="wideRead"
-                        title={readLabel}
-                        aria-label={readLabel}
-                        aria-pressed={reading}
-                        onClick={() => expand(!reading)}
-                      >
-                        {reading ? (
-                          <Minimize2 size={17} />
-                        ) : (
-                          <Maximize2 size={17} />
+                {previous && (folders.folder === "INBOX" || page) && (
+                  <button
+                    className="historyPage"
+                    onClick={() => {
+                      clear();
+                      folders.home();
+                      browse(undefined);
+                      search("");
+                    }}
+                  >
+                    {tr("Back to latest", "Volver a los más recientes")}
+                  </button>
+                )}
+                {visible.map((r) => (
+                  <div
+                    className="messageLine"
+                    key={key(r)}
+                    draggable={folders.on && r.a.kind === "imap"}
+                    onDragStart={(e) => {
+                      folders.drag.current = selectedRows(r);
+                      e.dataTransfer.setData("application/x-iclare", "move");
+                      e.dataTransfer.effectAllowed = "move";
+                    }}
+                    onDragEnd={() => {
+                      folders.drag.current = [];
+                    }}
+                    onContextMenu={(e) => {
+                      if (folders.on && r.a.kind === "imap") {
+                        e.preventDefault();
+                        setContext({ row: r, x: e.clientX, y: e.clientY });
+                      }
+                    }}
+                  >
+                    {folders.on && r.a.kind === "imap" && (
+                      <input
+                        aria-label={tr("Select ", "Seleccionar ") + r.from}
+                        type="checkbox"
+                        checked={folders.checked.includes(key(r))}
+                        onChange={(e) => {
+                          const start = visible.findIndex(
+                              (m) => key(m) === anchor.current,
+                            ),
+                            end = visible.indexOf(r);
+                          const keys =
+                            (e.nativeEvent as MouseEvent).shiftKey && start >= 0
+                              ? visible
+                                  .slice(
+                                    Math.min(start, end),
+                                    Math.max(start, end) + 1,
+                                  )
+                                  .map(key)
+                              : [key(r)];
+                          anchor.current = key(r);
+                          folders.check(
+                            e.target.checked
+                              ? [...new Set([...folders.checked, ...keys])]
+                              : folders.checked.filter(
+                                  (x) => !keys.includes(x),
+                                ),
+                          );
+                        }}
+                      />
+                    )}
+                    <button
+                      className={"liveRow" + (r.unread ? " unread" : "")}
+                      style={{ borderInlineStartColor: color(r.a) }}
+                      key={key(r)}
+                      aria-pressed={key(r) === active}
+                      onClick={() => load(r)}
+                    >
+                      <Avatar name={r.from || "?"} />
+                      <span>
+                        <b>
+                          {outgoing
+                            ? tr("To: ", "Para: ") + (r.to || "—")
+                            : r.from || "—"}
+                        </b>
+                        <span>
+                          {privateList
+                            ? tr("Subject hidden", "Asunto oculto")
+                            : r.subject || tr("No subject", "Sin asunto")}
+                        </span>
+                        {!privateList && r.snippet && (
+                          <small className="snippet">{r.snippet}</small>
                         )}
-                      </button>
-                    )
-                  }
-                  key={active}
-                  {...{
-                    visible,
-                    selected,
-                    load,
-                    date,
-                    clear,
-                    senders,
-                    body,
-                    compose,
-                    copies,
-                    setup,
-                    inline,
-                    composer,
-                    color,
-                    loading,
-                    issue,
-                    restore,
-                    folders,
-                    tr,
-                    active,
-                  }}
-                />
-              </>
-            )}
-          </section>
-        </div>
-      )}
+                        <small>
+                          {(!account || folders.multi) && (
+                            <>
+                              <i style={{ background: color(r.a) }} />
+                              {r.a.address}
+                            </>
+                          )}
+                          {r.flagged && " ★"}
+                          {r.follow && " · " + tr("Follow-up", "Seguimiento")}
+                          {!privateList &&
+                            r.automationLabels?.map((label) => " · " + label)}
+                        </small>
+                      </span>
+                      <time title={date(r.date, true)}>
+                        {date(r.date)}{" "}
+                        {r.hasFile && (
+                          <Paperclip
+                            size={14}
+                            aria-label={tr("Attachment", "Adjunto")}
+                          />
+                        )}
+                        {r.unread && (
+                          <i aria-label={tr("Unread", "No leído")} />
+                        )}
+                      </time>
+                    </button>
+                  </div>
+                ))}
+                {local &&
+                  ((owner?.kind === "imap" && current?.hasMore) ||
+                    folders.multi?.pages.some((p) => p.hasMore)) && (
+                    <button
+                      className="historyPage"
+                      disabled={paging || !!folders.pending}
+                      onClick={older}
+                    >
+                      {paging
+                        ? tr("Loading…", "Cargando…")
+                        : tr("Older messages", "Mensajes anteriores")}
+                    </button>
+                  )}
+                {!visible.length && !folders.pending && (
+                  <p>
+                    {query ||
+                    folders.multi ||
+                    Object.keys(folders.page?.filters ?? {}).length
+                      ? tr(
+                          "No matches in this list",
+                          "Sin resultados en esta lista",
+                        )
+                      : syncing
+                        ? tr("Loading messages…", "Cargando correos…")
+                        : folders.page
+                          ? tr(
+                              "This folder is empty.",
+                              "Esta carpeta está vacía.",
+                            )
+                          : tr(
+                              "No messages. Sync to check.",
+                              "Sin mensajes. Sincroniza para comprobar.",
+                            )}
+                  </p>
+                )}
+              </div>
+              <div className="liveFoot">
+                <small>
+                  <Icon name="clock" />
+                  {last
+                    ? tr("Last sync", "Última sincronización") +
+                      " · " +
+                      date(last)
+                    : tr("No recent sync", "Sin sincronizar")}
+                </small>
+                <button
+                  onClick={addAccount}
+                  aria-label={tr("Add account", "Añadir cuenta")}
+                >
+                  <Icon name="circle-plus" />
+                </button>
+              </div>
+            </div>
+            <section className="liveReader" key={active}>
+              {selected && narrow && (
+                <div className="mobileFolders">
+                  {folderButton}
+                  {restore && (
+                    <button
+                      className="agentLaunch"
+                      aria-expanded={docked}
+                      onClick={toggleClara}
+                    >
+                      <Icon name="sparkles" />
+                      Clara
+                    </button>
+                  )}
+                  {refreshButton}
+                </div>
+              )}
+              {!selected ? (
+                <div className="liveEmpty">
+                  <img width="68" src="/brand/envelope.svg" alt="" />
+                  <h2>{tr("Select a message", "Elige un mensaje")}</h2>
+                  <p>
+                    {tr(
+                      "Open a message to read it here. Remote images stay blocked.",
+                      "Abre un mensaje para leerlo aquí. Las imágenes remotas se bloquean.",
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {folders.on && selected.a.kind === "imap" && (
+                    <div className="messageActions">
+                      {" "}
+                      <MailTools
+                        state={folders}
+                        rows={[selected]}
+                        tr={tr}
+                        snooze={() => schedule(true)}
+                      />
+                      {makeFilter(selected, true)}
+                    </div>
+                  )}
+                  {later && (
+                    <Reminder
+                      tr={tr}
+                      onClose={() => schedule(false)}
+                      onSave={(at) => {
+                        void alerts.defer(
+                          selected.a.id,
+                          selected.epoch,
+                          selected.id,
+                          at,
+                        );
+                        schedule(false);
+                      }}
+                    />
+                  )}
+                  <LiveReader
+                    viewButton={
+                      !narrow &&
+                      restore && (
+                        <button
+                          className="wideRead"
+                          title={readLabel}
+                          aria-label={readLabel}
+                          aria-pressed={reading}
+                          onClick={() => expand(!reading)}
+                        >
+                          {reading ? (
+                            <Minimize2 size={17} />
+                          ) : (
+                            <Maximize2 size={17} />
+                          )}
+                        </button>
+                      )
+                    }
+                    key={active}
+                    {...{
+                      visible,
+                      selected,
+                      load,
+                      date,
+                      clear,
+                      senders,
+                      body,
+                      compose,
+                      copies,
+                      setup,
+                      inline,
+                      composer,
+                      color,
+                      loading,
+                      issue,
+                      restore,
+                      folders,
+                      tr,
+                      active,
+                    }}
+                  />
+                </>
+              )}
+            </section>
+          </div>
+        )}
+        {desk && !!accounts.length && (
+          <AgentDesk
+            minimized={minimized}
+            minimize={minimizeClara}
+            accounts={accounts}
+            rows={rows}
+            initial={scope || selected?.a.id || ""}
+            tr={tr}
+            close={() => workspace(false)}
+            changed={() => {
+              for (const a of accounts)
+                if (a.kind === "imap") void folders.list(a.id);
+              void refresh([], false, true);
+            }}
+            settings={(part) => {
+              workspace(false);
+              ai?.(part);
+            }}
+            open={(id, message, epoch, text, place) => {
+              const row =
+                place && place.folder !== "INBOX"
+                  ? undefined
+                  : rows.find(
+                      (r) =>
+                        r.a.id === id && r.id === message && r.epoch === epoch,
+                    );
+              if (matchMedia("(max-width: 760px)").matches) minimize(true);
+              if (!row && place && accounts.some((a) => a.id === id)) {
+                // Found by Clara outside the synced inbox: go to its folder.
+                const k = JSON.stringify([id, epoch, message]);
+                if (text) reviewReply({ key: k, text });
+                search("");
+                const words = place.subject.replace(/\s+/g, " ").trim();
+                void folders
+                  .visit(
+                    place.folder,
+                    words ? { subject: words.slice(0, 120) } : {},
+                    undefined,
+                    id,
+                  )
+                  .then(() => seek(k));
+                return;
+              }
+              if (!row) {
+                note(tr("Sync this mailbox", "Sincroniza esta cuenta"));
+                return;
+              }
+              clear();
+              filter(id);
+              search("");
+              browse(undefined);
+              if (text) reviewReply({ key: key(row), text });
+              folders.home();
+              void load(row, undefined, true);
+            }}
+          />
+        )}
+      </div>
       {flows && !!accounts.length && (
         <Automations
           accounts={accounts}
@@ -1486,61 +1629,6 @@ export function LiveMail({
             }
             filter(id);
             search("");
-            folders.home();
-            void load(row, undefined, true);
-          }}
-        />
-      )}
-      {desk && !!accounts.length && (
-        <AgentDesk
-          accounts={accounts}
-          rows={rows}
-          initial={scope || selected?.a.id || ""}
-          tr={tr}
-          close={() => workspace(false)}
-          changed={() => {
-            for (const a of accounts)
-              if (a.kind === "imap") void folders.list(a.id);
-            void refresh([], false, true);
-          }}
-          settings={(part) => {
-            workspace(false);
-            ai?.(part);
-          }}
-          open={(id, message, epoch, text, place) => {
-            const row =
-              place && place.folder !== "INBOX"
-                ? undefined
-                : rows.find(
-                    (r) =>
-                      r.a.id === id && r.id === message && r.epoch === epoch,
-                  );
-            workspace(false);
-            if (!row && place && accounts.some((a) => a.id === id)) {
-              // Found by Clara outside the synced inbox: go to its folder.
-              const k = JSON.stringify([id, epoch, message]);
-              if (text) reviewReply({ key: k, text });
-              search("");
-              const words = place.subject.replace(/\s+/g, " ").trim();
-              void folders
-                .visit(
-                  place.folder,
-                  words ? { subject: words.slice(0, 120) } : {},
-                  undefined,
-                  id,
-                )
-                .then(() => seek(k));
-              return;
-            }
-            if (!row) {
-              note(tr("Sync this mailbox", "Sincroniza esta cuenta"));
-              return;
-            }
-            clear();
-            filter(id);
-            search("");
-            browse(undefined);
-            if (text) reviewReply({ key: key(row), text });
             folders.home();
             void load(row, undefined, true);
           }}

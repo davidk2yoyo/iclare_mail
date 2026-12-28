@@ -1,3 +1,4 @@
+import { MailboxMark } from "./MailboxLogo";
 import { FolderPicker, Panel } from "./FolderPicker";
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState, useRef } from "react";
@@ -567,6 +568,8 @@ export function FolderRail({
   tr: Tr;
 }) {
   const several = s.accounts.length > 1;
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+
   const [shut, fold] = useState<string[]>(() => {
       try {
         return JSON.parse(localStorage.getItem("mail.folded") || "[]");
@@ -707,6 +710,13 @@ export function FolderRail({
           ...main.filter((f) => f.path !== "INBOX"),
         ];
         const closed = several && shut.includes(a.id);
+        const hideOwn = collapsed.includes(a.id);
+        const createLabel = tr("New folder", "Nueva carpeta");
+        const startFolder = () => {
+          setCollapsed((ids) => ids.filter((x) => x !== a.id));
+          s.showError("");
+          add(a.id);
+        };
         return (
           <section className="railAccount" key={a.id}>
             {several && (
@@ -725,19 +735,60 @@ export function FolderRail({
                 ) : (
                   <ChevronDown size={14} />
                 )}
-                <i style={{ background: color(a) }} />
+                <MailboxMark id={a.id} color={color(a)} />
                 <span>{a.address}</span>
               </button>
             )}
             {!closed && (
               <>
-                {known.map((f) => entry(a, f))}
+                {entry(a, known[0])}
                 {a.kind === "imap" && tree?.folders && (
-                  <small className="railLabel">
-                    {tr("My folders", "Mis carpetas")}
-                  </small>
+                  <div className="myFolders">
+                    <div className="ownTitle">
+                      <button
+                        aria-expanded={!hideOwn}
+                        onClick={() =>
+                          setCollapsed((ids) =>
+                            hideOwn
+                              ? ids.filter((x) => x !== a.id)
+                              : [...ids, a.id],
+                          )
+                        }
+                      >
+                        {hideOwn ? (
+                          <ChevronRight size={14} />
+                        ) : (
+                          <ChevronDown size={14} />
+                        )}
+                        <span>{tr("My folders", "Mis carpetas")}</span>
+                      </button>
+                      <button
+                        className="railAdd"
+                        title={createLabel}
+                        aria-label={createLabel}
+                        onClick={startFolder}
+                      >
+                        <FolderPlus size={16} />
+                      </button>
+                    </div>
+                    {adding === a.id && (
+                      <NameForm
+                        tr={tr}
+                        done={() => add(undefined)}
+                        save={(name) =>
+                          s.manage(a.id, { kind: "create", name })
+                        }
+                      />
+                    )}
+                    {adding === a.id && failure}
+                    {!hideOwn && (
+                      <div className="ownTree">
+                        {own.map((f) => entry(a, f, f.depth, true))}
+                      </div>
+                    )}
+                  </div>
                 )}
-
+                {known.slice(1).map((f) => entry(a, f))}
                 {a.kind === "imap" &&
                   (tree?.failed ? (
                     <button onClick={() => void s.list(a.id)}>
@@ -752,26 +803,7 @@ export function FolderRail({
                     <small className="railLabel" role="status">
                       {tr("Loading folders…", "Cargando carpetas…")}
                     </small>
-                  ) : adding === a.id ? (
-                    <NameForm
-                      tr={tr}
-                      done={() => add(undefined)}
-                      save={(name) => s.manage(a.id, { kind: "create", name })}
-                    />
-                  ) : (
-                    <button
-                      className="railAdd"
-                      onClick={() => {
-                        s.showError("");
-                        add(a.id);
-                      }}
-                    >
-                      <FolderPlus size={17} />
-                      <span>{tr("New folder", "Nueva carpeta")}</span>
-                    </button>
-                  ))}
-                {adding === a.id && failure}
-                {own.map((f) => entry(a, f, f.depth, true))}
+                  ) : null)}
               </>
             )}
           </section>
@@ -1097,7 +1129,7 @@ export function Commands({
         e.altKey ||
         document.querySelector("dialog[open]") ||
         (e.target as Element)?.closest?.(
-          "input,textarea,select,[contenteditable]",
+          "input,textarea,select,[contenteditable],#claraDock",
         )
       )
         return;
