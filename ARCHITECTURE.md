@@ -1,5 +1,21 @@
 # Architecture and storage decision
 
+## Desktop 0.22.0
+
+`src/mail-chat.ts` holds the conversation without any network. Messages get a number that stays fixed during the conversation, and only numbers from the list that was sent lead back to a message. `src/MailChat.tsx` decides what is sent and asks first.
+
+Two structured tasks support it. `chat` returns a brief answer, numbers to read or show, a reply target with a note, or a request for an overview. `digest` returns a group, a summary and a stated date per message. Neither has a field for an action. Replies reuse `reply`, `write` and `revise`, and open in the normal editor. Overviews run two batches of ten at a time and keep partial results. The conversation and summaries live in memory and are lost when the application closes.
+
+## Desktop 0.21.0
+
+`server/providers.ts` turns every provider answer into a phase (thinking or writing), text, or a cause. Output room includes reasoning tokens. A rejected `reasoning_effort` or `response_format` is dropped once per model. `server/tasks.ts` makes at most two paid requests per action, and the daily limit applies to each.
+
+Structured answers (`plan`, `rule`, `workflow`, `agent`, `find`) are read tolerantly and rebuilt from known keys only. Unknown keys never reach the interface and unknown steps are rejected.
+
+`automationAi` gives the mail service two calls: the current provider and model, and one write. `workflows.mjs` uses it only when the job holds a grant for that same provider and model with a daily maximum. The answer can fill summary, request, date and draft. It cannot choose recipients, steps, or folders. Failures keep their cause and can be retried. Limits leave the message queued with a time.
+
+The mailbox question sends numbered headers first, then up to five bodies chosen from that list. Numbers outside the list are ignored.
+
 ## Desktop 0.20.0
 
 MailFolders owns one folder tree per IMAP account, an optimistic overlay and an ordered queue of edits. server/mail/folders.mjs resolves Archive, Trash and Spam by role, keeps the last six pages per account so a queued action still binds to exact identifiers, and refuses permanent deletion outside Trash and Spam. server/mail/pool.mjs keeps at most two idle signed-in connections per account for 20 seconds and never replays an operation. Unread totals use a separate connection outside the account lock. POP3 has no folders by design and OAuth accounts remain read only.
@@ -193,3 +209,7 @@ Los agentes reservan las lecturas antes de consultar el contenido del primer men
 MailFilters usa el selector de FolderPicker. La ruta local de filtros comparte la exclusión por cuenta de gateway, el almacén de sesiones y el cliente de correo. La vista previa usa UID SEARCH y confirma los identificadores, la carpeta y UIDVALIDITY antes de aplicar cambios. Cada lote guarda la intención y el historial permite compensar mensajes individuales. Las reglas de automations mantienen su autorización anterior. No interviene un modelo.
 
 La búsqueda unificada lee páginas de cada bandeja IMAP. Para localizar más resultados consulta por separado las carpetas seleccionables que devuelve el servidor. Se muestran accesos por cuenta y ruta, y los mensajes se piden al abrirlos. Cada fragmento usa hasta 512 bytes de una parte text/plain, hasta 50 mensajes por solicitud y 140 caracteres visibles. Se omite ante error y se excluye de la copia de cabeceras recordada en la bóveda.
+
+## Integración con el asistente de correo en 0.23.0
+
+La sincronización ejecuta primero los filtros IMAP activos y las reglas anteriores. Los agentes, las respuestas de ausencia y la copia de cabeceras usan la bandeja que queda después de esos cambios. El chat recibe la lista de entradas de la aplicación. El permiso de chat no activa filtros ni autoriza envíos. La carpeta de destino y el conjunto de mensajes de una aplicación retroactiva siguen sujetos a la revisión de cada filtro.

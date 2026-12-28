@@ -28,14 +28,33 @@ export function evidence(input: string) {
     urgent,
     issuer,
     quote: [amounts.source, due && d?.[0]].filter(Boolean).join(" · "),
-    summary: s
-      .trim()
-      .split(/\n|(?<=\.)\s/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .join(" ")
-      .slice(0, 260),
+    summary: keySentences(s),
   };
+}
+
+/** Without AI: greetings are skipped and requests are preferred. */
+function keySentences(s: string) {
+  const all = s
+    .trim()
+    .split(/\n|(?<=[.?!])\s/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const useful = all.filter(
+    (x) =>
+      !/^(?:hola|buen[oa]s?\s|estimad[oa]|querid[oa]|hi\b|hello|dear|saludos|gracias[,.]?$|thanks[,.]?$|regards|espero que est|i hope|hope you)/i.test(
+        x,
+      ),
+  );
+  const asks = useful.filter((x) =>
+    /\?|necesit|por favor|podr[ií]as|puedes|env[ií]a|confirm|antes del|a m[aá]s tardar|need|please|could you|can you|before|deadline/i.test(
+      x,
+    ),
+  );
+  const chosen = new Set([...asks, ...useful, ...all].slice(0, 2));
+  return all
+    .filter((x) => chosen.has(x))
+    .join(" ")
+    .slice(0, 260);
 }
 
 // Parse decimal money in integer minor units. Never round a floating point sum.

@@ -120,3 +120,21 @@ Se añadieron búsqueda avanzada desde Todas las cuentas y accesos a coincidenci
 La inspección visual detectó títulos partidos letra por letra en Mover y en el menú de carpetas, un botón de cierre demasiado ancho y demasiado espacio entre campos del filtro. Se aislaron los estilos de los diálogos y se compactaron campos y acciones. En 390 px la vista previa sigue a las condiciones y se llega a ella desplazándose. En 820 y 1000 px hay acceso directo a Carpetas desde el lector.
 
 Base 323bc0d. 114 pruebas de Node aprobadas, incluidas 107 preexistentes. Se comprobó el reinicio con SQLite cifrado temporal, sin credenciales reales. Una interrupción simulada conservó los 108 mensajes únicos y pausó el filtro. Licencias correctas, cero vulnerabilidades notificadas por npm, 80 firmas de registro y 38 certificaciones verificadas. La compilación de Windows corresponde a la rama, sin incrementar versión ni publicar en main.
+
+## 13 · IA fiable y agentes que leen · 0.21.0
+
+Causa del texto pobre y de los errores: el espacio de respuesta se agotaba razonando, y las respuestas correctas se rechazaban si no llegaban en un formato exacto. Los agentes no llamaban a ningún modelo, solo rellenaban plantillas. Las tres cosas están corregidas.
+
+Verificado con un proveedor simulado que razona, se corta y falla, y con un recorrido en Chrome que pulsa cada botón de IA. Pendiente comprobar la calidad y la latencia con la clave del propietario mediante **Probar todas las funciones**.
+
+## 14 · Conversar con el correo · 0.22.0
+
+Conversación seguida y resumen por grupos sobre las bandejas de todas las cuentas, hasta 100 encabezados recientes por cuenta. Verificado con un modelo simulado. Falta medir la calidad de la clasificación con el modelo del propietario.
+
+Queda pendiente para una fase posterior de IA proponer carpetas, mover con una sola aprobación y deshacer, convertir esa organización en filtros y aprender de los cambios manuales.
+
+## 15 · Integración de correo e IA · 0.23.0
+
+El 28 de diciembre de 2026 se reunieron e4be90c (correo) y 4fcac25 (IA) en fix/desktop-integrado. La versión de revisión distingue este instalador de los anteriores. Las funciones de filtros y los agentes comparten el servicio de correo y conservan autorizaciones independientes.
+
+Se verificaron 129 pruebas de Node, los recorridos de escritorio y carpetas y 15 tareas de IA simulada. En la prueba conjunta, un filtro movió un mensaje de una bandeja de 24 sin usar el proveedor de IA. El resumen posterior incluyó 23 mensajes, sin el asunto ni el texto del trasladado. La captura a 390 px agotó el tiempo en el primer recorrido. Al desactivar las animaciones durante la captura y separar su plazo del de las acciones se pudo revisar la pantalla. npm registró cero vulnerabilidades, 80 firmas y 38 certificaciones verificadas. Las pruebas no miden la latencia, la disponibilidad ni la calidad de una cuenta de IA real.

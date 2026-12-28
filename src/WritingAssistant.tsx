@@ -4,11 +4,12 @@ import { useEffect, useState, useRef } from "react";
 import {
   Sparkles,
   X,
-  ArrowUp,
   Check,
+  ArrowLeft,
   RefreshCw,
   TextQuote,
   Reply,
+  MessageCircleQuestion,
   LoaderCircle,
 } from "lucide-react";
 import { IconButton } from "./ui";
@@ -20,6 +21,7 @@ import {
   demoWriting,
   deviceWriting,
   options,
+  tongues,
   type Availability,
   type Task,
   type Brief,
@@ -28,6 +30,38 @@ import {
 import type { Mail } from "./core";
 type Tr = (a: string, b: string) => string;
 const language = (tr: Tr) => tr("en", "es") as Brief["language"];
+const whole: Task[] = ["summary", "reply", "ask"];
+const today = (lang: string) =>
+  new Date().toLocaleDateString(lang, { dateStyle: "full" });
+type Ask = Omit<Brief, "language" | "provider">;
+/** Mark the words of `next` that are not in `old`, in order. */
+export function changedWords(old: string, next: string) {
+  const a = old.split(/\s+/).filter(Boolean),
+    b = next.split(/(\s+)/).filter(Boolean);
+  if (a.length > 500 || b.length > 1000) return;
+  const words = b.filter((w) => w.trim());
+  const table = Array.from({ length: a.length + 1 }, () =>
+    new Array<number>(words.length + 1).fill(0),
+  );
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = words.length - 1; j >= 0; j--)
+      table[i][j] =
+        a[i] === words[j]
+          ? table[i + 1][j + 1] + 1
+          : Math.max(table[i + 1][j], table[i][j + 1]);
+  const kept = new Set<number>();
+  for (let i = 0, j = 0; i < a.length && j < words.length;)
+    if (a[i] === words[j]) {
+      kept.add(j++);
+      i++;
+    } else if (table[i + 1][j] >= table[i][j + 1]) i++;
+    else j++;
+  let at = 0;
+  return b.map((text) => ({
+    text,
+    changed: !!text.trim() && !kept.has(at++),
+  }));
+}
 function useAssistant(
   tr: Tr,
   reading = false,
@@ -46,7 +80,8 @@ function useAssistant(
     (reading ? profile?.routes?.reading : undefined) ??
     profile?.writer ??
     "demo";
-  const [partial, stream] = useState("");
+  const [phase, step] = useState<"thinking" | "writing">();
+  const [seconds, tick] = useState(0);
   const engines = profile
     ? [
         ...profile.keys,
@@ -59,7 +94,14 @@ function useAssistant(
   const optionsForMail = useReplies(reading ? inbox : undefined);
   const [review, ask] = useState<Brief>();
   const [problem, setProblem] = useState("");
-  const [result, show] = useState<{ task: Task; text: string }>();
+  const [result, show] = useState<{
+    task: Task;
+    text: string;
+    source: string;
+    cut?: boolean;
+  }>();
+  const [info, inform] = useState("");
+  const last = useRef<Ask>(undefined);
   const [busy, wait] = useState(false);
   const [failed, fail] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -79,24 +121,36 @@ function useAssistant(
       request.current?.abort();
     };
   }, [lang, api]);
+  useEffect(() => {
+    if (!busy) return;
+    tick(0);
+    const timer = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
   function clear() {
     request.current?.abort();
     request.current = null;
     ask(undefined);
     setProblem("");
-    stream("");
+    inform("");
+    step(undefined);
     show(undefined);
     fail(false);
     wait(false);
   }
-  async function run(
-    task: Task,
-    text: string,
-    first?: string,
-    confirmed = false,
-    context?: string,
-  ) {
+  /**
+   * `follow` is a change to a suggestion this provider already wrote, covered
+   * by the permission given for that suggestion.
+   */
+  async function run(input: Ask, confirmed = false, follow = false) {
     clear();
+    last.current = input;
+    const { task } = input;
+    const small = local || mode === "ollamaLocal";
+    const text = input.text.slice(
+      0,
+      whole.includes(task) ? (small ? 6000 : 24000) : undefined,
+    );
     if (!text.trim()) return;
     if (local && (!api || status === "unavailable")) {
       setProblem(
@@ -107,23 +161,24 @@ function useAssistant(
       );
       return;
     }
-    if ((remote || local) && text.length > 6000) {
+    if ((remote || local) && !whole.includes(task) && text.length > 6000) {
       fail(true);
       return;
     }
     const controller = new AbortController();
     request.current = controller;
-    const brief = {
-      guide: guide ?? optionsForMail?.current.rules[task],
-      task,
-      context,
+    const brief: Brief = {
+      ...input,
+      text,
+      guide: input.guide ?? guide ?? optionsForMail?.current.rules[task],
       provider: isProvider(mode) ? mode : undefined,
       language: lang,
-      text,
-      first:
-        task === "reply" || task === "write" ? first?.slice(0, 120) : undefined,
+      context: input.context?.slice(0, small ? 4000 : 24000),
+      subject: input.subject?.slice(0, 300) || undefined,
+      first: input.first?.slice(0, 120) || undefined,
+      today: ["reply", "write", "ask"].includes(task) ? today(lang) : undefined,
     };
-    if (remote) {
+    if (remote && !follow) {
       const key = JSON.stringify([
         mode,
         profile?.models[mode],
@@ -157,19 +212,28 @@ function useAssistant(
     }
     wait(true);
     try {
+      let cut = false;
       const value = remote
-        ? await invoke("write", brief, controller.signal, undefined, (part) => {
-            if (!controller.signal.aborted) stream((s) => s + part);
+        ? await invoke("write", brief, controller.signal, undefined, {
+            phase: (p) => {
+              if (!controller.signal.aborted) step(p);
+            },
+            cut: () => {
+              cut = true;
+            },
           })
         : local && api
           ? await deviceWriting(api, brief, controller.signal)
           : demoWriting(brief);
       if (!controller.signal.aborted) {
         if (local) report("available");
-        show({ task, text: value });
+        show({ task, text: value, source: text, cut });
       }
     } catch (e) {
-      if (!controller.signal.aborted) setProblem(errorText(e, tr));
+      if (controller.signal.aborted) return;
+      if (e instanceof Error && e.message === "unchanged")
+        inform(errorText(e, tr));
+      else setProblem(errorText(e, tr));
     } finally {
       if (!controller.signal.aborted) wait(false);
     }
@@ -221,12 +285,13 @@ function useAssistant(
                 "¿Enviar este texto a Ollama en este equipo?",
               )
             : tr(
-                "Send this text for one paid API request? Private notes and files stay here.",
-                "¿Enviar este texto en una solicitud con coste? Las notas privadas y los archivos se quedan aquí.",
+                "Send this text to the provider? It uses one paid request, or two if the answer arrives incomplete. It also covers changes you ask for on the result. Private notes and files stay here.",
+                "¿Enviar este texto al proveedor? Usa una solicitud con coste, o dos si la respuesta llega incompleta. También cubre los cambios que pidas sobre el resultado. Las notas privadas y los archivos se quedan aquí.",
               )}
         </p>
         <div className="reviewText">
           {review.first && <b>{review.first} · </b>}
+          {review.subject && <b>{review.subject} · </b>}
           {review.text}
           {review.guide && (
             <details>
@@ -267,12 +332,7 @@ function useAssistant(
             <SymbolIcon name="x" />
             {tr("Cancel", "Cancelar")}
           </button>
-          <button
-            className="primary"
-            onClick={() =>
-              run(review.task, review.text, review.first, true, review.context)
-            }
-          >
+          <button className="primary" onClick={() => run(review, true)}>
             <SymbolIcon name="check" />
             {remember
               ? tr("Allow", "Autorizar")
@@ -281,23 +341,34 @@ function useAssistant(
         </div>
       </div>
     ) : problem ? (
-      <p role="alert">{problem}</p>
+      <div className="aiProblem">
+        <p role="alert">{problem}</p>
+        {last.current && (
+          <button type="button" onClick={() => void run(last.current!)}>
+            <RefreshCw />
+            {tr("Try again", "Reintentar")}
+          </button>
+        )}
+      </div>
+    ) : info ? (
+      <p role="status">
+        <Check />
+        {info}
+      </p>
     ) : busy ? (
       <div className="writingProgress">
         <p role="status">
           <LoaderCircle className="spin" />
-          {partial
-            ? tr("Writing…", "Redactando…")
-            : tr("Preparing suggestion…", "Preparando sugerencia…")}{" "}
+          {phase === "thinking"
+            ? tr("Thinking…", "Pensando…")
+            : phase === "writing"
+              ? tr("Writing…", "Redactando…")
+              : tr("Preparing suggestion…", "Preparando sugerencia…")}{" "}
+          {seconds > 1 && <span aria-hidden="true">{seconds} s</span>}
           <button type="button" onClick={clear}>
             {tr("Stop", "Detener")}
           </button>
         </p>
-        {partial && (
-          <div className="readerText" dir="auto">
-            {partial}
-          </div>
-        )}
       </div>
     ) : failed ? (
       <p role="alert">
@@ -314,7 +385,18 @@ function useAssistant(
         )}
       </p>
     ) : null;
-  return { local, remote, review, engine, notice, result, run, busy, clear };
+  return {
+    local,
+    remote,
+    small: local || mode === "ollamaLocal",
+    review,
+    engine,
+    notice,
+    result,
+    run,
+    busy,
+    clear,
+  };
 }
 export function WritingAssistant({
   inbox,
@@ -322,6 +404,8 @@ export function WritingAssistant({
   body,
   selected = false,
   first,
+  subject,
+  to = "",
   reply,
   tr,
   close,
@@ -332,6 +416,8 @@ export function WritingAssistant({
   guide?: string;
   selected?: boolean;
   first: string;
+  subject?: string;
+  to?: string;
   reply?: string;
   tr: Tr;
   close: () => void;
@@ -342,46 +428,60 @@ export function WritingAssistant({
   const [idea, type] = useState("");
   const [include, includeReply] = useState(true);
   const [change, edit] = useState<string>();
+  const [wish, want] = useState("");
   const suggestion = change ?? a.result?.text ?? "";
   const hasBody = !!body.trim();
+  const smart = a.local || a.remote;
   const actions: [Task, string][] = [
-    ...(reply
-      ? [["reply", tr("Suggest reply", "Sugerir respuesta")] as [Task, string]]
-      : []),
     ["polish", tr("Polish", "Mejorar")],
     ["shorten", tr("Shorten", "Acortar")],
     ["formal", tr("Formal", "Formal")],
     ["friendly", tr("Friendly", "Cercano")],
     ["subject", tr("Subject", "Asunto")],
   ];
-  if (a.local || a.remote)
-    actions.push([
-      "translate",
-      tr("Translate to English", "Traducir al español"),
-    ]);
+  const context = include && reply ? reply : undefined;
   // Keep the current draft and suggestion separate until the user applies it.
-  const run = (task: Task) => {
+  function run(task: Task, extra: Partial<Ask> = {}) {
     edit(undefined);
-    return a.run(
-      task,
-      task === "reply"
-        ? reply!.slice(0, 6000)
-        : task === "write"
-          ? idea
-          : body.trim()
-            ? body
-            : idea,
-      first,
+    want("");
+    return a.run({ task, text: body, ...extra });
+  }
+  /** One button: from the notes, or straight from the message being answered. */
+  function compose() {
+    if (idea.trim()) void run("write", { text: idea, first, subject, context });
+    else if (reply) void run("reply", { text: reply, first, subject });
+  }
+  function adjust(task: Task, note?: string) {
+    const current = suggestion;
+    edit(undefined);
+    want("");
+    void a.run(
+      note
+        ? { task: "revise", text: note, context: current }
+        : { task, text: current },
       false,
-      task === "write" && include && reply ? reply.slice(0, 4000) : undefined,
+      true,
     );
-  };
+  }
   const input = useRef<HTMLTextAreaElement>(null);
+  const card = useRef<HTMLElement>(null);
   useEffect(() => {
-    input.current?.focus();
+    input.current?.focus({ preventScroll: true });
   }, []);
+  // Keep the main button in sight when the panel opens or changes height.
+  useEffect(() => {
+    card.current?.scrollIntoView({ block: "nearest" });
+  }, [a.busy, a.review, a.result]);
+  const marks =
+    a.result?.task === "polish" && change === undefined
+      ? changedWords(a.result.source, a.result.text)
+      : undefined;
+  const whole = a.result?.task === "subject" ? false : smart;
+  const robot =
+    /^(?:no-?_?reply|do-?not-?reply|notifications?|mailer-daemon)\b/i;
   return (
     <section
+      ref={card}
       className="aiCard"
       aria-label={tr("Writing assistant", "Asistente de escritura")}
     >
@@ -398,117 +498,150 @@ export function WritingAssistant({
       </div>
       {!a.result && !a.busy && !a.review && (
         <>
-          {selected && (
+          {selected ? (
             <p className="contextToggle">
               {tr(
                 "Editing selected text only",
                 "Editando solo el texto seleccionado",
               )}
             </p>
-          )}
-          {reply && (
-            <label className="contextToggle">
-              <input
-                type="checkbox"
-                checked={include}
-                onChange={(e) => includeReply(e.target.checked)}
-              />
-              {tr(
-                "Use original message for this draft",
-                "Usar el mensaje original al redactar",
+          ) : (
+            <>
+              {robot.test(to.trim()) && (
+                <p role="note">
+                  {tr(
+                    "This address usually does not read replies.",
+                    "Esta dirección normalmente no lee las respuestas.",
+                  )}
+                </p>
               )}
-              {reply.length > 4000
-                ? tr(" (first 4,000 characters)", " (primeros 4000 caracteres)")
-                : ""}
-            </label>
-          )}
-          <div className="ideaRow">
-            <textarea
-              ref={input}
-              rows={2}
-              maxLength={2000}
-              value={idea}
-              aria-label={tr("Instructions", "Instrucciones")}
-              placeholder={tr("What should I write?", "¿Qué quieres decir?")}
-              onChange={(e) => type(e.target.value)}
-              onKeyDown={(e) => {
-                if (
-                  e.key === "Enter" &&
-                  !e.shiftKey &&
-                  !e.nativeEvent.isComposing
-                ) {
-                  e.preventDefault();
-                  run("write");
-                }
-              }}
-            />
-            <Dictation
-              tr={tr}
-              label={tr("Dictate instructions", "Dictar instrucciones")}
-              insert={(text) => {
-                const el = input.current;
-                if (!el) return;
-                const prefix =
-                  el.selectionStart &&
-                  !/\s$/.test(el.value.slice(0, el.selectionStart))
-                    ? " "
-                    : "";
-                el.setRangeText(
-                  prefix + text,
-                  el.selectionStart,
-                  el.selectionEnd,
-                  "end",
-                );
-                type(el.value.slice(0, 2000));
-                el.focus();
-              }}
-            />
-            <IconButton
-              className="icon primary"
-              label={tr("Generate draft", "Generar borrador")}
-              disabled={!idea.trim()}
-              onClick={() => run("write")}
-            >
-              <ArrowUp />
-            </IconButton>
-          </div>
-          <div className="aiChips">
-            {actions.map(([key, label]) => (
-              <button
-                key={key}
-                disabled={key !== "reply" && !hasBody && !idea.trim()}
-                onClick={() => run(key)}
-              >
-                <SymbolIcon
-                  size={15}
-                  name={
-                    (
-                      {
-                        reply: "mail-forward",
-                        plan: "brain-ai",
-                        rule: "automation",
-                        workflow: "automation",
-                        polish: "wand",
-                        shorten: "text-size",
-                        formal: "writing",
-                        friendly: "user-circle",
-                        subject: "file-text",
-                        translate: "language",
-                        summary: "notes",
-                        write: "writing",
-                      } as const
-                    )[key]
+              <div className="ideaRow">
+                <textarea
+                  ref={input}
+                  rows={2}
+                  maxLength={2000}
+                  value={idea}
+                  aria-label={tr("Instructions", "Instrucciones")}
+                  placeholder={
+                    reply
+                      ? tr(
+                          "What do you want to say? Optional",
+                          "¿Qué quieres decir? Opcional",
+                        )
+                      : tr(
+                          "What do you want to say? For example: ask Ana for the contract",
+                          "¿Qué quieres decir? Por ejemplo: pídele el contrato a Ana",
+                        )
                   }
+                  onChange={(e) => type(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
+                      e.preventDefault();
+                      compose();
+                    }
+                  }}
                 />
-                {label}
-              </button>
-            ))}
-          </div>
-          {!a.local && !a.remote && (
+                <Dictation
+                  tr={tr}
+                  label={tr("Dictate instructions", "Dictar instrucciones")}
+                  insert={(text) => {
+                    const el = input.current;
+                    if (!el) return;
+                    const prefix =
+                      el.selectionStart &&
+                      !/\s$/.test(el.value.slice(0, el.selectionStart))
+                        ? " "
+                        : "";
+                    el.setRangeText(
+                      prefix + text,
+                      el.selectionStart,
+                      el.selectionEnd,
+                      "end",
+                    );
+                    type(el.value.slice(0, 2000));
+                    el.focus();
+                  }}
+                />
+              </div>
+              <div className="aiActions aiCompose">
+                {reply && !!idea.trim() && (
+                  <label className="contextToggle">
+                    <input
+                      type="checkbox"
+                      checked={include}
+                      onChange={(e) => includeReply(e.target.checked)}
+                    />
+                    {tr("Use the original email", "Usar el correo original")}
+                  </label>
+                )}
+                <button
+                  className="primary"
+                  disabled={!idea.trim() && !reply}
+                  onClick={compose}
+                >
+                  <Sparkles />
+                  {reply
+                    ? tr("Write the reply", "Escribir la respuesta")
+                    : tr("Write the email", "Escribir el correo")}
+                </button>
+              </div>
+            </>
+          )}
+          {hasBody && (
+            <div
+              className="aiChips"
+              role="group"
+              aria-label={tr("Improve my text", "Mejorar mi texto")}
+            >
+              <small>{tr("My text:", "Mi texto:")}</small>
+              {actions.map(([key, label]) => (
+                <button key={key} onClick={() => run(key)}>
+                  <SymbolIcon
+                    size={15}
+                    name={
+                      key === "polish"
+                        ? "wand"
+                        : key === "shorten"
+                          ? "text-size"
+                          : key === "friendly"
+                            ? "user-circle"
+                            : key === "subject"
+                              ? "file-text"
+                              : "writing"
+                    }
+                  />
+                  {label}
+                </button>
+              ))}
+              {smart && (
+                <select
+                  aria-label={tr("Translate my text", "Traducir mi texto")}
+                  value=""
+                  onChange={(e) =>
+                    run("translate", { to: e.target.value as Brief["to"] })
+                  }
+                >
+                  <option value="" disabled>
+                    {tr("Translate to…", "Traducir a…")}
+                  </option>
+                  {Object.entries(tongues).map(([k, [en, es]]) => (
+                    <option key={k} value={k}>
+                      {tr(en, es)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+          {!smart && (
             <p>
               {tr(
-                "Uses templates and text rules. Choose on-device AI when supported.",
-                "Usa plantillas y reglas. La IA local requiere un navegador compatible.",
+                "Without AI: only templates and text rules. Connect a provider in Settings → AI.",
+                "Sin IA: solo plantillas y reglas. Conecta un proveedor en Ajustes → IA.",
               )}
             </p>
           )}
@@ -517,17 +650,91 @@ export function WritingAssistant({
       {a.notice}
       {a.result && (
         <>
+          {a.result.cut && (
+            <p role="alert">
+              {tr(
+                "The answer was cut. Check the ending before using it.",
+                "La respuesta llegó cortada. Revisa el final antes de usarla.",
+              )}
+            </p>
+          )}
+          {marks?.some((w) => w.changed) && (
+            <p className="aiMarks" dir="auto">
+              <small>{tr("Changes", "Cambios")}: </small>
+              {marks.map((w, i) =>
+                w.changed ? <mark key={i}>{w.text}</mark> : w.text,
+              )}
+            </p>
+          )}
           <textarea
             className="aiPreview"
-            rows={a.result.task === "subject" ? 1 : 5}
+            rows={a.result.task === "subject" ? 1 : 6}
             aria-label={tr("Suggested text", "Texto sugerido")}
             value={suggestion}
             onChange={(e) => edit(e.target.value)}
           />
+          {whole && (
+            <>
+              <div
+                className="aiChips"
+                role="group"
+                aria-label={tr(
+                  "Adjust the suggestion",
+                  "Ajustar la sugerencia",
+                )}
+              >
+                <button
+                  onClick={() =>
+                    adjust(
+                      "revise",
+                      tr(
+                        "Write a different version with the same facts.",
+                        "Escribe una versión distinta con los mismos datos.",
+                      ),
+                    )
+                  }
+                >
+                  <RefreshCw />
+                  {tr("Another version", "Otra versión")}
+                </button>
+                <button onClick={() => adjust("shorten")}>
+                  {tr("Shorter", "Más corto")}
+                </button>
+                <button onClick={() => adjust("formal")}>
+                  {tr("More formal", "Más formal")}
+                </button>
+                <button onClick={() => adjust("friendly")}>
+                  {tr("Warmer", "Más cercano")}
+                </button>
+              </div>
+              <form
+                className="ideaRow"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (wish.trim()) adjust("revise", wish.trim());
+                }}
+              >
+                <input
+                  value={wish}
+                  maxLength={500}
+                  aria-label={tr("Ask for a change", "Pedir un cambio")}
+                  placeholder={tr(
+                    "Ask for a change: mention Monday…",
+                    "Pide un cambio: menciona el lunes…",
+                  )}
+                  onChange={(e) => want(e.target.value)}
+                />
+                <button disabled={!wish.trim()}>
+                  {tr("Apply", "Aplicar")}
+                </button>
+              </form>
+            </>
+          )}
           <div className="aiActions">
             <button onClick={() => a.clear()}>
-              <RefreshCw />
-              {tr("Revise", "Revisar")}
+              <ArrowLeft />
+              {tr("Back", "Volver")}
             </button>
             <button
               className="primary"
@@ -544,7 +751,7 @@ export function WritingAssistant({
                   ? tr("Replace selection", "Reemplazar selección")
                   : hasBody
                     ? tr("Replace text", "Reemplazar texto")
-                    : tr("Insert draft", "Insertar borrador")}
+                    : tr("Use this text", "Usar este texto")}
             </button>
           </div>
         </>
@@ -561,12 +768,14 @@ export function ReadingAssistant({
 }: {
   inbox?: string;
   source?: "message" | "document" | "thread";
-  message: Pick<Mail, "from" | "body">;
+  message: Pick<Mail, "from" | "body"> & { subject?: string };
   tr: Tr;
   reply: (text: string) => void;
 }) {
   const a = useAssistant(tr, true, inbox, undefined, source);
+  const [question, type] = useState("");
   const first = message.from.split(/[ ,@]/)[0];
+  const limit = a.small ? 6000 : 24000;
   return (
     <section
       className="readAssist"
@@ -575,20 +784,72 @@ export function ReadingAssistant({
       <div className="aiChips">
         <button
           disabled={a.busy}
-          onClick={() => a.run("summary", message.body)}
+          onClick={() => a.run({ task: "summary", text: message.body })}
         >
           <TextQuote />
           {tr("Summarize", "Resumir")}
         </button>
         <button
           disabled={a.busy}
-          onClick={() => a.run("reply", message.body, first)}
+          onClick={() =>
+            a.run({
+              task: "reply",
+              text: message.body,
+              first,
+              subject: message.subject,
+            })
+          }
         >
           <Sparkles />
           {tr("Suggest reply", "Sugerir respuesta")}
         </button>
         {a.engine}
       </div>
+      {(a.remote || a.local) && (
+        <form
+          className="ideaRow askMail"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (question.trim())
+              void a.run({
+                task: "ask",
+                text: question.trim(),
+                context: message.body,
+              });
+          }}
+        >
+          <MessageCircleQuestion size={17} />
+          <input
+            value={question}
+            maxLength={500}
+            aria-label={tr(
+              "Ask about this email",
+              "Preguntar sobre este correo",
+            )}
+            placeholder={
+              source === "document"
+                ? tr("Ask about this document", "Pregunta sobre este documento")
+                : source === "thread"
+                  ? tr(
+                      "Ask about this conversation",
+                      "Pregunta sobre esta conversación",
+                    )
+                  : tr("Ask about this email", "Pregunta sobre este correo")
+            }
+            onChange={(e) => type(e.target.value)}
+          />
+          <button disabled={a.busy || !question.trim()}>
+            {tr("Ask", "Preguntar")}
+          </button>
+        </form>
+      )}
+      {(a.remote || a.local) && message.body.length > limit && (
+        <small>
+          {tr("Only the first ", "Solo se leen los primeros ") +
+            limit.toLocaleString(tr("en", "es")) +
+            tr(" characters are read.", " caracteres.")}
+        </small>
+      )}
       {(a.result || a.notice) && (
         <div className="aiCard">
           <div className="aiHeading">
@@ -596,10 +857,15 @@ export function ReadingAssistant({
             <b>
               {a.result?.task === "summary"
                 ? tr("Summary", "Resumen")
-                : a.result
-                  ? tr("Suggested reply", "Respuesta sugerida")
-                  : tr("Assistant", "Asistente")}
+                : a.result?.task === "ask"
+                  ? tr("Answer", "Respuesta")
+                  : a.result
+                    ? tr("Suggested reply", "Respuesta sugerida")
+                    : tr("Assistant", "Asistente")}
             </b>
+            {a.result && !a.remote && !a.local && (
+              <small>{tr("Without AI", "Sin IA")}</small>
+            )}
             <IconButton
               label={tr("Dismiss", "Cerrar sugerencia")}
               onClick={a.clear}
@@ -610,7 +876,14 @@ export function ReadingAssistant({
           {a.notice}
           {a.result && (
             <>
-              <p className="readerText">{a.result.text}</p>
+              {a.result.cut && (
+                <p role="alert">
+                  {tr("The answer was cut.", "La respuesta llegó cortada.")}
+                </p>
+              )}
+              <p className="readerText" dir="auto">
+                {a.result.text}
+              </p>
               {a.result.task === "reply" && (
                 <button className="link" onClick={() => reply(a.result!.text)}>
                   <Reply />

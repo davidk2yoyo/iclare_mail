@@ -9,6 +9,7 @@ import { X, Sparkles, ArrowUp, Pause, Play, ChevronRight } from "lucide-react";
 import { request, type Account, type Header } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import { calendar } from "./MailAgent";
+import { MailChat } from "./MailChat";
 import "./desk.css";
 type Plan = {
   match: string;
@@ -18,6 +19,10 @@ type Plan = {
   es: boolean;
 };
 type Event = {
+  engine?: "ai" | "local";
+  request?: string;
+  reason?: string;
+  until?: number;
   key: string;
   created?: number;
   message: string;
@@ -39,7 +44,10 @@ type Event = {
   pdf?: boolean;
 };
 type View = {
-  jobs: (Plan & { id: string })[];
+  jobs: (Plan & {
+    id: string;
+    ai?: { provider: string; model: string; daily: number };
+  })[];
   events: Event[];
   paused: boolean;
   full?: boolean;
@@ -57,6 +65,16 @@ export function AgentDesk(props: Props) {
   const { tr: t, close, accounts } = props;
   const [id, pick] = useState(props.initial || accounts[0].id);
   const dialog = useRef<HTMLDialogElement>(null);
+  const { profile } = useAi();
+  const smart = isProvider(profile?.routes?.automation ?? profile?.writer);
+  const [chosen, view] = useState<"chat" | "agents">();
+  // Text handed from one side to the other. The key starts it only once.
+  const [handed, hand] = useState<{ text: string; n: number }>();
+  const mode = chosen ?? (smart ? "chat" : "agents");
+  const pass = (to: "chat" | "agents", text: string) => {
+    hand((h) => ({ text, n: (h?.n ?? 0) + 1 }));
+    view(to);
+  };
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
@@ -75,32 +93,78 @@ export function AgentDesk(props: Props) {
             <X />
           </button>
         </div>
-        <label className="agentAccount">
-          {t("Account", "Cuenta")}
-          <select value={id} onChange={(e) => pick(e.target.value)}>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.address}
-              </option>
-            ))}
-          </select>
-        </label>
-        {accounts.find((a) => a.id === id)?.kind === "imap" && (
-          <Studio key={id} {...props} id={id} />
-        )}
-        <div className="deskLine">
-          <button onClick={() => props.legacy(id, true)}>
-            {t("Rules and history", "Reglas e historial")}
-          </button>
-          <button onClick={() => props.legacy(id, false)}>
-            {t("Follow-ups and queries", "Seguimientos y consultas")}
-          </button>
+        <div className="agentTabs" role="group">
+          {(["chat", "agents"] as const).map((v) => (
+            <button
+              key={v}
+              aria-pressed={mode === v}
+              onClick={() => {
+                hand(undefined);
+                view(v);
+              }}
+            >
+              {v === "chat" ? t("Chat", "Conversar") : t("Agents", "Agentes")}
+            </button>
+          ))}
         </div>
+        {mode === "chat" ? (
+          <MailChat
+            key={handed?.n ?? 0}
+            tr={t}
+            rows={props.rows}
+            open={props.open}
+            initial={handed?.text}
+            automate={(text) => pass("agents", text)}
+          />
+        ) : (
+          <>
+            <label className="agentAccount">
+              {t("Account", "Cuenta")}
+              <select
+                value={id}
+                onChange={(e) => {
+                  hand(undefined);
+                  pick(e.target.value);
+                }}
+              >
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.address}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {accounts.find((a) => a.id === id)?.kind === "imap" && (
+              <Studio
+                key={id + (handed?.n ?? "")}
+                {...props}
+                id={id}
+                wish={handed?.text}
+                chat={(text) => pass("chat", text)}
+              />
+            )}
+            <div className="deskLine">
+              <button onClick={() => props.legacy(id, true)}>
+                {t("Rules and history", "Reglas e historial")}
+              </button>
+              <button onClick={() => props.legacy(id, false)}>
+                {t("Follow-ups and queries", "Seguimientos y consultas")}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </dialog>
   );
 }
-function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
+function Studio({
+  tr: t,
+  rows,
+  id,
+  open,
+  chat,
+  wish,
+}: Props & { id: string; wish?: string; chat: (text: string) => void }) {
   const es = t("en", "es") === "es",
     list = rows.filter((r) => r.a.id === id);
   const labels: Record<string, string> = {
@@ -147,7 +211,7 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
       "friday",
     ],
   ];
-  const [q, ask] = useState(""),
+  const [q, ask] = useState(wish ?? ""),
     [plan, set] = useState<Plan>(),
     [view, show] = useState<View>({ jobs: [], events: [], paused: false }),
     [info, say] = useState(""),
@@ -159,47 +223,54 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
   const { profile, invoke } = useAi();
   const provider = profile?.routes?.automation ?? profile?.writer;
   const guide = useReplies(id)?.current.rules.rule;
-  const [consent, remember] = useState(false);
-  async function propose() {
+  const model = isProvider(provider) ? profile?.models[provider] : undefined;
+  const [consent, remember] = useState(false),
+    [useAiHere, allowAi] = useState(true),
+    [daily, cap] = useState(20);
+  /** The user sees what leaves the computer before it does. */
+  async function permit(name: string, message: string) {
+    if (!isProvider(provider) || !profile) return false;
+    const key = JSON.stringify([provider, model, profile.revision, name]);
+    const { allowed } = await request<{ allowed: boolean }>("permissions", {
+      id,
+      key,
+      op: "check",
+    });
+    if (allowed) return true;
+    if (!confirm(message)) return false;
+    if (consent) await request("permissions", { id, key, op: "allow" });
+    return true;
+  }
+  useEffect(() => {
+    if (wish) void propose(wish);
+  }, []);
+  async function propose(q: string) {
     if (!isProvider(provider) || !profile || !q.trim()) return;
-    const key = JSON.stringify([
-      provider,
-      profile.models[provider],
-      profile.revision,
-      "workflow",
-    ]);
     wait(true);
     say("");
     try {
-      const { allowed } = await request<{ allowed: boolean }>("permissions", {
-        id,
-        key,
-        op: "check",
-      });
-      if (!allowed) {
-        if (
-          !confirm(
+      if (
+        !(await permit(
+          "workflow",
+          t(
+            "Share only these instructions with ",
+            "¿Compartir solo estas instrucciones con ",
+          ) +
+            names[provider] +
+            " · " +
+            model +
+            "?\n" +
+            q +
+            "\n" +
+            (guide || "") +
+            "\n" +
             t(
-              "Share only these instructions with ",
-              "¿Compartir solo estas instrucciones con ",
-            ) +
-              names[provider] +
-              " · " +
-              profile.models[provider] +
-              "?\n" +
-              q +
-              "\n" +
-              (guide || "") +
-              "\n" +
-              t(
-                "Up to two API calls. No mail included.",
-                "Hasta dos solicitudes. Sin correos.",
-              ),
-          )
-        )
-          return;
-        if (consent) await request("permissions", { id, key, op: "allow" });
-      }
+              "Up to two API calls. No mail included.",
+              "Hasta dos solicitudes. Sin correos.",
+            ),
+        ))
+      )
+        return;
       const v: unknown = JSON.parse(
         await invoke("write", {
           task: "workflow",
@@ -231,6 +302,10 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
     }
   }
   const row = list.find((r) => r.id === uid);
+  const readable = !!plan?.steps.some((k) =>
+    ["classify", "summary", "extract", "reply", "report"].includes(k),
+  );
+  const withAi = useAiHere && readable && isProvider(provider);
   const pending = view.events.filter((e) => e.status === "pending");
   const state: Record<string, string> = {
     queued: t("Waiting to read", "En cola de lectura"),
@@ -276,8 +351,12 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
     say("");
     display(undefined);
     try {
+      const ai =
+        plan && withAi && isProvider(provider)
+          ? { provider, model, daily }
+          : undefined;
       const data = {
-        plan,
+        plan: plan && { ...plan, ai },
         message: uid,
         epoch: row?.epoch,
         confirm: true,
@@ -297,7 +376,11 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
           );
         }
       }
-    } catch {
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith("ai:")) {
+        say(errorText(Error(e.message.slice(3)), t));
+        return;
+      }
       say(
         t(
           "Check the account, PDF and folder. Refresh before continuing.",
@@ -310,6 +393,17 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
   }
   function edit(p: Plan) {
     display(undefined);
+    // Try it on a message it is meant for, not simply on the newest one.
+    const words = p.match.toLowerCase().split("|").filter(Boolean);
+    const fits = (r?: (typeof list)[number]) =>
+      !!r &&
+      words.some((w) =>
+        [r.from, r.sender, r.subject].join(" ").toLowerCase().includes(w),
+      );
+    if (words.length && p.match !== plan?.match && !fits(row)) {
+      const match = list.find(fits);
+      if (match) pick(match.id);
+    }
     set(p);
     answer(undefined);
     say("");
@@ -321,7 +415,19 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
   function interpret() {
     const s = q.trim().toLowerCase();
     if (!s) return;
-    if (/^(cada|cuando|siempre|every|when)/.test(s)) {
+    const rule = /^(cada|cuando|siempre|av[ií]same|every|when|always|notify)/;
+    if (isProvider(provider)) {
+      // Direct mailbox actions keep their reviewed editor. The rest is read.
+      if (rule.test(s)) {
+        void propose(q);
+        return;
+      }
+      if (!/^(marca|destaca|recu[eé]rdame|mark|star|remind)/.test(s)) {
+        chat(q);
+        return;
+      }
+    }
+    if (rule.test(s)) {
       template(
         /factur|invoice/.test(s)
           ? 0
@@ -394,7 +500,24 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
         {e.matches === false && (
           <b>{t("Condition not met", "No cumple la condición")}</b>
         )}
-        <small>{e.steps.map((k) => labels[k]).join(" → ")}</small>
+        <small>
+          {e.steps.map((k) => labels[k]).join(" → ")}
+          {e.engine &&
+            " · " +
+              (e.engine === "ai"
+                ? t("With AI", "Con IA")
+                : t("Without AI", "Sin IA"))}
+        </small>
+        {e.reason && (
+          <p role="note">
+            {e.reason === "cap"
+              ? t(
+                  "Daily maximum for this agent reached. It continues tomorrow.",
+                  "Este agente llegó a su máximo diario. Continúa mañana.",
+                )
+              : errorText(Error(e.reason), t)}
+          </p>
+        )}
         {e.type && (
           <p>
             {
@@ -411,7 +534,12 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
             · {e.issuer}
           </p>
         )}
-        {e.summary && <p>{e.summary}</p>}
+        {e.request && (
+          <p>
+            <b>{t("They ask you", "Te piden")}:</b> {e.request}
+          </p>
+        )}
+        {e.summary && <p style={{ whiteSpace: "pre-line" }}>{e.summary}</p>}
         {e.pdf && <small>PDF</small>}
         <InvoiceReview tr={t} proof={e} />
         {e.draft && <p style={{ whiteSpace: "pre-line" }}>{e.draft}</p>}
@@ -428,7 +556,7 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
     <section>
       <div className="deskLine">
         {[
-          t("Agents", "Agentes"),
+          t("My agents", "Mis agentes"),
           t("To approve", "Por aprobar") + " · " + pending.length,
           t("Activity", "Actividad"),
         ].map((v, i) => (
@@ -456,15 +584,15 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
           >
             <label>
               {t(
-                "What should I do with your mail?",
-                "¿Qué quieres que haga con tu correo?",
+                "What should happen by itself?",
+                "¿Qué quieres que se haga solo?",
               )}
               <input
                 value={q}
                 onChange={(e) => ask(e.target.value)}
                 placeholder={t(
-                  "Find invoices, summarize, every time…",
-                  "Busca facturas, resume, cada vez que…",
+                  "Every time an invoice arrives…",
+                  "Cada vez que llegue una factura…",
                 )}
               />
             </label>
@@ -472,23 +600,31 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
               <ArrowUp />
             </button>
           </form>
-          {isProvider(provider) && q.trim() && (
-            <div className="deskLine">
-              <button disabled={busy} onClick={propose}>
-                <Sparkles />
-                {t("Plan with ", "Planear con ")}
-                {names[provider]}
-              </button>
-              <label>
-                <input
-                  type="checkbox"
-                  style={{ display: "inline", width: "auto" }}
-                  checked={consent}
-                  onChange={(e) => remember(e.target.checked)}
-                />
-                {t("Remember permission", "Recordar permiso")}
-              </label>
-            </div>
+          {isProvider(provider) ? (
+            q.trim() && (
+              <div className="deskLine">
+                <button disabled={busy} onClick={() => propose(q)}>
+                  <Sparkles />
+                  {t("Create an agent from this", "Crear un agente con esto")}
+                </button>
+                <label>
+                  <input
+                    type="checkbox"
+                    style={{ display: "inline", width: "auto" }}
+                    checked={consent}
+                    onChange={(e) => remember(e.target.checked)}
+                  />
+                  {t("Remember permission", "Recordar permiso")}
+                </label>
+              </div>
+            )
+          ) : (
+            <small>
+              {t(
+                "Without AI: only keyword search and templates. Connect a provider in Settings → AI.",
+                "Sin IA: solo búsqueda por palabras y plantillas. Conecta un proveedor en Ajustes → IA.",
+              )}
+            </small>
           )}
           <div className="deskLine">
             {samples.map(([name], i) => (
@@ -584,11 +720,51 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
                   ))}
                 </select>
               </label>
+              {readable && isProvider(provider) && (
+                <>
+                  <label className="deskAi">
+                    <input
+                      type="checkbox"
+                      checked={useAiHere}
+                      onChange={(e) => {
+                        allowAi(e.target.checked);
+                        display(undefined);
+                      }}
+                    />
+                    {t("Read with ", "Leer con ")}
+                    {names[provider]} · {model}
+                  </label>
+                  {useAiHere && (
+                    <label className="deskAi">
+                      {t("Maximum per day", "Máximo de correos al día")}
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={daily}
+                        onChange={(e) =>
+                          cap(
+                            Math.min(
+                              100,
+                              Math.max(1, Math.round(+e.target.value) || 1),
+                            ),
+                          )
+                        }
+                      />
+                    </label>
+                  )}
+                </>
+              )}
               <small>
-                {t(
-                  "Local only. Extraction reads the first PDF. Mailbox changes and replies require approval.",
-                  "Procesamiento local. Extraer lee el primer PDF. Los cambios de buzón y respuestas pasan por aprobación.",
-                )}
+                {withAi
+                  ? t(
+                      "The sender, subject, text and first PDF of each matching message are sent to this provider, with cost. Mailbox changes and replies always wait for your approval.",
+                      "Se envían a este proveedor el remitente, asunto, texto y primer PDF de cada correo que coincida, con coste. Los cambios y las respuestas siempre esperan tu aprobación.",
+                    )
+                  : t(
+                      "Without AI: fixed rules on this computer. Mailbox changes and replies always wait for your approval.",
+                      "Sin IA: reglas fijas en este equipo. Los cambios y las respuestas siempre esperan tu aprobación.",
+                    )}
               </small>
               <div className="deskLine">
                 <button
@@ -614,7 +790,9 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
                   disabled={busy || !plan.steps.length}
                   onClick={() => run("create")}
                 >
-                  {t("Activate agent", "Activar agente")}
+                  {withAi
+                    ? t("Activate with AI", "Activar con IA")
+                    : t("Activate agent", "Activar agente")}
                 </button>
               </div>
               {preview && (
@@ -633,6 +811,22 @@ function Studio({ tr: t, rows, id, open }: Props & { id: string }) {
                 {j.match || t("All", "Todos")} ·{" "}
                 {j.steps.map((k) => labels[k]).join(" → ")}
               </b>
+              <small>
+                {j.ai
+                  ? t("With AI", "Con IA") +
+                    " · " +
+                    j.ai.model +
+                    " · " +
+                    j.ai.daily +
+                    t(" per day", " al día") +
+                    (j.ai.provider !== provider || j.ai.model !== model
+                      ? t(
+                          " · Paused: your model changed. Create the agent again.",
+                          " · IA detenida: cambiaste de modelo. Crea de nuevo el agente.",
+                        )
+                      : "")
+                  : t("Without AI", "Sin IA")}
+              </small>
               <button onClick={() => run("remove", { job: j.id })}>
                 {t("Remove", "Quitar")}
               </button>

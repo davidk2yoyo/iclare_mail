@@ -171,6 +171,7 @@ test("Context is limited to drafts. OpenAI streamed response includes one final 
     { accept: "application/x-ndjson" },
   );
   assert.deepEqual((await r.text()).trim().split("\n").map(JSON.parse), [
+    { phase: "writing" },
     { part: "Hola" },
     { text: "Hola", used: 1 },
   ]);

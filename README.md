@@ -1,17 +1,18 @@
 # iClare Mail
 
-## Windows 0.20.0 · Rama de revisión
+## Windows 0.23.0 · Rama de revisión
 
-En GitHub Actions abre la ejecución **Desktop** de la rama `fix/desktop-super-mail`, baja **desktop-Windows** y extrae el ZIP. Abre **iClare-Mail-Setup.exe**. Consulta [Conexiones](CONEXIONES.md) para la instalación y [Progreso](PROGRESO.md) para las verificaciones y límites de esta versión.
+En GitHub Actions abre la ejecución **Desktop** de la rama `fix/desktop-integrado`, baja **desktop-Windows** y extrae el ZIP. Abre **iClare-Mail-Setup.exe**. Consulta [Conexiones](CONEXIONES.md) para la instalación y [Progreso](PROGRESO.md) para las verificaciones y límites de esta versión.
 
 1. En **Ajustes → Cuentas** escribe la dirección, pulsa **Detectar proveedor** y revisa los servidores. Activa el envío solo si quieres responder desde esa cuenta.
-2. Abre la bandeja y usa **Buscar en servidor** para buscar fuera de la lista reciente. Las carpetas y sus acciones corresponden a la cuenta IMAP elegida.
+2. Abre la bandeja y usa **Búsqueda avanzada** para buscar fuera de la lista reciente. Pulsa **V** para mover el mensaje abierto o crear su carpeta de destino. En **Filtros** revisa las coincidencias y elige si quieres incluir los mensajes que ya tienes. Los filtros actúan en la cuenta IMAP elegida mientras la aplicación está abierta.
 3. En **Ajustes → Mis respuestas** configura el estilo, las plantillas y las ausencias. **Responder** abre el editor dentro del hilo. **Redactar** abre una ventana aparte. Al enviar dispones de diez segundos para deshacer de forma predeterminada.
-4. En **Agente de correo** elige una plantilla, revisa qué mensajes incluye y pulsa **Probar ahora**. Si la activas, deja abierta la aplicación. Revisa **Por aprobar** y **Actividad**. El icono junto al reloj permite ocultar la ventana sin salir.
+4. En **Agente de correo → Conversar** pulsa **Hoy** o **Toda la bandeja** para un resumen, o pregunta con tus palabras. En **Agentes** elige una plantilla, revisa qué mensajes incluye y pulsa **Probar ahora**. Si la activas, deja abierta la aplicación. Revisa **Por aprobar** y **Actividad**. El icono junto al reloj permite ocultar la ventana sin salir.
 
-5. En **Escribir con IA → Mejorar**, selecciona un fragmento o usa el texto completo. La sugerencia queda separada del borrador. Pulsa **Reemplazar texto** o **Reemplazar selección** para aceptarla. Si el modelo no devuelve una corrección clara, puedes seguir escribiendo.
+5. En **Ajustes → Redacción e IA**, guarda tu proveedor y pulsa **Probar todas las funciones**. Si algo falla, **Copiar informe** reúne la causa sin incluir tu clave ni tus correos.
+6. En **Responder → Escribir con IA**, pulsa **Escribir la respuesta**. Puedes añadir antes lo que quieres decir. Ajusta la propuesta y pulsa **Usar este texto**. Para corregir lo que ya escribiste, usa **Mejorar**. Nada se envía hasta pulsar **Enviar**.
 
-La web pública, el entorno de desarrollo y las funciones anteriores que se describen a continuación tienen alcances distintos. Las indicaciones anteriores corresponden a la aplicación de Windows 0.20.0.
+La web pública, el entorno de desarrollo y las funciones anteriores que se describen a continuación tienen alcances distintos. Las indicaciones anteriores corresponden a la aplicación de Windows 0.23.0.
 
 
 ## Automatizaciones de correo conectado · rama en desarrollo

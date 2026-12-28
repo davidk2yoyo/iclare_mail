@@ -233,14 +233,7 @@ function Settings({ id, tr }: { id: string; tr: Tr }) {
       );
       return;
     }
-    const text = learn
-      ? tr(
-          "Describe only the writing style of this sample. Omit personal data.",
-          "Describe solamente el estilo de este ejemplo. Omite datos personales.",
-        ) +
-        "\n" +
-        sample
-      : sample;
+    const text = sample;
     const guide = learn ? "" : stylePrompt(p, v.rules[task], es);
     if (
       !confirm(
@@ -260,7 +253,11 @@ function Settings({ id, tr }: { id: string; tr: Tr }) {
     try {
       const response = await invoke("write", {
         provider,
-        task: learn ? "summary" : task === "summary" ? "summary" : "reply",
+        task: learn
+          ? "learn"
+          : task === "summary" || task === "write"
+            ? task
+            : "reply",
         text,
         language: es ? "es" : "en",
         guide,

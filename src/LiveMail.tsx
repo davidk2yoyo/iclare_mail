@@ -478,9 +478,11 @@ export function LiveMail({
             selected.subject +
             "\n" +
             body.runs.map((r) => r.text).join("")
-          ).slice(0, 4001)
+          ).slice(0, 24000)
         : undefined;
     const initial: Draft = {
+      // Each message has its own identity. A new one never reuses open fields.
+      composeId: crypto.randomUUID().replaceAll("-", ""),
       inbox: origin?.id ?? single?.id,
       account: origin?.address ?? single?.address,
       contact: selected?.from,
@@ -488,7 +490,7 @@ export function LiveMail({
       mode,
       ...(context
         ? {
-            quote: context,
+            quote: context.slice(0, 4001),
             refs: selected?.refs,
             mismatch: !!body?.fromAddress && body.reply !== body.fromAddress,
           }

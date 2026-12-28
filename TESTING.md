@@ -1,5 +1,17 @@
 # Verification
 
+## Desktop 0.23.0
+
+Ejecutar npm run check:mail con Node 24 y Chrome. El recorrido scripts/ai-ui.mjs crea un filtro desde el lector, aplica el traslado y abre el chat con las 23 filas restantes. Debe haber cero solicitudes al proveedor antes de usar la IA y ningún contenido del mensaje trasladado en la conversación. MAIL_SHOTS=1 guarda las capturas en screens/ai. El trabajo Linux de Desktop prueba la cuenta, la gestión de carpetas y la IA con correos y proveedores ficticios.
+
+## Desktop 0.22.0
+
+`tests/mail-chat.mjs` covers numbering, list and history limits, ranges, excerpts and the reduction of model answers. `scripts/ai-ui.mjs` also holds a conversation over 23 messages: permission, an overview with one failed batch, follow-ups, a draft and its correction, stop and retry.
+
+## Desktop 0.21.0
+
+`tests/helpers/nebius.mjs` imitates a reasoning model: thinking before the answer, seven-byte network pieces, cut answers, refused parameters and account errors. `tests/ai-nebius.mjs` runs every task and the agents against it. After `npm run build:desktop`, `node scripts/ai-ui.mjs` presses each AI button in Chrome with an IMAP server on this computer. `MAIL_SHOTS=1` saves captures in screens/ai. None of this uses a real provider. Use **Probar todas las funciones** in the app for that.
+
 ## Desktop 0.20.0
 
 tests/helpers/imap.mjs is an in-memory IMAP server. tests/folders.mjs runs the real imapflow client and the gateway against it: listing, tree, counts, paging, search, move, undo, expunge, folder management, servers without MOVE, Gmail naming, concurrent sync and dropped connections. scripts/folders-ui.mjs drives the packaged UI with two accounts on the same server and writes screens/folders. It does not replace a check against the owner's provider.

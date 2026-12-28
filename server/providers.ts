@@ -1,8 +1,26 @@
 import { audioTypes, type ProviderId } from "../src/ai-contract.ts";
-import { finalWriting, writingPrompt, type Brief } from "../src/assistant.ts";
+import {
+  finalWriting,
+  writingPrompt,
+  type Brief,
+  structuredTasks,
+} from "../src/assistant.ts";
 
-import { streamText, type Delta } from "./ai-stream.ts";
-export class ServiceError extends Error {}
+import { CutError, streamText, type Delta, type Phase } from "./ai-stream.ts";
+import { schemas } from "./tasks.ts";
+export class ServiceError extends Error {
+  /** Text written before the output limit, when there is any. */
+  partial?: string;
+  status?: number;
+  constructor(
+    message: string,
+    extra: { partial?: string; status?: number } = {},
+  ) {
+    super(message);
+    this.partial = extra.partial;
+    this.status = extra.status;
+  }
+}
 export type Transport = typeof fetch;
 export async function modelCatalog(
   id: "openai" | "nebius",
@@ -82,16 +100,19 @@ async function call(
   send: Transport,
   signal: AbortSignal,
   delta?: Delta,
+  phase?: (p: Phase) => void,
 ) {
   const form = body instanceof FormData;
   const controller = new AbortController();
   const cancel = () => controller.abort();
   const local = url === "http://127.0.0.1:11434/api/chat";
-  let timer = setTimeout(cancel, local ? 330000 : 55000);
-  const progress = () => {
-    if (!local) return;
+  // A silent provider is stopped sooner than one that is still answering.
+  let timer = setTimeout(cancel, local ? 330000 : delta ? 75000 : 120000);
+  const limit = setTimeout(cancel, local ? 1200000 : 240000);
+  const progress = (now?: Phase) => {
     clearTimeout(timer);
-    timer = setTimeout(cancel, 90000);
+    timer = setTimeout(cancel, local ? 90000 : 60000);
+    if (now) phase?.(now);
   };
   signal?.addEventListener("abort", cancel, { once: true });
   if (signal?.aborted) cancel();
@@ -116,34 +137,40 @@ async function call(
       throw new ServiceError(
         [401, 403].includes(res.status)
           ? "credential"
-          : res.status === 429
+          : [402, 429].includes(res.status)
             ? "limited"
             : [400, 404, 422].includes(res.status)
               ? "model"
               : "upstream",
+        { status: res.status },
       );
     try {
       if (
         delta &&
         !res.headers.get("content-type")?.includes("application/json")
       ) {
-        const text = await streamText(res, delta, progress);
+        let cut = false;
+        const text = await streamText(res, delta, progress).catch((e) => {
+          if (!(e instanceof CutError)) throw e;
+          cut = true;
+          return e.partial;
+        });
         return {
+          cut,
           message: { content: text },
           choices: [{ message: { content: text } }],
           output: [{ content: [{ type: "output_text", text }] }],
         };
       }
       const payload = await res.json();
-      if (
+      payload.cut =
         payload.status === "incomplete" ||
         payload.done_reason === "length" ||
         payload.stop_reason === "max_tokens" ||
         payload.choices?.[0]?.finish_reason === "length" ||
-        payload.candidates?.[0]?.finishReason === "MAX_TOKENS"
-      )
-        throw new ServiceError("unusable");
+        payload.candidates?.[0]?.finishReason === "MAX_TOKENS";
       return payload as {
+        cut?: boolean;
         capabilities?: string[];
         remote_host?: string;
         remote_model?: string;
@@ -166,14 +193,21 @@ async function call(
     }
   } finally {
     clearTimeout(timer);
+    clearTimeout(limit);
     signal?.removeEventListener("abort", cancel);
   }
 }
-function result(v: unknown) {
+function result(v: unknown, cut = false) {
+  if (cut)
+    throw new ServiceError("space", {
+      partial: typeof v === "string" ? v.trim().slice(0, 12000) : "",
+    });
   if (typeof v !== "string" || !v.trim()) throw new ServiceError("empty");
   if (v.trim().length > 12000) throw new ServiceError("unusable");
   return v.trim();
 }
+// Optional parameters a model refused during this session.
+const refused = new Map<string, Set<string>>();
 export async function writeText(
   provider: ProviderId,
   key: string,
@@ -183,44 +217,84 @@ export async function writeText(
   send: Transport,
   signal: AbortSignal,
   delta?: Delta,
+  phase?: (p: Phase) => void,
+  attempt = 0,
 ) {
-  const prose = brief && !["rule", "plan", "workflow"].includes(brief.task);
-  for (let attempt = 0; ; attempt++) {
-    signal.throwIfAborted();
-    try {
-      const raw = await requestText(
-        provider,
-        key,
-        model,
-        brief,
-        style,
-        send,
-        signal,
-        delta ? () => {} : undefined,
-        attempt,
-      );
-      signal.throwIfAborted();
-      if (!prose) return raw;
-      const safe = finalWriting(raw, brief);
-      delta?.(safe);
-      return safe;
-    } catch (e) {
+  const prose = brief && !structuredTasks.includes(brief.task);
+  signal.throwIfAborted();
+  const known = provider + "|" + model;
+  const ask = () =>
+    requestText(
+      provider,
+      key,
+      model,
+      brief,
+      style,
+      send,
+      signal,
+      delta ? () => {} : undefined,
+      attempt,
+      phase,
+      refused.get(known),
+    );
+  try {
+    const raw = await ask().catch((e) => {
+      // The model may not know an optional parameter. Ask once without them.
       if (
-        !(e instanceof Error) ||
-        !["unusable", "unchanged", "empty"].includes(e.message)
+        provider !== "nebius" ||
+        refused.has(known) ||
+        !(e instanceof ServiceError) ||
+        ![400, 422].includes(e.status ?? 0)
       )
         throw e;
-      if (
-        provider === "ollamaLocal" &&
-        brief?.task === "polish" &&
-        !attempt &&
-        e.message !== "unchanged"
-      )
-        continue;
-      throw new ServiceError(e.message);
+      if (refused.size > 200) refused.clear();
+      refused.set(known, new Set(["reasoning_effort", "response_format"]));
+      return ask().catch((again) => {
+        // The parameters were not the reason. Try them again next time.
+        refused.delete(known);
+        throw again;
+      });
+    });
+    signal.throwIfAborted();
+    if (!prose) return raw;
+    const safe = finalWriting(raw, brief);
+    delta?.(safe);
+    return safe;
+  } catch (e) {
+    if (e instanceof ServiceError && e.partial && prose) {
+      // A cut answer is offered only after the same checks as a full one.
+      try {
+        e.partial = finalWriting(e.partial, brief);
+      } catch {
+        e.partial = undefined;
+      }
     }
+    if (e instanceof Error && ["unusable", "unchanged"].includes(e.message))
+      throw new ServiceError(e.message);
+    throw e;
   }
 }
+/** Room for the answer, plus room for models that think before writing. */
+function room(brief: Brief | null, local: boolean, attempt: number) {
+  const visible = !brief
+    ? 512
+    : brief.task === "subject"
+      ? 128
+      : ["summary", "plan", "rule", "workflow"].includes(brief.task)
+        ? 1800
+        : ["write", "reply"].includes(brief.task)
+          ? 2048
+          : brief.task === "digest"
+            ? 3600
+            : 2400;
+  if (local) return !brief ? 16 : visible;
+  const thinking = !brief ? 1500 : deep(brief.task) ? 8000 : 4000;
+  return (visible + thinking) * (attempt ? 2 : 1);
+}
+const deep = (task: string) =>
+  ["write", "reply", "ask", "workflow", "agent", "digest", "chat"].includes(
+    task,
+  );
 async function requestText(
   provider: ProviderId,
   key: string,
@@ -231,12 +305,20 @@ async function requestText(
   signal: AbortSignal,
   delta?: Delta,
   attempt = 0,
+  phase?: (p: Phase) => void,
+  skip?: Set<string>,
 ) {
+  const json = provider === "ollamaLocal" && brief?.task === "polish";
   const prompt = brief
     ? (attempt
         ? brief.language === "es"
-          ? 'Solo JSON válido con un campo "texto". No incluyas razonamiento.\n'
-          : 'Only valid JSON with one field "texto". No reasoning.\n'
+          ? "Da solo el resultado final. No incluyas razonamiento.\n"
+          : "Give only the final result. No reasoning.\n"
+        : "") +
+      (json
+        ? brief.language === "es"
+          ? 'Devuelve únicamente un objeto JSON con la clave "texto".\n'
+          : 'Return only a JSON object with the field "texto".\n'
         : "") +
       (style && brief.task !== "polish"
         ? (brief.language === "es"
@@ -245,17 +327,10 @@ async function requestText(
           style +
           "\n"
         : "") +
-      writingPrompt(brief)
+      writingPrompt(brief, provider === "ollamaLocal" ? 6000 : 24000)
     : "Reply with only OK.";
-  const max = !brief
-    ? 512
-    : brief.task === "subject"
-      ? 128
-      : ["summary", "plan", "rule", "workflow"].includes(brief.task)
-        ? 1800
-        : ["write", "reply"].includes(brief.task)
-          ? 2048
-          : 2400;
+  const max = room(brief, provider === "ollamaLocal", attempt);
+  const schema = brief && schemas[brief.task];
   const auth = { Authorization: "Bearer " + key };
   switch (provider) {
     case "openai": {
@@ -272,6 +347,7 @@ async function requestText(
         send,
         signal,
         delta,
+        phase,
       );
       return result(
         r.output
@@ -279,6 +355,7 @@ async function requestText(
           .filter((c) => c.type === "output_text")
           .map((c) => c.text)
           .join("\n"),
+        r.cut,
       );
     }
     case "anthropic": {
@@ -298,6 +375,7 @@ async function requestText(
           ?.filter((c) => c.type === "text")
           .map((c) => c.text)
           .join("\n"),
+        r.cut,
       );
     }
     case "gemini": {
@@ -318,6 +396,7 @@ async function requestText(
           ?.filter((p) => !p.thought)
           .map((p) => p.text)
           .join("\n"),
+        r.cut,
       );
     }
     case "ollama":
@@ -385,19 +464,20 @@ async function requestText(
                   additionalProperties: false,
                 },
               }
-            : brief && ["rule", "plan", "workflow"].includes(brief.task)
+            : brief && structuredTasks.includes(brief.task)
               ? { format: "json" }
               : {}),
           messages: [{ role: "user", content: prompt }],
           options: local
-            ? { num_ctx: 4096, num_predict: !brief ? 16 : max }
+            ? { num_ctx: 4096, num_predict: max }
             : { num_predict: max },
         },
         send,
         signal,
         delta,
+        phase,
       );
-      return result(r.message?.content);
+      return result(r.message?.content, r.cut);
     }
     case "nebius":
     case "openrouter": {
@@ -414,12 +494,27 @@ async function requestText(
           ...(provider === "openrouter"
             ? { provider: { data_collection: "deny", allow_fallbacks: false } }
             : {}),
+          ...(provider === "nebius" && !skip?.has("reasoning_effort")
+            ? {
+                reasoning_effort:
+                  brief && deep(brief.task) && !attempt ? "low" : "none",
+              }
+            : {}),
+          ...(provider === "nebius" && schema && !skip?.has("response_format")
+            ? {
+                response_format: {
+                  type: "json_schema",
+                  json_schema: { name: brief.task, schema },
+                },
+              }
+            : {}),
         },
         send,
         signal,
         delta,
+        phase,
       );
-      return result(r.choices?.[0]?.message?.content);
+      return result(r.choices?.[0]?.message?.content, r.cut);
     }
   }
 }

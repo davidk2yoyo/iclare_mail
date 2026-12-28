@@ -33,6 +33,7 @@ export function mailGateway(
   send = fetch,
   socket = readSocket,
   desktopVault,
+  ai,
 ) {
   // Reading or moving mail waits for a running sync instead of failing.
   async function turn(id) {
@@ -117,6 +118,7 @@ export function mailGateway(
     replies,
     rules,
     writeAction,
+    ai,
   );
   async function ensureToken(id, a) {
     if (!a.refresh || a.renewAt > Date.now() + 60000) return;
@@ -143,12 +145,12 @@ export function mailGateway(
       await filters.sync(id);
     if (!manual || !flows.paused(id))
       await rules.sync(id, a, cache.load(id) ?? snap);
-    if (manual && a.kind === "imap" && a.remember)
-      rememberHeaders(id, cache.load(id) ?? snap);
-    if (manual) void flows.receive(id, a, previous, snap).catch(() => {});
+    // Filters may already have moved new arrivals out of INBOX.
+    const updated = cache.load(id) ?? snap;
+    if (manual && a.kind === "imap" && a.remember) rememberHeaders(id, updated);
+    if (manual) void flows.receive(id, a, previous, updated).catch(() => {});
     if (!manual || !flows.paused(id))
-      void replies.receive(id, a, previous, snap).catch(() => {});
-    const updated = cache.load(id);
+      void replies.receive(id, a, previous, updated).catch(() => {});
     agents.get(id)?.onSync(updated);
     return updated;
   }
@@ -773,7 +775,7 @@ export function mailGateway(
                       "invalid",
                       "endpoint",
                       "config",
-                    ].includes(e.message)
+                    ].includes(e.message) || /^ai:[a-z]{2,20}$/.test(e.message)
                   ? e.message
                   : "connection";
         return result({ error: code }, code === "limited" ? 429 : 400);

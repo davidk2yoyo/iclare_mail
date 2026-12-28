@@ -22,13 +22,21 @@ test("Mejorar isolates the original and asks for a Spanish correction even witho
     finalWriting('<think>private</think>{"texto":"' + safe + '"}', brief),
     safe,
   );
+  // Wrapped or plain, a good correction is used and nothing else is shown.
+  for (const output of [
+    safe,
+    JSON.stringify({ text: safe }),
+    "Aquí tienes:\n" + JSON.stringify({ texto: safe }),
+    "Aquí tienes el texto corregido:\n\n" + safe,
+    JSON.stringify({ texto: safe, analysis: "secret" }),
+  ])
+    assert.equal(finalWriting(output, brief), safe);
   for (const output of [
     bad,
     "Análisis interno: el usuario pide una corrección",
     JSON.stringify({ texto: bad }),
     JSON.stringify({ texto: "Hello Ana, how are you?" }),
     JSON.stringify({ texto: brief.text }),
-    JSON.stringify({ texto: safe, analysis: "secret" }),
     "<think>unfinished",
     '{"texto":"cortado',
     brief.text,
@@ -78,7 +86,7 @@ test("Device editor never shows analysis and releases its session", async () => 
   );
   assert.ok(closed);
 });
-test("A split reasoning stream never reaches the client or incurs an extra paid request", async () => {
+test("Reasoning never reaches the client, one retry at most, and a cut answer is marked", async () => {
   const { api } = gateway();
   const p = await (await api("profile")).json();
   const q = await (
@@ -88,9 +96,9 @@ test("A split reasoning stream never reaches the client or incurs an extra paid 
       prefs: { ...defaults, writer: "nebius" },
     })
   ).json();
-  for (const [output, reason] of [
-    [bad, "stop"],
-    [safe, "length"],
+  for (const [output, reason, last] of [
+    [bad, "stop", { error: "unusable" }],
+    [safe, "length", { text: safe, cut: true }],
   ]) {
     let calls = 0;
     const r = await api(
@@ -118,8 +126,12 @@ test("A split reasoning stream never reaches the client or incurs an extra paid 
       },
       { accept: "application/x-ndjson" },
     );
-    assert.equal(calls, 1);
-    assert.deepEqual(JSON.parse(await r.text()), { error: "unusable" });
+    const raw = await r.text();
+    assert.equal(calls, 2);
+    assert.doesNotMatch(raw, /thinking process|Analyze/);
+    const { used, ...end } = JSON.parse(raw.trim().split("\n").at(-1));
+    assert.deepEqual(end, last);
+    if (used) assert.equal(used, 4);
   }
 });
 test("Local Ollama corrects one malformed answer, never resends analysis, and publishes only final text", async () => {

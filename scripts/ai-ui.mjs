@@ -1,0 +1,553 @@
+// Press every AI button in the packaged interface. The provider is fictional and
+// behaves like a reasoning model. The mailbox speaks IMAP on this computer.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { ImapFlow } from "imapflow";
+import { chromium } from "playwright";
+import worker from "../site-build/server/index.js";
+import { mailGateway } from "../server/mail/gateway.mjs";
+import { imapWork } from "../server/mail/readers.mjs";
+import { connectionPool } from "../server/mail/pool.mjs";
+import { imapServer } from "../tests/helpers/imap.mjs";
+import { gateway, fake } from "../tests/helpers/gateway.mjs";
+import { answers, letter, nebius } from "../tests/helpers/nebius.mjs";
+import { aiRequest, automationAi } from "../server/api.ts";
+import { defaults } from "../src/ai-contract.ts";
+
+const address = "alex@example.test",
+  origin = "http://127.0.0.1:4198",
+  model = "fiction/thinker";
+const imap = await imapServer({
+  folders: {
+    ArchivoPersonal: {},
+    INBOX: {
+      messages: [
+        {
+          from: "ana@example.test",
+          to: address,
+          subject: "Contrato",
+          body: letter,
+        },
+        ...[
+          ["archivo", "Registro privado 781", "Solo para archivo 781."],
+          ["luis", "Horario", "¿Te viene bien el martes?"],
+          ["eva", "Factura 12", "Adjunto la factura de 80 euros."],
+          ...Array.from({ length: 20 }, (_, i) => [
+            "avisos",
+            "Boletín " + (i + 1),
+            "Novedades de la semana.",
+          ]),
+        ].map(([from, subject, body]) => ({
+          from: from + "@example.test",
+          to: address,
+          subject,
+          body,
+        })),
+      ],
+    },
+  },
+});
+const pool = connectionPool(3000);
+const deliveries = [];
+const socket = async (a, previous, op, size) => {
+  if (op?.draft) deliveries.push(op.draft);
+  if (a.kind === "smtp") return { epoch: "verify", rows: [] };
+  return pool.use(
+    a.address,
+    async () => {
+      const client = new ImapFlow({
+        host: "127.0.0.1",
+        port: imap.port,
+        secure: false,
+        doSTARTTLS: false,
+        auth: { user: a.address, pass: "x" },
+        logger: false,
+        disableAutoIdle: true,
+      });
+      client.on("error", () => client.close());
+      await client.connect();
+      return client;
+    },
+    (client) => imapWork(client, previous, op, size),
+  );
+};
+let script = () => ({});
+const provider = nebius((...a) => script(...a));
+const { env, api } = gateway();
+const mail = mailGateway(
+  { ICLARE_DESKTOP: "1" },
+  undefined,
+  socket,
+  undefined,
+  automationAi(env, "alice", provider.send),
+);
+for (const kind of ["imap", "smtp"]) {
+  const body = JSON.stringify({
+    kind,
+    address,
+    host: kind + ".example.test",
+    approvedHost: kind + ".example.test:" + (kind === "imap" ? 993 : 465),
+    password: "fictional",
+    enable: true,
+  });
+  const r = await mail.request(
+    new Request(origin + "/api/mail/sync", {
+      method: "POST",
+      headers: {
+        origin,
+        "content-type": "application/json",
+        "content-length": String(Buffer.byteLength(body)),
+        "x-iclare": "1",
+        "x-iclare-approve": "once",
+      },
+      body,
+    }),
+  );
+  assert.ok(r.ok, await r.text());
+}
+const first = await (await api("profile")).json();
+assert.ok(
+  (
+    await api("save", first, {
+      id: "nebius",
+      key: fake,
+      prefs: {
+        ...defaults,
+        writer: "nebius",
+        daily: 100,
+        models: { ...defaults.models, nebius: model },
+      },
+    })
+  ).ok,
+);
+const browser = await chromium.launch({
+  executablePath:
+    process.env.CHROME ||
+    (process.platform === "win32"
+      ? String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`
+      : undefined),
+});
+const failures = [];
+let page;
+try {
+  page = await browser.newPage({
+    locale: "es-CO",
+    viewport: { width: 1280, height: 860 },
+  });
+  page.setDefaultTimeout(9000);
+  page.on("pageerror", (e) => failures.push(e.message));
+  page.on("dialog", (d) => d.accept());
+  await page.context().route("**/*", async (route) => {
+    const r = route.request(),
+      url = new URL(r.url());
+    if (url.origin !== origin) {
+      failures.push("Unexpected network request");
+      return route.abort();
+    }
+    const headers = new Headers(await r.allHeaders());
+    const body = r.postDataBuffer();
+    if (body) headers.set("content-length", String(body.length));
+    const req = new Request(url, {
+      method: r.method(),
+      headers,
+      body: body ?? undefined,
+    });
+    const res = url.pathname.startsWith("/api/mail/")
+      ? await mail.request(req)
+      : url.pathname.startsWith("/api/ai/")
+        ? await aiRequest(req, env, "alice", provider.send)
+        : await worker.fetch(req, env);
+    await route.fulfill({
+      status: res.status,
+      headers: Object.fromEntries(res.headers),
+      body: Buffer.from(await res.arrayBuffer()),
+    });
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const shot = async (name) => {
+    if (!process.env.MAIL_SHOTS) return;
+    mkdirSync("screens/ai", { recursive: true });
+    await page.waitForTimeout(150);
+    await page.screenshot({
+      path: "screens/ai/" + name + ".png",
+      animations: "disabled",
+      timeout: 30000,
+    });
+  };
+  const allow = () => button("Autorizar una vez").click();
+  const text = () => page.locator(".aiPreview").inputValue();
+  const wait = (value) =>
+    page.waitForFunction(
+      (v) => document.querySelector(".aiPreview")?.value === v,
+      value,
+    );
+  await page.goto(origin);
+  // A deterministic inbox filter runs without the AI provider. The subsequent
+  // chat must use the remaining messages only, even when the filter is active.
+  const archived = page.locator(".liveRow", {
+    hasText: "Registro privado 781",
+  });
+  await archived.click();
+  await page.locator(".liveReader .makeFilter").click();
+  await page.locator(".pickFilterFolder").click();
+  await page
+    .locator(".destination .pickerList")
+    .getByText("ArchivoPersonal", { exact: true })
+    .click();
+  await page.locator(".filterSamples input").check();
+  await shot("filtro-integrado");
+  await page.locator(".filterFoot .primary:enabled").click();
+  await page.locator(".filterItem").first().waitFor();
+  await page.keyboard.press("Escape");
+  await archived.waitFor({ state: "detached" });
+  assert.equal(imap.boxes.get("ArchivoPersonal").messages.length, 1);
+  assert.equal(provider.calls.length, 0);
+  await page.locator(".liveRows").getByText("Contrato").first().click();
+  await page.locator(".readAssist").waitFor();
+
+  // Reading: summary, a question, and a suggested reply.
+  await button("Resumir").click();
+  await allow();
+  await page.getByText(answers.summary, { exact: true }).waitFor();
+  await shot("resumen");
+  await page.getByLabel("Preguntar sobre este correo").fill("¿Para cuándo?");
+  await button("Preguntar").click();
+  await allow();
+  await page.getByText(answers.ask, { exact: true }).waitFor();
+  await button("Sugerir respuesta").click();
+  await allow();
+  await page
+    .locator(".readAssist .readerText")
+    .getByText(/firmado/)
+    .waitFor();
+
+  // Writing: one click answers the open message, without any instructions.
+  await button("Responder").click();
+  await button("Escribir con IA").click();
+  await shot("asistente");
+  assert.ok(
+    await button("Escribir la respuesta").evaluate(
+      (el) => el.getBoundingClientRect().bottom <= innerHeight,
+    ),
+  );
+  await button("Escribir la respuesta").click();
+  await allow();
+  await wait(answers.reply);
+  await shot("respuesta");
+  // Changes on the suggestion do not ask again.
+  for (const [name, task] of [
+    ["Más corto", "shorten"],
+    ["Más formal", "formal"],
+    ["Más cercano", "friendly"],
+    ["Otra versión", "revise"],
+  ]) {
+    await button(name).click();
+    await wait(answers[task]);
+  }
+  await page.getByLabel("Pedir un cambio").fill("Será por Teams");
+  await button("Aplicar").click();
+  await wait(answers.revise);
+  assert.match(
+    provider.calls.at(-1).body.messages[0].content,
+    /Será por Teams/,
+  );
+  await button("Usar este texto").click();
+  const body = page.locator(".ProseMirror");
+  await body.getByText(/por Teams/).waitFor();
+
+  // Improving text that is already written.
+  await body.fill("hola ana como estas");
+  await button("Escribir con IA").click();
+  for (const [name, task] of [
+    ["Mejorar", "polish"],
+    ["Acortar", "shorten"],
+    ["Formal", "formal"],
+    ["Cercano", "friendly"],
+    ["Asunto", "subject"],
+  ]) {
+    await button(name).click();
+    await allow();
+    await wait(answers[task]);
+    if (task === "polish") {
+      assert.ok(await page.locator(".aiMarks mark").count());
+      await shot("mejorar");
+    }
+    await button("Volver").click();
+  }
+  await page.getByLabel("Traducir mi texto").selectOption("en");
+  await allow();
+  await wait(answers.translate);
+  await button("Volver").click();
+  // Text that needs nothing is good news, not an error.
+  await body.fill(answers.polish);
+  await button("Escribir con IA").waitFor();
+  await button("Mejorar").click();
+  await allow();
+  await page.getByText(/Tu texto ya está bien/).waitFor();
+  assert.equal(await page.locator(".aiCard [role=alert]").count(), 0);
+  // A model that spends everything thinking is explained, and can be retried.
+  script = () => ({ text: "", finish: "length" });
+  await button("Acortar").click();
+  await allow();
+  await page.getByText(/gastó todo su espacio pensando/).waitFor();
+  await shot("error");
+  script = () => ({});
+  await button("Reintentar").click();
+  await allow();
+  await wait(answers.shorten);
+  // Stop leaves the message untouched.
+  await button("Volver").click();
+  script = () => ({ wait: 1500 });
+  await button("Formal").click();
+  await allow();
+  await button("Detener").click();
+  script = () => ({});
+  assert.match(await body.innerText(), /¿Cómo estás\?/);
+  await button("Cerrar asistente").click();
+  assert.equal(deliveries.length, 0);
+
+  // Chat: an overview in batches, a follow-up, a full read and a draft.
+  await button("Agente de correo").click();
+  const desk = page.locator("dialog[open]").last();
+  const chat = desk.locator(".mailChat");
+  const inbox = 23;
+  const numbers = (prompt) =>
+    [...prompt.matchAll(/\[(\d+)\]\\n(?:De|From): ([^·\\]+)/g)].map((m) => ({
+      id: m[1],
+      from: m[2].trim(),
+    }));
+  let broken = 1;
+  const turn = (v) => ({
+    text: JSON.stringify({
+      answer: "",
+      read: [],
+      show: [],
+      reply: "",
+      note: "",
+      digest: "",
+      ...v,
+    }),
+  });
+  const line = (prompt, name) =>
+    new RegExp("(\\d+) \\| [\\d-]+ \\| [^|]+ \\| " + name).exec(prompt)?.[1];
+  script = (task, n, body) => {
+    const prompt = body.messages[0].content;
+    if (task === "digest") {
+      if (broken-- === 1) return { status: 503 };
+      return {
+        text: JSON.stringify({
+          items: numbers(prompt).map((m) => ({
+            id: m.id,
+            group:
+              { ana: "urgent", luis: "reply", eva: "pay" }[m.from] ?? "info",
+            summary: "Resumen de " + m.from,
+            due: m.from === "eva" ? "2027-01-20" : "",
+          })),
+        }),
+      };
+    }
+    if (task !== "chat") return {};
+    const data = JSON.parse(prompt.split("\n").at(-1));
+    if (/qué hay/i.test(data.content)) return turn({ digest: "all" });
+    if (/solo los de Luis/i.test(data.content)) {
+      assert.match(data.conversation, /Mostrados en orden: \d+/);
+      return turn({
+        answer: "Este es el de Luis.",
+        show: [line(data.originalEmail, "luis"), "999"],
+      });
+    }
+    if (/pidió Ana/i.test(data.content))
+      return turn({ read: [line(data.originalEmail, "ana")] });
+    if (/responde a Ana/i.test(data.content))
+      return turn({ reply: line(data.originalEmail, "ana"), note: "que sí" });
+    if (/más corta/i.test(data.content)) {
+      assert.match(data.conversation, /Respuesta preparada para/);
+      return turn({
+        reply: line(data.originalEmail, "ana"),
+        note: "más corta",
+      });
+    }
+    return turn({ answer: "Listo" });
+  };
+  await shot("chat-vacio");
+  const say = async (words) => {
+    await chat.getByLabel("Mensaje", { exact: true }).fill(words);
+    await page.keyboard.press("Enter");
+  };
+  let before = provider.calls.length;
+  await say("¿Qué hay en mi correo?");
+  await chat.getByText(/¿Permitir que Nebius/).waitFor();
+  assert.equal(provider.calls.length, before);
+  await shot("chat-permiso");
+  await button("Permitir en esta conversación").click();
+  await chat.getByText("¿Leer " + inbox + " correos?").waitFor();
+  await chat.getByText(/3 solicitudes con coste, hasta 6/).waitFor();
+  assert.equal(provider.calls.length, before + 1);
+  await button("Leerlos").click();
+  // One batch fails. The rest is shown and only the missing part is repeated.
+  await chat.getByText(/correos no se pudieron resumir/).waitFor();
+  const partly = await chat.locator(".chatMail").count();
+  assert.ok(partly > 0 && partly < inbox);
+  await button("Reintentar").click();
+  await chat
+    .getByText(/1 solicitud con coste|solicitud/)
+    .last()
+    .waitFor();
+  await button("Leerlos").click();
+  await chat.getByText(inbox + " correos · Toda la bandeja").waitFor();
+  assert.equal(provider.calls.filter((c) => c.task === "digest").length, 4);
+  const full = chat.locator(".chatTurn").last();
+  assert.deepEqual(
+    await full
+      .locator(".chatGroup")
+      .evaluateAll((all) =>
+        all.map((g) => [g.dataset.group, g.querySelectorAll("li").length]),
+      ),
+    [
+      ["urgent", 1],
+      ["reply", 1],
+      ["pay", 1],
+      ["info", 20],
+    ],
+  );
+  await full.getByText("Para el 20 ene").waitFor();
+  await full.locator(".chatGroup").first().scrollIntoViewIfNeeded();
+  assert.doesNotMatch(
+    JSON.stringify(provider.calls),
+    /Registro privado 781|Solo para archivo 781/,
+  );
+  await shot("chat-resumen");
+  if (process.env.MAIL_SHOTS) {
+    const dark = (on) =>
+      page
+        .locator(".app")
+        .evaluate((el, on) => el.classList.toggle("dark", on), on);
+    await dark(true);
+    await shot("chat-oscuro");
+    await dark(false);
+  }
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.ok(
+    await chat.evaluate((el) =>
+      [el, ...el.querySelectorAll(".chatLog,.chatFoot,li")].every(
+        (x) => x.scrollWidth <= x.clientWidth + 1,
+      ),
+    ),
+  );
+  await shot("chat-estrecho");
+  await page.setViewportSize({ width: 1280, height: 860 });
+  // The same overview again costs nothing.
+  before = provider.calls.length;
+  await chat.getByRole("button", { name: /^Toda la bandeja/ }).click();
+  await page.waitForFunction(
+    () => document.querySelectorAll('.chatTurn[data-who="user"]').length === 2,
+  );
+  assert.equal(provider.calls.length, before);
+  await say("solo los de Luis");
+  await chat.getByText("Este es el de Luis.").waitFor();
+  const luis = chat.locator(".chatTurn").last();
+  assert.equal(await luis.locator(".chatMail").count(), 1);
+  await luis.getByText("Resumen de luis").waitFor();
+  await say("¿Qué me pidió Ana?");
+  await chat.getByText(answers.ask, { exact: true }).waitFor();
+  assert.match(provider.calls.at(-1).body.messages[0].content, /firmado/);
+  await shot("chat-pregunta");
+  await say("responde a Ana que sí");
+  await chat.locator(".chatDraft").waitFor();
+  await say("hazla más corta");
+  await chat.locator(".chatDraft").nth(1).waitFor();
+  assert.equal(provider.calls.at(-1).task, "revise");
+  await shot("chat-borrador");
+  // Closing the panel keeps the conversation.
+  await desk.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await button("Agente de correo").click();
+  assert.equal(await chat.locator(".chatDraft").count(), 2);
+  await chat
+    .locator(".chatDraft")
+    .last()
+    .getByRole("button", { name: "Abrir en el editor" })
+    .click();
+  await page
+    .locator(".ProseMirror")
+    .getByText(/por Teams/)
+    .waitFor();
+  assert.equal(deliveries.length, 0);
+  // Only the message the person opened is read on the server.
+  assert.equal(
+    imap.boxes.get("INBOX").messages.filter((m) => m.flags.has("\\Seen"))
+      .length,
+    1,
+  );
+  // Stop leaves the conversation usable.
+  await button("Agente de correo").click();
+  script = () => ({ wait: 1500 });
+  await say("espera");
+  await button("Detener").click();
+  await chat.locator(".chatWork").waitFor({ state: "detached" });
+  assert.equal(await chat.locator(".chatProblem").count(), 0);
+  script = () => ({ status: 429 });
+  await say("otra");
+  await chat.locator(".chatProblem").waitFor();
+  await shot("chat-error");
+  script = () => ({});
+  await chat.getByRole("button", { name: "Reintentar" }).click();
+  await chat.getByText("Ana pide el contrato.").waitFor();
+
+  // A repeated task becomes an agent that is reviewed before it runs.
+  await say("Cada vez que llegue un contrato, resume y prepara una respuesta");
+  await button("Ejecutar una vez").waitFor();
+  await desk.getByText(/Leer con/).waitFor();
+  await shot("agente-plan");
+  await button("Ejecutar una vez").click();
+  await button("Revisar respuesta").first().waitFor();
+  await desk
+    .getByText(/Con IA/)
+    .first()
+    .waitFor();
+  await desk.getByText(/Enviar el contrato firmado/).waitFor();
+  assert.doesNotMatch(await desk.innerText(), /Voy a revisarlo/);
+  await shot("agente-resultado");
+  await button("Revisar respuesta").first().click();
+  await page
+    .locator(".ProseMirror")
+    .getByText(/te enviaré/)
+    .first()
+    .waitFor();
+  assert.equal(deliveries.length, 0);
+
+  // Settings: the self-test runs every feature with fictional text.
+  await page.reload();
+  await page.locator(".liveRows").waitFor();
+  await button("Ajustes").click();
+  await button("Redacción e IA").click();
+  script = (task) => (task === "summary" ? { status: 503 } : {});
+  await button("Probar todas las funciones").click();
+  await button("Copiar informe").waitFor();
+  assert.equal(await page.locator(".aiCheck li").count(), 13);
+  assert.equal(await page.locator('.aiCheck li[data-state="fail"]').count(), 1);
+  await page.locator(".aiCheck").scrollIntoViewIfNeeded();
+  await shot("prueba");
+  for (const width of [390, 820]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  assert.deepEqual(failures, []);
+  const used = new Set(provider.calls.map((c) => c.task));
+  assert.ok(!used.has(undefined));
+  console.log("AI journey passed · " + used.size + " tasks");
+} catch (e) {
+  await page?.screenshot({ path: "screens/ai-failure.png" }).catch(() => {});
+  if (failures.length) console.error(failures);
+  throw e;
+} finally {
+  for (const context of browser.contexts())
+    await context.unrouteAll({ behavior: "wait" });
+  await browser.close();
+  mail.close();
+  pool.drain();
+  imap.close();
+}

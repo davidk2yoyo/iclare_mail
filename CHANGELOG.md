@@ -1,10 +1,30 @@
 # iClare Mail
 
-## Sin publicar · correo de escritorio
+## 0.23.0 · Correo e IA integrados
+
+- La misma compilación incluye el chat sobre los correos, las respuestas asistidas, la clasificación de la bandeja y los agentes de 0.22.0 junto con las funciones de correo que se describen a continuación.
 
 - Mover con búsqueda, recientes, creación al vuelo, V y arrastre. Menús contextuales, selección con Mayús, cuentas plegables y traslado antes de retirar carpetas.
 - Filtros IMAP por cuenta con vista previa, varias acciones, aplicación al correo existente, pausa, orden, edición, duplicado e historial reversible. Las reglas de traslado anteriores siguen requiriendo revisión.
 - Búsqueda avanzada desde Todas las cuentas, coincidencias en otras carpetas, vistas rápidas, fragmentos opcionales y adjuntos. Avisos flotantes, Ctrl+Z y acceso a carpetas en pantalla estrecha.
+
+## 0.22.0 · Conversar con tu correo
+
+- **Agente de correo → Conversar** mantiene una conversación sobre las bandejas de todas las cuentas. Entiende referencias como «esos», «el segundo» o «solo los de Ana», abre hasta cinco correos cuando la pregunta lo necesita y muestra siempre de qué correos sale la respuesta.
+- Resumen de hoy, sin leer, últimos siete días o toda la bandeja. Lee hasta 100 correos por vez en grupos de diez y los separa en urgente, por responder, por pagar y solo informativo. Antes de leer indica cuántos son y cuántas solicitudes cuesta. Lo ya leído no se vuelve a pagar mientras la aplicación siga abierta.
+- Pide una respuesta a un correo y ajústala en la misma conversación. Se abre en el editor para revisarla. El chat nunca envía, mueve, marca ni borra correos.
+- Una petición repetida, como «cada vez que llegue una factura», pasa a **Agentes** para revisarla. Al crear un agente se propone probarlo con un correo que coincida.
+- **Probar todas las funciones** incluye el resumen y la conversación.
+
+## 0.21.0 · IA que responde de verdad
+
+- Los modelos que razonan antes de escribir (DeepSeek, Qwen, GPT-OSS…) disponen de más espacio. Si lo gastan pensando, iClare repite una vez con el razonamiento reducido y cuenta las dos solicitudes. Se aceptan textos correctos aunque lleguen sin JSON, con una frase previa o sin la marca final. Cada fallo explica su causa y ofrece **Reintentar**.
+- **Escribir la respuesta** contesta al correo abierto con un clic, sin instrucciones. El resultado se ajusta en el mismo panel: otra versión, más corto, más formal, más cercano o un cambio escrito. Se traduce a seis idiomas y **Mejorar** marca las palabras cambiadas.
+- El modelo recibe asunto, nombre del destinatario y fecha, y lee hasta 24.000 caracteres. Donde falta un dato que solo sabe la persona escribe [PENDIENTE], y el envío se detiene hasta completarlo.
+- **Preguntar sobre este correo**, conversación o documento.
+- **Agente de correo** responde preguntas sobre los 100 correos recientes y enlaza las fuentes. Los agentes pueden leer con IA si se autoriza el proveedor, el modelo y un máximo diario. Proponen resumen, petición, fecha y borrador según el contenido. Cada tarea indica **Con IA** o **Sin IA**. Nada se envía ni se mueve sin aprobación.
+- **Probar todas las funciones** en Redacción e IA comprueba once usos con textos inventados y permite copiar un informe.
+- Abrir la respuesta de un agente ya no muestra un editor vacío si había otra respuesta abierta.
 
 ## 0.20.0 · Carpetas, redacción y seguimiento
 

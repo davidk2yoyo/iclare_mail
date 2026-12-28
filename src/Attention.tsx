@@ -103,14 +103,6 @@ export function Attention({
             {tr("Include thread", "Incluir conversación")}
           </button>
         )}
-        {document && body.length > 6000 && (
-          <p>
-            {tr(
-              "AI only receives the first 6,000 characters when you ask.",
-              "Si solicitas IA, solo se usarán los primeros 6000 caracteres.",
-            )}
-          </p>
-        )}
         <span role="status">{msg}</span>
       </details>
       <ReadingAssistant
@@ -118,7 +110,7 @@ export function Attention({
         inbox={id}
         source={document ? "document" : extra ? "thread" : "message"}
         tr={tr}
-        message={{ from, body: (extra || body).slice(0, 6000) }}
+        message={{ from, body: extra || body }}
         reply={reply}
       />
     </>

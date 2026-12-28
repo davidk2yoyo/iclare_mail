@@ -76,3 +76,5 @@ La compilación para Windows se obtiene en el flujo Desktop de GitHub Actions. E
 ## Correo · validación pendiente
 
 La rama de correo incluye organización y filtros para escritorio IMAP. Antes de integrarla, verificar con autorización una cuenta de producción con etiquetas de Gmail y un servidor sin MOVE. Comprobar los resultados de operaciones concurrentes de dos clientes y la recuperación de una copia interrumpida. La búsqueda remota de cuentas POP y de servicios que usan API propias queda fuera de esta entrega.
+
+La compilación integrada 0.23.0 reúne el asistente y los filtros. Queda pendiente que el chat proponga una organización en carpetas y permita convertirla en filtros tras revisar las condiciones, los destinos y las coincidencias.

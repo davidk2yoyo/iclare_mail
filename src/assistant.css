@@ -296,3 +296,65 @@ dialog.voicePanel textarea {
   color: var(--accent);
   margin-inline-start: 12px;
 }
+
+.aiCompose {
+  margin-top: 9px;
+}
+.aiCompose .contextToggle {
+  margin: 0;
+}
+.aiChips > small {
+  color: var(--mid);
+}
+.ideaRow > input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 6px;
+  font-size: 14px;
+}
+.ideaRow > button:not(.icon) {
+  color: var(--accent);
+  font-size: 13px;
+  padding: 6px 9px;
+}
+.aiCard .ideaRow {
+  margin-bottom: 9px;
+}
+.askMail {
+  margin-top: 9px;
+}
+.askMail > svg {
+  color: var(--accent);
+  flex: none;
+}
+.aiCard .aiChips:has(+ .ideaRow) {
+  margin: 0 0 9px;
+}
+.aiMarks {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 90px;
+  overflow: auto;
+}
+.aiMarks mark {
+  background: color-mix(in srgb, #21c08b 26%, transparent);
+  color: inherit;
+  border-radius: 4px;
+  padding: 0 2px;
+}
+.aiProblem button {
+  color: var(--accent);
+  font-size: 13px;
+  gap: 6px;
+  margin-top: 6px;
+}
+.aiProblem button svg,
+.aiCard p[role="status"] > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
