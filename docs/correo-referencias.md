@@ -16,3 +16,12 @@ Revisión en Mobbin del 27 de diciembre de 2026, antes de programar. Las pantall
 - [Notion Mail](https://mobbin.com/screens/6cbf9d6c-b0d2-4d89-9ee5-57bbd6fec0cf), referencia anterior de DESIGN_REFERENCES.md. Tres paneles en escritorio. En una ventana estrecha damos acceso explícito a Carpetas en lugar de forzar las tres columnas.
 
 La nueva búsqueda de Notion Mail devolvió Notion. No se atribuye a Gmail ni a Outlook un editor que las búsquedas no mostraron. El menú de carpeta, el atajo V, la selección con Mayús y la creación de filtros desde el remitente son adaptaciones para iClare. La acción destructiva se separa del resto. El nombre de la cuenta y el destino deben quedar visibles antes de autorizar.
+
+## Lectura y adjuntos · 28 de diciembre de 2026
+
+- [Front](https://mobbin.com/screens/e76813b4-e441-4d4b-baa4-5b10369db353?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) agrupa los archivos con nombre y tamaño. En iClare el título indica cuántos hay y permite plegar la sección. Conservamos la descarga individual.
+- [Notion Mail](https://mobbin.com/screens/786accc1-462f-4428-a534-fccef775c354?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) muestra una lista compacta con el mensaje al lado y confirma acciones mediante un aviso inferior. En iClare el aviso de descarga incluye la ruta devuelta por Windows. La referencia muestra otra acción.
+- [Proton Mail](https://mobbin.com/screens/591e5cac-e710-419f-940a-5ed5be8d5d4a?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) reúne filtros en una línea. Dejamos las vistas rápidas junto a la búsqueda y el control de búsqueda avanzada a la derecha del campo.
+- [Front](https://mobbin.com/screens/42adf3bd-2dee-4f3b-82a8-bdec59a9556b?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) permite plegar el panel lateral. [Notion Mail](https://mobbin.com/screens/2a31bca6-ab83-46e5-9cd6-6073c2fa6170?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) mantiene la recarga en la barra superior. Añadimos la opción de ampliar el correo y volver con Esc. Se mantienen los nombres de las acciones principales para que el usuario pueda encontrarlas sin aprender atajos.
+
+En el mismo buzón ficticio a 1234 × 647 y con una cuenta seleccionada, la versión anterior mostraba dos filas completas y la nueva muestra cinco. La barra de cuentas usa una fila en escritorio. En la bandeja unificada cada mensaje sigue indicando su cuenta. El color y la sincronización se encuentran junto al título de la bandeja de cada cuenta.

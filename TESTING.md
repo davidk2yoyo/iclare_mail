@@ -136,3 +136,7 @@ Desde Node 24 con los requisitos de escritorio, ejecutar npm run check:mail. Inc
 Para regenerar las capturas adicionales en PowerShell, establecer $env:CORREO_SHOTS="1" y ejecutar node scripts/folders-ui.mjs después de compilar. Quitar la variable al terminar. La matriz en screens/correo cruza 1360, 1000, 820 y 390 px con español, inglés y dos temas. Cada combinación muestra bandeja, mensaje, lector, mover, filtro, menú de carpeta y rescate. Las imágenes quedan fuera de Git. Revisar visualmente la cabecera, los menús largos, el botón Carpetas y la confirmación. Las referencias están en docs/correo-referencias.md.
 
 tests/folders.mjs cubre jerarquías con punto y barra, Bogotá, carpetas especiales tipo Gmail, ausencia de MOVE, caída después de aceptar un lote, negativa a entregar fragmentos, edición y reinicio del almacén cifrado. Los servidores IMAP de producción, las etiquetas propietarias de Gmail y la convivencia con otros clientes conectados requieren validación externa. No se envían mensajes a Internet.
+
+### Lectura y descargas (0.23.1)
+
+Ejecuta `npm run check:mail` con Chrome. En `scripts/folders-ui.mjs` se prueban preferencias, plegado, Esc, recarga, una descarga de navegador y dos eventos de Windows simulados en orden inverso. Se descarta un identificador ajeno. Los archivos, cuentas y rutas son ficticios. En Windows, descarga el mismo adjunto dos veces, compara el nombre real y la ruta de cada copia con el aviso y comprueba que una interrupción nunca indique éxito. El ensayo del instalador de GitHub no pulsa los adjuntos.

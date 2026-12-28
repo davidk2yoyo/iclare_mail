@@ -144,3 +144,10 @@ Se verificaron 129 pruebas de Node, los recorridos de escritorio y carpetas y 15
 28 de diciembre de 2026. Rama de revisión `fix/desktop-lectura`, basada en la integración 8371df7. En la captura de 1234 × 647 con dos cuentas ficticias se ven cinco mensajes completos donde antes cabían dos. Hay controles para plegar carpetas, lista, adjuntos y asistente. La actualización sigue accesible en lectura.
 
 El aviso de guardado en Windows espera el resultado de WebView2. En Chrome se verificaron descargas de archivos ficticios y se simularon los eventos de Windows, incluidos cancelación y nombre duplicado. Falta comprobar el resultado con una descarga interactiva en la aplicación instalada.
+
+[Desktop 52341627057](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52341627057) compiló 3a3485d en Windows, Linux y macOS. [Verify](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52341627234) pasó. En el equipo temporal de Windows se verificaron instalación, servicio local, apertura, cierre y desinstalación. Defender no detectó amenazas en la distribución, el instalador ni los archivos instalados.
+
+- [ZIP de Windows](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52341627057/artifacts/18068079980) · SHA-256 `c28db18dd99f9f214fec32b625a244b70a07c3cd0a5be1ed21f036c4f897be40`
+- iClare-Mail-Setup.exe · SHA-256 `fc1893673e54168a3bda8f1dbde05c945efb01959265fe2a1e9aeea9ae37ab9f`
+
+La verificación local pasó las 129 pruebas y los recorridos de cuentas, carpetas e IA (15 tareas con datos ficticios). También se comprobó que la barra de carpetas mantiene su estado al recargar, que la lectura ampliada permite sincronizar y que el botón de recarga se ve a 390, 820, 1000 y 1081 px. Capturas en español e inglés y revisión de los temas claro y oscuro. La comprobación de licencias no cambió el inventario de npm. La auditoría de npm registró cero vulnerabilidades, 80 firmas válidas y 38 certificaciones.

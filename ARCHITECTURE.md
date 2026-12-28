@@ -213,3 +213,9 @@ La búsqueda unificada lee páginas de cada bandeja IMAP. Para localizar más re
 ## Integración con el asistente de correo en 0.23.0
 
 La sincronización ejecuta primero los filtros IMAP activos y las reglas anteriores. Los agentes, las respuestas de ausencia y la copia de cabeceras usan la bandeja que queda después de esos cambios. El chat recibe la lista de entradas de la aplicación. El permiso de chat no activa filtros ni autoriza envíos. La carpeta de destino y el conjunto de mensajes de una aplicación retroactiva siguen sujetos a la revisión de cada filtro.
+
+### Attachment receipts on Windows (0.23.1)
+
+The main WebView2 controller observes DownloadStarting and StateChanged for blob URLs from the local mail origin. It never sets a path, changes Handled or bypasses the download UI. The bridge serializes terminal events as JSON to the main view. React accepts only its own pending blob URLs, keeps paths in memory for the transient notice and expires pending entries after one minute. Only COMPLETED yields a saved notice. Other browsers only report initiation. No filesystem API is exposed. Folder visibility is a device preference. Expanding the reader leaves the message list mounted to retain its scroll position.
+
+The Windows target directly references three already locked transitive dependencies. webview2-com 0.39.1 uses MIT. windows 0.62.2 and serde_json 1.0.157 use the Apache-2.0 alternative. The desktop inventory and notices are generated from Cargo metadata.

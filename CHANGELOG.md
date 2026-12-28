@@ -1,5 +1,11 @@
 # iClare Mail
 
+## 0.23.1 · Lectura y descargas
+
+- Windows muestra el resultado de la descarga y la ruta que devuelve WebView2. En el navegador el aviso indica que la descarga se inició.
+- Barra de cuentas compacta, búsqueda avanzada junto al buscador y preferencias de la cuenta junto al título de Entrada.
+- Carpetas plegables y lectura ampliada. Los adjuntos y el asistente se pliegan por separado. La recarga está disponible también en ventanas estrechas.
+
 ## 0.23.0 · Correo e IA integrados
 
 - La misma compilación incluye el chat sobre los correos, las respuestas asistidas, la clasificación de la bandeja y los agentes de 0.22.0 junto con las funciones de correo que se describen a continuación.
