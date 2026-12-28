@@ -543,14 +543,39 @@ try {
     .first()
     .click();
   await button("Clara").click();
+  assert.equal(await desk.getByText(/Organizar sin preguntarme/).count(), 0);
+  await shot("clara");
+  // Everything that can be configured is in one place, one click away.
+  await button("Ajustes de IA").click();
+  const rail = page.locator(".providerRail"),
+    center = page.locator(".aiCenter");
+  await shot("ajustes-modelo");
+  await rail.getByText("Clara", { exact: true }).click();
+  await center.getByText("Lo hace directamente").click();
+  await rail.getByText("Organiza directamente").waitFor();
+  await button("Volver a preguntarme").click();
+  await center.getByText(/volverá a preguntar/).waitFor();
+  await shot("ajustes-clara");
+  await rail.getByText("Avanzado", { exact: true }).click();
+  await shot("ajustes-avanzado");
   // Other assistants: off by default, and the key is hidden on screen.
-  await button("Otras IA").click();
+  await rail.getByText("Otras IA", { exact: true }).click();
   await button("Activar").click();
   await button("Copiar con mi clave").waitFor();
-  assert.match(await desk.locator("pre").innerText(), /••••/);
+  assert.match(await center.locator("pre").innerText(), /••••/);
   await shot("otras-ia");
   await button("Claude Code").click();
-  await desk.getByText(/claude mcp add/).waitFor();
+  await center.getByText(/claude mcp add/).waitFor();
+  await button("Bandeja").click();
+  await page.locator(".liveRow").first().waitFor();
+  await button("Clara").click();
+  // The chat says that she organizes directly and leads to where it changes.
+  await button("Organiza sin preguntar").click();
+  await center.getByText("Me lo enseña antes").click();
+  await rail.getByText("Pregunta antes de cambiar").waitFor();
+  await button("Bandeja").click();
+  await page.locator(".liveRow").first().waitFor();
+  await button("Clara").click();
   await button("Automático").click();
   await button("Clara ordena lo que llega").click();
   await desk.getByText("Hacerlo sin preguntarme. Lo puedo deshacer.").waitFor();
@@ -617,7 +642,7 @@ try {
   await page.reload();
   await page.locator(".liveRows").waitFor();
   await button("Ajustes").click();
-  await button("Redacción e IA").click();
+  await button("IA").click();
   script = (task) => (task === "summary" ? { status: 503 } : {});
   await button("Probar todas las funciones").click();
   await button("Copiar informe").waitFor();

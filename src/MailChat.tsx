@@ -24,6 +24,8 @@ import {
 import { isProvider, names } from "./ai-contract";
 import type { Brief } from "./assistant";
 import { Dictation } from "./Dictation";
+import { claraAuto } from "./ClaraSettings";
+import type { AiPart } from "./AiCenter";
 import { request, type Account, type Header } from "./MailConnections";
 import {
   always,
@@ -77,6 +79,8 @@ type Props = {
   changed: () => void;
   /** A repeated task is created and reviewed as an agent. */
   automate: (text: string) => void;
+  /** Opens the AI settings. */
+  settings: (part?: AiPart) => void;
 };
 type Ask = {
   title: string;
@@ -99,6 +103,7 @@ export function MailChat({
   changed,
   open,
   automate,
+  settings,
 }: Props) {
   const es = t("en", "es") === "es",
     language = es ? "es" : "en";
@@ -114,7 +119,11 @@ export function MailChat({
     [work, doing] = useState<{ label: string; done?: number; all?: number }>(),
     [ask, setAsk] = useState<Ask>(),
     [remember, keep] = useState(false),
-    [problem, fail] = useState<{ text: string; again?: () => void }>();
+    [problem, fail] = useState<{
+      text: string;
+      again?: () => void;
+      setup?: boolean;
+    }>();
   const control = useRef<AbortController>(undefined);
   const latest = useRef(rows);
   latest.current = rows;
@@ -146,7 +155,7 @@ export function MailChat({
     ...latest.current,
     ...([...talk.found.values()] as Row[]),
   ];
-  const [auto, setAuto] = useState(localStorage.claraAuto === "yes");
+  const auto = claraAuto();
   const go = (m: Row, text?: string) =>
     open(m.a.id, m.id, m.epoch, text, {
       folder: m.folder ?? "INBOX",
@@ -277,6 +286,7 @@ export function MailChat({
                 )
               : trouble(e),
           again: () => void busy(label, job),
+          setup: e instanceof Error && fatal.includes(e.message),
         });
     } finally {
       if (control.current === c) {
@@ -1152,12 +1162,18 @@ export function MailChat({
   }
   if (!ready)
     return (
-      <p className="chatEmpty">
-        {t(
-          "Connect an AI provider in Settings → Writing and AI to talk about your mail.",
-          "Conecta un proveedor en Ajustes → Redacción e IA para conversar sobre tu correo.",
-        )}
-      </p>
+      <div className="chatEmpty">
+        <h3>{t("Hi, I'm Clara", "Hola, soy Clara")}</h3>
+        <p>
+          {t(
+            "Connect your AI once and I can find, summarize, answer and organize your mail.",
+            "Conecta tu IA una sola vez y podré buscar, resumir, responder y organizar tu correo.",
+          )}
+        </p>
+        <button className="primary" onClick={() => settings()}>
+          {t("Connect my AI", "Conectar mi IA")}
+        </button>
+      </div>
     );
   return (
     <section
@@ -1273,6 +1289,11 @@ export function MailChat({
                 {t("Try again", "Reintentar")}
               </button>
             )}
+            {problem.setup && (
+              <button onClick={() => settings()}>
+                {t("Open AI settings", "Abrir ajustes de IA")}
+              </button>
+            )}
           </div>
         )}
         <div ref={end} />
@@ -1368,21 +1389,15 @@ export function MailChat({
               t(" requests left today", " solicitudes disponibles hoy")}
           {" · "}
           {t("Never sends or erases mail.", "Nunca envía ni borra correos.")}
-        </small>
-        <label className="chatAuto">
-          <input
-            type="checkbox"
-            checked={auto}
-            onChange={(e) => {
-              setAuto(e.target.checked);
-              localStorage.claraAuto = e.target.checked ? "yes" : "no";
-            }}
-          />
-          {t(
-            "Organize without asking me. I can undo it.",
-            "Organizar sin preguntarme. Lo puedo deshacer.",
+          {auto && (
+            <>
+              {" · "}
+              <button className="link" onClick={() => settings("clara")}>
+                {t("Organizes without asking", "Organiza sin preguntar")}
+              </button>
+            </>
           )}
-        </label>
+        </small>
       </div>
     </section>
   );

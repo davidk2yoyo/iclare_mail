@@ -40,7 +40,7 @@ export const defaults: Preferences = {
   writer: "demo",
   voice: "local",
   style: "",
-  daily: 30,
+  daily: 100,
   models: {
     openai: models.openai[0],
     anthropic: models.anthropic[0],

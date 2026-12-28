@@ -1,6 +1,6 @@
 # iClare Mail
 
-## Windows 0.24.0 · Rama de revisión
+## Windows 0.25.0 · Rama de revisión
 
 En GitHub Actions abre la ejecución **Desktop** de la rama `fix/desktop-clara`, baja **desktop-Windows** y extrae el ZIP. Abre **iClare-Mail-Setup.exe**. Consulta [Conexiones](CONEXIONES.md) para la instalación y [Progreso](PROGRESO.md) para las verificaciones y límites de esta versión.
 
@@ -8,14 +8,13 @@ En GitHub Actions abre la ejecución **Desktop** de la rama `fix/desktop-clara`,
 2. Abre la bandeja y usa **Búsqueda avanzada** (el botón junto al buscador) para buscar fuera de la lista reciente. Pulsa **V** para mover el mensaje abierto o crear su carpeta de destino. En **Filtros** revisa las coincidencias y elige si quieres incluir los mensajes que ya tienes. Los filtros actúan en la cuenta IMAP elegida mientras la aplicación está abierta.
 3. En **Ajustes → Mis respuestas** configura el estilo, las plantillas y las ausencias. **Responder** abre el editor dentro del hilo. **Redactar** abre una ventana aparte. Al enviar dispones de diez segundos para deshacer de forma predeterminada.
 4. Pulsa **Clara** y pídele algo: «¿Qué tengo pendiente?», «Organízame la bandeja en carpetas», «Busca la factura de la luz» o «Los boletines, siempre a su carpeta». Propone los cambios, quitas lo que no quieras y pulsas **Hacerlo**. **Deshacer** los revierte y **Hacerlo siempre** los convierte en filtros. En **Automático** puedes activar **Clara ordena lo que llega**. Funciona con la aplicación abierta. El icono junto al reloj permite ocultar la ventana sin salir.
-   En **Otras IA** se activa la conexión para Claude, Codex, Cursor y otras aplicaciones compatibles con MCP. Copia la configuración y pégala en la aplicación elegida.
+   En **Ajustes → IA → Otras IA** se activa la conexión para Claude, Codex, Cursor y otras aplicaciones compatibles con MCP. Copia la configuración y pégala en la aplicación elegida.
 5. Pulsa el primer botón de la barra de cuentas para ocultar o mostrar carpetas. Las flechas de **Ampliar lectura** ocultan también la lista. Pulsa **Esc** para volver. Usa **Sincronizar correo** junto a **Redactar** para actualizar. El botón junto a **Entrada** permite ajustar el color y la sincronización de la cuenta seleccionada.
 6. Abre **Adjuntos** y pulsa un archivo. En Windows espera **Archivo guardado** y comprueba la ruta. Si solo aparece **Descarga iniciada**, revisa Descargas. Puedes plegar tanto los adjuntos como el asistente pulsando su título.
+7. En **Ajustes → IA** está toda la configuración de IA. En **Modelo de IA** guarda tu proveedor y pulsa **Probar todas las funciones**. Si algo falla, **Copiar informe** reúne la causa sin incluir tu clave ni tus correos.
+8. En **Responder → Escribir con IA**, pulsa **Escribir la respuesta**. Puedes añadir antes lo que quieres decir. Ajusta la propuesta y pulsa **Usar este texto**. Para corregir lo que ya escribiste, usa **Mejorar**. Nada se envía hasta pulsar **Enviar**.
 
-5. En **Ajustes → Redacción e IA**, guarda tu proveedor y pulsa **Probar todas las funciones**. Si algo falla, **Copiar informe** reúne la causa sin incluir tu clave ni tus correos.
-6. En **Responder → Escribir con IA**, pulsa **Escribir la respuesta**. Puedes añadir antes lo que quieres decir. Ajusta la propuesta y pulsa **Usar este texto**. Para corregir lo que ya escribiste, usa **Mejorar**. Nada se envía hasta pulsar **Enviar**.
-
-La web pública, el entorno de desarrollo y las funciones anteriores que se describen a continuación tienen alcances distintos. Las indicaciones anteriores corresponden a la aplicación de Windows 0.24.0.
+La web pública, el entorno de desarrollo y las funciones anteriores que se describen a continuación tienen alcances distintos. Las indicaciones anteriores corresponden a la aplicación de Windows 0.25.0.
 
 
 ## Automatizaciones de correo conectado · rama en desarrollo

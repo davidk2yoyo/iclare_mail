@@ -210,6 +210,10 @@ MailFilters usa el selector de FolderPicker. La ruta local de filtros comparte l
 
 La búsqueda unificada lee páginas de cada bandeja IMAP. Para localizar más resultados consulta por separado las carpetas seleccionables que devuelve el servidor. Se muestran accesos por cuenta y ruta, y los mensajes se piden al abrirlos. Cada fragmento usa hasta 512 bytes de una parte text/plain, hasta 50 mensajes por solicitud y 140 caracteres visibles. Se omite ante error y se excluye de la copia de cabeceras recordada en la bóveda.
 
+## Configuración de IA en 0.25.0
+
+src/AiCenter.tsx con `native` es la única pantalla que cambia ajustes de IA en la aplicación. ClaraSettings.tsx guarda si Clara pregunta antes y retira los permisos recordados. ClaraConnect.tsx gestiona MCP. AgentDesk, MailChat y los asistentes solo leen esos valores y abren la pantalla con `settings`. MailAgent.tsx queda para la demo. Automations.tsx con `old` administra reglas existentes sin crear nuevas.
+
 ## Clara y MCP en 0.24.0
 
 server/mail/tools.mjs reúne las operaciones del buzón con un único registro de cambios. Lo llaman tres clientes: la pantalla (POST /api/mail/tools, con los permisos de la aplicación), los flujos automáticos y server/mail/mcp.mjs (POST /mcp, con clave propia y permisos elegidos). server/clara.mjs traduce la entrada y salida estándar a ese servicio y ofrece las mismas órdenes en la terminal. Cada identificador de mensaje incluye cuenta, UIDVALIDITY, UID y carpeta, por lo que uno antiguo se rechaza en lugar de afectar a otro correo.

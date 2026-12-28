@@ -238,39 +238,47 @@ function useAssistant(
       if (!controller.signal.aborted) wait(false);
     }
   }
-  const engine =
-    !engines.length && !remote && !local && status === "unavailable" ? (
-      <small
-        title={tr(
-          "On-device AI unavailable. Local templates only.",
-          "IA del dispositivo no disponible. Solo plantillas locales.",
-        )}
-      >
+  // The connected app has one place to choose the model: Settings → AI.
+  const engine = inbox ? (
+    <small>
+      {remote
+        ? names[mode] + " · " + profile?.models[mode]
+        : local
+          ? tr("On-device AI", "IA del dispositivo")
+          : tr("Without AI", "Sin IA")}
+    </small>
+  ) : !engines.length && !remote && !local && status === "unavailable" ? (
+    <small
+      title={tr(
+        "On-device AI unavailable. Local templates only.",
+        "IA del dispositivo no disponible. Solo plantillas locales.",
+      )}
+    >
+      {tr("Local templates", "Plantillas locales")}
+    </small>
+  ) : (
+    <select
+      aria-label={tr("Writing engine", "Motor de escritura")}
+      value={mode}
+      onChange={(e) => {
+        clear();
+        select(e.target.value);
+      }}
+    >
+      <option value="demo">
         {tr("Local templates", "Plantillas locales")}
-      </small>
-    ) : (
-      <select
-        aria-label={tr("Writing engine", "Motor de escritura")}
-        value={mode}
-        onChange={(e) => {
-          clear();
-          select(e.target.value);
-        }}
-      >
-        <option value="demo">
-          {tr("Local templates", "Plantillas locales")}
-        </option>
-        {profile &&
-          engines.map((id) => (
-            <option value={id} key={id}>
-              {names[id]} · {profile.models[id]}
-            </option>
-          ))}
-        <option value="device" disabled={status === "unavailable"}>
-          {tr("On-device AI", "IA del dispositivo")}
-        </option>
-      </select>
-    );
+      </option>
+      {profile &&
+        engines.map((id) => (
+          <option value={id} key={id}>
+            {names[id]} · {profile.models[id]}
+          </option>
+        ))}
+      <option value="device" disabled={status === "unavailable"}>
+        {tr("On-device AI", "IA del dispositivo")}
+      </option>
+    </select>
+  );
   const notice =
     review && isProvider(mode) && profile ? (
       <div className="transferReview">
@@ -322,8 +330,8 @@ function useAssistant(
               onChange={(e) => rememberGrant(e.target.checked)}
             />
             {tr(
-              "Remember for this account, model and task. Revoke in My replies.",
-              "Recordar para esta cuenta, modelo y función. Revoca en Mis respuestas.",
+              "Remember for this account, model and task. Take it back in Settings → AI → Clara.",
+              "Recordar para esta cuenta, modelo y función. Lo retiras en Ajustes → IA → Clara.",
             )}
           </label>
         )}

@@ -50,6 +50,8 @@ type Props = {
   subject: string;
   privateList: boolean;
   tr: Tr;
+  /** Only manage what already exists. New ones are filters or Clara's. */
+  old?: boolean;
   close: () => void;
   open: (account: string, message: string, epoch: string) => void;
 };
@@ -75,7 +77,11 @@ export function Automations(props: Props) {
           <span className="flowMark">
             <Workflow />
           </span>
-          <h2 id="flowTitle">{t("Automations", "Automatizaciones")}</h2>
+          <h2 id="flowTitle">
+            {props.old
+              ? t("Previous rules", "Reglas anteriores")
+              : t("Automations", "Automatizaciones")}
+          </h2>
           <button
             className="icon"
             aria-label={t("Close", "Cerrar")}
@@ -97,6 +103,7 @@ export function Automations(props: Props) {
         </select>
         {account && (
           <Editor
+            old={props.old}
             subject={id === initial ? props.subject : ""}
             privateList={props.privateList}
             key={id}
@@ -115,7 +122,9 @@ function Editor({
   open,
   subject,
   privateList,
+  old,
 }: {
+  old?: boolean;
   subject: string;
   privateList: boolean;
   account: Account;
@@ -126,7 +135,7 @@ function Editor({
   const [view, set] = useState<View>(),
     [input, edit] = useState({ ...blank, subject }),
     [plan, preview] = useState<Preview>(),
-    [tab, show] = useState("new"),
+    [tab, show] = useState(old ? "rules" : "new"),
     [busy, wait] = useState(false),
     [error, warn] = useState(""),
     [prompt, type] = useState("");
@@ -285,7 +294,7 @@ function Editor({
     <>
       <div className="flowTabs">
         {[
-          ["new", t("Create", "Crear")],
+          ...(old ? [] : [["new", t("Create", "Crear")]]),
           ["rules", t("Rules", "Reglas") + " · " + (view?.rules.length ?? 0)],
           ["log", t("Activity", "Actividad")],
         ].map(([value, label]) => (

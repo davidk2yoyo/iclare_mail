@@ -13,6 +13,7 @@ import { MailFilters } from "./MailFilters";
 import { Panel } from "./FolderPicker";
 import { SearchMail } from "./SearchMail";
 import { AgentDesk } from "./AgentDesk";
+import type { AiPart } from "./AiCenter";
 import { readMailbox, reason } from "./mail-read";
 import { DraftList, LocalDrafts } from "./LiveOutbox";
 import {
@@ -57,6 +58,7 @@ export function LiveMail({
   local,
   tr,
   setup,
+  ai,
   addAccount = setup,
   examples,
   restore = false,
@@ -68,6 +70,8 @@ export function LiveMail({
   local: boolean;
   tr: Tr;
   setup: () => void;
+  /** Opens the only place where AI is configured. */
+  ai?: (part?: AiPart) => void;
   addAccount?: () => void;
 }) {
   const [page, browse] = useState<Omit<WindowData, "at"> & { id: string }>();
@@ -1499,11 +1503,9 @@ export function LiveMail({
               if (a.kind === "imap") void folders.list(a.id);
             void refresh([], false, true);
           }}
-          legacy={(id, flows) => {
+          settings={(part) => {
             workspace(false);
-            filter(id);
-            if (flows) manage({ id, subject: "" });
-            else agent(true);
+            ai?.(part);
           }}
           open={(id, message, epoch, text, place) => {
             const row =

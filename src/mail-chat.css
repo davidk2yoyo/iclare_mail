@@ -309,8 +309,7 @@ dialog.mailAgent.desk:has(.mailChat) {
 .planStep[data-off="true"] > :not(label:first-child) {
   opacity: 0.45;
 }
-.desk section.mailChat .planStep label,
-.desk section.mailChat .chatAuto {
+.desk section.mailChat .planStep label {
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
@@ -321,17 +320,12 @@ dialog.mailAgent.desk:has(.mailChat) {
   font-size: 14px;
   line-height: 1.45;
 }
-.desk .planStep input,
-.desk .chatAuto input {
+.desk .planStep input {
   width: 16px;
   height: 16px;
   flex: none;
   margin: 2px 0 0;
   padding: 0;
-}
-.desk section.mailChat .chatAuto {
-  margin-top: 8px;
-  font-size: 13px;
 }
 .planStep i {
   white-space: nowrap;
@@ -416,7 +410,7 @@ dialog.mailAgent.desk:has(.mailChat) {
   gap: 6px;
   padding: 8px 12px;
 }
-.desk section.claraConnect {
+:is(.desk, .aiCenter) section.claraConnect {
   border: 0;
   gap: 16px;
   font-size: 14px;
@@ -443,7 +437,7 @@ dialog.mailAgent.desk:has(.mailChat) {
   font-weight: 600;
   padding: 0 0 6px;
 }
-.desk section.claraConnect label {
+:is(.desk, .aiCenter) section.claraConnect label {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -451,7 +445,7 @@ dialog.mailAgent.desk:has(.mailChat) {
   gap: 10px;
   font-weight: 400;
 }
-.desk .claraConnect input {
+:is(.desk, .aiCenter) .claraConnect input {
   width: 16px;
   height: 16px;
   margin: 0;
@@ -487,4 +481,11 @@ dialog.mailAgent.desk:has(.mailChat) {
 .claraConnect time {
   margin-inline-start: auto;
   color: var(--mid);
+}
+.chatFoot small .link {
+  display: inline;
+  padding: 0;
+  font-size: inherit;
+  color: var(--accent);
+  text-decoration: underline;
 }

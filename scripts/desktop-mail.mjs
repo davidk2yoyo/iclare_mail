@@ -293,41 +293,83 @@ try {
   await button("Bandeja").click();
   await page.locator(".liveRow").waitFor();
   await button("Clara").click();
+  // Without a provider Clara says what is missing and leads to the only place.
+  await button("Conectar mi IA").click();
+  await page.locator(".providerOptions").waitFor();
+  await button("Bandeja").click();
+  await page.locator(".liveRow").waitFor();
+  await button("Clara").click();
+  await button("Automático").click();
   await button("Facturas").click();
   await button("Probar ahora").click();
   await page.getByText("Vista previa · sin cambios").waitFor();
   await page.keyboard.press("Escape");
-  await button("Clara").click();
-  await button("Reglas e historial").click();
-  await page.getByLabel("Asunto contiene").fill("diseño");
-  await check("flows-dark");
-  await page.setViewportSize({ width: 390, height: 850 });
-  await check("flows-mobile");
-  await button("Revisar regla").click();
-  await page.getByText(/Coincidencias actuales · 1/).waitFor();
-  await button("Autorizar y activar").click();
-  await button("Pausar").waitFor();
-  await button("Cerrar").last().click();
-  await page.setViewportSize({ width: 1260, height: 820 });
+  assert.equal(await button("Automatizaciones").count(), 0);
+  // A rule made with an earlier version keeps working and is managed in Filters.
+  const rules = (body) =>
+    page.evaluate(
+      async ([launch, body]) => {
+        const headers = {
+          "content-type": "application/json",
+          "x-iclare": "1",
+          "x-iclare-approve": "once",
+          "x-iclare-launch": launch,
+        };
+        const call = async (path, value) => {
+          const r = await fetch("/api/mail/" + path, {
+            method: value ? "POST" : "GET",
+            headers,
+            body: value && JSON.stringify(value),
+          });
+          if (!r.ok) throw Error(await r.text());
+          return r.json();
+        };
+        const { accounts } = await call("status");
+        const id = accounts.find((a) => a.kind === "imap").id;
+        return call("automations", { id, ...body });
+      },
+      [launch, body],
+    );
+  await page.keyboard.press("Escape");
+  const { ticket, matches } = await rules({
+    op: "preview",
+    input: { from: "", subject: "diseño", action: "follow", target: "" },
+  });
+  assert.equal(matches, 1);
+  await rules({ op: "activate", ticket });
+  const previous = async () => {
+    await button("Ajustes").click();
+    await button("Filtros").click();
+    await button("Reglas anteriores · 1").click();
+  };
+  const leave = async () => {
+    await page.locator(".flowModal").press("Escape");
+    await page.locator(".flowModal").waitFor({ state: "detached" });
+    await page.locator(".filterCenter").press("Escape");
+    await page.locator(".filterCenter").waitFor({ state: "detached" });
+  };
   mail.close();
   mail = start();
   await page.reload();
   await page.locator(".liveRow").waitFor();
   assert.deepEqual(calls, ["imap", "smtp", "imap"]);
-  await button("Clara").click();
-  await button("Reglas e historial").click();
+  await previous();
+  assert.equal(await button("Crear").count(), 0);
+  await check("flows-dark");
+  await page.setViewportSize({ width: 390, height: 850 });
+  await check("flows-mobile");
+  await page.setViewportSize({ width: 1260, height: 820 });
   await button("Pausar").click();
   await button("Reanudar").waitFor();
-  await page.keyboard.press("Escape");
+  await leave();
   await button("Modo claro").click();
-  await button("Clara").click();
-  await button("Reglas e historial").click();
+  await button("Bandeja").click();
+  await previous();
   await button("Reanudar").waitFor();
   await check("flows-light");
-  await page.keyboard.press("Escape");
+  await leave();
   await button("Modo oscuro").click();
-  await button("Ajustes").click();
-  await button("Redacción e IA").click();
+  await button("IA").click();
   const options = page.locator(".providerOptions");
   await options.getByText("OpenAI", { exact: true }).click();
   await page.getByText(/Windows protege tus claves/).waitFor();
@@ -344,14 +386,16 @@ try {
   await page.getByText("La conexión funciona. Guarda y prueba abajo todas las funciones.").waitFor();
   assert.equal(aiCalls.length, 1);
   await page.getByText("Clave sin guardar").waitFor();
+  assert.equal(await options.getByText("IA del dispositivo").count(), 0);
   await check("unsaved");
   await button("Guardar cambios").click();
-  await page.getByText("Redacción guardada.").waitFor();
+  await page.getByText("Guardado. Clara ya lo usa.").waitFor();
+  await options.getByText("En uso").waitFor();
   await page.locator(".providerRail").getByText("Dictado").click();
   await options.getByText("GPT Transcribe · OpenAI").click();
   await button("Guardar cambios").click();
   await page.getByText("Dictado guardado.").waitFor();
-  await page.locator(".providerRail").getByText("Redacción").click();
+  await page.locator(".providerRail").getByText("Modelo de IA").click();
   await options.getByText("Ollama local").click();
   assert.equal(await page.locator("#apiKey").count(), 0);
   await button("fiction:3b").waitFor();
@@ -359,7 +403,7 @@ try {
   assert.equal(await page.locator(".aiMeter").count(), 0);
   await button("model:custom").click();
   await button("Guardar cambios").click();
-  await page.getByText("Redacción guardada.").waitFor();
+  await page.getByText("Guardado. Clara ya lo usa.").waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await check("ai-phone");
   store.close();
@@ -367,7 +411,7 @@ try {
   await page.reload();
   await page.locator(".liveRow").waitFor();
   await button("Ajustes").click();
-  await button("Redacción e IA").click();
+  await button("IA").click();
   await page
     .locator(".providerRail")
     .getByText("GPT Transcribe · OpenAI")
@@ -381,7 +425,13 @@ try {
   await page.locator(".providerRail").getByText("Dictado").click();
   assert.equal(await page.locator("#apiKey").inputValue(), "");
   await check("ai-voice");
-  await page.locator(".providerRail").getByText("Por función").click();
+  await page.locator(".providerRail").getByText("Otras IA").click();
+  await button("Activar").waitFor();
+  await check("ai-connect");
+  await page.locator(".providerRail").getByText("Clara").click();
+  await page.getByText("Lo hace directamente").waitFor();
+  await check("ai-clara");
+  await page.locator(".providerRail").getByText("Avanzado").click();
   await page.locator(".functionRouting select").last().selectOption("openai");
   await button("Guardar cambios").click();
   await page.getByText("Funciones guardadas.").waitFor();
@@ -392,6 +442,10 @@ try {
       await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
     ).includes(fake),
   );
+  await page.locator(".providerRail").getByText("Modelo de IA").click();
+  await options.getByText("OpenAI", { exact: true }).click();
+  await button("Guardar cambios").click();
+  await page.getByText("Guardado. Clara ya lo usa.").waitFor();
   await button("Cuentas").click();
   await page.locator(".linkedMail button").first().click();
   await check("settings");
@@ -478,7 +532,9 @@ try {
   await page
     .getByLabel("Instrucciones", { exact: true })
     .fill("Pregunta por los horarios");
-  await page.locator(".aiHeading select").selectOption("openai");
+  // The model is chosen in Settings, so the editor only says which one it is.
+  assert.equal(await page.locator(".aiHeading select").count(), 0);
+  await page.locator(".aiHeading").getByText(/OpenAI/).waitFor();
   await button("Escribir la respuesta").click();
   await page.locator(".transferReview details summary").click();
   await page

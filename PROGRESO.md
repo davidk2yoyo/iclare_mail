@@ -155,3 +155,7 @@ La verificación local pasó las 129 pruebas y los recorridos de cuentas, carpet
 ## 17 · Clara y MCP · 0.24.0
 
 La rama fix/desktop-clara parte de 8371df7. Añade las herramientas comunes, Clara, la ordenación automática y el acceso para otras IA. Se verificaron 139 pruebas de Node y los recorridos de escritorio, carpetas e IA con correos y proveedores ficticios. Queda fuera la comprobación con cuentas, modelos y clientes MCP reales.
+
+## 18 · Una sola configuración de IA · 0.25.0
+
+La rama fix/desktop-clara reúne 0.23.1 y 0.24.0. Los ajustes de IA quedan en un único lugar y las dos ventanas anteriores salen de la aplicación. La demo web las conserva. Se comprobó con datos ficticios que una regla de una versión anterior sigue activa tras reiniciar y se puede pausar desde Filtros. Queda fuera la comprobación con cuentas y modelos reales.

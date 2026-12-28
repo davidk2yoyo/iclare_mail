@@ -1,5 +1,9 @@
 # Verification
 
+## Desktop 0.25.0
+
+scripts/desktop-mail.mjs crea por la API una regla de una versión anterior, reinicia el servicio y la pausa desde **Filtros → Reglas anteriores**. También comprueba que Clara sin proveedor lleva a **Ajustes → IA**, que el editor no ofrece otro selector de modelo y que cada apartado cabe a 320, 390 y 1260 px. scripts/ai-ui.mjs cambia desde Ajustes si Clara pregunta antes y verifica que el chat lo refleja.
+
 ## Desktop 0.24.0
 
 tests/clara.mjs ejecuta las herramientas, el servidor MCP en sus dos generaciones de protocolo, el puente server/clara.mjs como proceso aparte y la ordenación automática contra el servidor IMAP en memoria. scripts/ai-ui.mjs organiza una bandeja en carpetas desde el chat, excluye un correo, deshace, repite, crea filtros, encuentra un mensaje en otra carpeta y activa **Otras IA**. No se ha probado con una cuenta real, con un proveedor de IA real ni con Claude Desktop, Codex o Cursor instalados.

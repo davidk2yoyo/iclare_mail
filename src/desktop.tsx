@@ -16,7 +16,7 @@ import "./account.css";
 import "./assistant.css";
 import "./composer.css";
 import { AiSession, type Tr } from "./AiSession";
-import { AiCenter } from "./AiCenter";
+import { AiCenter, type AiPart } from "./AiCenter";
 import { MailConnections, request, type Status } from "./MailConnections";
 import { LiveMail } from "./LiveMail";
 import "./desktop.css";
@@ -34,6 +34,7 @@ function Desktop() {
   const [dark, theme] = useState(localStorage.theme === "dark");
   const [privacy, hide] = useState(localStorage.privateList === "yes");
   const [filters, filter] = useState(false);
+  const [part, focus] = useState<AiPart>();
   const [adding, add] = useState(false);
   const [page, show] = useState<Page>();
   const [failed, error] = useState(false);
@@ -85,6 +86,7 @@ function Desktop() {
       return;
     mark(false);
     add(false);
+    focus(undefined);
     show(next);
   }
   const sections = [
@@ -94,7 +96,7 @@ function Desktop() {
   const tabs = [
     ["accounts", MailPlus, tr("Accounts", "Cuentas")],
     ["replies", MessagesSquare, tr("My replies", "Mis respuestas")],
-    ["ai", Sparkles, tr("Writing and AI", "Redacción e IA")],
+    ["ai", Sparkles, tr("AI", "IA")],
     ["settings", ShieldCheck, tr("Privacy", "Privacidad")],
   ] as const;
   return (
@@ -176,6 +178,10 @@ function Desktop() {
             privateList={privacy}
             startAgent={false}
             setup={() => go("accounts")}
+            ai={(part) => {
+              go("ai");
+              focus(part);
+            }}
             addAccount={() => {
               go("accounts");
               add(true);
@@ -268,12 +274,20 @@ function Desktop() {
                   "Windows · Desde el icono junto al reloj puedes ocultar la aplicación o iniciar con Windows.",
                 )}
               </p>
-              <small>iClare Mail · 0.24.0</small>
+              <small>iClare Mail · 0.25.0</small>
             </section>
           </div>
         )}
         {page === "replies" && <MyReplies tr={tr} />}
-        {page === "ai" && <AiCenter tr={tr} onEdit={onEdit} />}
+        {page === "ai" && (
+          <AiCenter
+            native
+            start={part}
+            replies={() => go("replies")}
+            tr={tr}
+            onEdit={onEdit}
+          />
+        )}
       </main>
     </div>
   );

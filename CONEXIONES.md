@@ -67,9 +67,9 @@ La vista con formato conserva títulos, tablas, colores y parte del diseño. Pue
 3. Selecciona texto y elige fuente, tamaño, color, negrita, cursiva o subrayado. También funcionan Ctrl+B, Ctrl+I, Ctrl+U y Ctrl+Z. El texto pegado pierde los estilos externos.
 4. Pulsa **Revisar** y comprueba todos los destinatarios, la firma y el formato. **Editar** te permite corregir el mensaje antes de confirmar. El envío incluye texto compatible para clientes sin formato.
 
-### Redacción e IA
+### IA
 
-1. Abre **Ajustes → Redacción e IA → Redacción**. Selecciona el proveedor una sola vez. Para trabajar sin proveedor elige **Plantillas locales**. Esa opción aplica reglas de texto y no usa un modelo.
+1. Abre **Ajustes → IA → Modelo de IA**. Selecciona el proveedor una sola vez. Para trabajar sin proveedor elige **Sin IA**. Esa opción aplica reglas de texto y no usa un modelo.
 2. Si el proveedor es externo, introduce su clave API personal en el campo de contraseña. Usa una clave restringida y controla el gasto en el proveedor. Indica el identificador de un modelo al que tengas acceso y pulsa **Guardar cambios**. Para **Ollama local** basta el nombre del modelo instalado.
 3. **Clave guardada** indica que se conservó la clave. Antes o después de guardar, comprueba la clave y el modelo con **Verificar modelo → Verificar conexión**. Se pide una respuesta corta sin incluir tus mensajes. Verificar no guarda la clave ni cambia el modelo activo. El proveedor puede cobrar por esa solicitud. Para escribir o resumir tendrás que autorizar el contenido por separado.
 4. **Guardar solo conexión** permite añadir una segunda clave sin cambiar el proveedor de escritura. Con una clave de OpenAI o Nebius recién introducida o guardada puedes pulsar **Consultar modelos de mi cuenta**. El catálogo puede incluir modelos incompatibles con redacción. Verifica el modelo elegido. **Por función** asigna motores a la lectura y al asistente de reglas. Los cambios no autorizan el envío de datos.
@@ -101,7 +101,7 @@ Abre http://127.0.0.1:4198 en el mismo equipo. El servidor es de un solo usuario
 ### Ollama en tu equipo
 
 1. [Instala Ollama](https://ollama.com/download), inicia el servidor local y elige un modelo que quepa en tu equipo. Para mantener el procesamiento en el dispositivo, inicia Ollama con `OLLAMA_NO_CLOUD=1`. Revisa la licencia del modelo antes de descargarlo.
-2. Abre **Ajustes → Redacción e IA → Redacción → Ollama local**. Si Ollama ya está abierto, pulsa **Actualizar modelos**. iClare consulta los modelos del equipo sin transmitir textos y sin descargar modelos.
+2. Abre **Ajustes → IA → Modelo de IA → Ollama local**. Si Ollama ya está abierto, pulsa **Actualizar modelos**. iClare consulta los modelos del equipo sin transmitir textos y sin descargar modelos.
 3. Elige un modelo local o escribe su identificador, pulsa **Verificar modelo → Verificar conexión** y después **Guardar cambios**. El servidor local debe responder en 127.0.0.1, puerto 11434. La verificación utiliza una solicitud breve sin correo. Ollama local funciona sin clave API ni cuota diaria de iClare.
 
 ### Gmail y Microsoft 365
@@ -138,7 +138,9 @@ En el sitio privado, **Correo unificado** contiene dos cuentas ficticias. La con
 
 Instala Node.js 24 antes de abrir el .pkg para macOS Apple Silicon o el .deb para Ubuntu 24.04 x64. En Mac usa /usr/local/bin o /opt/homebrew/bin. En Linux necesitas WebKitGTK 4.1. Mantén activas las protecciones del sistema.
 
-## Agente de correo · versión 9
+## Agente de correo · versión 9 · solo en la demo web
+
+Desde 0.25.0 la aplicación de escritorio usa **Clara** y esta ventana no aparece en ella.
 
 En **Bandeja → Agente de correo**, confirma la cuenta y elige **Solo lectura** o **Copiloto**. Pulsa **Permitir acceso**. El permiso se limita a encabezados recientes y caduca en 15 minutos o al finalizar la sesión si termina antes. **Revocar** detiene la regla y cancela la revisión. Cerrar el cuadro deja el permiso vigente hasta su vencimiento.
 

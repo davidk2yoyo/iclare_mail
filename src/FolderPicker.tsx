@@ -35,7 +35,10 @@ export function Panel({
       className={"mailPanel " + cls}
       ref={ref}
       aria-label={title}
-      onCancel={close}
+      onCancel={(e) => {
+        // Escape in a window opened from this one closes only that window.
+        if (e.target === e.currentTarget) close();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) {
           const b = ref.current!.getBoundingClientRect();

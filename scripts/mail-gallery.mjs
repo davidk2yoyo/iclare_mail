@@ -379,10 +379,17 @@ try {
       await page.locator(".replyColumns").waitFor();
     }
     if (dest === "mejorar") {
+      await button("Ajustes").click();
+      await button("IA").click();
+      await page.locator(".providerOptions").getByText("Ollama local").click();
+      await button("Guardar cambios").click();
+      await page.getByText("Guardado. Clara ya lo usa.").waitFor();
+      await button("Bandeja").click();
+      await page.locator(".liveRow").first().click();
+      await page.locator(".mailDocument h1").waitFor();
       await button("Responder").click();
       await page.locator(".ProseMirror").fill("hola ana como estas");
       await button("Escribir con IA").click();
-      await page.locator(".aiHeading select").selectOption("ollamaLocal");
       await button("Mejorar").click();
       await button("Autorizar una vez").click();
       await page.locator(".aiPreview").waitFor();
@@ -403,7 +410,7 @@ try {
     }
     if (dest === "phase4") {
       await button("Ajustes").click();
-      await button("Redacción e IA").click();
+      await button("IA").click();
     }
     for (const lang of ["es", "en"]) {
       await page.locator(".nativeOptions select").selectOption(lang);
@@ -417,6 +424,7 @@ try {
           await page.locator(".nativeOptions button").click();
         if (dest === "phase5" || dest === "agents") {
           await button("Clara").click();
+          await button(lang === "es" ? "Automático" : "Automatic").click();
           if (dest === "agents" && lang === "es" && theme === "dark") {
             await button("Facturas").click();
             await button("Ejecutar una vez").click();

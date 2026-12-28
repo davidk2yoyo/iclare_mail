@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: Apache-2.0
+import { useState } from "react";
+import type { Tr } from "./AiSession";
+import { request, type Account } from "./MailConnections";
+/** Reads and changes the one switch that lets Clara act without a review. */
+export const claraAuto = () => localStorage.claraAuto === "yes";
+/** What Clara may do. Everything about her that can be changed is here. */
+export function ClaraSettings({
+  tr: t,
+  accounts,
+  replies,
+  changed,
+}: {
+  tr: Tr;
+  accounts: Account[];
+  replies?: () => void;
+  changed: () => void;
+}) {
+  const [auto, set] = useState(claraAuto);
+  const [note, say] = useState("");
+  const [busy, wait] = useState(false);
+  async function forget() {
+    wait(true);
+    say("");
+    try {
+      for (const a of accounts)
+        if (a.kind !== "smtp")
+          await request("permissions", { op: "reset", id: a.id });
+      say(
+        t(
+          "Done. The AI asks again before reading.",
+          "Listo. La IA volverá a preguntar antes de leer.",
+        ),
+      );
+    } catch {
+      say(t("Try again.", "Inténtalo de nuevo."));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <section className="glass setup claraSettings">
+      <h2>{t("What Clara may do", "Qué puede hacer Clara")}</h2>
+      <fieldset>
+        <legend>
+          {t("When she organizes your mail", "Cuando organiza tu correo")}
+        </legend>
+        {[false, true].map((v) => (
+          <label key={String(v)}>
+            <input
+              type="radio"
+              name="claraAuto"
+              checked={auto === v}
+              onChange={() => {
+                localStorage.claraAuto = v ? "yes" : "no";
+                set(v);
+                changed();
+              }}
+            />
+            <span>
+              <b>
+                {v
+                  ? t("She does it", "Lo hace directamente")
+                  : t("She shows me first", "Me lo enseña antes")}
+              </b>
+              <small>
+                {v
+                  ? t(
+                      "You can undo it. The trash and new filters always ask.",
+                      "Lo puedes deshacer. La papelera y los filtros nuevos siempre preguntan.",
+                    )
+                  : t(
+                      "You review the changes and confirm them together.",
+                      "Revisas los cambios y los confirmas juntos.",
+                    )}
+              </small>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="claraRow">
+        <span>
+          <b>{t("Reading permissions", "Permisos para leer")}</b>
+          <small>
+            {t(
+              "The first time, the AI asks before reading your mail. If you chose to remember it, you can take it back here.",
+              "La primera vez, la IA pregunta antes de leer tus correos. Si elegiste recordarlo, aquí lo retiras.",
+            )}
+          </small>
+        </span>
+        <button disabled={busy} onClick={() => void forget()}>
+          {t("Ask me again", "Volver a preguntarme")}
+        </button>
+      </div>
+      {replies && (
+        <div className="claraRow">
+          <span>
+            <b>{t("How she writes for me", "Cómo escribe por mí")}</b>
+            <small>
+              {t(
+                "Tone, signature, business details and quick replies.",
+                "Tono, firma, datos de tu negocio y respuestas rápidas.",
+              )}
+            </small>
+          </span>
+          <button onClick={replies}>{t("My replies", "Mis respuestas")}</button>
+        </div>
+      )}
+      <p>
+        {t(
+          "Clara never sends a message or deletes it for good. Replies always wait for you.",
+          "Clara nunca envía un correo ni lo borra definitivamente. Las respuestas siempre te esperan.",
+        )}
+      </p>
+      {note && <p role="status">{note}</p>}
+    </section>
+  );
+}

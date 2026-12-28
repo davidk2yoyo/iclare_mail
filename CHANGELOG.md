@@ -1,5 +1,15 @@
 # iClare Mail
 
+## 0.25.0 · Una sola configuración de IA
+
+- **Ajustes → IA** reúne todo: modelo, clave y límite diario, qué puede hacer Clara, dictado, otras IA y un apartado avanzado para usar otro modelo en una tarea. Ninguna otra ventana cambia esos ajustes. El engranaje de Clara lleva allí.
+- Clara tiene dos pestañas: **Conversar** y **Automático**. Sin proveedor explica qué falta y ofrece **Conectar mi IA**. Los avisos por clave, modelo o límite llevan a los ajustes.
+- Se retiran de la aplicación las ventanas «Agente de correo» con órdenes fijas y permiso de 15 minutos, y «Automatizaciones». Las reglas creadas con versiones anteriores siguen funcionando. Si quedan, se pausan o eliminan en **Filtros → Reglas anteriores**. Los seguimientos sueltos de la ventana antigua, que caducaban en un día, dejan de mostrarse.
+- El editor y la lectura muestran el modelo en uso en lugar de otro selector. La opción «IA del dispositivo» no aparece porque Clara no puede usarla.
+- El límite diario inicial pasa de 30 a 100 solicitudes. Quien ya guardó un límite lo conserva.
+- Incluye la lectura ampliada, las carpetas plegables y el aviso de descargas de 0.23.1.
+- Escape en una ventana abierta desde Filtros cierra solo esa ventana.
+
 ## 0.24.0 · Clara
 
 - El agente de correo se llama **Clara**. Busca en el servidor y en todas las carpetas, propone cómo organizar la bandeja, mueve, archiva, envía a la papelera, marca, destaca, crea carpetas y crea filtros. Los cambios se revisan juntos, se pueden quitar correos sueltos y los traslados y las marcas se deshacen.

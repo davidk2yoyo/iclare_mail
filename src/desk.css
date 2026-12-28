@@ -28,7 +28,7 @@ dialog.mailAgent.desk {
   color: inherit;
   font-weight: 400;
 }
-.desk .deskLine {
+:is(.desk, .aiCenter) .deskLine {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -96,8 +96,12 @@ dialog.mailAgent.desk {
   color: var(--accent);
   text-align: left;
 }
-.desk .agentHeading button {
-  margin-left: auto;
+.desk .agentHeading h2 {
+  flex: 1;
+}
+.desk .agentHeading button svg {
+  width: 19px;
+  height: 19px;
 }
 @media (max-width: 550px) {
   dialog.mailAgent.desk > div {

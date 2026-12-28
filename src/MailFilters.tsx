@@ -64,7 +64,8 @@ type Props = {
 export function MailFilters(p: Props) {
   const [accounts, set] = useState<Account[]>(),
     [id, choose] = useState(p.initial || ""),
-    [legacy, old] = useState(false);
+    [legacy, old] = useState(false),
+    [past, count] = useState(0);
   const t = p.tr;
   useEffect(() => {
     let alive = true;
@@ -82,6 +83,36 @@ export function MailFilters(p: Props) {
       alive = false;
     };
   }, []);
+  // Rules from earlier versions keep working. They are managed here only while
+  // some remain, so nobody meets two ways of creating the same thing.
+  useEffect(() => {
+    count(0);
+    if (!id || legacy) return;
+    let alive = true,
+      timer: ReturnType<typeof setTimeout>;
+    const look = (tries: number) =>
+      void request<{ rules: unknown[]; events: { status: string }[] }>(
+        "automations",
+        { id, op: "list" },
+      ).then(
+        (v) => {
+          if (alive)
+            count(
+              v.rules.length ||
+                v.events.filter((e) => e.status === "pending").length,
+            );
+        },
+        () => {
+          // The mailbox may be busy with another request.
+          if (alive && tries) timer = setTimeout(() => look(tries - 1), 700);
+        },
+      );
+    look(8);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [id, legacy]);
   return (
     <Panel cls="filterCenter" close={p.close} title={t("Filters", "Filtros")}>
       {accounts?.length === 0 ? (
@@ -106,9 +137,11 @@ export function MailFilters(p: Props) {
                   </option>
                 ))}
               </select>
-              <button onClick={() => old(true)}>
-                {t("Previous rules", "Reglas anteriores")}
-              </button>
+              {!!past && (
+                <button onClick={() => old(true)}>
+                  {t("Previous rules", "Reglas anteriores")} · {past}
+                </button>
+              )}
             </div>
             <small>
               {t(
@@ -124,6 +157,7 @@ export function MailFilters(p: Props) {
             />
             {legacy && (
               <Automations
+                old
                 accounts={accounts}
                 initial={id}
                 privateList={p.privateList}

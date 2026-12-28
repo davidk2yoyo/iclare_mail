@@ -18,7 +18,12 @@ import {
   errorText,
   type Tr,
 } from "./AiSession";
+import { ClaraConnect } from "./ClaraConnect";
+import { ClaraSettings, claraAuto } from "./ClaraSettings";
+import { request, type Account, type Status } from "./MailConnections";
 import "./ai-center.css";
+/** Sections that only exist in the installed app. */
+export type AiPart = "clara" | "connect";
 const links = {
   nebius: "https://tokenfactory.nebius.com/project/api-keys",
   ollama: "https://ollama.com/settings/keys",
@@ -33,7 +38,14 @@ export function AiCenter({
   initial,
   initialDictation = false,
   onEdit,
+  native = false,
+  start,
+  replies,
 }: {
+  /** The installed app: every AI setting is here and nowhere else. */
+  native?: boolean;
+  start?: AiPart;
+  replies?: () => void;
   onEdit?: (dirty: boolean, busy: boolean) => void;
   tr: Tr;
   initial?: ProviderId;
@@ -50,6 +62,16 @@ export function AiCenter({
   const [busy, wait] = useState(false);
   const [decision, ask] = useState<"test" | "remove">();
   const [assigned, assign] = useState(false);
+  const [part, open] = useState<AiPart | undefined>(native ? start : undefined);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [auto, setAuto] = useState(claraAuto);
+  useEffect(() => {
+    if (native)
+      void request<Status>("status").then(
+        (s) => setAccounts(s.accounts),
+        () => {},
+      );
+  }, [native]);
   const [verified, verify] = useState<
     Partial<Record<ProviderId, { model: string; ms: number }>>
   >({});
@@ -153,10 +175,18 @@ export function AiCenter({
     );
   }
   function switchFunction(next: boolean) {
-    if ((!assigned && next === dictation) || (dirty && !discard())) return;
+    if ((!part && !assigned && next === dictation) || (dirty && !discard()))
+      return;
+    open(undefined);
     assign(false);
     reset();
     setDictation(next);
+  }
+  function visit(next: AiPart) {
+    if (part === next || (dirty && !discard())) return;
+    reset();
+    assign(false);
+    open(next);
   }
   function choose(value: Preferences["writer"]) {
     if (value === prefs.writer || (changed && !discard())) return;
@@ -239,7 +269,19 @@ export function AiCenter({
                 ? tr("Key removed from iClare.", "Clave eliminada de iClare.")
                 : dictation
                   ? tr("Dictation settings saved.", "Dictado guardado.")
-                  : tr("Writing settings saved.", "Redacción guardada."),
+                  : native
+                    ? routed && routed !== prefs.writer
+                      ? tr(
+                          "Saved. Clara still uses ",
+                          "Guardado. Clara sigue usando ",
+                        ) +
+                        names[routed] +
+                        tr(", chosen in Advanced.", ", elegido en Avanzado.")
+                      : tr(
+                          "Saved. Clara uses it now.",
+                          "Guardado. Clara ya lo usa.",
+                        )
+                    : tr("Writing settings saved.", "Redacción guardada."),
         );
       }
     } catch (e) {
@@ -253,7 +295,9 @@ export function AiCenter({
     isProvider(v)
       ? names[v]
       : v === "demo"
-        ? tr("Local templates", "Plantillas locales")
+        ? native
+          ? tr("Without AI", "Sin IA")
+          : tr("Local templates", "Plantillas locales")
         : tr("On-device AI", "IA del dispositivo");
   const voiceName = (v: Preferences["voice"]) =>
     v === "local"
@@ -263,47 +307,101 @@ export function AiCenter({
       : v === "whisper-1"
         ? "Whisper · OpenAI"
         : "GPT Transcribe · OpenAI";
-  const writingLabel = tr("Writing", "Redacción");
+  const writingLabel = native
+    ? tr("AI model", "Modelo de IA")
+    : tr("Writing", "Redacción");
+  // Clara cannot run on the browser's own model, so the app does not offer it.
+  /** Clara's own model, when it was set apart in Advanced. */
+  const routed = base.routes?.automation;
+  const engines = ([...providers, "device", "demo"] as const).filter(
+    (p) => !native || p !== "device" || prefs.writer === p,
+  );
+  const limitField = (
+    <label>
+      {tr("Requests per day (1–200)", "Solicitudes al día (1–200)")}
+      <input
+        type="number"
+        min="1"
+        max="200"
+        value={prefs.daily || ""}
+        onChange={(e) => update({ daily: Number(e.target.value) })}
+      />
+      {native && (
+        <small>
+          {tr(
+            "Clara uses 1 to 10 per message.",
+            "Clara usa entre 1 y 10 por mensaje.",
+          )}
+        </small>
+      )}
+    </label>
+  );
   const voiceLabel = tr("Dictation", "Dictado");
   useEffect(() => onEdit?.(dirty, busy), [onEdit, dirty, busy]);
   return (
     <div className="history studio aiCenter">
       <h1>{tr("AI settings", "Configuración de IA")}</h1>
       <p>
-        {tr(
-          "Choose how iClare writes and transcribes for your profile across mailboxes.",
-          "Elige cómo redactar y transcribir en todos los buzones de tu perfil.",
-        )}
+        {native
+          ? tr(
+              "Everything about AI is set here, for Clara and for all your accounts.",
+              "Todo lo de la IA se configura aquí, para Clara y para todas tus cuentas.",
+            )
+          : tr(
+              "Choose how iClare writes and transcribes for your profile across mailboxes.",
+              "Elige cómo redactar y transcribir en todos los buzones de tu perfil.",
+            )}
       </p>
-      {profile && profile.writer === "demo" && !dictation && !dirty && (
-        <div className="aiChips">
-          {local && (
-            <button onClick={() => choose("ollamaLocal")}>
-              {tr("On this computer", "En este equipo")} · Ollama
+      {!native &&
+        profile &&
+        profile.writer === "demo" &&
+        !dictation &&
+        !dirty && (
+          <div className="aiChips">
+            {local && (
+              <button onClick={() => choose("ollamaLocal")}>
+                {tr("On this computer", "En este equipo")} · Ollama
+              </button>
+            )}
+            <button onClick={() => choose("openai")}>
+              {tr("Connect a provider", "Conectar un proveedor")}
             </button>
-          )}
-          <button onClick={() => choose("openai")}>
-            {tr("Connect a provider", "Conectar un proveedor")}
-          </button>
-        </div>
-      )}
+          </div>
+        )}
       <div className="centerGrid">
         <div className="providerRail">
           <section className="glass">
             <button
               disabled={busy}
-              aria-pressed={!assigned && !dictation}
+              aria-pressed={!part && !assigned && !dictation}
               onClick={() => switchFunction(false)}
             >
-              <I name="writing" />
+              <I name={native ? "brain" : "writing"} />
               <span>
                 <b>{writingLabel}</b>
-                <span>{writerName(prefs.writer)}</span>
+                <span>{writerName(native ? base.writer : prefs.writer)}</span>
               </span>
             </button>
+            {native && (
+              <button
+                disabled={busy}
+                aria-pressed={part === "clara"}
+                onClick={() => visit("clara")}
+              >
+                <I name="sparkles" />
+                <span>
+                  <b>Clara</b>
+                  <span>
+                    {auto
+                      ? tr("Organizes directly", "Organiza directamente")
+                      : tr("Asks before changes", "Pregunta antes de cambiar")}
+                  </span>
+                </span>
+              </button>
+            )}
             <button
               disabled={busy}
-              aria-pressed={!assigned && dictation}
+              aria-pressed={!part && !assigned && dictation}
               onClick={() => switchFunction(true)}
             >
               <I name="microphone" />
@@ -312,23 +410,47 @@ export function AiCenter({
                 <span>{voiceName(prefs.voice)}</span>
               </span>
             </button>
+            {native && (
+              <button
+                disabled={busy}
+                aria-pressed={part === "connect"}
+                onClick={() => visit("connect")}
+              >
+                <I name="mcp" />
+                <span>
+                  <b>{tr("Other AIs", "Otras IA")}</b>
+                  <span>Claude, Codex, Cursor</span>
+                </span>
+              </button>
+            )}
             <button
               disabled={!profile || busy}
-              aria-pressed={assigned}
+              aria-pressed={!part && assigned}
               onClick={() => {
-                if (assigned || (dirty && !discard())) return;
+                if ((!part && assigned) || (dirty && !discard())) return;
                 reset();
+                open(undefined);
                 assign(true);
               }}
             >
               <I name="adjustments-horizontal" />
               <span>
-                <b>{tr("Assignments", "Por función")}</b>
-                <span>{tr("Reading and rules", "Lectura y reglas")}</span>
+                <b>
+                  {native
+                    ? tr("Advanced", "Avanzado")
+                    : tr("Assignments", "Por función")}
+                </b>
+                <span>
+                  {native
+                    ? routed && routed !== base.writer
+                      ? tr("Clara uses ", "Clara usa ") + names[routed]
+                      : tr("Another model per task", "Otro modelo por tarea")
+                    : tr("Reading and rules", "Lectura y reglas")}
+                </span>
               </span>
             </button>
           </section>
-          {!assigned && !onMachine && !dictation && (
+          {!part && !assigned && !onMachine && !dictation && (
             <section className="glass aiMeter">
               <h2>
                 <I name="activity" />
@@ -351,17 +473,44 @@ export function AiCenter({
             </section>
           )}
         </div>
-        {assigned && profile ? (
+        {part === "clara" ? (
+          <ClaraSettings
+            tr={tr}
+            accounts={accounts}
+            replies={replies}
+            changed={() => setAuto(claraAuto())}
+          />
+        ) : part === "connect" ? (
+          <div className="glass claraPane">
+            <ClaraConnect tr={tr} accounts={accounts} />
+          </div>
+        ) : assigned && profile ? (
           <section className="glass setup functionRouting">
-            <h2>{tr("AI by function", "IA por función")}</h2>
-            <p>
-              {tr("Writing", "Redacción")} ·{" "}
-              <strong>{writerName(base.writer)}</strong>
-            </p>
-            <p>
-              {tr("Dictation", "Dictado")} ·{" "}
-              <strong>{voiceName(base.voice)}</strong>
-            </p>
+            <h2>
+              {native
+                ? tr("Another model per task", "Otro modelo por tarea")
+                : tr("AI by function", "IA por función")}
+            </h2>
+            {native ? (
+              <p>
+                {tr(
+                  "Most people leave this as it is: everything uses ",
+                  "Lo normal es dejarlo así: todo usa ",
+                )}
+                <strong>{writerName(base.writer)}</strong>.
+              </p>
+            ) : (
+              <>
+                <p>
+                  {tr("Writing", "Redacción")} ·{" "}
+                  <strong>{writerName(base.writer)}</strong>
+                </p>
+                <p>
+                  {tr("Dictation", "Dictado")} ·{" "}
+                  <strong>{voiceName(base.voice)}</strong>
+                </p>
+              </>
+            )}
             {(["reading", "automation"] as const).map((fn) => (
               <label key={fn}>
                 {fn === "reading"
@@ -369,10 +518,15 @@ export function AiCenter({
                       "Summaries and suggested replies",
                       "Resúmenes y respuestas sugeridas",
                     )
-                  : tr(
-                      "Rule suggestions and agent commands",
-                      "Sugerencias de reglas y órdenes del agente",
-                    )}
+                  : native
+                    ? tr(
+                        "Clara and what she does alone",
+                        "Clara y lo que hace sola",
+                      )
+                    : tr(
+                        "Rule suggestions and agent commands",
+                        "Sugerencias de reglas y órdenes del agente",
+                      )}
                 <select
                   disabled={busy}
                   value={prefs.routes?.[fn] ?? ""}
@@ -386,7 +540,9 @@ export function AiCenter({
                   }
                 >
                   <option value="">
-                    {tr("Same as writing", "Igual que redacción")}
+                    {native
+                      ? tr("The same model", "El mismo modelo")
+                      : tr("Same as writing", "Igual que redacción")}
                   </option>
                   {configured.map((p) => (
                     <option value={p} key={p}>
@@ -397,10 +553,15 @@ export function AiCenter({
               </label>
             ))}
             <p>
-              {tr(
-                "Configure providers in Writing. Each request uses only your chosen provider. Rules run locally.",
-                "Configura los proveedores en Redacción. Cada solicitud usa el proveedor elegido. Las reglas se ejecutan en tu equipo.",
-              )}
+              {native
+                ? tr(
+                    "Only providers with a saved key appear here. Add them in AI model.",
+                    "Aquí solo aparecen los proveedores con clave guardada. Añádelos en Modelo de IA.",
+                  )
+                : tr(
+                    "Configure providers in Writing. Each request uses only your chosen provider. Rules run locally.",
+                    "Configura los proveedores en Redacción. Cada solicitud usa el proveedor elegido. Las reglas se ejecutan en tu equipo.",
+                  )}
             </p>
             <div className="configActions">
               <button
@@ -419,7 +580,9 @@ export function AiCenter({
               <h2>
                 {dictation
                   ? tr("Voice dictation", "Dictado por voz")
-                  : tr("Writing and summaries", "Redacción y resúmenes")}
+                  : native
+                    ? tr("Choose your AI", "Elige tu IA")
+                    : tr("Writing and summaries", "Redacción y resúmenes")}
               </h2>
               {dirty && (
                 <small>{tr("Unsaved changes", "Cambios sin guardar")}</small>
@@ -450,7 +613,7 @@ export function AiCenter({
                       {voiceName(voice)}
                     </button>
                   ))
-                : ([...providers, "device", "demo"] as const).map((p) => (
+                : engines.map((p) => (
                     <button
                       key={p}
                       disabled={
@@ -470,7 +633,10 @@ export function AiCenter({
                       onClick={() => choose(p)}
                     >
                       <Brand id={p} />
-                      {writerName(p)}
+                      <span>{writerName(p)}</span>
+                      {native && profile?.writer === p && (
+                        <small>{tr("In use", "En uso")}</small>
+                      )}
                       {isProvider(p) && profile?.keys.includes(p) && (
                         <I name="lock" size={14} />
                       )}
@@ -682,7 +848,9 @@ export function AiCenter({
                     )}
                   <label htmlFor="modelId">
                     <I name="brain" />
-                    {tr("Writing model ID", "Modelo de escritura")}
+                    {native
+                      ? tr("Model", "Modelo")
+                      : tr("Writing model ID", "Modelo de escritura")}
                   </label>
                   <input
                     id="modelId"
@@ -737,11 +905,12 @@ export function AiCenter({
                   )}
                 </p>
               )}
-              {!dictation && id && (
+              {native && !dictation && id && !onMachine && limitField}
+              {!dictation && id && (!native || !!base.style) && (
                 <details className="aiMore">
                   <summary>
                     <I name="adjustments-horizontal" />
-                    {onMachine
+                    {onMachine || native
                       ? tr("Writing style", "Estilo de escritura")
                       : tr(
                           "Writing style and daily limit",
@@ -764,23 +933,7 @@ export function AiCenter({
                       )}
                     />
                   </label>
-                  {!onMachine && (
-                    <label>
-                      {tr(
-                        "Requests per day (1–200)",
-                        "Solicitudes al día (1–200)",
-                      )}
-                      <input
-                        type="number"
-                        min="1"
-                        max="200"
-                        value={prefs.daily || ""}
-                        onChange={(e) =>
-                          update({ daily: Number(e.target.value) })
-                        }
-                      />
-                    </label>
-                  )}
+                  {!onMachine && !native && limitField}
                 </details>
               )}
               {id && !onMachine && (
@@ -832,13 +985,16 @@ export function AiCenter({
                   {!dictation &&
                     id &&
                     prefs.writer !== base.writer &&
+                    (!native || isProvider(base.writer)) &&
                     (saved || key.trim() || onMachine) && (
                       <button
                         type="button"
                         disabled={!prefs.models[id].trim()}
                         onClick={() => submit("connect")}
                       >
-                        {tr("Save connection only", "Guardar solo conexión")}
+                        {native
+                          ? tr("Save without using it", "Guardar sin usarlo")
+                          : tr("Save connection only", "Guardar solo conexión")}
                       </button>
                     )}
                   {saved && (

@@ -5,12 +5,20 @@ import { useReplies } from "./MyReplies";
 import { isProvider, names } from "./ai-contract";
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState, useRef } from "react";
-import { X, Sparkles, ArrowUp, Pause, Play, ChevronRight } from "lucide-react";
+import {
+  X,
+  Sparkles,
+  ArrowUp,
+  Pause,
+  Play,
+  ChevronRight,
+  Settings,
+} from "lucide-react";
 import { request, type Account, type Header } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import { calendar } from "./MailAgent";
 import { MailChat, tool } from "./MailChat";
-import { ClaraConnect } from "./ClaraConnect";
+import type { AiPart } from "./AiCenter";
 import "./desk.css";
 type Plan = {
   match: string;
@@ -69,18 +77,16 @@ type Props = {
     place?: { folder: string; subject: string },
   ) => void;
   changed: () => void;
-  legacy: (id: string, flows: boolean) => void;
+  /** Opens the AI settings, the only place where they are changed. */
+  settings: (part?: AiPart) => void;
 };
 export function AgentDesk(props: Props) {
   const { tr: t, close, accounts } = props;
   const [id, pick] = useState(props.initial || accounts[0].id);
   const dialog = useRef<HTMLDialogElement>(null);
-  const { profile } = useAi();
-  const smart = isProvider(profile?.routes?.automation ?? profile?.writer);
-  const [chosen, view] = useState<"chat" | "agents" | "connect">();
+  const [mode, view] = useState<"chat" | "agents">("chat");
   // Text handed from one side to the other. The key starts it only once.
   const [handed, hand] = useState<{ text: string; n: number }>();
-  const mode = chosen ?? (smart ? "chat" : "agents");
   const pass = (to: "chat" | "agents", text: string) => {
     hand((h) => ({ text, n: (h?.n ?? 0) + 1 }));
     view(to);
@@ -99,12 +105,19 @@ export function AgentDesk(props: Props) {
         <div className="agentHeading">
           <Sparkles />
           <h2>Clara</h2>
+          <button
+            aria-label={t("AI settings", "Ajustes de IA")}
+            title={t("AI settings", "Ajustes de IA")}
+            onClick={() => props.settings()}
+          >
+            <Settings />
+          </button>
           <button aria-label={t("Close", "Cerrar")} onClick={close}>
             <X />
           </button>
         </div>
         <div className="agentTabs" role="group">
-          {(["chat", "agents", "connect"] as const).map((v) => (
+          {(["chat", "agents"] as const).map((v) => (
             <button
               key={v}
               aria-pressed={mode === v}
@@ -115,15 +128,11 @@ export function AgentDesk(props: Props) {
             >
               {v === "chat"
                 ? t("Chat", "Conversar")
-                : v === "agents"
-                  ? t("Automatic", "Automático")
-                  : t("Other AIs", "Otras IA")}
+                : t("Automatic", "Automático")}
             </button>
           ))}
         </div>
-        {mode === "connect" ? (
-          <ClaraConnect tr={t} accounts={accounts} />
-        ) : mode === "chat" ? (
+        {mode === "chat" ? (
           <MailChat
             key={handed?.n ?? 0}
             tr={t}
@@ -133,6 +142,7 @@ export function AgentDesk(props: Props) {
             changed={props.changed}
             initial={handed?.text}
             automate={(text) => pass("agents", text)}
+            settings={props.settings}
           />
         ) : (
           <>
@@ -161,14 +171,6 @@ export function AgentDesk(props: Props) {
                 chat={(text) => pass("chat", text)}
               />
             )}
-            <div className="deskLine">
-              <button onClick={() => props.legacy(id, true)}>
-                {t("Rules and history", "Reglas e historial")}
-              </button>
-              <button onClick={() => props.legacy(id, false)}>
-                {t("Follow-ups and queries", "Seguimientos y consultas")}
-              </button>
-            </div>
           </>
         )}
       </div>
@@ -183,6 +185,7 @@ function Studio({
   chat,
   changed,
   wish,
+  settings,
 }: Props & { id: string; wish?: string; chat: (text: string) => void }) {
   const es = t("en", "es") === "es",
     list = rows.filter((r) => r.a.id === id);
@@ -661,12 +664,17 @@ function Studio({
               </div>
             )
           ) : (
-            <small>
-              {t(
-                "Without AI: only keyword search and templates. Connect a provider in Settings → AI.",
-                "Sin IA: solo búsqueda por palabras y plantillas. Conecta un proveedor en Ajustes → IA.",
-              )}
-            </small>
+            <div className="deskLine">
+              <small>
+                {t(
+                  "Without AI: only keyword search and templates.",
+                  "Sin IA: solo búsqueda por palabras y plantillas.",
+                )}
+              </small>
+              <button onClick={() => settings()}>
+                {t("Connect my AI", "Conectar mi IA")}
+              </button>
+            </div>
           )}
           <div className="deskLine">
             {samples.map(([name], i) => (
