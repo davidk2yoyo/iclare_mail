@@ -1,6 +1,6 @@
 [package]
 name = "iclare-mail"
-version = "0.23.0"
+version = "0.23.1"
 edition = "2021"
 license = "Apache-2.0"
 
@@ -11,6 +11,9 @@ tauri-build = "=2.8.1"
 tauri = { version = "=2.13.1", features = ["tray-icon"] }
 
 [target.'cfg(windows)'.dependencies]
+serde_json = "=1.0.157"
+webview2-com = "=0.39.1"
+windows = "=0.62.2"
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
 
 # Optimize the launcher for compilation speed.

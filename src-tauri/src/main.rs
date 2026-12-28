@@ -9,6 +9,8 @@ use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 mod vault;
 #[cfg(windows)]
 mod tray;
+#[cfg(windows)]
+mod downloads;
 
 struct Backend(Child);
 impl Drop for Backend {
@@ -55,9 +57,9 @@ fn main() {
                 return Err("Local mail service failed to start".into());
             }
             app.manage(Mutex::new(Some(backend)));
-            let init = format!("if (location.origin === '{origin}' && window === window.top) {{ window.__iclareLaunch = '{token}'; window.__iclareWindows = true; }}");
+            let init = format!("if (location.origin === '{origin}' && window === window.top) {{ window.__iclareLaunch = '{token}'; window.__iclareWindows = true; window.__iclareDownloadEvents = {}; }}", cfg!(windows));
             let handle = app.handle().clone();
-            WebviewWindowBuilder::new(app, "main", WebviewUrl::External(origin.parse()?))
+            let _main = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(origin.parse()?))
                 .initialization_script(init.clone())
                 .title("iClare Mail").inner_size(1260.0, 820.0).min_inner_size(390.0, 540.0)
                 .on_navigation(move |url| {
@@ -100,6 +102,8 @@ fn main() {
                     url.origin().ascii_serialization() == "http://127.0.0.1:4198"
                 })
                 .build()?;
+            #[cfg(windows)]
+            downloads::observe(&_main);
             #[cfg(windows)]
             tray::setup(app)?;
             Ok(())

@@ -138,3 +138,9 @@ Queda pendiente para una fase posterior de IA proponer carpetas, mover con una s
 El 28 de diciembre de 2026 se reunieron e4be90c (correo) y 4fcac25 (IA) en fix/desktop-integrado. La versión de revisión distingue este instalador de los anteriores. Las funciones de filtros y los agentes comparten el servicio de correo y conservan autorizaciones independientes.
 
 Se verificaron 129 pruebas de Node, los recorridos de escritorio y carpetas y 15 tareas de IA simulada. En la prueba conjunta, un filtro movió un mensaje de una bandeja de 24 sin usar el proveedor de IA. El resumen posterior incluyó 23 mensajes, sin el asunto ni el texto del trasladado. La captura a 390 px agotó el tiempo en el primer recorrido. Al desactivar las animaciones durante la captura y separar su plazo del de las acciones se pudo revisar la pantalla. npm registró cero vulnerabilidades, 80 firmas y 38 certificaciones verificadas. Las pruebas no miden la latencia, la disponibilidad ni la calidad de una cuenta de IA real.
+
+## 16 · Bandeja y descargas · 0.23.1
+
+28 de diciembre de 2026. Rama de revisión `fix/desktop-lectura`, basada en la integración 8371df7. En la captura de 1234 × 647 con dos cuentas ficticias se ven cinco mensajes completos donde antes cabían dos. Hay controles para plegar carpetas, lista, adjuntos y asistente. La actualización sigue accesible en lectura.
+
+El aviso de guardado en Windows espera el resultado de WebView2. En Chrome se verificaron descargas de archivos ficticios y se simularon los eventos de Windows, incluidos cancelación y nombre duplicado. Falta comprobar el resultado con una descarga interactiva en la aplicación instalada.

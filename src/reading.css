@@ -1,0 +1,332 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.downloadNotices {
+  position: fixed;
+  z-index: 80;
+  bottom: 14px;
+  right: 14px;
+  display: grid;
+  gap: 8px;
+  width: min(412px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+  pointer-events: none;
+}
+.downloadReceipt {
+  min-height: 0;
+  overflow: auto;
+  pointer-events: auto;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  padding: 12px 10px 12px 16px;
+  font-size: 13px;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.downloadReceipt > svg {
+  flex: none;
+  color: var(--accent);
+}
+.downloadReceipt.saved > svg {
+  color: #119980;
+}
+.downloadReceipt bdi {
+  display: block;
+  color: var(--mid);
+  overflow-wrap: anywhere;
+  margin-top: 3px;
+  max-height: 5em;
+  overflow: auto;
+}
+.downloadReceipt button {
+  margin-left: auto;
+  padding: 7px;
+}
+.mailFiles {
+  margin-block: 12px;
+}
+.mailFiles summary {
+  color: var(--mid);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  padding-block: 8px;
+}
+.mailFiles > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 216px), 1fr));
+  gap: 7px;
+}
+.mailFiles .liveFile {
+  margin: 0;
+  min-width: 0;
+  padding: 8px 10px;
+  gap: 8px;
+  justify-content: flex-start;
+}
+.mailFiles .liveFile svg {
+  flex: none;
+}
+.mailFiles .liveFile svg:last-child {
+  margin-left: auto;
+}
+.mailFiles .liveFile bdi {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mailFiles .liveFile small {
+  font-size: 11px;
+  margin-top: 1px;
+}
+.nativeMail:has(.liveMail) .nativeHeader {
+  min-height: 48px;
+  height: auto;
+  padding: 5px 16px;
+  gap: 6px;
+}
+.nativeMail:has(.liveMail) .nativeBrand {
+  font-size: 19px;
+}
+.nativeMail:has(.liveMail) .nativeBrand img {
+  width: 32px;
+}
+.nativeMail:has(.liveMail) .nativeHeader :is(button, select) {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+  flex-direction: row;
+}
+.nativeMail .liveMail .liveBar {
+  gap: 6px;
+  padding: 4px 12px;
+}
+.nativeMail .liveMail .liveScope {
+  min-width: 0;
+  gap: 3px;
+}
+.nativeMail .liveScope button {
+  min-height: 32px;
+  padding: 5px 9px;
+}
+.nativeMail .liveScope button:first-child {
+  flex: none;
+}
+.nativeMail .liveScope button:not(:first-child) {
+  min-width: 120px;
+}
+.nativeMail .liveScope button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nativeMail .liveMail .liveTools {
+  gap: 5px;
+}
+.nativeMail .liveMail .liveTools > button {
+  padding: 7px 10px;
+  min-height: 33px;
+}
+.nativeMail .toggleRail,
+.nativeMail .syncMail,
+.nativeMail .wideRead {
+  color: var(--mid);
+  padding: 8px;
+  flex: none;
+}
+.nativeMail .liveMail .liveTools small:has(svg) {
+  display: none;
+}
+.nativeMail .liveMail .agentLaunch {
+  box-shadow: none;
+}
+.nativeMail .liveIndex .searchHead {
+  padding: 8px 10px 5px;
+  gap: 4px;
+}
+.nativeMail .searchHead .liveFind {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  padding-inline: 9px;
+  gap: 6px;
+}
+.nativeMail .liveIndex .liveFind input {
+  min-width: 0;
+  padding: 8px 0;
+}
+.nativeMail .searchHead .filterBtn {
+  margin: 0;
+  align-self: stretch;
+  gap: 3px;
+  flex: none;
+}
+.nativeMail .liveMail .quickViews {
+  padding: 0 8px 4px;
+  justify-content: space-between;
+}
+.nativeMail .liveMail .quickViews button {
+  padding: 5px 6px;
+}
+.nativeMail .folderHead {
+  min-height: 35px;
+  gap: 5px;
+  padding: 0 10px;
+}
+.nativeMail .folderHead .mailOptions {
+  color: var(--mid);
+}
+.nativeMail .folderHead .mailOptions[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--soft);
+}
+.nativeMail .liveIndex .livePrefs {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.nativeMail .liveMail .messageLine .liveRow {
+  padding: 8px 6px;
+}
+.nativeMail .liveRow small:empty {
+  display: none;
+}
+.nativeMail .liveIndex .liveFoot {
+  padding: 3px 10px;
+}
+.nativeMail .folderRail {
+  padding: 8px;
+  gap: 1px;
+}
+.nativeMail .folderRail button {
+  min-height: 33px;
+  padding-block: 7px;
+}
+.nativeMail .liveReader .readerCommands {
+  padding-block: 7px;
+  margin-bottom: 12px;
+  gap: 6px;
+}
+.nativeMail .liveReader .readerCommands button {
+  min-height: 33px;
+  padding: 7px 10px;
+}
+.nativeMail .liveReader .wideRead {
+  margin-left: auto;
+}
+.nativeMail .liveReader .layoutToggle + .wideRead {
+  margin-left: 0;
+}
+.nativeMail .liveReader .liveBody {
+  margin: 12px 0 16px;
+}
+.nativeMail .mobileFolders {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-block: 4px;
+}
+@media (min-width: 1081px) {
+  .nativeMail .liveMail .liveBar {
+    flex-wrap: nowrap;
+  }
+  .nativeMail .liveMail .liveTools {
+    flex: none;
+    flex-wrap: nowrap;
+    margin-left: auto;
+  }
+  .nativeMail .liveMail .livePanes.focusReader {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nativeMail .focusReader :is(.folderRail, .liveIndex) {
+    display: none;
+  }
+  .nativeMail .livePanes.focusReader .liveReader {
+    --gutter: clamp(30px, calc((100% - 920px) / 2), 30%);
+    padding-inline: var(--gutter);
+  }
+}
+@media (min-width: 1081px) and (max-width: 1240px) {
+  .nativeMail .withRail .readerCommands :is(.layoutToggle, .replyGroup) span {
+    display: none;
+  }
+}
+@media (max-width: 1080px) {
+  .nativeMail .liveMail .liveTools {
+    justify-content: space-between;
+  }
+  .nativeMail .liveMail .liveScope {
+    width: 100%;
+  }
+}
+@media (max-width: 570px) {
+  .nativeMail:has(.liveMail) .nativeHeader {
+    padding: 4px 9px;
+  }
+  .nativeMail:has(.liveMail) .nativeHeader [role="navigation"] button {
+    padding: 5px 7px;
+    min-height: 30px;
+  }
+  .nativeMail .liveMail .liveBar {
+    padding: 3px 7px;
+    gap: 2px;
+  }
+  .nativeMail .liveMail .liveTools > button {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .nativeMail .liveReader .readerCommands button {
+    padding: 6px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .syncMail[aria-busy="true"] svg {
+    animation: mailRefresh 1s linear infinite;
+  }
+  @keyframes mailRefresh {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+
+.messageActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+.nativeMail .messageActions .mailTools {
+  border: 0;
+  padding-inline: 0;
+  gap: 1px;
+}
+.nativeMail .liveReader .messageActions .makeFilter {
+  align-self: center;
+  gap: 5px;
+  color: var(--mid);
+  padding: 7px;
+  margin-left: auto;
+}
+.downloadReceipt bdi {
+  user-select: text;
+}
+@media (max-width: 570px) {
+  .messageActions .makeFilter span {
+    display: none;
+  }
+  .nativeMail .messageActions .mailTools button {
+    padding-inline: 6px;
+  }
+}
+
+.readerExtras > summary {
+  cursor: pointer;
+  color: var(--mid);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}

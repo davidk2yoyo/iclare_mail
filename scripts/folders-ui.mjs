@@ -129,6 +129,7 @@ async function until(test, what) {
   throw Error("Timed out: " + what);
 }
 let page;
+let checkDownloads = false;
 try {
   page = await browser.newPage({
     locale: "es-CO",
@@ -153,11 +154,25 @@ try {
       headers,
       body: body ?? undefined,
     });
+    if (checkDownloads && url.pathname === "/api/mail/file")
+      return route.fulfill({
+        json: {
+          name: "Agenda marzo.txt",
+          data: Buffer.from("Agenda").toString("base64"),
+        },
+      });
     const res = url.pathname.startsWith("/api/mail/")
       ? await mail.request(req)
       : url.pathname.startsWith("/api/ai/")
         ? await aiRequest(req, env, "native", send)
         : await worker.fetch(req, env);
+    if (checkDownloads && url.pathname === "/api/mail/open" && res.ok)
+      return route.fulfill({
+        json: {
+          ...(await res.json()),
+          files: [{ id: "2", name: "Agenda marzo.txt", size: 6 }],
+        },
+      });
     await route
       .fulfill({
         status: res.status,
@@ -263,6 +278,71 @@ try {
         if (!(await loc.first().isVisible())) failures.push(name);
       }
       const named = (name) => page.getByRole("button", { name, exact: true });
+      await page.setViewportSize({ width: 1234, height: 647 });
+      await page.locator(".liveScope").getByText("alex@example.test").click();
+      await named("Color y sincronización de la cuenta").click();
+      await page.locator(".livePrefs input[type=checkbox]").waitFor();
+      await named("Color y sincronización de la cuenta").click();
+      checkDownloads = true;
+      await row("Factura marzo").click();
+      const file = page.locator(".liveFile");
+      await file.waitFor();
+      await page.locator(".mailFiles summary").click();
+      assert.equal(await file.isVisible(), false);
+      await page.locator(".mailFiles summary").click();
+      await page.locator(".readerExtras summary").first().click();
+      assert.equal(await page.locator(".readAssist").isVisible(), false);
+      await named("Ocultar carpetas").click();
+      assert.equal(await rail.isVisible(), false);
+      await named("Ampliar lectura").click();
+      assert.equal(await page.locator(".liveIndex").isVisible(), false);
+      assert.ok(await named("Sincronizar correo").isVisible());
+      await page.keyboard.press("Escape");
+      await named("Mostrar carpetas").click();
+      await rail.waitFor();
+      const download = async () => {
+        const ready = page.waitForEvent("download");
+        await file.click();
+        const d = await ready;
+        assert.equal(d.suggestedFilename(), "Agenda marzo.txt");
+        assert.equal(await d.failure(), null);
+        return d.url();
+      };
+      const complete = async (url, saved) =>
+        page.evaluate(
+          (detail) =>
+            window.dispatchEvent(
+              new CustomEvent("iclare-download", { detail }),
+            ),
+          {
+            url,
+            saved,
+            path: saved
+              ? String.raw`C:\Users\Alex\Downloads\Agenda marzo (1).txt`
+              : "",
+          },
+        );
+      await download();
+      await page.getByText("Descarga iniciada. Revisa Descargas.").waitFor();
+      await named("Cerrar aviso").click();
+      await page.evaluate(() => (window.__iclareDownloadEvents = true));
+      const a = await download(),
+        b = await download();
+      await complete("blob:wrong", true);
+      assert.equal(await page.locator(".downloadReceipt.saved").count(), 0);
+      await complete(b, false);
+      await complete(a, true);
+      await page.getByText("Descarga interrumpida o cancelada").waitFor();
+      await page.getByText("Archivo guardado").waitFor();
+      await page.getByText("Agenda marzo (1).txt", { exact: false }).waitFor();
+      await shot("descargas");
+      await named("Cerrar aviso").first().click();
+      await named("Cerrar aviso").click();
+      checkDownloads = false;
+      await named("Sincronizar correo").click();
+      await page.locator(".liveScope button").first().click();
+      await row("Pedido 12").waitFor();
+      await page.setViewportSize({ width: 1360, height: 860 });
       await expect("Filtros", named("Filtros"));
       await expect("Búsqueda avanzada", named("Búsqueda avanzada"));
       for (const s of [

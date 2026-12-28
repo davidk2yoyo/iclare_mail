@@ -1,4 +1,14 @@
-import { Paperclip, Folders } from "lucide-react";
+import { useDownloads } from "./Downloads";
+import {
+  FunnelPlus,
+  Paperclip,
+  Folders,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Maximize2,
+  Minimize2,
+  Settings2,
+} from "lucide-react";
 import { MailFilters } from "./MailFilters";
 import { Panel } from "./FolderPicker";
 import { SearchMail } from "./SearchMail";
@@ -32,6 +42,7 @@ import { openDraft } from "./DraftWindow";
 import { LiveComposer, type Draft } from "./LiveComposer";
 import type { sample } from "./live-sample";
 import "./live.css";
+import "./reading.css";
 type WindowData = {
   hasMore?: boolean;
   at: number;
@@ -82,9 +93,15 @@ export function LiveMail({
     initial?: string;
     sender?: string;
   }>();
-  const makeFilter = (row: Row) => (
+  const filterLabel = tr(
+    "Create filter from messages like this",
+    "Crear filtro con correos como este",
+  );
+  const makeFilter = (row: Row, compact = false) => (
     <button
       className="makeFilter"
+      title={filterLabel}
+      aria-label={filterLabel}
       onClick={() => {
         setContext(undefined);
         filterFor({
@@ -93,9 +110,13 @@ export function LiveMail({
         });
       }}
     >
-      {tr(
-        "Create filter from messages like this",
-        "Crear filtro con correos como este",
+      {compact ? (
+        <>
+          <FunnelPlus size={16} />
+          <span>{tr("Create filter", "Crear filtro")}</span>
+        </>
+      ) : (
+        filterLabel
       )}
     </button>
   );
@@ -352,6 +373,7 @@ export function LiveMail({
     if (scope && !account) filter("");
   }, [!!selected, !!account, scope, active]);
   async function load(row: Row, part?: string, inboxOnly = false) {
+    const attachment = part && body?.files.find((file) => file.id === part);
     const pop = row.a.kind === "pop";
     if (
       pop &&
@@ -418,20 +440,20 @@ export function LiveMail({
           : local
             ? await request<{ name: string; data: string }>("file", args)
             : undefined;
-        if (seq !== generation.current) return;
+        if (seq !== generation.current) {
+          if (attachment) downloads.interrupted(attachment.name);
+          return;
+        }
         const blob = file
           ? new Blob(
               [Uint8Array.from(atob(file.data), (x) => x.charCodeAt(0))],
               { type: "application/octet-stream" },
             )
           : new Blob([body!.runs.at(-1)!.text]);
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = file?.name ?? body!.files[0].name;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+        downloads.save(blob, file?.name ?? body!.files[0].name);
       }
     } catch (e) {
+      if (attachment) downloads.interrupted(attachment.name);
       if (seq === generation.current) warn(reason(e, tr));
     } finally {
       if (seq === generation.current) wait(false);
@@ -604,6 +626,12 @@ export function LiveMail({
       }}
     />
   );
+  const downloads = useDownloads(tr);
+  const [folded, fold] = useState(
+    () => localStorage.getItem("mail.hideFolders") === "1",
+  );
+  const [expanded, expand] = useState(false);
+  const [options, setOptions] = useState(false);
   const [drawer, setDrawer] = useState(false),
     [narrow, setNarrow] = useState(
       () => matchMedia("(max-width: 1080px)").matches,
@@ -664,6 +692,37 @@ export function LiveMail({
       tr={tr}
     />
   );
+  useEffect(() => {
+    if (!selected || narrow) expand(false);
+  }, [!!selected, narrow]);
+  useEffect(() => setOptions(false), [scope]);
+  const reading = expanded && !!selected && !narrow;
+  useEffect(() => {
+    if (!reading) return;
+    const back = (e: KeyboardEvent) => {
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !document.querySelector("dialog[open],.liveEditor") &&
+        !(e.target as Element)?.closest?.(
+          "input,textarea,select,[contenteditable]",
+        )
+      )
+        expand(false);
+    };
+    window.addEventListener("keydown", back);
+    return () => window.removeEventListener("keydown", back);
+  }, [reading]);
+  const toggleLabel = folded
+    ? tr("Show folders", "Mostrar carpetas")
+    : tr("Hide folders", "Ocultar carpetas");
+  const readLabel = reading
+    ? tr("Restore panels", "Restaurar paneles")
+    : tr("Expand message", "Ampliar lectura");
+  const prefLabel = tr(
+    "Account color and sync",
+    "Color y sincronización de la cuenta",
+  );
   const folderButton = narrow && folders.on && (
     <button className="showFolders" onClick={() => setDrawer(true)}>
       <Folders size={16} />
@@ -673,9 +732,86 @@ export function LiveMail({
   const all = tr("All accounts", "Todas las cuentas");
   const targets = (account ? [account] : accounts).map((a) => a.id);
   const last = Math.max(0, ...targets.map((id) => box?.windows[id]?.at || 0));
+  const refreshButton = (
+    <button
+      aria-label={tr("Sync mail", "Sincronizar correo")}
+      title={tr("Sync mail", "Sincronizar correo")}
+      className="syncMail"
+      aria-busy={syncing || !!folders.pending}
+      disabled={syncing || !!folders.pending || !targets.length}
+      onClick={() => {
+        if (folders.multi) void folders.find(folders.multi.filters);
+        else if (folders.page) {
+          void folders.visit(folders.folder, folders.page.filters);
+          folders.recount(folders.page.id);
+          return;
+        }
+        if (previous) {
+          browse(undefined);
+          clear();
+        }
+        void refresh(targets).then(() =>
+          accounts
+            .filter((a) => a.kind === "imap" && targets.includes(a.id))
+            .forEach((a) => {
+              if (!folders.trees[a.id]?.folders) void folders.list(a.id);
+              else folders.recount(a.id);
+            }),
+        );
+      }}
+    >
+      <Icon name="refresh" />
+    </button>
+  );
+  const searchField = (
+    <label className="liveFind">
+      <Icon name="search" />
+      <input
+        type="search"
+        placeholder={tr(
+          folders.on
+            ? "Search · Enter for all mail"
+            : "Search sender or subject",
+          folders.on
+            ? "Buscar · Intro para todo el correo"
+            : "Buscar remitente o asunto",
+        )}
+        aria-label={tr("Search mail", "Buscar correo")}
+        value={query}
+        onChange={(e) => {
+          search(e.target.value);
+          clear();
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "Enter" || !folders.on || !query.trim()) return;
+          e.preventDefault();
+          void folders.find({ text: query.trim() });
+        }}
+      />
+    </label>
+  );
   return (
     <div className={"liveMail" + (selected ? " liveReading" : "")}>
+      {downloads.messages}
       <div className="liveBar">
+        {!narrow && folders.on && !reading && (
+          <button
+            className="toggleRail"
+            title={toggleLabel}
+            aria-label={toggleLabel}
+            aria-expanded={!folded}
+            onClick={() => {
+              fold(!folded);
+              localStorage.setItem("mail.hideFolders", folded ? "0" : "1");
+            }}
+          >
+            {folded ? (
+              <PanelLeftOpen size={18} />
+            ) : (
+              <PanelLeftClose size={18} />
+            )}
+          </button>
+        )}
         <div className="liveScope">
           <button
             aria-pressed={!scope}
@@ -693,7 +829,7 @@ export function LiveMail({
           {accounts.map((a) => (
             <button
               key={a.id}
-              title={a.host || a.kind}
+              title={a.address + " · " + (a.host || a.kind)}
               aria-pressed={scope === a.id}
               onClick={() => {
                 folders.home();
@@ -703,7 +839,7 @@ export function LiveMail({
               }}
             >
               <i style={{ background: color(a) }} />
-              {a.address}
+              <span>{a.address}</span>
             </button>
           ))}
         </div>
@@ -777,33 +913,7 @@ export function LiveMail({
             <Icon name="sparkles" />
             {tr("Inbox agent", "Agente de correo")}
           </button>
-          <button
-            aria-label={tr("Sync mail", "Sincronizar correo")}
-            title={tr("Sync mail", "Sincronizar correo")}
-            disabled={syncing || !targets.length}
-            onClick={() => {
-              if (folders.multi) void folders.find(folders.multi.filters);
-              else if (folders.page) {
-                void folders.visit(folders.folder, folders.page.filters);
-                folders.recount(folders.page.id);
-                return;
-              }
-              if (previous) {
-                browse(undefined);
-                clear();
-              }
-              void refresh(targets).then(() =>
-                accounts
-                  .filter((a) => a.kind === "imap" && targets.includes(a.id))
-                  .forEach((a) => {
-                    if (!folders.trees[a.id]?.folders) void folders.list(a.id);
-                    else folders.recount(a.id);
-                  }),
-              );
-            }}
-          >
-            <Icon name="refresh" />
-          </button>
+          {refreshButton}
           <button className="primary" id="liveWrite" onClick={() => compose()}>
             <Icon name="file-pencil" />
             {tr("Compose", "Redactar")}
@@ -907,10 +1017,16 @@ export function LiveMail({
           </button>
         </div>
       ) : (
-        <div className={"livePanes glass" + (folders.on ? " withRail" : "")}>
+        <div
+          className={
+            "livePanes glass" +
+            (folders.on && (!folded || narrow) ? " withRail" : "") +
+            (reading ? " focusReader" : "")
+          }
+        >
           {folders.on &&
             (!narrow
-              ? rail
+              ? !folded && rail
               : drawer && (
                   <Panel
                     title={tr("Folders", "Carpetas")}
@@ -921,33 +1037,15 @@ export function LiveMail({
                   </Panel>
                 ))}
           <div className="liveIndex">
-            <label className="liveFind">
-              <Icon name="search" />
-              <input
-                type="search"
-                placeholder={tr(
-                  folders.on
-                    ? "Search · Enter for all mail"
-                    : "Search sender or subject",
-                  folders.on
-                    ? "Buscar · Intro para todo el correo"
-                    : "Buscar remitente o asunto",
-                )}
-                aria-label={tr("Search mail", "Buscar correo")}
-                value={query}
-                onChange={(e) => {
-                  search(e.target.value);
-                  clear();
-                }}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter" || !folders.on || !query.trim()) return;
-                  e.preventDefault();
-                  void folders.find({ text: query.trim() });
-                }}
+            {folders.on && (!account || account.kind === "imap") ? (
+              <SearchMail
+                key={folders.id}
+                state={folders}
+                tr={tr}
+                field={searchField}
               />
-            </label>
-            {folders.on && (!account || account.kind === "imap") && (
-              <SearchMail key={folders.id} state={folders} tr={tr} />
+            ) : (
+              searchField
             )}
             {folders.on && (
               <div className="folderHead">
@@ -972,7 +1070,7 @@ export function LiveMail({
                   </>
                 ) : (
                   <>
-                    <strong>{folders.title}</strong>
+                    <strong title={folders.title}>{folders.title}</strong>
                     {folders.page?.total !== undefined && (
                       <small>{folders.page.total}</small>
                     )}
@@ -1008,9 +1106,20 @@ export function LiveMail({
                       )}
                   </>
                 )}
+                {account && !folders.page && !picked.length && (
+                  <button
+                    className="mailOptions"
+                    title={prefLabel}
+                    aria-label={prefLabel}
+                    aria-expanded={options}
+                    onClick={() => setOptions(!options)}
+                  >
+                    <Settings2 size={16} />
+                  </button>
+                )}
               </div>
             )}
-            {account && !folders.page && (
+            {account && !folders.page && (!folders.on || options) && (
               <div className="livePrefs">
                 <MailboxColor
                   tr={tr}
@@ -1163,8 +1272,12 @@ export function LiveMail({
                         <small className="snippet">{r.snippet}</small>
                       )}
                       <small>
-                        <i style={{ background: color(r.a) }} />
-                        {r.a.address}
+                        {(!account || folders.multi) && (
+                          <>
+                            <i style={{ background: color(r.a) }} />
+                            {r.a.address}
+                          </>
+                        )}
                         {r.flagged && " ★"}
                         {r.follow && " · " + tr("Follow-up", "Seguimiento")}
                         {!privateList &&
@@ -1238,7 +1351,12 @@ export function LiveMail({
             </div>
           </div>
           <section className="liveReader" key={active}>
-            {selected && folderButton}
+            {selected && narrow && (
+              <div className="mobileFolders">
+                {folderButton}
+                {refreshButton}
+              </div>
+            )}
             {!selected ? (
               <div className="liveEmpty">
                 <img width="68" src="/brand/envelope.svg" alt="" />
@@ -1253,12 +1371,16 @@ export function LiveMail({
             ) : (
               <>
                 {folders.on && selected.a.kind === "imap" && (
-                  <MailTools
-                    state={folders}
-                    rows={[selected]}
-                    tr={tr}
-                    snooze={() => schedule(true)}
-                  />
+                  <div className="messageActions">
+                    {" "}
+                    <MailTools
+                      state={folders}
+                      rows={[selected]}
+                      tr={tr}
+                      snooze={() => schedule(true)}
+                    />
+                    {makeFilter(selected, true)}
+                  </div>
                 )}
                 {later && (
                   <Reminder
@@ -1275,10 +1397,25 @@ export function LiveMail({
                     }}
                   />
                 )}
-                {folders.on &&
-                  selected.a.kind === "imap" &&
-                  makeFilter(selected)}
                 <LiveReader
+                  viewButton={
+                    !narrow &&
+                    restore && (
+                      <button
+                        className="wideRead"
+                        title={readLabel}
+                        aria-label={readLabel}
+                        aria-pressed={reading}
+                        onClick={() => expand(!reading)}
+                      >
+                        {reading ? (
+                          <Minimize2 size={17} />
+                        ) : (
+                          <Maximize2 size={17} />
+                        )}
+                      </button>
+                    )
+                  }
                   key={active}
                   {...{
                     visible,
