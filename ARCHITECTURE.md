@@ -1,5 +1,11 @@
 # Architecture and storage decision
 
+## Desktop 0.33 · Inbox coordination
+
+Desktop sync stages a page of configured IMAP arrival jobs before local filters with a move, archive or trash destination. The page and cursors are committed before any such filter can change message identity. The slowest active arrival cursor bounds the filter search. Pending, in-flight, uncertain and retained failed items reserve their exact source UID within the account and UIDVALIDITY. Filters store a bounded list of these matching UIDs alongside the high watermark, recheck them on later sync and exclude every other UID below the watermark. After filters finish, the service drains staged reads and handles other triggers. No lock is held while waiting for a human decision.
+
+This coordination applies to automatic local filter sync. A manually approved retrospective batch, legacy rules, remote filters, and moves from other mail clients remain separate operations. A reviewed draft is never sent by this queue.
+
 ## Desktop 0.28–0.32 · Per-mailbox workspace
 
 `LiveMail` selects one receiving identity from the gateway. The local preference stores an opaque identity or an explicit unified selection. Switching remounts the mailbox so folder state, reading buffers, queued replies and the Clara dock cannot be reused by the next account. The all-mail view has no agent authority. The same profile can still synchronize several accounts in the background. The desktop account picker is a context selector within an authenticated device, not an authorization boundary between different people.

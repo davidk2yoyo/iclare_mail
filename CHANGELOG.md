@@ -1,5 +1,10 @@
 # iClare Mail
 
+## 0.33.0 · Conexiones y filtros de entrada
+
+- **Probar conexión** comprueba IMAP, POP3 y SMTP por separado antes de guardar. Permite distinguir un fallo de recepción de uno de salida. La app admite contraseñas de aplicación de Google en cuatro grupos.
+- Cuando un filtro automático y un agente de llegada coinciden, la regla que mueve el mensaje espera a que se resuelva la tarea. Los mensajes independientes siguen su curso. **Filtros** muestra cuántos esperan. [Guía de prueba en Windows](CONEXIONES.md).
+
 ## 0.32.0 · Actividad y aprobaciones
 
 - **Aprobaciones** reúne tareas de la cuenta y el acceso a las propuestas abiertas en Clara. **Actividad** muestra resultados, cambios de Clara y filtros. Puedes deshacer las operaciones con comprobante, reintentar lecturas y revisar manualmente las escrituras dudosas sin repetirlas.

@@ -1,5 +1,9 @@
 # Verification
 
+## Desktop 0.33.0
+
+Run the 0.32 suite below. The Chromium desktop setup journey checks a partial SMTP authentication failure, a successful retry and an empty account registry before saving. The local IMAP tests in `tests/clara.mjs` check that a probe issues EXAMINE without a fetch, and that a matching invoice stays available for a single draft while an unrelated receipt moves immediately. Repeated sync must neither duplicate the proposal nor send mail. The installer workflow checks Defender scans, installation, the native window, the local vault, shutdown and uninstall on a hosted Windows runner. Live-provider validation is a separate user-run exercise in [CONEXIONES.md](CONEXIONES.md).
+
 ## Desktop 0.32.0
 
 Run `npm test` and `CHROME=/usr/bin/chromium npm run check:mail` with Node 24. Use one Chromium journey at a time. The browser scripts serve the packaged desktop assets over local routes with fictional mail. They do not require a production mailbox.
