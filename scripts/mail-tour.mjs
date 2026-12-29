@@ -25,7 +25,7 @@ async function tour(theme) {
   await page.goto(origin);
   await row("Presupuesto").waitFor();
   await page.locator(".folderRail").getByText("Facturas").waitFor();
-  await page.getByText("Guardado en tu PC").waitFor();
+  await page.getByText("Guardado en tu PC").waitFor({ timeout: 30000 });
   await shot("01-todas");
   await row("Factura 2041").hover();
   await shot("02-encima");

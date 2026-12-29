@@ -27,7 +27,7 @@ try {
   const rail = page.locator(".folderRail");
   await page.goto(origin);
   await row("Presupuesto").waitFor();
-  await page.getByText("Guardado en tu PC").waitFor();
+  await page.getByText("Guardado en tu PC").waitFor({ timeout: 30000 });
 
   // A slow server no longer delays the screen.
   network.delay = 2500;

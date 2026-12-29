@@ -82,7 +82,7 @@ export function useMailCopy(
       () => {
         if (!document.hidden) void load();
       },
-      busy ? 4000 : 20000,
+      busy ? 1500 : 20000,
     );
     return () => clearInterval(timer);
   }, [on, busy, load]);
