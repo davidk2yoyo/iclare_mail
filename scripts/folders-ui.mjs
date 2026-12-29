@@ -438,8 +438,8 @@ try {
       assert.equal(await badge.count(), 1);
       const tint = () =>
         page
-          .locator(".liveBar")
-          .evaluate((el) => getComputedStyle(el).backgroundColor);
+          .locator(".folderRail")
+          .evaluate((el) => getComputedStyle(el).backgroundImage);
       const bg = await tint();
       await shot("personalizada");
       await page.reload();

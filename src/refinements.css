@@ -438,3 +438,45 @@
 .draftWindow .liveFields .header-to {
   padding-right: 105px;
 }
+
+.nativeMail
+  .liveReader
+  .readerExtras
+  > details:is(.ideas, .mailProof)
+  > summary {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 11px;
+  color: var(--text);
+  background: var(--solid);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.readerExtras > details:is(.ideas, .mailProof) > summary svg {
+  color: var(--accent);
+  flex: none;
+}
+.readerExtras > details:is(.ideas, .mailProof) > summary svg:last-child {
+  margin-left: auto;
+  color: var(--mid);
+}
+.readerExtras > details[open]:is(.ideas, .mailProof) > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.nativeMail
+  .liveReader
+  .readerExtras
+  > details:is(.ideas, .mailProof)
+  > summary:hover {
+  background: var(--hover);
+}
+.nativeMail
+  .liveReader
+  .readerExtras
+  > details[open]:is(.ideas, .mailProof)
+  > summary {
+  margin-bottom: 9px;
+}

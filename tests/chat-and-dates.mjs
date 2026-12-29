@@ -1,4 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chatArchive } from "../server/mail/chats.mjs";
@@ -62,4 +66,29 @@ test("Local chat history is scoped, bounded and cannot replay a proposal or cons
   assert.equal(list("a").length, 19);
   vault.clearFeatures("a");
   assert.equal(list("a").length, 0);
+});
+
+test("A remembered account can resume its encrypted transcript after restart", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "iclare-transcript-"));
+  const path = join(dir, "vault.sqlite");
+  const secret = randomBytes(32).toString("base64");
+  let vault = checkpoints(path, secret);
+  t.after(() => {
+    vault.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const id = "saved-account";
+  const key = crypto.randomUUID();
+  const turns = [{ who: "user", text: "Buscar propuesta privada" }];
+  chatArchive(vault, { id, op: "save", key, turns });
+  vault.close();
+  vault = checkpoints(path, secret);
+  assert.ok(!readFileSync(path).includes(turns[0].text));
+  const restored = chatArchive(vault, { id, op: "list" }).items;
+  assert.equal(restored[0].key, key);
+  assert.deepEqual(restored[0].turns, turns);
+  chatArchive(vault, { id, op: "remove", key });
+  vault.close();
+  vault = checkpoints(path, secret);
+  assert.deepEqual(chatArchive(vault, { id, op: "list" }).items, []);
 });

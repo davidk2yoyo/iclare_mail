@@ -1,3 +1,4 @@
+import { ListChecks, ChevronDown } from "lucide-react";
 import { InvoiceReview } from "./InvoiceReview";
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState } from "react";
@@ -47,10 +48,12 @@ export function Attention({
         open={high || document || !!proof.check || undefined}
       >
         <summary>
+          <ListChecks size={17} aria-hidden />
           {high
             ? tr("Needs your attention", "Requiere tu atención")
             : tr("Summary and priority", "Resumen y prioridad")}{" "}
           {proof.due && !proof.total && " · " + proof.due}
+          <ChevronDown size={15} aria-hidden />
         </summary>
         <p>
           {priority !== undefined

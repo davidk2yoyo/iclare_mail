@@ -23,6 +23,7 @@ let readAttempts = 0;
 import { mailLayout } from "../server/mail/layout.mjs";
 const newsletter =
   '<table><tr><td style="padding:16px"><h1>Una nueva colección para diciembre</h1><p>Conoce los proyectos que seleccionó nuestro equipo esta semana.</p><a href="https://example.test/cards" style="display:block;text-align:center;background:#1f59dc;color:#fff;padding:14px;border-radius:22px;font-weight:700">Ver la colección</a><img src="https://tracker.invalid/open"><h2>Arquitectura y diseño</h2><p>El nuevo estudio aprovecha la luz natural con grandes ventanales y espacios abiertos.</p></td></tr></table>' +
+  '<table><tr><td></td><td style="padding:32px"><table><tr><td style="padding:24px"><table><tr><td style="padding:30px">Importe<h2>$50.00</h2></td><td>Factura</td></tr></table></td></tr></table></td><td></td></tr></table>' +
   "<p>Contenido adicional de la selección semanal.</p>".repeat(16);
 
 const start = () =>
@@ -508,6 +509,15 @@ try {
   await page.reload();
   await page.locator(".liveRow").first().click();
   await page.locator(".mailDocument h1").waitFor();
+  const amount = page.locator(".mailDocument h2").filter({ hasText: "$50.00" });
+  const checkReceipt = async () =>
+    assert.ok(
+      await amount.evaluate(
+        (el) =>
+          el.clientHeight < 2 * parseFloat(getComputedStyle(el).lineHeight),
+      ),
+    );
+  await checkReceipt();
   await check("reader");
   await button("Responder a todos").click();
   assert.equal(
@@ -531,9 +541,11 @@ try {
         el.closest(".liveReader").getBoundingClientRect().top - 1,
     ),
   );
+  await check("reader-assistant");
   await page.locator(".liveReader").evaluate((el) => (el.scrollTop = 0));
   await button("Modo oscuro").click();
   await page.setViewportSize({ width: 390, height: 820 });
+  await checkReceipt();
   await check("reader-phone");
   await button("Responder").click();
   const editor = page.locator(".liveEditor");
@@ -634,13 +646,11 @@ try {
   const one = await openEditor();
   await one.locator(".ProseMirror").fill("Primer borrador");
   await one.setViewportSize({ width: 1100, height: 760 });
-  await one
-    .locator(".composeTools input[type=file]")
-    .setInputFiles({
-      name: "propuesta.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("ejemplo"),
-    });
+  await one.locator(".composeTools input[type=file]").setInputFiles({
+    name: "propuesta.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("ejemplo"),
+  });
   await one.locator(".filePill").waitFor();
   assert.ok(
     await one
