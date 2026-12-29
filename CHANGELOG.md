@@ -1,5 +1,28 @@
 # iClare Mail
 
+## 0.32.0 · Actividad y aprobaciones
+
+- **Aprobaciones** reúne tareas de la cuenta y el acceso a las propuestas abiertas en Clara. **Actividad** muestra resultados, cambios de Clara y filtros. Puedes deshacer las operaciones con comprobante, reintentar lecturas y revisar manualmente las escrituras dudosas sin repetirlas.
+- Solo se ofrece aprobar la siguiente acción de la tarea. Al editar o quitar un agente caducan las propuestas pendientes de su versión anterior.
+
+## 0.31.0 · Automatizaciones IMAP
+
+- Elige día y hora local para la ejecución semanal, limita la coincidencia a remitente o asunto, excluye texto y añade un recordatorio según el asunto.
+- Los agentes de llegada siguen el último identificador procesado. **Procesar también lo recibido con la app cerrada o en pausa** permite recuperar las llegadas de la ausencia en la siguiente sincronización. La opción empieza desactivada.
+
+## 0.30.0 · Agentes
+
+- Ocho plantillas para adaptar nombre, icono, tareas e instrucciones de IA. Puedes editar, duplicar, pausar y reanudar cada agente en su cuenta.
+
+## 0.29.0 · Centro de comandos
+
+- Inicio con la actividad del buzón, acceso directo a Clara, dictado, accesos rápidos y espacio de trabajo en español e inglés, con temas claro y oscuro.
+
+## 0.28.0 · Cuentas independientes
+
+- Elige la cuenta en la barra superior. La vista unificada se abre de forma expresa. Cada buzón conserva su chat en memoria, su permiso de autonomía y sus propias tareas.
+- Las aprobaciones de filtros de Clara caducan a los cinco minutos y se consumen una vez. Cambiar el conjunto de mensajes requiere otra revisión, aunque se mantenga el número de coincidencias.
+
 ## 0.27.0 · Correo guardado y ventana nueva
 
 - **El correo se guarda en tu PC.** Las listas de todas las carpetas y el texto de los últimos tres meses se descargan solos en segundo plano, cifrados. Las carpetas y los correos se abren al instante y también sin internet. Lo nuevo se va sumando y nada se borra solo. Los adjuntos se descargan cuando los pides. Descargar en segundo plano no marca nada como leído. De momento solo en cuentas IMAP.

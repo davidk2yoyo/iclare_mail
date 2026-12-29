@@ -641,6 +641,7 @@ try {
   // Stop leaves the conversation usable.
   script = () => ({ wait: 1500 });
   await say("espera");
+  await button("Permitir en esta conversación").click();
   await button("Detener").click();
   await chat.locator(".chatWork").waitFor({ state: "detached" });
   assert.equal(await chat.locator(".chatProblem").count(), 0);

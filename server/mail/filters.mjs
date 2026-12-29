@@ -368,7 +368,7 @@ export function mailFilters(store, accounts, cache, socket) {
         ].slice(0, 1250);
       e.status = "undone";
       delete e.label;
-    } else if (op !== "list") {
+    } else if (op !== "list" && op !== "history") {
       assert(rule);
       plans.delete(id);
       if (op === "pause") rule.paused = true;
@@ -380,7 +380,7 @@ export function mailFilters(store, accounts, cache, socket) {
         [s.rules[i], s.rules[j]] = [s.rules[j], s.rules[i]];
       } else throw Error("invalid");
     }
-    if (op !== "list") save(id, s);
+    if (op !== "list" && op !== "history") save(id, s);
     return {
       persistent: durable(id),
       rules: s.rules,

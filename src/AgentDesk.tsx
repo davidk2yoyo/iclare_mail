@@ -18,10 +18,19 @@ import {
 import { request, type Account, type Header } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import { calendar } from "./MailAgent";
-import { MailChat, scopedTool } from "./MailChat";
+import { MailChat, scopedTool, pendingChats } from "./MailChat";
 import type { AiPart } from "./AiCenter";
 import "./desk.css";
-type Plan = {field?:string;exclude?:string;weekday?:number;time?:string;catchUp?:boolean;branch?:string;name?:string;icon?:string;instructions?:string;
+type Plan = {
+  field?: string;
+  exclude?: string;
+  weekday?: number;
+  time?: string;
+  catchUp?: boolean;
+  branch?: string;
+  name?: string;
+  icon?: string;
+  instructions?: string;
   match: string;
   trigger: string;
   target: string;
@@ -29,7 +38,9 @@ type Plan = {field?:string;exclude?:string;weekday?:number;time?:string;catchUp?
   es: boolean;
   auto?: boolean;
 };
-type Event = {job?:string;name?:string;
+type Event = {
+  job?: string;
+  name?: string;
   actions?: string[];
   engine?: "ai" | "local";
   request?: string;
@@ -57,7 +68,9 @@ type Event = {job?:string;name?:string;
 };
 type View = {
   jobs: (Plan & {
-    id: string;paused?:boolean;cursor?:{backlog?:boolean};
+    id: string;
+    paused?: boolean;
+    cursor?: { backlog?: boolean };
     ai?: { provider: string; model: string; daily: number };
   })[];
   events: Event[];
@@ -89,7 +102,7 @@ export function AgentDesk(
   const [id, pick] = useState(props.initial || accounts[0].id);
   const [mode, view] = useState<"chat" | "agents">("chat");
   // Text handed from one side to the other. The key starts it only once.
-  const [handed, hand] = useState<{ text: string; n: number }|undefined>(
+  const [handed, hand] = useState<{ text: string; n: number } | undefined>(
     props.seed ? { text: props.seed, n: 1 } : undefined,
   );
   const pass = (to: "chat" | "agents", text: string) => {
@@ -271,15 +284,28 @@ export function Studio({
       "arrival",
     ],
   ];
-  const [editing,revise]=useState<string>();
+  const [editing, revise] = useState<string>();
   const [q, ask] = useState(wish ?? ""),
-    [plan, set] = useState<Plan|undefined>(preset),
+    [plan, set] = useState<Plan | undefined>(preset),
     [view, show] = useState<View>({ jobs: [], events: [], paused: false }),
     [info, say] = useState(""),
     [busy, wait] = useState(false),
     [preview, display] = useState<Event>(),
     [hits, answer] = useState<typeof list>(),
-    [uid, pick] = useState(list.find(r=>preset?.match&&preset.match.split("|").some(w=>[r.from,r.sender,r.subject].join(" ").toLowerCase().includes(w.toLowerCase())))?.id??list[0]?.id),
+    [uid, pick] = useState(
+      list.find(
+        (r) =>
+          preset?.match &&
+          preset.match
+            .split("|")
+            .some((w) =>
+              [r.from, r.sender, r.subject]
+                .join(" ")
+                .toLowerCase()
+                .includes(w.toLowerCase()),
+            ),
+      )?.id ?? list[0]?.id,
+    ),
     [tab, select] = useState(initialTab);
   const { profile, invoke } = useAi();
   const provider = profile?.routes?.automation ?? profile?.writer;
@@ -371,7 +397,11 @@ export function Studio({
   const acts = !!plan?.steps.some((k) =>
     ["sort", "move", "read", "star"].includes(k),
   );
-  const blocked = (sorting && !withAi)|| (plan?.trigger==="friday"&&plan.time==="") || (!!plan?.steps.some(s=>s==="move"||s==="label")&&!plan.target.trim());
+  const blocked =
+    (sorting && !withAi) ||
+    (plan?.trigger === "friday" && plan.time === "") ||
+    (!!plan?.steps.some((s) => s === "move" || s === "label") &&
+      !plan.target.trim());
   const pending = view.events.filter((e) => e.status === "pending");
   const state: Record<string, string> = {
     queued: t("Waiting to read", "En cola de lectura"),
@@ -391,6 +421,7 @@ export function Studio({
     ),
     done: t("Done", "Listo"),
     dismissed: t("Closed", "Cerrado"),
+    verified: t("Checked manually", "Revisado manualmente"),
     paused: t("Paused", "En pausa"),
   };
   const api = (op: string, extra: object = {}) =>
@@ -422,7 +453,7 @@ export function Studio({
           ? { provider, model, daily }
           : undefined;
       const data = {
-        ...(op==="update"?{job:editing}:{}),
+        ...(op === "update" ? { job: editing } : {}),
         plan: plan && {
           ...plan,
           auto: (acts && plan.auto) || undefined,
@@ -437,7 +468,8 @@ export function Studio({
         display(await request<Event>("workflows", { id, op, ...data }));
       else {
         show(await api(op, data));
-        if (["create","update", "once"].includes(op)) {
+        if (op === "approve") changed();
+        if (["create", "update", "once"].includes(op)) {
           revise(undefined);
           set(undefined);
           select(op === "once" ? 2 : 0);
@@ -484,12 +516,12 @@ export function Studio({
     revise(undefined);
     const [name, match, steps, trigger] = samples[i];
     edit({
-      name,match,
+      name,
+      match,
       steps,
       trigger,
       target: i === 3 ? samples[3][0] : "",
       es,
-
     });
   }
   function interpret() {
@@ -731,11 +763,45 @@ export function Studio({
           {plan && (
             <div className="deskCard flowEditor">
               <div className="flowIdentity">
-              <img alt="" src={"/brand/"+(plan.icon||"orbit")+".svg"}/>
-              <label>{t("Agent name","Nombre del agente")}<input maxLength={80} value={plan.name??""} onChange={e=>edit({...plan,name:e.target.value})}/></label>
-              <select aria-label={t("Icon","Icono")} value={plan.icon??"orbit"} onChange={e=>edit({...plan,icon:e.target.value})}>{["orbit","inbox","finance","follow","mark"].map((k,i)=><option key={k} value={k}>{[t("Orbit","Órbita"),t("Mail","Correo"),t("Finance","Finanzas"),t("Follow-up","Seguimiento"),"iClare"][i]}</option>)}</select>
+                <img alt="" src={"/brand/" + (plan.icon || "orbit") + ".svg"} />
+                <label>
+                  {t("Agent name", "Nombre del agente")}
+                  <input
+                    maxLength={80}
+                    value={plan.name ?? ""}
+                    onChange={(e) => edit({ ...plan, name: e.target.value })}
+                  />
+                </label>
+                <select
+                  aria-label={t("Icon", "Icono")}
+                  value={plan.icon ?? "orbit"}
+                  onChange={(e) => edit({ ...plan, icon: e.target.value })}
+                >
+                  {["orbit", "inbox", "finance", "follow", "mark"].map(
+                    (k, i) => (
+                      <option key={k} value={k}>
+                        {
+                          [
+                            t("Orbit", "Órbita"),
+                            t("Mail", "Correo"),
+                            t("Finance", "Finanzas"),
+                            t("Follow-up", "Seguimiento"),
+                            "iClare",
+                          ][i]
+                        }
+                      </option>
+                    ),
+                  )}
+                </select>
               </div>
-              {editing&&<small>{t("Saving replaces this version and cancels its unfinished tasks.","Guardar reemplaza esta versión y cancela sus tareas pendientes.")}</small>}
+              {editing && (
+                <small>
+                  {t(
+                    "Saving replaces this version and cancels its unfinished tasks.",
+                    "Guardar reemplaza esta versión y cancela sus tareas pendientes.",
+                  )}
+                </small>
+              )}
               <label>
                 1 · {t("When", "Cuándo")}
                 <select
@@ -748,19 +814,71 @@ export function Studio({
                         [
                           t("New mail", "Al recibir un correo"),
                           samples[2][0],
-                          t("Weekly","Semanal"),
+                          t("Weekly", "Semanal"),
                         ][i]
                       }
                     </option>
                   ))}
                 </select>
               </label>
-              {plan.trigger==="friday"&&<div className="scheduleFields"><label>{t("Day","Día")}<select value={plan.weekday??5} onChange={e=>edit({...plan,weekday:Number(e.target.value)})}>
-                {Array.from({length:7},(_,i)=><option key={i} value={i}>{new Date(2025,5,i+1).toLocaleDateString(es?"es":"en",{weekday:"long"})}</option>)}
-              </select></label><label>{t("From (local time)","Desde las (hora local)")}<input type="time" required value={plan.time??"00:00"} onChange={e=>edit({...plan,time:e.target.value})}/></label></div>}
-              {plan.trigger==="arrival"&&<label className="deskAi"><input type="checkbox" checked={!!plan.catchUp} onChange={e=>edit({...plan,catchUp:e.target.checked})}/>{t("Include arrivals while closed or paused on the next sync","Procesar también lo recibido con la app cerrada o en pausa al sincronizar")}</label>}
+              {plan.trigger === "friday" && (
+                <div className="scheduleFields">
+                  <label>
+                    {t("Day", "Día")}
+                    <select
+                      value={plan.weekday ?? 5}
+                      onChange={(e) =>
+                        edit({ ...plan, weekday: Number(e.target.value) })
+                      }
+                    >
+                      {Array.from({ length: 7 }, (_, i) => (
+                        <option key={i} value={i}>
+                          {new Date(2025, 5, i + 1).toLocaleDateString(
+                            es ? "es" : "en",
+                            { weekday: "long" },
+                          )}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    {t("From (local time)", "Desde las (hora local)")}
+                    <input
+                      type="time"
+                      required
+                      value={plan.time ?? "00:00"}
+                      onChange={(e) => edit({ ...plan, time: e.target.value })}
+                    />
+                  </label>
+                </div>
+              )}
+              {plan.trigger === "arrival" && (
+                <label className="deskAi">
+                  <input
+                    type="checkbox"
+                    checked={!!plan.catchUp}
+                    onChange={(e) =>
+                      edit({ ...plan, catchUp: e.target.checked })
+                    }
+                  />
+                  {t(
+                    "Include arrivals while closed or paused on the next sync",
+                    "Procesar también lo recibido con la app cerrada o en pausa al sincronizar",
+                  )}
+                </label>
+              )}
               <label>
-                2 · {t("Check","Revisar")} <select value={plan.field??"either"} onChange={e=>edit({...plan,field:e.target.value})}><option value="either">{t("Sender or subject","Remitente o asunto")}</option><option value="sender">{t("Sender","Remitente")}</option><option value="subject">{t("Subject","Asunto")}</option></select>
+                2 · {t("Check", "Revisar")}{" "}
+                <select
+                  value={plan.field ?? "either"}
+                  onChange={(e) => edit({ ...plan, field: e.target.value })}
+                >
+                  <option value="either">
+                    {t("Sender or subject", "Remitente o asunto")}
+                  </option>
+                  <option value="sender">{t("Sender", "Remitente")}</option>
+                  <option value="subject">{t("Subject", "Asunto")}</option>
+                </select>
               </label>
               <label>
                 {t(
@@ -773,8 +891,30 @@ export function Studio({
                   onChange={(e) => edit({ ...plan, match: e.target.value })}
                 />
               </label>
-              <label>{t("Skip if sender or subject contains","Omitir si el remitente o asunto contiene")}<input maxLength={120} value={plan.exclude??""} onChange={e=>edit({...plan,exclude:e.target.value})}/></label>
-              {plan.trigger==="arrival"&&<label>{t("Also remind me if the subject contains","Añadir recordatorio si el asunto contiene")}<input maxLength={120} value={plan.branch??""} onChange={e=>edit({...plan,branch:e.target.value})}/></label>}
+              <label>
+                {t(
+                  "Skip if sender or subject contains",
+                  "Omitir si el remitente o asunto contiene",
+                )}
+                <input
+                  maxLength={120}
+                  value={plan.exclude ?? ""}
+                  onChange={(e) => edit({ ...plan, exclude: e.target.value })}
+                />
+              </label>
+              {plan.trigger === "arrival" && (
+                <label>
+                  {t(
+                    "Also remind me if the subject contains",
+                    "Añadir recordatorio si el asunto contiene",
+                  )}
+                  <input
+                    maxLength={120}
+                    value={plan.branch ?? ""}
+                    onChange={(e) => edit({ ...plan, branch: e.target.value })}
+                  />
+                </label>
+              )}
               <b>3 · {plan.steps.map((k) => labels[k]).join(" → ")}</b>
               <div className="deskLine">
                 {Object.keys(labels).map((k) => (
@@ -841,7 +981,7 @@ export function Studio({
                   )}
                 </label>
               )}
-              {sorting&&!withAi && (
+              {sorting && !withAi && (
                 <small role="alert">
                   {t(
                     "Connect an AI provider in Settings to sort into folders.",
@@ -849,7 +989,21 @@ export function Studio({
                   )}
                 </small>
               )}
-              {withAi && <label>{t("AI instructions for this agent","Instrucciones de IA para este agente")}<input maxLength={600} value={plan.instructions??""} onChange={e=>edit({...plan,instructions:e.target.value})}/></label>}
+              {withAi && (
+                <label>
+                  {t(
+                    "AI instructions for this agent",
+                    "Instrucciones de IA para este agente",
+                  )}
+                  <input
+                    maxLength={600}
+                    value={plan.instructions ?? ""}
+                    onChange={(e) =>
+                      edit({ ...plan, instructions: e.target.value })
+                    }
+                  />
+                </label>
+              )}
               {readable && isProvider(provider) && (
                 <>
                   <label className="deskAi">
@@ -926,14 +1080,24 @@ export function Studio({
                 <button
                   className="primary"
                   disabled={busy || blocked || !plan.steps.length}
-                  onClick={() => run(editing?"update":"create")}
+                  onClick={() => run(editing ? "update" : "create")}
                 >
-                  {editing?t("Save changes","Guardar cambios"):withAi
-                    ? t("Activate with AI", "Activar con IA")
-                    : t("Activate", "Activar")}
+                  {editing
+                    ? t("Save changes", "Guardar cambios")
+                    : withAi
+                      ? t("Activate with AI", "Activar con IA")
+                      : t("Activate", "Activar")}
                 </button>
               </div>
-              <button onClick={()=>{revise(undefined);set(undefined);display(undefined)}}>{t("Cancel","Cancelar")}</button>
+              <button
+                onClick={() => {
+                  revise(undefined);
+                  set(undefined);
+                  display(undefined);
+                }}
+              >
+                {t("Cancel", "Cancelar")}
+              </button>
               {preview && (
                 <div role="status">
                   <b>
@@ -946,9 +1110,35 @@ export function Studio({
           )}
           {view.jobs.map((j) => (
             <div key={j.id} className="deskCard savedAgent">
-              <div className="flowIdentity"><img alt="" src={"/brand/"+(j.icon||"orbit")+".svg"}/><strong>{j.name||t("Automation","Automatización")}</strong><small>{j.paused||view.paused?t("Paused","En pausa"):t("Active","Activo")}</small></div>
-              {j.cursor?.backlog&&<small>{t("More arrivals on the next sync","Quedan correos para la próxima sincronización")}</small>}
-              <small>{j.trigger==="friday"?new Date(2025,5,(j.weekday??5)+1).toLocaleDateString(es?"es":"en",{weekday:"long"})+" · "+(j.time??"00:00"):j.trigger==="delay"?samples[2][0]:t("New mail","Correo nuevo")}</small>
+              <div className="flowIdentity">
+                <img alt="" src={"/brand/" + (j.icon || "orbit") + ".svg"} />
+                <strong>{j.name || t("Automation", "Automatización")}</strong>
+                <small>
+                  {j.paused || view.paused
+                    ? t("Paused", "En pausa")
+                    : t("Active", "Activo")}
+                </small>
+              </div>
+              {j.cursor?.backlog && (
+                <small>
+                  {t(
+                    "More arrivals on the next sync",
+                    "Quedan correos para la próxima sincronización",
+                  )}
+                </small>
+              )}
+              <small>
+                {j.trigger === "friday"
+                  ? new Date(2025, 5, (j.weekday ?? 5) + 1).toLocaleDateString(
+                      es ? "es" : "en",
+                      { weekday: "long" },
+                    ) +
+                    " · " +
+                    (j.time ?? "00:00")
+                  : j.trigger === "delay"
+                    ? samples[2][0]
+                    : t("New mail", "Correo nuevo")}
+              </small>
               <b>
                 {j.match || t("All", "Todos")} ·{" "}
                 {j.steps.map((k) => labels[k]).join(" → ")}
@@ -978,27 +1168,102 @@ export function Studio({
                 </small>
               )}
               <div className="deskLine">
-              <button disabled={busy} onClick={()=>run(j.paused?"enable":"disable",{job:j.id})}>{j.paused?t("Resume","Reanudar"):t("Pause","Pausar")}</button>
-              {[false,true].map(copy=><button key={String(copy)} disabled={busy} onClick={()=>{
-                 const {id,paused,ai,cursor,...base}=j;
-                 revise(copy?undefined:id);allowAi(!!ai);cap(ai?.daily??20);
-                 edit({...base,auto:copy?false:base.auto,name:copy?((base.name||"")+" "+t("Copy","Copia")).slice(-80):base.name});
-                 requestAnimationFrame(()=>document.querySelector(".flowEditor")?.scrollIntoView({block:"center"}));
-              }}>{copy?t("Duplicate","Duplicar"):t("Edit","Editar")}</button>)}
-              <button disabled={busy} onClick={() => {if(confirm(t("Remove this agent and cancel its pending tasks?","¿Quitar este agente y cancelar sus tareas pendientes?")))void run("remove", { job: j.id })}}>
-                {t("Remove", "Quitar")}
-              </button></div>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    run(j.paused ? "enable" : "disable", { job: j.id })
+                  }
+                >
+                  {j.paused ? t("Resume", "Reanudar") : t("Pause", "Pausar")}
+                </button>
+                {[false, true].map((copy) => (
+                  <button
+                    key={String(copy)}
+                    disabled={busy}
+                    onClick={() => {
+                      const { id, paused, ai, cursor, ...base } = j;
+                      revise(copy ? undefined : id);
+                      allowAi(!!ai);
+                      cap(ai?.daily ?? 20);
+                      edit({
+                        ...base,
+                        auto: copy ? false : base.auto,
+                        name: copy
+                          ? (
+                              (base.name || "") +
+                              " " +
+                              t("Copy", "Copia")
+                            ).slice(-80)
+                          : base.name,
+                      });
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector(".flowEditor")
+                          ?.scrollIntoView({ block: "center" }),
+                      );
+                    }}
+                  >
+                    {copy ? t("Duplicate", "Duplicar") : t("Edit", "Editar")}
+                  </button>
+                ))}
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        t(
+                          "Remove this agent and cancel its pending tasks?",
+                          "¿Quitar este agente y cancelar sus tareas pendientes?",
+                        ),
+                      )
+                    )
+                      void run("remove", { job: j.id });
+                  }}
+                >
+                  {t("Remove", "Quitar")}
+                </button>
+              </div>
             </div>
           ))}
         </>
       ) : (
         <>
+          {tab === 1 && pendingChats(id) > 0 && (
+            <button className="deskLink" onClick={() => chat("")}>
+              {t("Review in Clara", "Revisar en Clara")} · {pendingChats(id)}{" "}
+              <ChevronRight />
+            </button>
+          )}
+          {tab === 2 && <ActionHistory id={id} t={t} changed={changed} />}
           {!(tab === 1 ? pending : view.events).length && (
-            <p>{t("Nothing here yet", "Todavía no hay actividad")}</p>
+            <p>
+              {t("No agent tasks here yet", "Todavía no hay tareas de agentes")}
+            </p>
           )}
           {(tab === 1 ? pending : view.events).map((e) => (
             <div key={e.key} className="deskCard">
-              <b>{e.name&&e.name+" · "}{state[e.status]}</b>
+              <b>
+                {e.name && e.name + " · "}
+                {state[e.status]}
+              </b>
+              {e.status === "uncertain" && (
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        t(
+                          "Have you checked the result on the server? This closes the task without repeating it.",
+                          "¿Comprobaste el resultado en el servidor? Se cerrará la tarea sin repetirla.",
+                        ),
+                      )
+                    )
+                      void run("acknowledge", { key: e.key });
+                  }}
+                >
+                  {t("Mark as checked", "Marcar como revisada")}
+                </button>
+              )}
               {e.created && (
                 <small>
                   {new Date(e.created).toLocaleString(es ? "es" : "en", {
@@ -1051,7 +1316,11 @@ export function Studio({
               )}
               {e.status === "pending" && e.changes?.length ? (
                 <button
-                  disabled={busy || view.paused}
+                  disabled={
+                    busy ||
+                    view.paused ||
+                    view.jobs.some((j) => j.id === e.job && j.paused)
+                  }
                   className="primary"
                   onClick={() =>
                     run("approve", {
@@ -1122,5 +1391,163 @@ export function Studio({
         </button>
       </div>
     </section>
+  );
+}
+
+type ActionRow = {
+  key: string;
+  by: string;
+  at: number;
+  subject: string;
+  status: string;
+  undo: boolean;
+  filter: boolean;
+};
+function ActionHistory({
+  id,
+  t,
+  changed,
+}: {
+  id: string;
+  t: Tr;
+  changed: () => void;
+}) {
+  const [items, set] = useState<ActionRow[]>([]);
+  const [error, show] = useState(false),
+    [busy, wait] = useState(false),
+    [revision, reload] = useState(0);
+  useEffect(() => {
+    let live = true;
+    const labels: Record<string, string> = {
+      star: t("Star", "Destacar"),
+      unstar: t("Unstar", "Quitar estrella"),
+      move: t("Move", "Mover"),
+      read: t("Read", "Leído"),
+      unread: t("Unread", "Sin leer"),
+      filter: t("Filter", "Filtro"),
+    };
+    Promise.all([
+      scopedTool(id)<{
+        actions: {
+          action: string;
+          by: string;
+          at: string;
+          did: string;
+          subjects?: string[];
+          folder?: string;
+          count: number;
+          status: string;
+          can_undo: boolean;
+        }[];
+      }>("recent_actions", {}),
+      request<{
+        events: {
+          at: number;
+          status: string;
+          key: string;
+          subject?: string;
+          message: string;
+          folder?: string;
+        }[];
+      }>("filters", { op: "history", id }),
+    ])
+      .then(([tools, filters]) => {
+        if (live)
+          set(
+            [
+              ...tools.actions.map((a) => ({
+                key: a.action,
+                by: a.by + " · " + (labels[a.did] ?? a.did) + " × " + a.count,
+                at: Date.parse(a.at),
+                subject: [a.subjects?.join(", "), a.folder]
+                  .filter(Boolean)
+                  .join(" → "),
+                status: a.status,
+                undo: a.can_undo,
+                filter: false,
+              })),
+              ...filters.events.map((e) => ({
+                key: e.key,
+                by: labels.filter,
+                at: e.at,
+                subject: [e.subject || e.message, e.folder]
+                  .filter(Boolean)
+                  .join(" → "),
+                status: e.status,
+                undo: e.status === "done",
+                filter: true,
+              })),
+            ].sort((a, b) => b.at - a.at),
+          );
+      })
+      .catch(() => {
+        if (live) show(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [id, revision]);
+  async function undo(row: ActionRow) {
+    wait(true);
+    show(false);
+    try {
+      if (row.filter)
+        await request("filters", { id, op: "undo", key: row.key });
+      else await scopedTool(id)("undo_action", { action: row.key });
+      changed();
+      reload((r) => r + 1);
+    } catch {
+      show(true);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <div className="deskCard">
+      <div className="deskLine">
+        <b>
+          {t("Clara and filters", "Clara y filtros")} · {items.length}
+        </b>
+        <button
+          disabled={busy}
+          onClick={() => {
+            show(false);
+            reload((r) => r + 1);
+          }}
+        >
+          {t("Refresh", "Actualizar")}
+        </button>
+      </div>
+      {error && (
+        <small role="alert">
+          {t(
+            "Check the mailbox and refresh.",
+            "Comprueba la cuenta y actualiza.",
+          )}
+        </small>
+      )}
+      {items.map((r) => (
+        <div className="historyChange" key={r.key}>
+          <span>
+            <b>{r.by}</b> · {new Date(r.at).toLocaleString(t("en", "es"))}
+            <br />
+            {r.subject}
+          </span>
+          {r.undo ? (
+            <button disabled={busy} onClick={() => void undo(r)}>
+              {t("Undo", "Deshacer")}
+            </button>
+          ) : (
+            <small>
+              {r.status === "undone"
+                ? t("Undone", "Deshecho")
+                : r.status === "done"
+                  ? t("Done", "Hecho")
+                  : t("Check server", "Verifica en el servidor")}
+            </small>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }

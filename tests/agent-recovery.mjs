@@ -109,53 +109,126 @@ test("Unmatched one-offs are rejected, expired history rotates and reminders sur
   assert.equal(read().events.length, 250);
   assert.equal(calls, 2);
 });
-test("Pausing and replacing an agent revokes its pending approvals, without affecting the next agent",async()=>{
- const {engine,read}=fixture(async()=>({runs:[]}));
- const make=name=>engine.run({id,op:"create",confirm:true,plan:{...plan,steps:["star"],name}});
- await make("A");await make("B");
- const job=read().jobs[0].id;
- await engine.run({id,op:"disable",job});
- await engine.receive(id,a,before,snap);
- assert.equal(read().events.length,32);
- assert.ok(read().events.every(e=>e.name==="B"));
- await engine.run({id,op:"enable",job});
- await engine.receive(id,a,before,snap);
- const old=read().events.find(e=>e.name==="A");
- assert.equal(old.status,"pending");
- await engine.run({id,op:"update",job,plan:{...plan,name:"C"},confirm:true});
- assert.equal(read().events.find(e=>e.key===old.key).status,"dismissed");
- assert.ok(read().events.filter(e=>e.name==="B").every(e=>e.status==="pending"));
- await assert.rejects(engine.run({id,op:"approve",key:old.key,action:"star",target:"",confirm:true}));
- await assert.rejects(engine.run({id,op:"update",job,plan,confirm:true}));
+test("Pausing and replacing an agent revokes its pending approvals, without affecting the next agent", async () => {
+  const { engine, read } = fixture(async () => ({ runs: [] }));
+  const make = (name) =>
+    engine.run({
+      id,
+      op: "create",
+      confirm: true,
+      plan: { ...plan, steps: ["star"], name },
+    });
+  await make("A");
+  await make("B");
+  const job = read().jobs[0].id;
+  await engine.run({ id, op: "disable", job });
+  await engine.receive(id, a, before, snap);
+  assert.equal(read().events.length, 32);
+  assert.ok(read().events.every((e) => e.name === "B"));
+  await engine.run({ id, op: "enable", job });
+  await engine.receive(id, a, before, snap);
+  const old = read().events.find((e) => e.name === "A");
+  assert.equal(old.status, "pending");
+  await engine.run({
+    id,
+    op: "update",
+    job,
+    plan: { ...plan, name: "C" },
+    confirm: true,
+  });
+  assert.equal(
+    read().events.find((e) => e.key === old.key).status,
+    "dismissed",
+  );
+  assert.ok(
+    read()
+      .events.filter((e) => e.name === "B")
+      .every((e) => e.status === "pending"),
+  );
+  await assert.rejects(
+    engine.run({
+      id,
+      op: "approve",
+      key: old.key,
+      action: "star",
+      target: "",
+      confirm: true,
+    }),
+  );
+  await assert.rejects(
+    engine.run({ id, op: "update", job, plan, confirm: true }),
+  );
 });
 
-test("A per-agent cursor catches up 105 arrivals across restart without replay or scope expansion",async()=>{
- let snapshot={epoch:"51",rows:[]},saved;
- const all=Array.from({length:105},(_,n)=>({id:String(n+1),subject:n===0?"Factura urgente":n===1?"Factura prueba":"Factura",from:"A"}));
- const store={feature:()=>structuredClone(saved),writeFeature:(_,id,s)=>{saved=structuredClone(s)}};
- const restart=()=>workflows(store,new Map([[id,a]]),{load:()=>snapshot},async()=>assert.fail(),{get:()=>({current:{levels:{},profiles:[]}})}, {},()=>assert.fail(),null,{
-   restored:()=>false, page:async(mailbox,epoch,low,high)=>{
-     assert.equal(mailbox,a);
-     const items=all.filter(r=>+r.id>low&&+r.id<=high);
-     return {epoch,rows:items.slice(0,100),hasMore:items.length>100};
-   }
- });
- const engine=restart();
- const input={id,op:"create",confirm:true,plan:{...plan,steps:["star"],field:"subject",branch:"urgente",exclude:"prueba",catchUp:true}};
- await engine.run(input);
- await engine.run({...input,plan:{...input.plan,name:"Online",catchUp:false}});
- snapshot={epoch:"51",rows:all.slice(-100).reverse(),hasMore:true};
- await restart().receive(id,a,undefined,snapshot);
- assert.equal(saved.events.length,99);
- assert.equal(saved.jobs[0].cursor.high,100);
- assert.equal(saved.jobs[1].cursor.high,105);
- assert.ok(saved.events.find(e=>e.message==="1").at);
- assert.ok(!saved.events.some(e=>e.message==="2"));
- await restart().receive(id,a,snapshot,snapshot);
- await restart().receive(id,a,snapshot,snapshot);
- assert.equal(saved.events.length,104);
- assert.equal(new Set(saved.events.map(e=>e.message)).size,104);
- assert.equal(saved.jobs[0].cursor.high,105);
- await restart().receive(id,a,snapshot,{...snapshot,epoch:"52"});
- assert.equal(saved.events.length,104);
+test("A per-agent cursor catches up 105 arrivals across restart without replay or scope expansion", async () => {
+  let snapshot = { epoch: "51", rows: [] },
+    saved;
+  const all = Array.from({ length: 105 }, (_, n) => ({
+    id: String(n + 1),
+    subject:
+      n === 0 ? "Factura urgente" : n === 1 ? "Factura prueba" : "Factura",
+    from: "A",
+  }));
+  const store = {
+    feature: () => structuredClone(saved),
+    writeFeature: (_, id, s) => {
+      saved = structuredClone(s);
+    },
+  };
+  const restart = () =>
+    workflows(
+      store,
+      new Map([[id, a]]),
+      { load: () => snapshot },
+      async () => assert.fail(),
+      { get: () => ({ current: { levels: {}, profiles: [] } }) },
+      {},
+      () => assert.fail(),
+      null,
+      {
+        restored: () => false,
+        page: async (mailbox, epoch, low, high) => {
+          assert.equal(mailbox, a);
+          const items = all.filter((r) => +r.id > low && +r.id <= high);
+          return {
+            epoch,
+            rows: items.slice(0, 100),
+            hasMore: items.length > 100,
+          };
+        },
+      },
+    );
+  const engine = restart();
+  const input = {
+    id,
+    op: "create",
+    confirm: true,
+    plan: {
+      ...plan,
+      steps: ["star"],
+      field: "subject",
+      branch: "urgente",
+      exclude: "prueba",
+      catchUp: true,
+    },
+  };
+  await engine.run(input);
+  await engine.run({
+    ...input,
+    plan: { ...input.plan, name: "Online", catchUp: false },
+  });
+  snapshot = { epoch: "51", rows: all.slice(-100).reverse(), hasMore: true };
+  await restart().receive(id, a, undefined, snapshot);
+  assert.equal(saved.events.length, 99);
+  assert.equal(saved.jobs[0].cursor.high, 100);
+  assert.equal(saved.jobs[1].cursor.high, 105);
+  assert.ok(saved.events.find((e) => e.message === "1").at);
+  assert.ok(!saved.events.some((e) => e.message === "2"));
+  await restart().receive(id, a, snapshot, snapshot);
+  await restart().receive(id, a, snapshot, snapshot);
+  assert.equal(saved.events.length, 104);
+  assert.equal(new Set(saved.events.map((e) => e.message)).size, 104);
+  assert.equal(saved.jobs[0].cursor.high, 105);
+  await restart().receive(id, a, snapshot, { ...snapshot, epoch: "52" });
+  assert.equal(saved.events.length, 104);
 });

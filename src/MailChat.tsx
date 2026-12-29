@@ -60,7 +60,14 @@ type Found = {
   date: string | null;
   unread: boolean;
 };
-type Done = { actions: { action: string; can_undo: boolean }[] };
+type Done = {
+  actions: {
+    action: string;
+    can_undo: boolean;
+    incomplete?: boolean;
+    status: string;
+  }[];
+};
 export const scopedTool =
   (scope: string) =>
   <T,>(name: string, args: object) =>
@@ -94,12 +101,19 @@ type Ask = {
 };
 // Kept in memory while the app is open. It is never written to disk.
 const conversations = new Map<string, ReturnType<typeof newTalk>>();
+export function pendingChats(id: string) {
+  return (
+    conversations.get(id)?.said.filter((s) => s.plan?.state === "ask").length ??
+    0
+  );
+}
 export function retainChats(ids: string[]) {
   for (const key of conversations.keys())
     if (!ids.includes(key)) conversations.delete(key);
 }
 export function revokeChat(id: string) {
-  const chat=conversations.get(id); if(chat) delete chat.allowed;
+  const chat = conversations.get(id);
+  if (chat) delete chat.allowed;
 }
 const perRequest = 10;
 const most = 100;
@@ -246,7 +260,7 @@ export function MailChat({
       profile!.revision,
       "mailbox-chat",
     ]);
-    const mine = key + accounts;
+    const mine = key + main;
     if (talk.allowed === mine) return;
     const each = (op: string) =>
       Promise.all(
@@ -607,9 +621,9 @@ export function MailChat({
     const places = await folders();
     const shelf = Object.entries(places)
       .map(
-        ([id, all]) =>
+        ([, all]) =>
           (es ? "Carpetas de " : "Folders of ") +
-          (latest.current.find((r) => r.a.id === id)?.a.address ?? "") +
+          mailbox.address +
           ": " +
           all
             .filter((f) => !["all", "flagged"].includes(f.role))
@@ -831,17 +845,26 @@ export function MailChat({
           plan.undo.unshift(
             ...r.actions.filter((x) => x.can_undo).map((x) => x.action),
           );
+          if (r.actions.some((x) => x.incomplete || x.status !== "done")) {
+            plan.state = "part";
+            plan.note = t(
+              "Check Activity before continuing.",
+              "Revisa Actividad antes de continuar.",
+            );
+            return;
+          }
         }
         done++;
       }
       plan.state = "done";
     } catch (e) {
-      plan.state = done ? "part" : "ask";
+      plan.state = done ? "part" : "no";
       plan.note = trouble(e);
+    } finally {
+      shelves.current = undefined;
+      changed();
+      refresh();
     }
-    shelves.current = undefined;
-    changed();
-    refresh();
   }
   async function revert(plan: Plan) {
     const before = plan.state;
@@ -1010,6 +1033,27 @@ export function MailChat({
             </>
           )}
           {plan.state === "no" && t("Not done", "No se hizo")}
+          {plan.state === "no" &&
+            plan.note &&
+            plan.steps.every((s) => s.do === "filter") && (
+              <button
+                disabled={!!work}
+                onClick={() =>
+                  void busy(t("Checking", "Comprobando"), (c) =>
+                    propose(
+                      structuredClone(plan.steps),
+                      t(
+                        "Review the new matches",
+                        "Revisa las nuevas coincidencias",
+                      ),
+                      c,
+                    ),
+                  )
+                }
+              >
+                {t("Preview again", "Volver a revisar")}
+              </button>
+            )}
           {plan.state === "undone" && t("Undone", "Deshecho")}
           {["done", "part"].includes(plan.state) && (
             <>

@@ -192,7 +192,10 @@ try {
   });
   mkdirSync("screens/folders", { recursive: true });
   const shot = (name) =>
-    page.screenshot({ path: "screens/folders/" + name + ".png" });
+    page.screenshot({
+      path: "screens/folders/" + name + ".png",
+      animations: "disabled",
+    });
   const row = (text) => page.locator(".liveRow", { hasText: text });
   const rail = page.locator(".folderRail");
   const account = (n) => rail.locator(".railAccount").nth(n);
@@ -201,36 +204,66 @@ try {
   const tool = (name) =>
     page.locator(".liveReader .mailTools").getByRole("button", { name });
 
-  await page.goto(origin);
-  const picker=page.locator(".accountPicker select");
-  const switchTo=async label=>{
-     await picker.selectOption({label});
-     await page.locator(".accountPicker select").evaluate(el=>el.value);
-     await page.waitForFunction(expected=>document.querySelector(".accountPicker select")?.selectedOptions[0]?.label===expected,label);
-     if(await page.locator(".spaceHeading").first().isVisible())await page.locator(".spaceHeading").first().click();
+  await page.goto(origin, { timeout: 30000 });
+  const picker = page.locator(".accountPicker select");
+  const switchTo = async (label) => {
+    await picker.selectOption({ label });
+    await page.locator(".accountPicker select").evaluate((el) => el.value);
+    await page.waitForFunction(
+      (expected) =>
+        document.querySelector(".accountPicker select")?.selectedOptions[0]
+          ?.label === expected,
+      label,
+    );
+    if (await page.locator(".spaceHeading").first().isVisible())
+      await page.locator(".spaceHeading").first().click();
   };
   await page.locator(".spacePrompt").waitFor();
   await page.locator(".folderRail .railAccount").first().waitFor();
-  assert.equal(await page.locator(".railAccount").count(),1);
-  await page.evaluate(()=>document.fonts.ready);
+  assert.equal(await page.locator(".railAccount").count(), 1);
+  await page.evaluate(() => document.fonts.ready);
   await shot("workspace");
-  await prefer(page,"theme","dark");
+  await prefer(page, "theme", "dark");
   await shot("workspace-dark");
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({ width: 390, height: 844 });
   await shot("workspace-mobile");
-  await page.setViewportSize({width:1360,height:860});
-  await prefer(page,"theme","light");
-  await rail.getByText("Agentes",{exact:true}).click();
+  await page.setViewportSize({ width: 820, height: 900 });
+  await shot("workspace-tablet");
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await prefer(page, "theme", "light");
+  await rail.getByText("Agentes", { exact: true }).click();
   await page.locator(".agentTemplates .spaceRow").nth(1).click();
   await page.locator(".spaceStudio .deskCard").first().waitFor();
   await shot("studio");
+  const studio = page.locator(".spaceStudio");
+  const studioButton = (name) =>
+    studio.getByRole("button", { name, exact: true }).first();
+  await studio.getByLabel("Nombre del agente").fill("Solo Alex");
+  await studioButton("Activar").click();
+  await studio.locator(".savedAgent").getByText("Solo Alex").waitFor();
+  await studioButton("Pausar").click();
+  await studioButton("Reanudar").waitFor();
+  await picker.selectOption({ label: "ventas@example.test" });
+  await page.locator(".spacePrompt").waitFor();
+  await rail.getByText("Automatizaciones", { exact: true }).click();
+  await studio.getByText("ventas@example.test").waitFor();
+  assert.equal(await studio.locator(".savedAgent").count(), 0);
+  await picker.selectOption({ label: "alex@example.test" });
+  await page.locator(".spacePrompt").waitFor();
+  await rail.getByText("Automatizaciones", { exact: true }).click();
+  await studioButton("Reanudar").waitFor();
+  await studioButton("Quitar").click();
+  await studio.locator(".savedAgent").waitFor({ state: "detached" });
   await picker.selectOption("*");
   await row("Presupuesto").waitFor();
   // Both accounts show their folders in the unified view.
   await account(0).getByText("Norte").waitFor();
   await account(0).locator("b", { hasText: "4" }).waitFor();
   await shot("unificada");
-  if (process.env.CORREO_SHOTS) {
+  if (process.env.WORKSPACE_SHOTS) {
+    assert.deepEqual(failures, []);
+    console.log("Workspace journey passed");
+  } else if (process.env.CORREO_SHOTS) {
     mkdirSync("screens/correo", { recursive: true });
     const snap = async (name) => {
       await page.waitForTimeout(110);
@@ -456,8 +489,7 @@ try {
         await expect(name, named(name));
       await page.keyboard.press("Escape");
       await page.setViewportSize({ width: 820, height: 800 });
-      await page.waitForTimeout(130);
-      await expect("Carpetas en ventana estrecha", named("Carpetas"));
+      await named("Carpetas").waitFor({ state: "visible" });
       assert.deepEqual(failures, []);
       await page.setViewportSize({ width: 1360, height: 860 });
     }

@@ -567,3 +567,56 @@ test("Clara binds approval to the mailbox, destination and exact UIDs, only once
   assert.equal((await approve(final)).applied, 3);
   await assert.rejects(approve(final), /changed/);
 });
+test("A reviewed workflow affects one UID and records undo through scoped mail tools", async (t) => {
+  const s = await setup(t);
+  const run = (op, v = {}) => s.call("workflows", { id: s.id, op, ...v });
+  await run("create", {
+    confirm: true,
+    plan: {
+      name: "Invoices",
+      es: false,
+      match: "Invoice",
+      trigger: "arrival",
+      steps: ["star"],
+      target: "",
+    },
+  });
+  const box = s.server.boxes.get("INBOX");
+  for (let i = 0; i < 101; i++)
+    box.messages.push({
+      ...box.messages[0],
+      subject: i === 0 ? "Invoice" : "News",
+      uid: box.next++,
+      flags: new Set(),
+    });
+  await s.resync();
+  let event;
+  for (let i = 0; i < 200 && !event; i++) {
+    await new Promise((r) => setTimeout(r, 40));
+    event = (await run("list")).events.find((e) => e.status === "pending");
+  }
+  assert.equal(event?.subject, "Invoice");
+  const located = await run("locate", {
+    epoch: event.epoch,
+    message: event.message,
+  });
+  assert.deepEqual(
+    located.rows.map((r) => r.subject),
+    ["Invoice"],
+  );
+  await assert.rejects(run("locate", { epoch: event.epoch, message: "1" }));
+  await assert.rejects(
+    run("locate", { epoch: "11111", message: event.message }),
+  );
+  const args = { key: event.key, action: "star", target: "", confirm: true };
+  await assert.rejects(run("approve", { ...args, action: "read" }));
+  const result = await run("approve", args);
+  assert.equal(result.events[0].status, "done");
+  await assert.rejects(run("approve", args));
+  assert.deepEqual(
+    box.messages.filter((m) => m.flags.has("\\Flagged")).map((m) => m.subject),
+    ["Invoice"],
+  );
+  await s.tool("undo_action", { action: result.events[0].actions[0] });
+  assert.ok(!box.messages.some((m) => m.flags.has("\\Flagged")));
+});

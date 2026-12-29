@@ -228,7 +228,7 @@ function Mailbox({
     sessionStorage.getItem("mail.view." + chosen) === "mail" ? "mail" : "home",
   );
   const [launch, start] = useState({ text: "", n: 0 });
-  const [preset, template] = useState<Omit<AgentPreset,"description">>();
+  const [preset, template] = useState<Omit<AgentPreset, "description">>();
   const view = owner ? space : "mail";
   const outside = view !== "mail";
   const hasRail = !!owner || accounts.some((a) => restore && a.kind === "imap");
@@ -261,7 +261,7 @@ function Mailbox({
     note,
     reload: async () => set(await request<Inbox>("inbox")),
     enter: (id) => {
-      navigate("mail");
+      go("mail");
       setDrawer(false);
       if (accounts.length > 1) filter(id);
     },
@@ -875,6 +875,35 @@ function Mailbox({
           .then(() => seek(k));
         return;
       }
+      if (!row && !place && owner?.id === id && owner.kind === "imap") {
+        clear();
+        folders.home();
+        search("");
+        const token = generation.current;
+        void request<{ epoch: string; rows: Header[] }>("workflows", {
+          id,
+          op: "locate",
+          message,
+          epoch,
+        })
+          .then((page) => {
+            if (token !== generation.current) return;
+            const k = JSON.stringify([id, epoch, message]);
+            browse({ ...page, id });
+            if (text) reviewReply({ key: k, text });
+            seek(k);
+          })
+          .catch(() => {
+            if (token === generation.current)
+              note(
+                tr(
+                  "Message moved or unavailable",
+                  "El mensaje se movió o ya no está disponible",
+                ),
+              );
+          });
+        return;
+      }
       if (!row) {
         note(tr("Sync this mailbox", "Sincroniza esta cuenta"));
         return;
@@ -1375,7 +1404,8 @@ function Mailbox({
                   }}
                   create={(p) => {
                     go("automation");
-                    const {description,...fields}=p;template(fields);
+                    const { description, ...fields } = p;
+                    template(fields);
                   }}
                 />
               ) : (
@@ -1386,7 +1416,7 @@ function Mailbox({
                     {owner?.kind === "imap" ? (
                       <Studio
                         {...deskProps}
-                        key={view}
+                        key={owner.id + view}
                         id={owner.id}
                         preset={preset}
                         initialTab={
@@ -1957,7 +1987,11 @@ function Mailbox({
           </div>
         )}
         {desk && !!owner && (
-          <AgentDesk key={launch.n} seed={launch.text} {...deskProps} />
+          <AgentDesk
+            key={owner.id + "." + launch.n}
+            seed={launch.text}
+            {...deskProps}
+          />
         )}
       </div>
       {flows && !!accounts.length && (

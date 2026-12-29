@@ -1,73 +1,482 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-.nativeMail .liveMail .liveBar .nativeBrand {order:-1;width:calc(var(--rail) - 20px);padding:2px 8px;font-size:20px}
-.nativeMail .liveMail .liveBar .nativeBrand img {width:36px}
-.nativeMail .liveMail .liveBar .accountPicker{display:flex;align-items:center;gap:6px;margin-left:auto;padding:4px 9px;max-width:260px;border:1px solid var(--line);border-radius:11px;background:var(--solid);min-width:116px}
-.accountPicker i{height:14px;width:14px;border-radius:5px;flex:none}
-.nativeMail .liveBar .accountPicker select{min-width:0;max-width:100%;border:none;background:transparent;color:var(--text);font-weight:550;font-size:13px;padding:5px 0}
-.nativeMail .liveBar .accountPicker option{background:var(--solid)}
-.nativeMail .liveMail .liveBar .liveTools{flex:0 1 auto;margin-left:0}
-.nativeMail .liveMail .liveBar .liveTools .openCommands{display:flex;width:auto;font-size:12px;gap:8px;background:var(--bg);padding:8px 12px;border:1px solid var(--line);order:-1;color:var(--mid)}
-.openCommands kbd{margin-left:26px}
-.spaceTitle{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--mid);margin:22px 10px 9px}
-.nativeMail .folderRail #liveWrite,.spaceToolbar .spaceSend{background:linear-gradient(120deg,#377fff,#1654eb);color:white;box-shadow:inset 0 1px 2px #ffffff66,0 6px 14px #1760df26}
-.nativeMail .liveMail .livePanes.inSpace:not(.focusReader){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-.nativeMail .liveMail .livePanes.inSpace:has(>.folderRail):not(.focusReader){grid-template-columns:var(--rail) minmax(0,1fr)}
-.spaceCanvas{position:relative;min-width:0;overflow:auto;isolation:isolate;--aqua:light-dark(#dff3f2,#092438);background:radial-gradient(ellipse 83% 44% at 50% 26%,color-mix(in srgb,var(--mailbox) 31%,#14b8ac55),transparent),linear-gradient(155deg,var(--aqua),var(--bg));container-type:inline-size}
-.spaceWave{position:absolute;left:0;top:12%;width:100%;height:clamp(155px,30vh,300px);fill:none;stroke:light-dark(#0bbdb5,#10dfd1);stroke-width:.76;opacity:.36;z-index:-1;pointer-events:none}
-.spaceBody{padding:clamp(24px,6vh,78px) 24px 32px;text-align:center;max-width:1000px;margin:auto}
-.spaceOrbit{width:clamp(62px,10vh,95px);filter:drop-shadow(0 6px 12px #0d5ac522)}
-.spaceBody h1{font-size:clamp(30px,4.6cqw,48px);line-height:1.1;letter-spacing:-.055em;margin:16px 0 12px;overflow-wrap:anywhere}
-.spaceBody h1 span{color:light-dark(#006da4,#51defb)}
-.spaceStats{font-size:15px}.spaceStats span{margin:0 6px}
-.spacePrompt,.spaceCards section,.spaceChips button,.spaceStudio{border:1px solid var(--border);background:var(--glass);border-radius:20px;box-shadow:0 10px 35px #1438670e,0 1px 3px #14386709;backdrop-filter:blur(16px)}
-.spacePrompt{background:var(--solid);margin:clamp(24px,4.5vh,48px) auto 18px;max-width:780px;padding:18px 18px 14px;box-shadow:0 0 0 5px #53cff124,0 10px 34px #14598d1c}
-.spacePrompt:focus-within{border-color:var(--accent)}
-.spacePrompt textarea{background:none;border:0;outline:none;font-size:16px;padding:4px 6px;width:100%;height:62px;resize:none;color:inherit}
-.spacePrompt textarea::placeholder{color:var(--mid)}
-.spaceToolbar,.spaceToolbar label,.spaceChips{display:flex;align-items:center;gap:9px;color:var(--mid);font-size:13px}
-.spaceToolbar label{gap:3px;min-width:0}
-.spaceToolbar select{min-width:0;appearance:none;padding:6px 4px;border:0;background:var(--solid);color:inherit}
-.spaceToolbar button{padding:9px;border:1px solid var(--line);border-radius:11px}
-.spaceToolbar .aiShortcut{margin-left:auto;border:0}
-.spaceToolbar svg,.spaceChips svg,.spaceCards svg{height:17px;width:17px;flex:none}
-.spaceToolbar .spaceSend{padding:10px}
-.spaceChips{justify-content:center;flex-wrap:wrap}
-.spaceChips button{font-size:12px;color:var(--text);border-radius:29px;padding:9px 15px}
-.spaceChips button:hover,.spaceCards button:hover{background:var(--hover);color:var(--accent)}
-.spaceCards{display:grid;grid-template-columns:1.22fr 1fr;gap:20px;text-align:left;margin-top:clamp(28px,6vh,64px)}
-.spaceCards section{min-width:0;padding:15px 18px 14px}
-.spaceCards button{width:100%;justify-content:space-between;text-align:left;padding:10px 5px;gap:12px}
-.spaceCards .spaceHeading{font-size:17px;letter-spacing:-.035em;font-weight:660;margin-bottom:6px}
-.spaceRow img,.spaceRow i{width:38px;height:38px;flex:none}
-.spaceRow i{display:grid;place-items:center;border-radius:50%;font-style:normal;font-weight:650;color:var(--accent);background:var(--hover)}
-.spaceRow span{flex:1;min-width:0;font-size:14px}
-.spaceRow b,.spaceRow small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.spaceRow small,.spaceRow time,.spaceCards p,.spaceStudio>p{color:var(--mid);font-size:12px;margin-top:4px}
-.spaceRow+.spaceRow{border-top:1px solid var(--line);border-radius:0}
-.agentHub .spaceCards{display:block;margin:0}
-.agentHub .spaceCards section{padding:24px}
-.agentHub h2,.spaceStudio h2{margin:0 0 8px;letter-spacing:-.045em}
-.agentHub .agentTemplates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin-top:24px}
-.agentHub .spaceRow{background:var(--solid);border:1px solid var(--line);border-radius:14px;padding:22px 16px}
-.agentHub .spaceRow small{white-space:normal}
-.spaceStudio{max-width:860px;margin:32px auto;padding:26px;width:94%}
-.spaceStudio .deskCard{background:var(--solid);padding:20px;border-radius:15px}
-@media(max-width:1350px){.openCommands :is(span,kbd){display:none}}
-@media(max-width:1080px){.spaceCrumb,.nativeMail .liveMail .liveBar .nativeBrand{display:none}.nativeMail .liveMail .liveBar .accountPicker{margin-left:0}.nativeMail .liveMail .liveBar .liveTools{margin-left:auto}}
-@media(max-width:760px){.nativeMail .liveMail .liveBar{flex-wrap:wrap;gap:4px}.nativeMail .liveMail .liveBar .accountPicker{flex:1 0 145px}.nativeMail .liveMail .liveBar .liveTools{flex:1 1 auto;max-width:100%;overflow:auto}.nativeMail .liveMail .liveBar .liveTools .openCommands{padding:6px}}
-@container(max-width:720px){.spaceCards{grid-template-columns:1fr}.spaceBody{padding:24px 14px}.spaceToolbar{gap:4px}.spaceToolbar .aiShortcut span,.spaceToolbar label svg{display:none}.spacePrompt{padding:12px}.spaceChips{gap:6px}.spaceChips button{padding:7px 10px}.spaceStudio{padding:14px;margin:12px auto}.spaceStudio .deskCard{padding:10px}}
-.nativeMail .liveMail form.spacePrompt{display:block}
-.nativeMail .spaceToolbar button{flex:none}
-.nativeMail .spaceToolbar label{overflow:hidden}
-.nativeMail .spaceToolbar button.aiShortcut{margin-left:auto}
-.nativeMail .spacePrompt textarea:focus-visible{outline:none}
-.nativeMail .spaceCanvas .spaceStats{color:var(--text)}
-.flowIdentity{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:12px;overflow-wrap:anywhere}
-.flowIdentity img{width:40px}
-.flowIdentity input{min-width:0}
-.flowIdentity label{min-width:0}
-.desk .flowIdentity select{width:auto;max-width:108px}
-.spaceStudio .flowEditor>label:not(.deskAi){border-inline-start:2px solid var(--line);padding-inline-start:12px}
-.spaceStudio .deskLine button[aria-pressed=true]{font-weight:650}
-.scheduleFields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.scheduleFields label{min-width:0}
+.nativeMail .liveMail .liveBar .nativeBrand {
+  order: -1;
+  width: calc(var(--rail) - 20px);
+  padding: 2px 8px;
+  font-size: 20px;
+}
+.nativeMail .liveMail .liveBar .nativeBrand img {
+  width: 36px;
+}
+.nativeMail .liveMail .liveBar .accountPicker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 4px 9px;
+  max-width: 260px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--solid);
+  min-width: 116px;
+}
+.accountPicker i {
+  height: 14px;
+  width: 14px;
+  border-radius: 5px;
+  flex: none;
+}
+.nativeMail .liveBar .accountPicker select {
+  min-width: 0;
+  max-width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-weight: 550;
+  font-size: 13px;
+  padding: 5px 0;
+}
+.nativeMail .liveBar .accountPicker option {
+  background: var(--solid);
+}
+.nativeMail .liveMail .liveBar .liveTools {
+  flex: 0 1 auto;
+  margin-left: 0;
+}
+.nativeMail .liveMail .liveBar .liveTools .openCommands {
+  display: flex;
+  width: auto;
+  font-size: 12px;
+  gap: 8px;
+  background: var(--bg);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  order: -1;
+  color: var(--mid);
+}
+.openCommands kbd {
+  margin-left: 26px;
+}
+.spaceTitle {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--mid);
+  margin: 22px 10px 9px;
+}
+.nativeMail .folderRail #liveWrite,
+.spaceToolbar .spaceSend {
+  background: linear-gradient(120deg, #377fff, #1654eb);
+  color: white;
+  box-shadow:
+    inset 0 1px 2px #ffffff66,
+    0 6px 14px #1760df26;
+}
+.nativeMail .liveMail .livePanes.inSpace:not(.focusReader) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.nativeMail .liveMail .livePanes.inSpace:has(> .folderRail):not(.focusReader) {
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+}
+.spaceCanvas {
+  position: relative;
+  min-width: 0;
+  overflow: auto;
+  isolation: isolate;
+  --aqua: light-dark(#dff3f2, #092438);
+  background:
+    radial-gradient(
+      ellipse 83% 44% at 50% 26%,
+      color-mix(in srgb, var(--mailbox) 31%, #14b8ac55),
+      transparent
+    ),
+    linear-gradient(155deg, var(--aqua), var(--bg));
+  container-type: inline-size;
+}
+.spaceWave {
+  position: absolute;
+  left: 0;
+  top: 12%;
+  width: 100%;
+  height: clamp(155px, 30vh, 300px);
+  fill: none;
+  stroke: light-dark(#0bbdb5, #10dfd1);
+  stroke-width: 0.76;
+  opacity: 0.36;
+  z-index: -1;
+  pointer-events: none;
+}
+.spaceBody {
+  padding: clamp(24px, 6vh, 78px) 24px 32px;
+  text-align: center;
+  max-width: 1000px;
+  margin: auto;
+}
+.spaceOrbit {
+  width: clamp(62px, 10vh, 95px);
+  filter: drop-shadow(0 6px 12px #0d5ac522);
+}
+.spaceBody h1 {
+  font-size: clamp(30px, 4.6cqw, 48px);
+  line-height: 1.1;
+  letter-spacing: -0.055em;
+  margin: 16px 0 12px;
+  overflow-wrap: anywhere;
+}
+.spaceBody h1 span {
+  color: light-dark(#006da4, #51defb);
+}
+.spaceStats {
+  font-size: 15px;
+}
+.spaceStats span {
+  margin: 0 6px;
+}
+.spacePrompt,
+.spaceCards section,
+.spaceChips button,
+.spaceStudio {
+  border: 1px solid var(--border);
+  background: var(--glass);
+  border-radius: 20px;
+  box-shadow:
+    0 10px 35px #1438670e,
+    0 1px 3px #14386709;
+  backdrop-filter: blur(16px);
+}
+.spacePrompt {
+  background: var(--solid);
+  margin: clamp(24px, 4.5vh, 48px) auto 18px;
+  max-width: 780px;
+  padding: 18px 18px 14px;
+  box-shadow:
+    0 0 0 5px #53cff124,
+    0 10px 34px #14598d1c;
+}
+.spacePrompt:focus-within {
+  border-color: var(--accent);
+}
+.spacePrompt textarea {
+  background: none;
+  border: 0;
+  outline: none;
+  font-size: 16px;
+  padding: 4px 6px;
+  width: 100%;
+  height: 62px;
+  resize: none;
+  color: inherit;
+}
+.spacePrompt textarea::placeholder {
+  color: var(--mid);
+}
+.spaceToolbar,
+.spaceToolbar label,
+.spaceChips {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--mid);
+  font-size: 13px;
+}
+.spaceToolbar label {
+  gap: 3px;
+  min-width: 0;
+}
+.spaceToolbar select {
+  min-width: 0;
+  appearance: none;
+  padding: 6px 4px;
+  border: 0;
+  background: var(--solid);
+  color: inherit;
+}
+.spaceToolbar button {
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.spaceToolbar .aiShortcut {
+  margin-left: auto;
+  border: 0;
+}
+.spaceToolbar svg,
+.spaceChips svg,
+.spaceCards svg {
+  height: 17px;
+  width: 17px;
+  flex: none;
+}
+.spaceToolbar .spaceSend {
+  padding: 10px;
+}
+.spaceChips {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.spaceChips button {
+  font-size: 12px;
+  color: var(--text);
+  border-radius: 29px;
+  padding: 9px 15px;
+}
+.spaceChips button:hover,
+.spaceCards button:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+.spaceCards {
+  display: grid;
+  grid-template-columns: 1.22fr 1fr;
+  gap: 20px;
+  text-align: left;
+  margin-top: clamp(28px, 6vh, 64px);
+}
+.spaceCards section {
+  min-width: 0;
+  padding: 15px 18px 14px;
+}
+.spaceCards button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  padding: 10px 5px;
+  gap: 12px;
+}
+.spaceCards .spaceHeading {
+  font-size: 17px;
+  letter-spacing: -0.035em;
+  font-weight: 660;
+  margin-bottom: 6px;
+}
+.spaceRow img,
+.spaceRow i {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.spaceRow i {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: 650;
+  color: var(--accent);
+  background: var(--hover);
+}
+.spaceRow span {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+.spaceRow b,
+.spaceRow small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.spaceRow small,
+.spaceRow time,
+.spaceCards p,
+.spaceStudio > p {
+  color: var(--mid);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.spaceRow + .spaceRow {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.agentHub .spaceCards {
+  display: block;
+  margin: 0;
+}
+.agentHub .spaceCards section {
+  padding: 24px;
+}
+.agentHub h2,
+.spaceStudio h2 {
+  margin: 0 0 8px;
+  letter-spacing: -0.045em;
+}
+.agentHub .agentTemplates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+.agentHub .spaceRow {
+  background: var(--solid);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 22px 16px;
+}
+.agentHub .spaceRow small {
+  white-space: normal;
+}
+.spaceStudio {
+  max-width: 860px;
+  margin: 32px auto;
+  padding: 26px;
+  width: 94%;
+}
+.spaceStudio .deskCard {
+  background: var(--solid);
+  padding: 20px;
+  border-radius: 15px;
+}
+@media (max-width: 1350px) {
+  .openCommands :is(span, kbd) {
+    display: none;
+  }
+}
+@media (max-width: 1080px) {
+  .spaceCrumb,
+  .nativeMail .liveMail .liveBar .nativeBrand {
+    display: none;
+  }
+  .nativeMail .liveMail .liveBar .accountPicker {
+    margin-left: 0;
+  }
+  .nativeMail .liveMail .liveBar .liveTools {
+    margin-left: auto;
+  }
+}
+@media (max-width: 760px) {
+  .nativeMail .liveMail .liveBar {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .nativeMail .liveMail .liveBar .accountPicker {
+    flex: 1 0 145px;
+  }
+  .nativeMail .liveMail .liveBar .liveTools {
+    flex: 1 1 auto;
+    max-width: 100%;
+    overflow: auto;
+  }
+  .nativeMail .liveMail .liveBar .liveTools .openCommands {
+    padding: 6px;
+  }
+}
+@container (max-width:720px) {
+  .spaceCards {
+    grid-template-columns: 1fr;
+  }
+  .spaceBody {
+    padding: 24px 14px;
+  }
+  .spaceToolbar {
+    gap: 4px;
+  }
+  .spaceToolbar .aiShortcut span,
+  .spaceToolbar label svg {
+    display: none;
+  }
+  .spacePrompt {
+    padding: 12px;
+  }
+  .spaceChips {
+    gap: 6px;
+  }
+  .spaceChips button {
+    padding: 7px 10px;
+  }
+  .spaceStudio {
+    padding: 14px;
+    margin: 12px auto;
+  }
+  .spaceStudio .deskCard {
+    padding: 10px;
+  }
+}
+.nativeMail .liveMail form.spacePrompt {
+  display: block;
+}
+.nativeMail .spaceToolbar button {
+  flex: none;
+}
+.nativeMail .spaceToolbar label {
+  overflow: hidden;
+}
+.nativeMail .spaceToolbar button.aiShortcut {
+  margin-left: auto;
+}
+.nativeMail .spacePrompt textarea:focus-visible {
+  outline: none;
+}
+.nativeMail .spaceCanvas .spaceStats {
+  color: var(--text);
+}
+.flowIdentity {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.flowIdentity img {
+  width: 40px;
+}
+.flowIdentity input {
+  min-width: 0;
+}
+.flowIdentity label {
+  min-width: 0;
+}
+.desk .flowIdentity select {
+  width: auto;
+  max-width: 108px;
+}
+.spaceStudio .flowEditor > label:not(.deskAi) {
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: 12px;
+}
+.spaceStudio .deskLine button[aria-pressed="true"] {
+  font-weight: 650;
+}
+.scheduleFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.scheduleFields label {
+  min-width: 0;
+}
+.historyChange {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  gap: 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.historyChange button {
+  color: var(--accent);
+}
+.historyChange small {
+  flex: none;
+}
+@media (max-width: 760px) {
+  .nativeMail .liveMail:has(.inSpace) .liveTools > #liveWrite {
+    position: static;
+    min-height: 34px;
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .nativeMail .liveMail:has(.inSpace) .liveTools {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+  }
+  .nativeMail .liveMail:has(.inSpace) .liveBar .accountPicker {
+    max-width: none;
+    order: -2;
+  }
+}

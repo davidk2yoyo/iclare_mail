@@ -136,7 +136,8 @@ export function mailGateway(
     writeAction,
     ai,
     {
-      page:(a,epoch,after,through)=>socket(a,null,{arrivals:true,epoch,after,through}),
+      page: (a, epoch, after, through) =>
+        socket(a, null, { arrivals: true, epoch, after, through }),
       restored: (id, epoch, uid) => filters.isRestored(id, epoch, uid),
       call: (name, args, id) =>
         tools.call(name, args, {
@@ -429,14 +430,49 @@ export function mailGateway(
     )
       return result(savedSearches(sessions, b));
     if (u.pathname === "/api/mail/workflows" && manual) {
-      if (b.op !== "approve") return result(await flows.run(b));
-      if (locks.has(b.id)) throw Error("busy");
-      locks.add(b.id);
-      try {
-        return result(await flows.run(b));
-      } finally {
-        locks.delete(b.id);
+      // An approval can outlive the visible 100 rows. Recover only a recorded
+      // source UID, and only under the same IMAP UIDVALIDITY.
+      if (b.op === "locate") {
+        const a = await turn(b.id);
+        try {
+          const uid = Number(b.message);
+          if (
+            a.kind !== "imap" ||
+            cache.load(b.id)?.epoch !== b.epoch ||
+            !Number.isSafeInteger(uid) ||
+            uid <= 0 ||
+            String(uid) !== b.message ||
+            !flows
+              .list(b.id)
+              .events.some(
+                (e) =>
+                  e.epoch === b.epoch &&
+                  (e.message === b.message ||
+                    e.sources?.some((x) => x.id === b.message)),
+              )
+          )
+            throw Error("changed");
+          const page = await socket(a, null, {
+            arrivals: true,
+            epoch: b.epoch,
+            after: uid - 1,
+            through: uid,
+          });
+          if (
+            accounts.get(b.id) !== a ||
+            page.epoch !== b.epoch ||
+            page.rows.length !== 1 ||
+            page.rows[0].id !== b.message
+          )
+            throw Error("changed");
+          history.set(b.id, page);
+          return result(page);
+        } finally {
+          locks.delete(b.id);
+        }
       }
+      // The scoped tool acquires the mailbox lock for the approved write.
+      return result(await flows.run(b));
     }
     if (u.pathname === "/api/mail/attention" && manual && accounts.has(b.id)) {
       if (typeof b.uid !== "string" || b.uid.length > 600)

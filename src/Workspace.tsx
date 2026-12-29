@@ -22,6 +22,7 @@ import {
 import { request, type Account } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import type { Row } from "./MailFolders";
+import { pendingChats } from "./MailChat";
 import { Dictation } from "./Dictation";
 import type { AiPart } from "./AiCenter";
 
@@ -55,7 +56,11 @@ export function WorkspaceLinks({ go, t, settings, account, view }: Navigation) {
         id: account.id,
       })
         .then((s) => {
-          if (live) set(s.events.filter((e) => e.status === "pending").length);
+          if (live)
+            set(
+              s.events.filter((e) => e.status === "pending").length +
+                pendingChats(account.id),
+            );
         })
         .catch(() => {});
     check();

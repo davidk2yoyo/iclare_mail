@@ -1,5 +1,14 @@
 # Verification
 
+## Desktop 0.32.0
+
+Run `npm test` and `CHROME=/usr/bin/chromium npm run check:mail` with Node 24. Use one Chromium journey at a time. The browser scripts serve the packaged desktop assets over local routes with fictional mail. They do not require a production mailbox.
+
+- `tests/clara.mjs` verifies scoped tools, changed and equal-sized UID sets, single-use approvals, a local protocol server with 101 new deliveries and undo of an approved flag.
+- `tests/agent-recovery.mjs` restarts a workflow against a 105-arrival backlog, checks excluded messages and verifies that replacing an agent cancels its prior approvals.
+- `scripts/folders-ui.mjs` captures light, dark, tablet and phone home screens, activates a named agent, changes accounts and checks that its paused state belongs only to its owner. `scripts/ai-ui.mjs` exercises the model consent reset.
+- Before distribution test IMAP UIDVALIDITY rollover, moving filters that overlap an agent, a real provider's UIDPLUS support, microphone permissions and the signed Windows artifact with authorized test data.
+
 ## Desktop 0.25.0
 
 scripts/desktop-mail.mjs crea por la API una regla de una versión anterior, reinicia el servicio y la pausa desde **Filtros → Reglas anteriores**. También comprueba que Clara sin proveedor lleva a **Ajustes → IA**, que el editor no ofrece otro selector de modelo y que cada apartado cabe a 320, 390 y 1260 px. scripts/ai-ui.mjs cambia desde Ajustes si Clara pregunta antes y verifica que el chat lo refleja.

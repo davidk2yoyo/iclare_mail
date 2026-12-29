@@ -1,5 +1,9 @@
 # Design references
 
+## 0.32 · Centro de comandos
+
+Las capturas de referencia aportadas por el propietario guían la composición en ambos temas. Se recuperan la identidad orbital, las ondas, el cuadro de instrucciones, las tarjetas de prioridad y agentes y el selector superior. El patrón de reglas progresivas ya estudiado se aplica a los campos de horario y condiciones. La cuenta unificada exige una elección explícita. En pantallas pequeñas se abre la navegación desde Carpetas. Todos los iconos de marca proceden de los recursos locales.
+
 Mobbin web research, viewed as previews only. No proprietary screens, artwork or code ship with the app. The table includes future directions.
 
 | Reference | Decision |

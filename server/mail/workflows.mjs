@@ -9,7 +9,7 @@ import {
 import { evidence } from "../../src/evidence.ts";
 import { pdfText } from "./pdf.mjs";
 import { validProposal } from "../../src/agent-contract.ts";
-import { encodeId } from "./tools.mjs";
+import { encodeId, ToolError } from "./tools.mjs";
 const changes = ["star", "read", "move"];
 const day = 86400000;
 function check(x) {
@@ -17,27 +17,58 @@ function check(x) {
 }
 function validate(p) {
   check(p && typeof p.es === "boolean");
-  const { es, ai, auto, name,icon,instructions,field,exclude,weekday,time,branch,catchUp,...proposal } = p;
-  const safe=(s,max)=>s===undefined||(typeof s==="string"&&s.length<=max&&!/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(s));
-  check(safe(name,80)&&safe(instructions,600));
-  check(!icon||["mark","orbit","inbox","finance","follow"].includes(icon));
+  const {
+    es,
+    ai,
+    auto,
+    name,
+    icon,
+    instructions,
+    field,
+    exclude,
+    weekday,
+    time,
+    branch,
+    catchUp,
+    ...proposal
+  } = p;
+  const safe = (s, max) =>
+    s === undefined ||
+    (typeof s === "string" &&
+      s.length <= max &&
+      !/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(s));
+  check(safe(name, 80) && safe(instructions, 600));
+  check(
+    !icon || ["mark", "orbit", "inbox", "finance", "follow"].includes(icon),
+  );
   check(validProposal(proposal));
-  check(field===undefined||["either","sender","subject"].includes(field));
-  check(safe(exclude,120)&&safe(branch,120));
-  check(weekday===undefined||(Number.isInteger(weekday)&&weekday>=0&&weekday<=6));
-  check(time===undefined||(typeof time==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(time)));
-  check(catchUp===undefined||typeof catchUp==="boolean");
+  check(field === undefined || ["either", "sender", "subject"].includes(field));
+  check(safe(exclude, 120) && safe(branch, 120));
+  check(
+    weekday === undefined ||
+      (Number.isInteger(weekday) && weekday >= 0 && weekday <= 6),
+  );
+  check(
+    time === undefined ||
+      (typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)),
+  );
+  check(catchUp === undefined || typeof catchUp === "boolean");
   check(auto === undefined || typeof auto === "boolean");
   check(!p.steps.includes("sort") || (ai && !p.steps.includes("move")));
   return {
     ...proposal,
-    ...(field?{field}:{}),...(exclude?.trim()?{exclude:exclude.trim()}:{}),
-    ...(p.trigger==="arrival"&&branch?.trim()?{branch:branch.trim()}:{}),
-    ...(p.trigger==="arrival"&&catchUp?{catchUp}:{}),
-    ...(p.trigger==="friday"?{weekday:weekday??5,time:time??"00:00"}:{}),
-    ...(name?.trim()?{name:name.trim()}:{}),
-    ...(icon?{icon}:{}),
-    ...(instructions?.trim()?{instructions:instructions.trim()}:{}),
+    ...(field ? { field } : {}),
+    ...(exclude?.trim() ? { exclude: exclude.trim() } : {}),
+    ...(p.trigger === "arrival" && branch?.trim()
+      ? { branch: branch.trim() }
+      : {}),
+    ...(p.trigger === "arrival" && catchUp ? { catchUp } : {}),
+    ...(p.trigger === "friday"
+      ? { weekday: weekday ?? 5, time: time ?? "00:00" }
+      : {}),
+    ...(name?.trim() ? { name: name.trim() } : {}),
+    ...(icon ? { icon } : {}),
+    ...(instructions?.trim() ? { instructions: instructions.trim() } : {}),
     match: p.match.trim(),
     target: p.target.trim(),
     es,
@@ -75,10 +106,15 @@ const utcDay = () => new Date().toISOString().slice(0, 10);
 const tomorrow = () => Date.parse(utcDay()) + day + 60000;
 class AiError extends Error {}
 function matches(p, row) {
-  const from=row.from+" "+(row.sender??"");
-  const both=(from+" "+row.subject).toLowerCase();
-  if(p.exclude && both.includes(p.exclude.toLowerCase()))return false;
-  const s=p.field==="sender"?from.toLowerCase():p.field==="subject"?row.subject.toLowerCase():both;
+  const from = row.from + " " + (row.sender ?? "");
+  const both = (from + " " + row.subject).toLowerCase();
+  if (p.exclude && both.includes(p.exclude.toLowerCase())) return false;
+  const s =
+    p.field === "sender"
+      ? from.toLowerCase()
+      : p.field === "subject"
+        ? row.subject.toLowerCase()
+        : both;
   return (
     !p.match ||
     p.match
@@ -88,11 +124,15 @@ function matches(p, row) {
   );
 }
 // An optional second path can only add a local reminder, never a write.
-function route(p,row){
- return p.branch && row.subject.toLowerCase().includes(p.branch.toLowerCase()) && !p.steps.includes("remind")
- ? {...p,steps:[...p.steps,"remind"]}:p;
+function route(p, row) {
+  return p.branch &&
+    row.subject.toLowerCase().includes(p.branch.toLowerCase()) &&
+    !p.steps.includes("remind")
+    ? { ...p, steps: [...p.steps, "remind"] }
+    : p;
 }
-const highest=snap=>Math.max(0,...(snap?.rows??[]).map(r=>Number(r.id)));
+const highest = (snap) =>
+  Math.max(0, ...(snap?.rows ?? []).map((r) => Number(r.id)));
 export function workflows(
   store,
   accounts,
@@ -114,7 +154,7 @@ export function workflows(
     return (
       !s.paused &&
       (s.events.some(live) ||
-        s.jobs.some(j=>!j.paused) ||
+        s.jobs.some((j) => !j.paused) ||
         Object.values(replies.get(id).current.levels).includes("draft"))
     );
   };
@@ -128,7 +168,8 @@ export function workflows(
     const s = get(id);
     s.events = s.events.filter(
       (e) =>
-        protectedEvent(e) || e.created > Date.now() - 14 * day ||
+        protectedEvent(e) ||
+        e.created > Date.now() - 14 * day ||
         (e.at && !e.notified && e.at > Date.now() - 14 * day),
     );
     for (const e of s.events)
@@ -137,12 +178,16 @@ export function workflows(
     return s;
   }
   function room(s) {
-    if (s.events.length < 250) return true;
+    if (s.events.length < 250) {
+      delete s.full;
+      return true;
+    }
     const old = s.events.findLastIndex((e) => !protectedEvent(e));
     if (old < 0) {
       s.full = true;
       return false;
     }
+    delete s.full;
     const [removed] = s.events.splice(old, 1);
     s.history = [removed.key, ...(s.history || [])].slice(0, 3000);
     return true;
@@ -163,7 +208,8 @@ export function workflows(
       subject: row.subject,
       status: "queued",
       steps: p.steps,
-      job: p.id, name:p.name,
+      job: p.id,
+      name: p.name,
       plan: p.id ? undefined : p,
     });
     return true;
@@ -177,7 +223,7 @@ export function workflows(
     try {
       return await ai.write({
         ...brief,
-        ...(p.instructions?{text:p.instructions+"\n"+brief.text}:{}),
+        ...(p.instructions ? { text: p.instructions + "\n" + brief.text } : {}),
         provider: p.ai.provider,
         language: p.es ? "es" : "en",
       });
@@ -191,7 +237,8 @@ export function workflows(
       name = p.id ?? "once";
     if (s.spent?.day !== today) s.spent = { day: today, jobs: {} };
     const used = s.spent.jobs[name] ?? 0;
-    if (s.paused || (p.id&&!s.jobs.some(j=>j.id===p.id&&!j.paused))) throw Error("paused");
+    if (s.paused || (p.id && !s.jobs.some((j) => j.id === p.id && !j.paused)))
+      throw Error("paused");
     if (used >= p.ai.daily) throw new AiError("cap");
     s.spent.jobs[name] = used + 1;
     save(id, s);
@@ -311,16 +358,22 @@ export function workflows(
     };
   }
   async function execute(id, a, snap, key) {
-    let s=get(id);
-    let e=s.events.find(v=>v.key===key);
-    if(e&&box?.page&&e.epoch===snap.epoch&&!snap.rows.some(r=>r.id===e.message)&&!e.digest){
-      const uid=Number(e.message);
-      const found=await box.page(a,e.epoch,uid-1,uid);
-      snap={...snap,rows:found.rows};
-      s=get(id); e=s.events.find(v=>v.key===key);
+    let s = get(id);
+    let e = s.events.find((v) => v.key === key);
+    if (
+      e &&
+      box?.page &&
+      e.epoch === snap.epoch &&
+      !snap.rows.some((r) => r.id === e.message) &&
+      !e.digest
+    ) {
+      const uid = Number(e.message);
+      const found = await box.page(a, e.epoch, uid - 1, uid);
+      snap = { ...snap, rows: found.rows };
+      s = get(id);
+      e = s.events.find((v) => v.key === key);
     }
-    const
-      lock = id + "|" + key;
+    const lock = id + "|" + key;
     if (
       !e ||
       !live(e) ||
@@ -338,7 +391,7 @@ export function workflows(
         : job === "once"
           ? e.plan
           : s.jobs.find((j) => j.id === job);
-    if(p?.paused)return;
+    if (p?.paused) return;
     if (
       !p ||
       !row ||
@@ -361,14 +414,14 @@ export function workflows(
     try {
       const info = e.digest
         ? await weekly(id, a, snap, e, p)
-        : await inspect(id, a, snap, row, route(p,row));
+        : await inspect(id, a, snap, row, route(p, row));
       if (accounts.get(id) !== a) return;
       const next = get(id),
         event = next.events.find((x) => x.key === key);
       if (!event || event.status !== "reading") return;
       Object.assign(
         event,
-        next.paused || next.jobs.some(j=>j.id===job&&j.paused)
+        next.paused || next.jobs.some((j) => j.id === job && j.paused)
           ? { status: "paused" }
           : {
               ...info,
@@ -408,7 +461,8 @@ export function workflows(
       // A message with a reply to review stays in the inbox.
       if (
         !change ||
-        s.paused || s.jobs.some(j=>j.id===e.job&&j.paused) ||
+        s.paused ||
+        s.jobs.some((j) => j.id === e.job && j.paused) ||
         e.status !== "pending" ||
         (change === "move" && e.draft)
       )
@@ -428,7 +482,12 @@ export function workflows(
       if (!item) return;
       if (result.error) {
         // Nothing happened: leave it for the person. Otherwise do not repeat it.
-        if (result.error.code !== "uncertain") item.status = "pending";
+        // A transport error can hide an applied change. Never offer a replay.
+        if (
+          result.error instanceof ToolError &&
+          result.error.code !== "uncertain"
+        )
+          item.status = "pending";
         save(id, now);
         return;
       }
@@ -472,29 +531,38 @@ export function workflows(
       : { engine: "ai", summary: e.summary + "\n" + text };
   }
   async function receive(id, a, before, snap) {
-    if(a.kind!=="imap"||!active(id))return;
-    const continuous=before?.epoch===snap.epoch;
-    const high=highest(snap);
-    const latest=continuous?highest(before):high;
-    const date=new Date();
-    let s=list(id);
-    const starts=new Map();
-    for(const job of s.jobs){
-      if(job.trigger!=="arrival"||job.paused)continue;
-      const cursor=job.cursor;
+    if (a.kind !== "imap" || !active(id)) return;
+    const continuous = before?.epoch === snap.epoch;
+    const high = highest(snap);
+    const latest = continuous ? highest(before) : high;
+    const date = new Date();
+    let s = list(id);
+    const starts = new Map();
+    for (const job of s.jobs) {
+      if (job.trigger !== "arrival" || job.paused) continue;
+      const cursor = job.cursor;
       // Without consent, a cold start is a baseline only.
-      const start=cursor&&cursor.epoch!==snap.epoch?high:
-        !continuous&&!job.catchUp?high:cursor?.high??latest;
-      starts.set(job.id,start);
+      const start =
+        cursor && cursor.epoch !== snap.epoch
+          ? high
+          : !continuous && !job.catchUp
+            ? high
+            : (cursor?.high ?? latest);
+      starts.set(job.id, start);
     }
-    const low=Math.min(high,...starts.values());
+    const low = Math.min(high, ...starts.values());
     let page;
-    const floor=Math.min(...snap.rows.map(r=>Number(r.id)));
-    if(box?.page && low+1<floor && high>low && (snap.hasMore||snap.rows.length>=100)){
-      page=await box.page(a,snap.epoch,low,high);
-      check(page.epoch===snap.epoch&&(!page.hasMore||page.rows.length));
-      s=list(id);
-      if(accounts.get(id)!==a||s.paused)return;
+    const floor = Math.min(...snap.rows.map((r) => Number(r.id)));
+    if (
+      box?.page &&
+      low + 1 < floor &&
+      high > low &&
+      (snap.hasMore || snap.rows.length >= 100)
+    ) {
+      page = await box.page(a, snap.epoch, low, high);
+      check(page.epoch === snap.epoch && (!page.hasMore || page.rows.length));
+      s = list(id);
+      if (accounts.get(id) !== a || s.paused) return;
     }
     const replied = new Set(
       s.jobs.some((p) => p.trigger === "delay")
@@ -519,27 +587,47 @@ export function workflows(
       },
     ];
     for (const p of jobs) {
-      if(p.paused)continue;
-      if(p.trigger==="arrival"&&p.id!=="auto"){
-        if(!starts.has(p.id))continue;
-        const start=starts.get(p.id);
-        if(p.cursor?.epoch===snap.epoch&&p.cursor.high>start)continue;
-        const batch=[...(page??snap).rows].sort((a,b)=>Number(a.id)-Number(b.id));
-        let cursor=start,blocked=false;
-        for(const row of batch){
-          const uid=Number(row.id);
-          if(uid<=cursor||uid>high)continue;
-          const key=[p.id,snap.epoch,row.id,""].join(":");
-          if(matches(p,row)&&!box?.restored(id,snap.epoch,row.id)&&!s.events.some(e=>e.key===key)&&!s.history?.includes(key)){
-            if(!enqueue(s,snap,row,p,key)){blocked=true;break;}
+      if (p.paused) continue;
+      if (p.trigger === "arrival" && p.id !== "auto") {
+        if (!starts.has(p.id)) continue;
+        const start = starts.get(p.id);
+        if (p.cursor?.epoch === snap.epoch && p.cursor.high > start) continue;
+        const batch = [...(page ?? snap).rows].sort(
+          (a, b) => Number(a.id) - Number(b.id),
+        );
+        let cursor = start,
+          blocked = false;
+        for (const row of batch) {
+          const uid = Number(row.id);
+          if (uid <= cursor || uid > high) continue;
+          const key = [p.id, snap.epoch, row.id, ""].join(":");
+          if (
+            matches(p, row) &&
+            !box?.restored(id, snap.epoch, row.id) &&
+            !s.events.some((e) => e.key === key) &&
+            !s.history?.includes(key)
+          ) {
+            if (!enqueue(s, snap, row, p, key)) {
+              blocked = true;
+              break;
+            }
           }
-          cursor=uid;
+          cursor = uid;
         }
-        p.cursor={epoch:snap.epoch,high:blocked||page?.hasMore?cursor:Math.max(cursor,high),backlog:blocked||!!page?.hasMore};
+        p.cursor = {
+          epoch: snap.epoch,
+          high: blocked || page?.hasMore ? cursor : Math.max(cursor, high),
+          backlog: blocked || !!page?.hasMore,
+        };
         continue;
       }
-      if(!continuous)continue;
-      if(p.trigger==="friday" && (date.getDay()!==(p.weekday??5)||date.toTimeString().slice(0,5)<(p.time??"00:00")))continue;
+      if (!continuous) continue;
+      if (
+        p.trigger === "friday" &&
+        (date.getDay() !== (p.weekday ?? 5) ||
+          date.toTimeString().slice(0, 5) < (p.time ?? "00:00"))
+      )
+        continue;
       if (
         p.trigger === "friday" &&
         p.steps.includes("report") &&
@@ -566,13 +654,14 @@ export function workflows(
           state.events.unshift({
             key,
             status: p.ai ? "queued" : "done",
-            job:p.id,name:p.name,
+            job: p.id,
+            name: p.name,
             digest: p.ai ? true : undefined,
             engine: "local",
             created: Date.now(),
             epoch: snap.epoch,
             message: selected[0].id,
-            subject:p.name||(p.es?"Resumen semanal":"Weekly digest"),
+            subject: p.name || (p.es ? "Resumen semanal" : "Weekly digest"),
             steps: p.steps,
             summary: p.es
               ? selected.length +
@@ -641,7 +730,13 @@ export function workflows(
       snap = cache.load(id);
     check(a && a.kind === "imap");
     const s = list(id);
-    const newJob=p=>({...p,id:randomUUID(),...(p.trigger==="arrival"&&box?.page&&snap?{cursor:{epoch:snap.epoch,high:highest(snap)}}:{})});
+    const newJob = (p) => ({
+      ...p,
+      id: randomUUID(),
+      ...(p.trigger === "arrival" && box?.page && snap
+        ? { cursor: { epoch: snap.epoch, high: highest(snap) } }
+        : {}),
+    });
     if (op === "list") return s;
     if (op === "pause") {
       s.paused = true;
@@ -649,31 +744,46 @@ export function workflows(
       save(id, s);
     } else if (op === "resume") {
       s.paused = false;
+      for (const job of s.jobs)
+        if (!job.catchUp && snap && job.cursor)
+          job.cursor = { epoch: snap.epoch, high: highest(snap) };
       save(id, s);
-    } else if (["remove","update","disable","enable"].includes(op)) {
-      const index=s.jobs.findIndex(j=>j.id===b.job);
-      check(index>=0);
-      if(op==="disable"||op==="enable"){
-        const job=s.jobs[index];
-        job.paused=op==="disable";
-        if(!job.paused&&!job.catchUp&&snap&&job.cursor)job.cursor={epoch:snap.epoch,high:highest(snap)};
-      }else{
+    } else if (["remove", "update", "disable", "enable"].includes(op)) {
+      const index = s.jobs.findIndex((j) => j.id === b.job);
+      check(index >= 0);
+      if (op === "disable" || op === "enable") {
+        const job = s.jobs[index];
+        job.paused = op === "disable";
+        if (!job.paused && !job.catchUp && snap && job.cursor)
+          job.cursor = { epoch: snap.epoch, high: highest(snap) };
+      } else {
         // A new revision never inherits queued operations or their approvals.
-        if(op==="update"){
-          check(b.confirm===true);
-          s.jobs[index]={...newJob(validate(b.plan)),paused:!!s.jobs[index].paused};
-        }else s.jobs.splice(index,1);
-        for(const e of s.events)
-          if((live(e)||["pending","failed"].includes(e.status))&&(e.job===b.job||e.key.startsWith(b.job+":"))){
-            e.status="dismissed";delete e.draft;delete e.at;
+        if (op === "update") {
+          check(b.confirm === true);
+          s.jobs[index] = {
+            ...newJob(validate(b.plan)),
+            paused: !!s.jobs[index].paused,
+          };
+        } else s.jobs.splice(index, 1);
+        for (const e of s.events)
+          if (
+            (live(e) || ["pending", "failed"].includes(e.status)) &&
+            (e.job === b.job || e.key.startsWith(b.job + ":"))
+          ) {
+            e.status = "dismissed";
+            delete e.draft;
+            delete e.at;
           }
       }
-      save(id,s);
+      save(id, s);
     } else if (op === "create") {
       const p = validate(b.plan);
       check(s.jobs.length < 30 && b.confirm === true);
       if (
-        !s.jobs.some(({ id, paused, cursor, ...j }) => JSON.stringify(j) === JSON.stringify(p))
+        !s.jobs.some(
+          ({ id, paused, cursor, ...j }) =>
+            JSON.stringify(j) === JSON.stringify(p),
+        )
       )
         s.jobs.push(newJob(p));
       save(id, s);
@@ -684,9 +794,11 @@ export function workflows(
       if (op === "preview")
         return {
           matches: matches(p, row),
-          ...(await inspect(id, a, snap, row, route(p,row), false).catch((e) => {
-            throw e instanceof AiError ? Error("ai:" + e.message) : e;
-          })),
+          ...(await inspect(id, a, snap, row, route(p, row), false).catch(
+            (e) => {
+              throw e instanceof AiError ? Error("ai:" + e.message) : e;
+            },
+          )),
         };
       check(!s.paused && b.confirm === true && matches(p, row));
       const key = "once:" + snap.epoch + ":" + row.id + ":" + JSON.stringify(p);
@@ -696,13 +808,14 @@ export function workflows(
     } else {
       const e = s.events.find((x) => x.key === b.key);
       check(e);
-      if(op==="approve"||op==="retry")check(!s.jobs.some(j=>j.id===e.job&&j.paused));
+      if (op === "approve" || op === "retry")
+        check(!s.jobs.some((j) => j.id === e.job && j.paused));
       if (op === "retry") {
         check(
           !s.paused &&
             ["failed", "interrupted", "paused"].includes(e.status) &&
             e.epoch === snap?.epoch &&
-            (box?.page||snap.rows.some((row) => row.id === e.message)),
+            (box?.page || snap.rows.some((row) => row.id === e.message)),
         );
         e.status = "queued";
         save(id, s);
@@ -714,6 +827,16 @@ export function workflows(
         delete e.draft;
         delete e.at;
         save(id, s);
+      } else if (op === "acknowledge") {
+        check(
+          e.status === "uncertain" &&
+            b.confirm === true &&
+            !running.has(id + "|" + e.key),
+        );
+        e.status = "verified";
+        delete e.at;
+        delete e.draft;
+        save(id, s);
       } else if (op === "notified") {
         e.notified = true;
         save(id, s);
@@ -722,26 +845,54 @@ export function workflows(
           !s.paused &&
             e.status === "pending" &&
             e.epoch === snap?.epoch &&
-            (box?.page||snap.rows.some((r) => r.id === e.message)) &&
+            (box?.page || snap.rows.some((r) => r.id === e.message)) &&
             e.changes[0] === b.action &&
             e.target === b.target &&
             b.confirm === true,
         );
         e.status = "uncertain";
         save(id, s);
-        await write(a, {
-          change: b.action,
-          target: e.target,
-          epoch: e.epoch,
-          message: e.message,
-        });
-        if (accounts.get(id) !== a) throw Error("expired");
-        const state = get(id),
-          item = state.events.find((x) => x.key === b.key);
-        if (item) {
-          item.changes.shift();
-          item.status = item.changes.length || item.draft ? "pending" : "done";
-          save(id, state);
+        const lock = id + "|" + e.key;
+        running.add(lock);
+        try {
+          let receipt;
+          if (box?.call) {
+            const ids = [encodeId(id, e.epoch, e.message, "INBOX")];
+            receipt = await box.call(
+              b.action === "move" ? "move_mail" : "mark_mail",
+              b.action === "move"
+                ? { ids, folder: e.target }
+                : { ids, as: b.action },
+              id,
+            );
+            check(
+              receipt.actions.length === 1 &&
+                receipt.actions[0].status === "done" &&
+                receipt.actions[0].count === 1,
+            );
+          } else
+            await write(a, {
+              change: b.action,
+              target: e.target,
+              epoch: e.epoch,
+              message: e.message,
+            });
+          if (accounts.get(id) !== a) throw Error("expired");
+          const state = get(id),
+            item = state.events.find((x) => x.key === b.key);
+          if (item) {
+            item.changes.shift();
+            if (receipt?.actions[0].can_undo)
+              item.actions = [
+                ...(item.actions ?? []),
+                receipt.actions[0].action,
+              ];
+            item.status =
+              item.changes.length || item.draft ? "pending" : "done";
+            save(id, state);
+          }
+        } finally {
+          running.delete(lock);
         }
       } else throw Error("invalid");
     }
