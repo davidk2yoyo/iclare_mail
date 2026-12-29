@@ -17,12 +17,18 @@ function check(x) {
 }
 function validate(p) {
   check(p && typeof p.es === "boolean");
-  const { es, ai, auto, ...proposal } = p;
+  const { es, ai, auto, name,icon,instructions,...proposal } = p;
+  const safe=(s,max)=>s===undefined||(typeof s==="string"&&s.length<=max&&!/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(s));
+  check(safe(name,80)&&safe(instructions,600));
+  check(!icon||["mark","orbit","inbox","finance","follow"].includes(icon));
   check(validProposal(proposal));
   check(auto === undefined || typeof auto === "boolean");
   check(!p.steps.includes("sort") || (ai && !p.steps.includes("move")));
   return {
     ...proposal,
+    ...(name?.trim()?{name:name.trim()}:{}),
+    ...(icon?{icon}:{}),
+    ...(instructions?.trim()?{instructions:instructions.trim()}:{}),
     match: p.match.trim(),
     target: p.target.trim(),
     es,
@@ -96,7 +102,7 @@ export function workflows(
     return (
       !s.paused &&
       (s.events.some(live) ||
-        s.jobs.length ||
+        s.jobs.some(j=>!j.paused) ||
         Object.values(replies.get(id).current.levels).includes("draft"))
     );
   };
@@ -110,7 +116,7 @@ export function workflows(
     const s = get(id);
     s.events = s.events.filter(
       (e) =>
-        e.created > Date.now() - 14 * day ||
+        protectedEvent(e) || e.created > Date.now() - 14 * day ||
         (e.at && !e.notified && e.at > Date.now() - 14 * day),
     );
     for (const e of s.events)
@@ -145,7 +151,7 @@ export function workflows(
       subject: row.subject,
       status: "queued",
       steps: p.steps,
-      job: p.id,
+      job: p.id, name:p.name,
       plan: p.id ? undefined : p,
     });
     return true;
@@ -159,6 +165,7 @@ export function workflows(
     try {
       return await ai.write({
         ...brief,
+        ...(p.instructions?{text:p.instructions+"\n"+brief.text}:{}),
         provider: p.ai.provider,
         language: p.es ? "es" : "en",
       });
@@ -172,7 +179,7 @@ export function workflows(
       name = p.id ?? "once";
     if (s.spent?.day !== today) s.spent = { day: today, jobs: {} };
     const used = s.spent.jobs[name] ?? 0;
-    if (s.paused) throw Error("paused");
+    if (s.paused || (p.id&&!s.jobs.some(j=>j.id===p.id&&!j.paused))) throw Error("paused");
     if (used >= p.ai.daily) throw new AiError("cap");
     s.spent.jobs[name] = used + 1;
     save(id, s);
@@ -312,6 +319,7 @@ export function workflows(
         : job === "once"
           ? e.plan
           : s.jobs.find((j) => j.id === job);
+    if(p?.paused)return;
     if (
       !p ||
       !row ||
@@ -341,7 +349,7 @@ export function workflows(
       if (!event || event.status !== "reading") return;
       Object.assign(
         event,
-        next.paused
+        next.paused || next.jobs.some(j=>j.id===job&&j.paused)
           ? { status: "paused" }
           : {
               ...info,
@@ -381,7 +389,7 @@ export function workflows(
       // A message with a reply to review stays in the inbox.
       if (
         !change ||
-        s.paused ||
+        s.paused || s.jobs.some(j=>j.id===e.job&&j.paused) ||
         e.status !== "pending" ||
         (change === "move" && e.draft)
       )
@@ -478,6 +486,7 @@ export function workflows(
       },
     ];
     for (const p of jobs) {
+      if(p.paused)continue;
       if (p.trigger === "friday" && date.getDay() !== 5) continue;
       if (
         p.trigger === "friday" &&
@@ -505,6 +514,7 @@ export function workflows(
           state.events.unshift({
             key,
             status: p.ai ? "queued" : "done",
+            job:p.id,name:p.name,
             digest: p.ai ? true : undefined,
             engine: "local",
             created: Date.now(),
@@ -587,17 +597,28 @@ export function workflows(
     } else if (op === "resume") {
       s.paused = false;
       save(id, s);
-    } else if (op === "remove") {
-      s.jobs = s.jobs.filter((j) => j.id !== b.job);
-      for (const e of s.events)
-        if (live(e) && (e.job === b.job || e.key.startsWith(b.job + ":")))
-          e.status = "dismissed";
-      save(id, s);
+    } else if (["remove","update","disable","enable"].includes(op)) {
+      const index=s.jobs.findIndex(j=>j.id===b.job);
+      check(index>=0);
+      if(op==="disable"||op==="enable"){
+        s.jobs[index].paused=op==="disable";
+      }else{
+        // A new revision never inherits queued operations or their approvals.
+        if(op==="update"){
+          check(b.confirm===true);
+          s.jobs[index]={...validate(b.plan),id:randomUUID(),paused:!!s.jobs[index].paused};
+        }else s.jobs.splice(index,1);
+        for(const e of s.events)
+          if((live(e)||["pending","failed"].includes(e.status))&&(e.job===b.job||e.key.startsWith(b.job+":"))){
+            e.status="dismissed";delete e.draft;delete e.at;
+          }
+      }
+      save(id,s);
     } else if (op === "create") {
       const p = validate(b.plan);
       check(s.jobs.length < 30 && b.confirm === true);
       if (
-        !s.jobs.some(({ id, ...j }) => JSON.stringify(j) === JSON.stringify(p))
+        !s.jobs.some(({ id, paused, cursor, ...j }) => JSON.stringify(j) === JSON.stringify(p))
       )
         s.jobs.push({ ...p, id: randomUUID() });
       save(id, s);
@@ -620,6 +641,7 @@ export function workflows(
     } else {
       const e = s.events.find((x) => x.key === b.key);
       check(e);
+      if(op==="approve"||op==="retry")check(!s.jobs.some(j=>j.id===e.job&&j.paused));
       if (op === "retry") {
         check(
           !s.paused &&

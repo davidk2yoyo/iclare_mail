@@ -228,7 +228,7 @@ function Mailbox({
     sessionStorage.getItem("mail.view." + chosen) === "mail" ? "mail" : "home",
   );
   const [launch, start] = useState({ text: "", n: 0 });
-  const [preset, template] = useState<AgentPreset>();
+  const [preset, template] = useState<Omit<AgentPreset,"description">>();
   const view = owner ? space : "mail";
   const outside = view !== "mail";
   const hasRail = !!owner || accounts.some((a) => restore && a.kind === "imap");
@@ -1375,7 +1375,7 @@ function Mailbox({
                   }}
                   create={(p) => {
                     go("automation");
-                    template(p);
+                    const {description,...fields}=p;template(fields);
                   }}
                 />
               ) : (

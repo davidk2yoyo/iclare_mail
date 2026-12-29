@@ -109,3 +109,22 @@ test("Unmatched one-offs are rejected, expired history rotates and reminders sur
   assert.equal(read().events.length, 250);
   assert.equal(calls, 2);
 });
+test("Pausing and replacing an agent revokes its pending approvals, without affecting the next agent",async()=>{
+ const {engine,read}=fixture(async()=>({runs:[]}));
+ const make=name=>engine.run({id,op:"create",confirm:true,plan:{...plan,steps:["star"],name}});
+ await make("A");await make("B");
+ const job=read().jobs[0].id;
+ await engine.run({id,op:"disable",job});
+ await engine.receive(id,a,before,snap);
+ assert.equal(read().events.length,32);
+ assert.ok(read().events.every(e=>e.name==="B"));
+ await engine.run({id,op:"enable",job});
+ await engine.receive(id,a,before,snap);
+ const old=read().events.find(e=>e.name==="A");
+ assert.equal(old.status,"pending");
+ await engine.run({id,op:"update",job,plan:{...plan,name:"C"},confirm:true});
+ assert.equal(read().events.find(e=>e.key===old.key).status,"dismissed");
+ assert.ok(read().events.filter(e=>e.name==="B").every(e=>e.status==="pending"));
+ await assert.rejects(engine.run({id,op:"approve",key:old.key,action:"star",target:"",confirm:true}));
+ await assert.rejects(engine.run({id,op:"update",job,plan,confirm:true}));
+});

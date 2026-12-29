@@ -62,3 +62,10 @@
 .nativeMail .spaceToolbar button.aiShortcut{margin-left:auto}
 .nativeMail .spacePrompt textarea:focus-visible{outline:none}
 .nativeMail .spaceCanvas .spaceStats{color:var(--text)}
+.flowIdentity{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:12px;overflow-wrap:anywhere}
+.flowIdentity img{width:40px}
+.flowIdentity input{min-width:0}
+.flowIdentity label{min-width:0}
+.desk .flowIdentity select{width:auto;max-width:108px}
+.spaceStudio .flowEditor>label:not(.deskAi){border-inline-start:2px solid var(--line);padding-inline-start:12px}
+.spaceStudio .deskLine button[aria-pressed=true]{font-weight:650}

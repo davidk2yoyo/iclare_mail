@@ -21,7 +21,7 @@ import { calendar } from "./MailAgent";
 import { MailChat, scopedTool } from "./MailChat";
 import type { AiPart } from "./AiCenter";
 import "./desk.css";
-type Plan = {
+type Plan = {name?:string;icon?:string;instructions?:string;
   match: string;
   trigger: string;
   target: string;
@@ -29,7 +29,7 @@ type Plan = {
   es: boolean;
   auto?: boolean;
 };
-type Event = {
+type Event = {job?:string;name?:string;
   actions?: string[];
   engine?: "ai" | "local";
   request?: string;
@@ -57,7 +57,7 @@ type Event = {
 };
 type View = {
   jobs: (Plan & {
-    id: string;
+    id: string;paused?:boolean;cursor?:unknown;
     ai?: { provider: string; model: string; daily: number };
   })[];
   events: Event[];
@@ -271,6 +271,7 @@ export function Studio({
       "arrival",
     ],
   ];
+  const [editing,revise]=useState<string>();
   const [q, ask] = useState(wish ?? ""),
     [plan, set] = useState<Plan|undefined>(preset),
     [view, show] = useState<View>({ jobs: [], events: [], paused: false }),
@@ -421,6 +422,7 @@ export function Studio({
           ? { provider, model, daily }
           : undefined;
       const data = {
+        ...(op==="update"?{job:editing}:{}),
         plan: plan && {
           ...plan,
           auto: (acts && plan.auto) || undefined,
@@ -435,7 +437,8 @@ export function Studio({
         display(await request<Event>("workflows", { id, op, ...data }));
       else {
         show(await api(op, data));
-        if (["create", "once"].includes(op)) {
+        if (["create","update", "once"].includes(op)) {
+          revise(undefined);
           set(undefined);
           select(op === "once" ? 2 : 0);
           say(
@@ -478,14 +481,15 @@ export function Studio({
     say("");
   }
   function template(i: number) {
-    const [, match, steps, trigger] = samples[i];
+    revise(undefined);
+    const [name, match, steps, trigger] = samples[i];
     edit({
-      match,
+      name,match,
       steps,
       trigger,
       target: i === 3 ? samples[3][0] : "",
       es,
-      ...(i === 5 ? { auto: true } : {}),
+
     });
   }
   function interpret() {
@@ -724,7 +728,13 @@ export function Studio({
             </button>
           ))}
           {plan && (
-            <div className="deskCard">
+            <div className="deskCard flowEditor">
+              <div className="flowIdentity">
+              <img alt="" src={"/brand/"+(plan.icon||"orbit")+".svg"}/>
+              <label>{t("Agent name","Nombre del agente")}<input maxLength={80} value={plan.name??""} onChange={e=>edit({...plan,name:e.target.value})}/></label>
+              <select aria-label={t("Icon","Icono")} value={plan.icon??"orbit"} onChange={e=>edit({...plan,icon:e.target.value})}>{["orbit","inbox","finance","follow","mark"].map((k,i)=><option key={k} value={k}>{[t("Orbit","Órbita"),t("Mail","Correo"),t("Finance","Finanzas"),t("Follow-up","Seguimiento"),"iClare"][i]}</option>)}</select>
+              </div>
+              {editing&&<small>{t("Saving replaces this version and cancels its unfinished tasks.","Guardar reemplaza esta versión y cancela sus tareas pendientes.")}</small>}
               <label>
                 1 · {t("When", "Cuándo")}
                 <select
@@ -830,6 +840,7 @@ export function Studio({
                   )}
                 </small>
               )}
+              {withAi && <label>{t("AI instructions for this agent","Instrucciones de IA para este agente")}<input maxLength={600} value={plan.instructions??""} onChange={e=>edit({...plan,instructions:e.target.value})}/></label>}
               {readable && isProvider(provider) && (
                 <>
                   <label className="deskAi">
@@ -906,13 +917,14 @@ export function Studio({
                 <button
                   className="primary"
                   disabled={busy || blocked || !plan.steps.length}
-                  onClick={() => run("create")}
+                  onClick={() => run(editing?"update":"create")}
                 >
-                  {withAi
+                  {editing?t("Save changes","Guardar cambios"):withAi
                     ? t("Activate with AI", "Activar con IA")
                     : t("Activate", "Activar")}
                 </button>
               </div>
+              <button onClick={()=>{revise(undefined);set(undefined);display(undefined)}}>{t("Cancel","Cancelar")}</button>
               {preview && (
                 <div role="status">
                   <b>
@@ -924,7 +936,8 @@ export function Studio({
             </div>
           )}
           {view.jobs.map((j) => (
-            <div key={j.id} className="deskCard">
+            <div key={j.id} className="deskCard savedAgent">
+              <div className="flowIdentity"><img alt="" src={"/brand/"+(j.icon||"orbit")+".svg"}/><strong>{j.name||t("Automation","Automatización")}</strong><small>{j.paused||view.paused?t("Paused","En pausa"):t("Active","Activo")}</small></div>
               <b>
                 {j.match || t("All", "Todos")} ·{" "}
                 {j.steps.map((k) => labels[k]).join(" → ")}
@@ -953,9 +966,17 @@ export function Studio({
                   )}
                 </small>
               )}
-              <button onClick={() => run("remove", { job: j.id })}>
+              <div className="deskLine">
+              <button disabled={busy} onClick={()=>run(j.paused?"enable":"disable",{job:j.id})}>{j.paused?t("Resume","Reanudar"):t("Pause","Pausar")}</button>
+              {[false,true].map(copy=><button key={String(copy)} disabled={busy} onClick={()=>{
+                 const {id,paused,ai,cursor,...base}=j;
+                 revise(copy?undefined:id);allowAi(!!ai);cap(ai?.daily??20);
+                 edit({...base,auto:copy?false:base.auto,name:copy?((base.name||"")+" "+t("Copy","Copia")).slice(-80):base.name});
+                 requestAnimationFrame(()=>document.querySelector(".flowEditor")?.scrollIntoView({block:"center"}));
+              }}>{copy?t("Duplicate","Duplicar"):t("Edit","Editar")}</button>)}
+              <button disabled={busy} onClick={() => {if(confirm(t("Remove this agent and cancel its pending tasks?","¿Quitar este agente y cancelar sus tareas pendientes?")))void run("remove", { job: j.id })}}>
                 {t("Remove", "Quitar")}
-              </button>
+              </button></div>
             </div>
           ))}
         </>
@@ -966,7 +987,7 @@ export function Studio({
           )}
           {(tab === 1 ? pending : view.events).map((e) => (
             <div key={e.key} className="deskCard">
-              <b>{state[e.status]}</b>
+              <b>{e.name&&e.name+" · "}{state[e.status]}</b>
               {e.created && (
                 <small>
                   {new Date(e.created).toLocaleString(es ? "es" : "en", {
