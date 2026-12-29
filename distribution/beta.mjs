@@ -125,6 +125,11 @@ const notes =
   "\n";
 writeFileSync(join(cwd, "notes.md"), notes);
 const title = "iClare Mail " + version + " · Beta pública";
+// A previously created tag could point at a different source tree.
+const refs = api("git/matching-refs/tags/" + tag);
+assert.ok(
+  !refs.some((r) => r.ref === "refs/tags/" + tag && r.object.sha !== commit),
+);
 const all = api("releases?per_page=100");
 let draft = all.find((r) => r.tag_name === tag);
 const release = (...args) => gh("release", ...args, "-R", repo);

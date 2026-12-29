@@ -1352,3 +1352,52 @@ footer > span {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Version metadata is owned by a single published release. */
+.overline strong {
+  font-weight: 700;
+  border-right: 1px solid #18559938;
+  padding-right: 10px;
+}
+.channel, .releaseLinks, .entries h3 {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+.channel:has([hidden]) { display:none }
+.channel { margin-bottom: 18px; }
+.releaseBadge {
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--paper);
+  font-weight: 680;
+  color: var(--blue);
+}
+.channel time, .entries time, #testWarning { font-size: 14px; color: var(--grey); font-weight:450; }
+.entries h3 { justify-content: space-between; }
+.entries article { padding-left: 0; }
+.releaseLinks { gap: 14px 30px; margin-top: 26px; }
+.releaseLinks a:not([hidden]), .historyLink {
+  display: inline-flex;
+  align-items:center;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 580;
+  color:var(--blue);
+}
+#releaseNotes { text-decoration:none; }
+.releaseLinks a:hover, .historyLink:hover, .entries a:hover {text-decoration: underline;}
+.systems article:not(.preferred) > small { display:none; }
+.systems article:has(.package[aria-disabled]) { box-shadow:none; background:transparent; }
+.systems article:has(.package[aria-disabled]) .package small { display:none; }
+.systems article:has(.package[aria-disabled]) .package { background:var(--paper); }
+.systems .package[aria-disabled] { cursor:default; }
+@media(max-width:820px){
+  .systems article.preferred { order:-1; }
+  .systems article:has(.package[aria-disabled]) { order:1; display:flex; flex-wrap:wrap; gap:10px;align-items:center;justify-content:space-between; }
+  .systems article:has(.package[aria-disabled]) .package { margin:0; padding:0; border:0; background:none; font-size:14px; }
+  .package[aria-disabled] .icon{display:none}
+}

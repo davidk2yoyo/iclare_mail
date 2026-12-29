@@ -219,3 +219,7 @@ Show the chosen inbox color immediately on the account card and message list. Al
 ## Desktop releases
 
 Use a single repository for source, contributions and downloads. The Release workflow builds Windows, macOS and Linux installers and checks published files. The website follows the latest stable release.
+
+## Web · Beta pública
+
+La web muestra la versión de escritorio publicada, sus novedades y las descargas disponibles por sistema. GitHub Actions permite publicar una beta con instaladores verificados sin modificar la versión estable.

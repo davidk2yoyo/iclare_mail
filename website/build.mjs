@@ -33,7 +33,7 @@ for (const lang of ["es", "en"]) {
     ["community", t("Comunidad", "Community")],
   ];
   const github = `<a class="gitMark" href="https://github.com/${release.repository}" title="${release.repository}"><img src="assets/github.svg" width="24" height="24" alt="GitHub"><span>${t("Ver proyecto", "View project")}</span></a>`;
-  const download = t("Descargas", "Downloads");
+  const download = t("Descargar gratis", "Download free");
   const heading = t("Tu correo,", "Your email,");
   const twist = t("tus agentes.", "your agents.");
   const intro = t(
@@ -80,8 +80,8 @@ for (const lang of ["es", "en"]) {
     [
       t("¿Cómo consigo la aplicación?", "How can I get the app?"),
       t(
-        "Elige tu sistema en Descargas. Cuando esté disponible, podrás bajar la última versión estable sin una cuenta de GitHub.",
-        "Choose your platform under Downloads. Once available, you can get the latest stable version without a GitHub account.",
+        "Elige tu sistema en Descargas. Puedes bajar la aplicación sin una cuenta de GitHub. Las versiones beta son de prueba y pueden contener errores.",
+        "Choose your platform under Downloads. You can download the app without a GitHub account. Beta versions are test builds and may contain bugs.",
       ),
     ],
     [
@@ -171,7 +171,7 @@ for (const lang of ["es", "en"]) {
  <section class="hero">
   <div class="flight left" aria-hidden="true"><svg viewBox="0 0 400 180"><path d="M-8 154C110 184 215 57 151 66S151 210 337 34"/></svg><img src="assets/plane.svg" alt=""></div>
   <div class="flight right" aria-hidden="true"><svg viewBox="0 0 400 180"><path d="M404 141C221 113 231 22 268 42S248 193 73 65"/></svg><img src="assets/plane.svg" alt=""></div>
-  <div class="overline">${icon("color-shield-checkmark")}${t("Gratis · Licencia Apache 2.0", "Free · Apache 2.0 license")}</div>
+  <a class="overline" href="#downloads">${icon("color-shield-checkmark")}<strong data-version hidden></strong>${t("Gratis · Apache 2.0", "Free · Apache 2.0")}</a>
   <h1>${heading} <em>${twist}</em></h1>
   <p>${intro}</p>
   <div class="calls">
@@ -267,18 +267,18 @@ for (const lang of ["es", "en"]) {
  </section>
  <section class="downloads block" id="downloads" data-repository="${release.repository}">
   <div class="wrap">
-   <div class="eyebrow">iClare Mail · ${t("Escritorio", "Desktop")}</div>
+   <div class="channel"><span class="releaseBadge" data-version hidden></span><time id="published"></time></div>
    <h2>${t("Elige tu", "Choose your")} <em>${t("sistema.", "platform.")}</em></h2>
    <p id="releaseStatus" role="status">${t("Activa JavaScript para consultar las descargas.", "Enable JavaScript to check downloads.")}</p>
-   <a id="releaseNotes" href="https://github.com/${release.repository}/releases">${t("Versiones y notas en GitHub", "Releases and notes on GitHub")}</a>
+
    <div class="systems">${[
      [
        "windows",
        "Windows",
        "x64 · Setup.exe",
        t(
-         "Abre iClare-Mail-Setup.exe. Incluye Node 24.",
-         "Open iClare-Mail-Setup.exe. Node 24 included.",
+         "Windows 10 y 11. Incluye Node.js 24.",
+         "Windows 10 and 11. Includes Node.js 24.",
        ),
      ],
      [
@@ -307,44 +307,20 @@ for (const lang of ["es", "en"]) {
          format,
          note,
        ]) => `<article data-system="${id}"><h3><img src="assets/${id}.svg" width="34" height="34" alt="">${label}</h3>
-   <a class="package" data-file="${release.packages[id]}" aria-disabled="true"><span><span class="action">${t("Sin verificar", "Not verified")}</span><small>${format}</small></span>${icon("download")}</a><p>${note}</p></article>`,
+   <a class="package" data-file="${release.packages[id]}" aria-disabled="true"><span><span class="action">${t("Sin verificar", "Not verified")}</span><small>${format}<span class="fileSize"></span></small></span>${icon("download")}</a><p class="requirements">${note}</p></article>`,
      )
      .join("")}</div>
+   <p id="testWarning" hidden>${t("Versión de prueba sin firma de editor. Verifica el archivo antes de instalar y mantén activas las protecciones de tu equipo.", "Unsigned test build. Verify the file before installing and keep your device protections on.")}</p>
+   <div class="releaseLinks">
+    <a id="releaseNotes" href="https://github.com/${release.repository}/releases">${icon("history")}${t("Versiones en GitHub", "GitHub releases")}</a>
+    <a id="checksums" hidden>${icon("shield-check")}SHA-256</a>
+    <a href="https://github.com/${release.repository}/issues/new">${icon("message-circle")}${t("Informar de un problema", "Report an issue")}</a>
+   </div>
   </div>
  </section>
  <section class="wrap block journal" id="updates">
   <div><div class="eyebrow">${t("Historial de cambios", "Change log")}</div><h2>${t("Lo", "What’s")} <em>${t("nuevo.", "new.")}</em></h2></div>
-  <div class="entries">${[
-    [
-      "0.10.0",
-      t("Configura tu correo paso a paso", "Guided account setup"),
-      t(
-        "Elige el idioma, personaliza tus cuentas y configura IMAP, POP3 y SMTP desde la app. Windows estrena instalador.",
-        "Choose a language, personalize your accounts and set up IMAP, POP3 and SMTP in the app. Windows now has an installer.",
-      ),
-    ],
-    [
-      "v9",
-      t("Agentes con aprobación", "Agent approvals"),
-      t(
-        "Revisa las acciones propuestas, aprueba solo las que quieras y deshaz los cambios compatibles.",
-        "Review proposals, approve selected actions and undo supported changes.",
-      ),
-    ],
-    [
-      "v8",
-      t("Todas tus cuentas juntas", "All your accounts together"),
-      t(
-        "Una bandeja unificada con colores por cuenta, adjuntos bajo demanda y confirmación antes de enviar.",
-        "One inbox with account colors, on-demand attachments and confirmation before sending.",
-      ),
-    ],
-  ]
-    .map(
-      ([v, a, b]) =>
-        `<article><small>${v}</small><h3>${a}</h3><p>${b}</p></article>`,
-    )
-    .join("")}</div>
+  <div><div class="entries"></div><a class="historyLink" href="https://github.com/${release.repository}/releases">${t("Ver todo el historial", "View all releases")} ${icon("arrow-up-right")}</a></div>
  </section>
  <section id="community" class="wrap community"><h2>${t("Participa en", "Join")} <em>iClare Mail.</em></h2>
  <div>${github}<button id="shareSite">${icon("share")}${t("Compartir web", "Share website")}</button>

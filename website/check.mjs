@@ -44,24 +44,42 @@ try {
     const errors = [];
     const repo = "https://github.com/davidk2yoyo/iclare_mail";
     const api =
-      "https://api.github.com/repos/davidk2yoyo/iclare_mail/releases/latest";
+      "https://api.github.com/repos/davidk2yoyo/iclare_mail/releases?per_page=30";
     const files = [
       "iClare-Mail-Setup.exe",
       "iClare-Mail-macOS.pkg",
       "iClare-Mail-Linux.deb",
     ];
     const release = {
-      tag_name: "v1.2.3",
+      tag_name: "beta-0.34.0",
+      published_at: "2026-12-29T10:00:00Z",
+      body: "## Español\n\nRetoma las conversaciones de Clara.\n\n## English\n\nResume your Clara conversations.",
       draft: false,
-      prerelease: false,
-      assets: files.map((name) => ({ name, state: "uploaded", size: 42 })),
+      prerelease: true,
+      assets: files.map((name) => ({
+        name,
+        state: "uploaded",
+        size: 15500000,
+      })),
     };
+    release.assets.push({
+      name: "SHA256SUMS.txt",
+      state: "uploaded",
+      size: 240,
+    });
+    let payload = [
+      { ...release, tag_name: "beta-0.9.0" },
+      release,
+      { ...release, tag_name: "beta-0.35.0", draft: true },
+      { ...release, tag_name: "beta-9.0.0", assets: [] },
+      { ...release, tag_name: "beta-5.0.0/../" },
+    ];
     let status = 200;
     await p.route(
       (url) => url.href === api,
-      (route) => route.fulfill({ status, json: release }),
+      (route) => route.fulfill({ status, json: payload }),
     );
-    const external = (url) => !url.startsWith(api.split("/latest")[0]);
+    const external = (url) => !url.startsWith(api);
     p.setDefaultTimeout(6500);
     p.on("pageerror", (err) => errors.push(err.message));
     p.on("request", (r) => {
@@ -122,9 +140,19 @@ try {
     await p.waitForSelector(".package[href]");
     assert.deepEqual(
       await p.locator(".package").evaluateAll((a) => a.map((x) => x.href)),
-      files.map((name) => repo + "/releases/latest/download/" + name),
+      files.map((name) => repo + "/releases/download/beta-0.34.0/" + name),
     );
-    assert.match(await p.locator("#releaseStatus").innerText(), /v1\.2\.3/);
+    assert.equal(await p.locator(".releaseBadge").innerText(), "Beta 0.34.0");
+    assert.equal(
+      await p.locator(".overline strong").innerText(),
+      "Beta 0.34.0",
+    );
+    assert.equal(
+      await p.locator("#checksums").getAttribute("href"),
+      repo + "/releases/download/beta-0.34.0/SHA256SUMS.txt",
+    );
+    assert.match(await p.locator(".entries p").first().innerText(), /Retoma/);
+    assert.ok(await p.locator("#testWarning").isVisible());
     if (process.env.SCREENSHOTS)
       await p
         .locator("#downloads")
@@ -147,7 +175,7 @@ try {
     assert.match(await p.locator(".story:visible").innerText(), /cliente/);
     await click("summary");
     assert.equal(await p.locator("details[open]").count(), 1);
-    release.assets.pop();
+    release.assets = release.assets.filter((a) => a.name !== files[1]);
     await click(".lang");
     await p.waitForURL("**/en.html");
     assert.match(await p.locator("h1").innerText(), /Your email/);
@@ -157,28 +185,57 @@ try {
     await p.waitForSelector(".package[href]");
     assert.equal(await p.locator(".package[href]").count(), 2);
     assert.equal(
-      await p.locator("[data-system=linux] .action").innerText(),
-      "Coming soon",
+      await p.locator("[data-system=mac] .action").innerText(),
+      "Unavailable",
     );
-    for (const state of ["draft", "prerelease", "404", "403"]) {
-      release.draft = state === "draft";
-      release.prerelease = state === "prerelease";
-      status = Number(state) || 200;
+    assert.match(await p.locator(".entries p").first().innerText(), /Resume/);
+    assert.equal(
+      await p.locator("[data-system=mac] .package").getAttribute("href"),
+      null,
+    );
+    const stable = {
+      ...release,
+      tag_name: "v0.34.0",
+      prerelease: false,
+      body: "<img src=x onerror=alert(1)>",
+    };
+    payload = [release, stable];
+    await p.reload();
+    await p.waitForSelector(".releaseBadge:text-is('v0.34.0')");
+    assert.equal(await p.locator("#testWarning").isVisible(), false);
+    assert.equal(await p.locator(".entries img").count(), 0);
+    assert.equal(
+      await p.locator(".package").first().getAttribute("href"),
+      repo + "/releases/download/v0.34.0/" + files[0],
+    );
+    for (const invalid of [
+      { draft: true },
+      { prerelease: false },
+      { assets: [{ name: files[0], state: "uploaded", size: 0 }] },
+      { assets: [{ name: "test.exe", state: "uploaded", size: 11 }] },
+    ]) {
+      payload = [{ ...release, ...invalid }];
       await p.reload();
-      await p.waitForSelector(
-        state === "404"
-          ? ".action:text-is('Coming soon')"
-          : "#releaseStatus button",
-      );
+      await p.waitForSelector(".action:text-is('Unavailable')");
       assert.equal(await p.locator(".package[href]").count(), 0);
       assert.equal(
         await p.locator("#releaseNotes").getAttribute("href"),
         repo + "/releases",
       );
     }
+    status = 403;
+    await p.reload();
+    await p.waitForSelector("#releaseStatus button");
+    assert.equal(await p.locator(".package[href]").count(), 0);
     status = 200;
+    payload = [{ ...release, tag_name: "beta-0.35.0" }];
     await click("#releaseStatus button");
     await p.waitForSelector(".package[href]");
+    assert.equal(await p.locator(".releaseBadge").innerText(), "Beta 0.35.0");
+    assert.equal(
+      await p.locator(".package").first().getAttribute("href"),
+      repo + "/releases/download/beta-0.35.0/" + files[0],
+    );
     assert.deepEqual(errors, []);
     console.log(
       "Bilingual site, brands, navigation, downloads and local assets OK",

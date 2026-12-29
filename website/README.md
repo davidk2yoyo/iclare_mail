@@ -59,7 +59,9 @@ El conjunto de símbolos usa un subconjunto estático de @iconify-json/fluent-co
 
 Los iconos de GitHub, Windows, Apple y Linux Tux proceden del conjunto SVG Logos registrado en el inventario.
 
-La web lee GitHub Releases al abrir cada página. Solo habilita archivos publicados con el nombre exacto de website/release.json y tamaño positivo. Los enlaces usan releases/latest/download y siguen la versión estable marcada Latest. Conserva los tres nombres para todas las versiones. Si falta uno, la web lo marca como próximo. Ante límites de la API anónima o errores de red, ofrece reintentar. El historial editorial de build.mjs se mantiene por separado.
+La portada, Descargas y Novedades leen la misma lista pública de GitHub Releases al entrar y al volver a una pestaña después de cinco minutos. Entre las 30 publicaciones recientes se elige la mayor versión numérica con un instalador válido. Se aceptan betas `beta-X.Y.Z` marcadas como preliminares y estables `vX.Y.Z`. A igualdad de versión gana la estable. Cada enlace apunta a la etiqueta exacta. Una plataforma sin paquete aparece como no disponible. Si GitHub falla se ofrece reintentar y el enlace al historial.
+
+Las notas en español e inglés se leen como texto plano desde la primera línea después de `## Español` y `## English`. El sitio muestra las tres versiones más recientes con archivos compatibles. No se ejecuta HTML procedente de las notas.
 
 ### Publicación automática
 
