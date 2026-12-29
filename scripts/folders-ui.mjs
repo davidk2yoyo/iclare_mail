@@ -393,9 +393,9 @@ try {
         "Destacados",
         "Con adjuntos",
         "Borradores",
-        "Comandos",
       ])
         await expect(s, page.getByText(s, { exact: true }));
+      await expect("Comandos", named("Comandos"));
       await expect("Fragmento", row("Contrato").locator(".snippet"));
       await expect("Arrastrar", page.locator(".messageLine[draggable=true]"));
       await row("Contrato").click({ button: "right" });

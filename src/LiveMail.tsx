@@ -13,6 +13,8 @@ import {
 import { MailFilters } from "./MailFilters";
 import { Panel } from "./FolderPicker";
 import { SearchMail } from "./SearchMail";
+import { MailRow, RowTools } from "./MailRow";
+import { CopyFull, CopyLine, useMailCopy } from "./MailCopy";
 import { AgentDesk } from "./AgentDesk";
 import type { AiPart } from "./AiCenter";
 import { readMailbox, reason } from "./mail-read";
@@ -27,7 +29,7 @@ import {
   rowKey as key,
   type Row,
 } from "./MailFolders";
-import { humanDate } from "./mail-tools";
+import { dayGroup, humanDate } from "./mail-tools";
 import { Reminder, useMailAlerts } from "./MailAlerts";
 
 import { LiveReader, type Content } from "./LiveReader";
@@ -35,7 +37,7 @@ import { MailboxColor, useMailboxColors } from "./MailboxColor";
 import { inboxAgent } from "./inbox-agent";
 import { Automations } from "./Automations";
 import { MailAgent } from "./MailAgent";
-import { useState, useEffect, useRef, useMemo } from "react";
+import { Fragment, useState, useEffect, useRef, useMemo } from "react";
 import type { Tr } from "./AiSession";
 import { SymbolIcon as Icon } from "./Icons";
 import { Avatar } from "./ui";
@@ -64,7 +66,15 @@ export function LiveMail({
   addAccount = setup,
   examples,
   restore = false,
+  brand,
+  controls,
+  storage,
 }: {
+  /** The desktop app has a single bar, so its logo and options live here. */
+  brand?: React.ReactNode;
+  controls?: React.ReactNode;
+  /** Opens the settings of the mail saved on this device. */
+  storage?: () => void;
   examples?: typeof sample;
   restore?: boolean;
   privateList: boolean;
@@ -198,6 +208,11 @@ export function LiveMail({
       ),
   });
   const [later, schedule] = useState(false);
+  const copy = useMailCopy(
+    restore && local,
+    folders.page && { id: folders.page.id, folder: folders.page.folder },
+    () => void folders.repaint(),
+  );
   const alerts = useMailAlerts(
     restore ? auto : [],
     rows,
@@ -224,7 +239,9 @@ export function LiveMail({
           })
           .sort((a, b) => (b.date ?? 0) - (a.date ?? 0))
       : previous && owner
-        ? previous.rows.map((m) => ({ ...m, a: owner, epoch: previous.epoch }))
+        ? previous.rows
+            .map((m) => ({ ...m, a: owner, epoch: previous.epoch }))
+            .sort((a, b) => (restore ? (b.date ?? 0) - (a.date ?? 0) : 0))
         : rows
   )
     .map((m) => ({ ...m, ...folders.overlay[key(m)] }))
@@ -735,12 +752,23 @@ export function LiveMail({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [folders.toast]);
+  const railDrawer = narrow || (docked && compact);
+  const railInline = folders.on && !railDrawer && !folded;
+  const composeButton = (
+    <button className="primary" id="liveWrite" onClick={() => compose()}>
+      <Icon name="file-pencil" />
+      {tr("Compose", "Redactar")}
+    </button>
+  );
+  // Color, logo and sync belong to one account: the chosen one, or the only one.
+  const tuned = restore ? single : account;
   const rail = (
     <FolderRail
       filters={() => {
         setDrawer(false);
         filterFor({ initial: folders.id });
       }}
+      top={!railDrawer && composeButton}
       state={folders}
       scope={scope}
       color={color}
@@ -786,13 +814,24 @@ export function LiveMail({
     "Account color, logo and sync",
     "Color, logo y sincronización de la cuenta",
   );
-  const railDrawer = narrow || (docked && compact);
   const folderButton = railDrawer && folders.on && (
     <button className="showFolders" onClick={() => setDrawer(true)}>
       <Folders size={16} />
       {tr("Folders", "Carpetas")}
     </button>
   );
+  const locale = tr("en-US", "es-ES");
+  const heading = (r?: Row) => {
+    if (!r) return "";
+    const g = dayGroup(r.date, now, locale);
+    return (
+      {
+        today: tr("Today", "Hoy"),
+        yesterday: tr("Yesterday", "Ayer"),
+        week: tr("Past week", "Última semana"),
+      }[g] ?? g
+    );
+  };
   const all = tr("All accounts", "Todas las cuentas");
   const targets = (account ? [account] : accounts).map((a) => a.id);
   const last = Math.max(0, ...targets.map((id) => box?.windows[id]?.at || 0));
@@ -887,37 +926,40 @@ export function LiveMail({
             )}
           </button>
         )}
-        <div className="liveScope">
-          <button
-            aria-pressed={!scope}
-            onClick={() => {
-              folders.home();
-              filter("");
-              browse(undefined);
-              clear();
-            }}
-          >
-            <Icon name="inbox" />
-            {all}
-            <b>{rows.length}</b>
-          </button>
-          {accounts.map((a) => (
+        {brand}
+        {(!restore || accounts.length > 1) && (
+          <div className="liveScope">
             <button
-              key={a.id}
-              title={a.address + " · " + (a.host || a.kind)}
-              aria-pressed={scope === a.id}
+              aria-pressed={!scope}
               onClick={() => {
                 folders.home();
-                filter(a.id);
+                filter("");
                 browse(undefined);
                 clear();
               }}
             >
-              <MailboxMark id={a.id} color={color(a)} />
-              <span>{a.address}</span>
+              <Icon name="inbox" />
+              {all}
+              <b>{rows.length}</b>
             </button>
-          ))}
-        </div>
+            {accounts.map((a) => (
+              <button
+                key={a.id}
+                title={a.address + " · " + (a.host || a.kind)}
+                aria-pressed={scope === a.id}
+                onClick={() => {
+                  folders.home();
+                  filter(a.id);
+                  browse(undefined);
+                  clear();
+                }}
+              >
+                <MailboxMark id={a.id} color={color(a)} />
+                <span>{a.address}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="liveTools">
           {folderButton}
           {restore && !!senders.length && (
@@ -990,12 +1032,16 @@ export function LiveMail({
             Clara
           </button>
           {refreshButton}
-          <button className="primary" id="liveWrite" onClick={() => compose()}>
-            <Icon name="file-pencil" />
-            {tr("Compose", "Redactar")}
-          </button>
+          {controls}
+          {!railInline && composeButton}
         </div>
       </div>
+      <CopyFull
+        state={copy.state}
+        tr={tr}
+        saved={copy.set}
+        open={() => storage?.()}
+      />
       <MoveMail s={folders} tr={tr} />
       {filtersFor && (
         <MailFilters
@@ -1187,7 +1233,7 @@ export function LiveMail({
                         )}
                     </>
                   )}
-                  {account && !picked.length && (
+                  {tuned && !picked.length && (
                     <button
                       className="mailOptions"
                       title={prefLabel}
@@ -1200,16 +1246,16 @@ export function LiveMail({
                   )}
                 </div>
               )}
-              {account && (!folders.on || options) && (
+              {tuned && (!folders.on || options) && (
                 <div className="livePrefs">
                   <MailboxColor
                     tr={tr}
-                    address={account.address}
-                    value={color(account)}
-                    onChange={(hex) => change(account.id, hex)}
+                    address={tuned.address}
+                    value={color(tuned)}
+                    onChange={(hex) => change(tuned.id, hex)}
                   />
                   {restore && (
-                    <MailboxLogo key={account.id} id={account.id} tr={tr} />
+                    <MailboxLogo key={tuned.id} id={tuned.id} tr={tr} />
                   )}
                   {temporary && (
                     <small role="status">
@@ -1223,18 +1269,21 @@ export function LiveMail({
                     <label>
                       <input
                         type="checkbox"
-                        checked={auto.includes(scope)}
+                        checked={auto.includes(tuned.id)}
                         onChange={(e) => {
-                          if (restore && account.kind === "imap") {
+                          if (restore && tuned.kind === "imap") {
                             if (e.target.checked)
-                              localStorage.removeItem("manualSync:" + scope);
+                              localStorage.removeItem("manualSync:" + tuned.id);
                             else
-                              localStorage.setItem("manualSync:" + scope, "1");
+                              localStorage.setItem(
+                                "manualSync:" + tuned.id,
+                                "1",
+                              );
                           }
                           enable(
                             e.target.checked
-                              ? [...auto, scope]
-                              : auto.filter((x) => x !== scope),
+                              ? [...auto, tuned.id]
+                              : auto.filter((x) => x !== tuned.id),
                           );
                         }}
                       />
@@ -1250,13 +1299,22 @@ export function LiveMail({
                 className={"liveRows" + (folders.pending ? " waiting" : "")}
                 aria-busy={!!folders.pending}
                 key={
-                  (folders.page?.view ?? folders.multi?.pages[0]?.view ?? "") +
+                  (folders.page?.spot ?? (folders.multi ? "multi" : "")) +
                   (page?.rows[0]?.id ?? "recent")
                 }
               >
                 {folders.pending && (
                   <p role="status">{tr("Loading…", "Cargando…")}</p>
                 )}
+                {folders.checking &&
+                  (folders.multi || folders.page?.filters.text) && (
+                    <p className="stillLooking" role="status">
+                      {tr(
+                        "From this computer. Checking the server…",
+                        "De tu PC. Buscando también en el servidor…",
+                      )}
+                    </p>
+                  )}
                 {folders.page && folders.role === "drafts" && (
                   <LocalDrafts
                     senders={senders}
@@ -1286,105 +1344,137 @@ export function LiveMail({
                     {tr("Back to latest", "Volver a los más recientes")}
                   </button>
                 )}
-                {visible.map((r) => (
-                  <div
-                    className="messageLine"
-                    key={key(r)}
-                    draggable={folders.on && r.a.kind === "imap"}
-                    onDragStart={(e) => {
-                      folders.drag.current = selectedRows(r);
-                      e.dataTransfer.setData("application/x-iclare", "move");
-                      e.dataTransfer.effectAllowed = "move";
-                    }}
-                    onDragEnd={() => {
-                      folders.drag.current = [];
-                    }}
-                    onContextMenu={(e) => {
-                      if (folders.on && r.a.kind === "imap") {
-                        e.preventDefault();
-                        setContext({ row: r, x: e.clientX, y: e.clientY });
-                      }
-                    }}
-                  >
-                    {folders.on && r.a.kind === "imap" && (
-                      <input
-                        aria-label={tr("Select ", "Seleccionar ") + r.from}
-                        type="checkbox"
-                        checked={folders.checked.includes(key(r))}
-                        onChange={(e) => {
-                          const start = visible.findIndex(
-                              (m) => key(m) === anchor.current,
-                            ),
-                            end = visible.indexOf(r);
-                          const keys =
-                            (e.nativeEvent as MouseEvent).shiftKey && start >= 0
-                              ? visible
-                                  .slice(
-                                    Math.min(start, end),
-                                    Math.max(start, end) + 1,
-                                  )
-                                  .map(key)
-                              : [key(r)];
-                          anchor.current = key(r);
-                          folders.check(
-                            e.target.checked
-                              ? [...new Set([...folders.checked, ...keys])]
-                              : folders.checked.filter(
-                                  (x) => !keys.includes(x),
-                                ),
-                          );
-                        }}
-                      />
+                {visible.map((r, i) => (
+                  <Fragment key={key(r)}>
+                    {restore && heading(r) !== heading(visible[i - 1]) && (
+                      <h3 className="dayGroup">{heading(r)}</h3>
                     )}
-                    <button
-                      className={"liveRow" + (r.unread ? " unread" : "")}
-                      style={{ borderInlineStartColor: color(r.a) }}
-                      key={key(r)}
-                      aria-pressed={key(r) === active}
-                      onClick={() => load(r)}
+                    <div
+                      className="messageLine"
+                      draggable={folders.on && r.a.kind === "imap"}
+                      onDragStart={(e) => {
+                        folders.drag.current = selectedRows(r);
+                        e.dataTransfer.setData("application/x-iclare", "move");
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
+                      onDragEnd={() => {
+                        folders.drag.current = [];
+                      }}
+                      onContextMenu={(e) => {
+                        if (folders.on && r.a.kind === "imap") {
+                          e.preventDefault();
+                          setContext({ row: r, x: e.clientX, y: e.clientY });
+                        }
+                      }}
                     >
-                      <Avatar name={r.from || "?"} />
-                      <span>
-                        <b>
-                          {outgoing
-                            ? tr("To: ", "Para: ") + (r.to || "—")
-                            : r.from || "—"}
-                        </b>
-                        <span>
-                          {privateList
-                            ? tr("Subject hidden", "Asunto oculto")
-                            : r.subject || tr("No subject", "Sin asunto")}
-                        </span>
-                        {!privateList && r.snippet && (
-                          <small className="snippet">{r.snippet}</small>
-                        )}
-                        <small>
-                          {(!account || folders.multi) && (
-                            <>
-                              <i style={{ background: color(r.a) }} />
-                              {r.a.address}
-                            </>
-                          )}
-                          {r.flagged && " ★"}
-                          {r.follow && " · " + tr("Follow-up", "Seguimiento")}
-                          {!privateList &&
-                            r.automationLabels?.map((label) => " · " + label)}
-                        </small>
-                      </span>
-                      <time title={date(r.date, true)}>
-                        {date(r.date)}{" "}
-                        {r.hasFile && (
-                          <Paperclip
-                            size={14}
-                            aria-label={tr("Attachment", "Adjunto")}
+                      {folders.on && r.a.kind === "imap" && (
+                        <input
+                          aria-label={tr("Select ", "Seleccionar ") + r.from}
+                          type="checkbox"
+                          checked={folders.checked.includes(key(r))}
+                          onChange={(e) => {
+                            const start = visible.findIndex(
+                                (m) => key(m) === anchor.current,
+                              ),
+                              end = visible.indexOf(r);
+                            const keys =
+                              (e.nativeEvent as MouseEvent).shiftKey &&
+                              start >= 0
+                                ? visible
+                                    .slice(
+                                      Math.min(start, end),
+                                      Math.max(start, end) + 1,
+                                    )
+                                    .map(key)
+                                : [key(r)];
+                            anchor.current = key(r);
+                            folders.check(
+                              e.target.checked
+                                ? [...new Set([...folders.checked, ...keys])]
+                                : folders.checked.filter(
+                                    (x) => !keys.includes(x),
+                                  ),
+                            );
+                          }}
+                        />
+                      )}
+                      {restore ? (
+                        <>
+                          <MailRow
+                            row={r}
+                            tr={tr}
+                            color={color(r.a)}
+                            active={key(r) === active}
+                            outgoing={outgoing}
+                            hidden={privateList}
+                            owner={
+                              accounts.length > 1 &&
+                              (!account || !!folders.multi)
+                            }
+                            date={date}
+                            open={() => void load(r)}
                           />
-                        )}
-                        {r.unread && (
-                          <i aria-label={tr("Unread", "No leído")} />
-                        )}
-                      </time>
-                    </button>
-                  </div>
+                          {folders.on &&
+                            r.a.kind === "imap" &&
+                            !picked.length && (
+                              <RowTools state={folders} row={r} tr={tr} />
+                            )}
+                        </>
+                      ) : (
+                        <button
+                          className={"liveRow" + (r.unread ? " unread" : "")}
+                          style={{ borderInlineStartColor: color(r.a) }}
+                          key={key(r)}
+                          aria-pressed={key(r) === active}
+                          onClick={() => load(r)}
+                        >
+                          <Avatar name={r.from || "?"} />
+                          <span>
+                            <b>
+                              {outgoing
+                                ? tr("To: ", "Para: ") + (r.to || "—")
+                                : r.from || "—"}
+                            </b>
+                            <span>
+                              {privateList
+                                ? tr("Subject hidden", "Asunto oculto")
+                                : r.subject || tr("No subject", "Sin asunto")}
+                            </span>
+                            {!privateList && r.snippet && (
+                              <small className="snippet">{r.snippet}</small>
+                            )}
+                            <small>
+                              {(!account || folders.multi) && (
+                                <>
+                                  <i style={{ background: color(r.a) }} />
+                                  {r.a.address}
+                                </>
+                              )}
+                              {r.flagged && " ★"}
+                              {r.follow &&
+                                " · " + tr("Follow-up", "Seguimiento")}
+                              {!privateList &&
+                                r.automationLabels?.map(
+                                  (label) => " · " + label,
+                                )}
+                            </small>
+                          </span>
+                          <time title={date(r.date, true)}>
+                            {date(r.date)}{" "}
+                            {r.hasFile && (
+                              <Paperclip
+                                size={14}
+                                aria-label={tr("Attachment", "Adjunto")}
+                              />
+                            )}
+                            {r.unread && (
+                              <i aria-label={tr("Unread", "No leído")} />
+                            )}
+                          </time>
+                        </button>
+                      )}
+                    </div>
+                  </Fragment>
                 ))}
                 {local &&
                   ((owner?.kind === "imap" && current?.hasMore) ||
@@ -1423,14 +1513,32 @@ export function LiveMail({
                 )}
               </div>
               <div className="liveFoot">
-                <small>
+                <small
+                  title={
+                    last
+                      ? tr("Last sync", "Última sincronización") +
+                        " · " +
+                        date(last, true)
+                      : undefined
+                  }
+                >
                   <Icon name="clock" />
                   {last
-                    ? tr("Last sync", "Última sincronización") +
+                    ? (restore
+                        ? tr("Updated", "Al día")
+                        : tr("Last sync", "Última sincronización")) +
                       " · " +
                       date(last)
                     : tr("No recent sync", "Sin sincronizar")}
                 </small>
+                {restore && (
+                  <CopyLine
+                    state={copy.state}
+                    ids={targets}
+                    tr={tr}
+                    open={() => storage?.()}
+                  />
+                )}
                 <button
                   onClick={addAccount}
                   aria-label={tr("Add account", "Añadir cuenta")}
@@ -1457,7 +1565,7 @@ export function LiveMail({
                 </div>
               )}
               {!selected ? (
-                <div className="liveEmpty">
+                <div className="liveEmpty readerEmpty">
                   <img width="68" src="/brand/envelope.svg" alt="" />
                   <h2>{tr("Select a message", "Elige un mensaje")}</h2>
                   <p>
@@ -1466,21 +1574,34 @@ export function LiveMail({
                       "Abre un mensaje para leerlo aquí. Las imágenes remotas se bloquean.",
                     )}
                   </p>
+                  {restore && (
+                    <dl className="shortcutHints">
+                      {(
+                        [
+                          [
+                            "J K",
+                            tr("Next and previous", "Siguiente y anterior"),
+                          ],
+                          ["R", tr("Reply", "Responder")],
+                          ["E", tr("Archive", "Archivar")],
+                          ["/", tr("Search", "Buscar")],
+                          ["Ctrl K", tr("All commands", "Todos los comandos")],
+                        ] as const
+                      ).map(([k, text]) => (
+                        <div key={k}>
+                          <dt>
+                            {k.split(" ").map((x) => (
+                              <kbd key={x}>{x}</kbd>
+                            ))}
+                          </dt>
+                          <dd>{text}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
                 </div>
               ) : (
                 <>
-                  {folders.on && selected.a.kind === "imap" && (
-                    <div className="messageActions">
-                      {" "}
-                      <MailTools
-                        state={folders}
-                        rows={[selected]}
-                        tr={tr}
-                        snooze={() => schedule(true)}
-                      />
-                      {makeFilter(selected, true)}
-                    </div>
-                  )}
                   {later && (
                     <Reminder
                       tr={tr}
@@ -1497,6 +1618,20 @@ export function LiveMail({
                     />
                   )}
                   <LiveReader
+                    actions={
+                      folders.on &&
+                      selected.a.kind === "imap" && (
+                        <div className="messageActions">
+                          <MailTools
+                            state={folders}
+                            rows={[selected]}
+                            tr={tr}
+                            snooze={() => schedule(true)}
+                          />
+                          {makeFilter(selected, true)}
+                        </div>
+                      )
+                    }
                     viewButton={
                       !narrow &&
                       restore && (

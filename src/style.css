@@ -29,6 +29,10 @@
   background: var(--bg);
   overflow: hidden;
 }
+/* light-dark() only resolves where a scheme is declared. */
+:root {
+  color-scheme: light;
+}
 .dark {
   color-scheme: dark;
   --bg: #0a1224;

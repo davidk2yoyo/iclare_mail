@@ -316,6 +316,19 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
       complete: !!b.mark && !searching && (rows.length === 100 || !b.hasOlder),
     };
   }
+  /** Previews are not kept with the recent list. The copy has them. */
+  function complete(id, snap) {
+    const near = new Map(
+      (page(id, "INBOX", { epoch: snap.epoch })?.rows ?? []).map((m) => [
+        m.id,
+        m,
+      ]),
+    );
+    for (const row of snap.rows) {
+      const m = near.get(row.id);
+      if (!row.snippet && m?.snippet) row.snippet = m.snippet;
+    }
+  }
   function body(id, folder, epoch, message) {
     const b = at(id, folder, epoch);
     return b && number(message) && store().body(b.box, number(message));
@@ -544,6 +557,7 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
   }
   return {
     page,
+    complete,
     body,
     note,
     soon,
@@ -575,6 +589,7 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
     clear() {
       for (const j of jobs.values()) j.change++;
       store().wipe();
+      for (const id of accounts.keys()) soon(id, 1000);
       space = undefined;
       return state();
     },

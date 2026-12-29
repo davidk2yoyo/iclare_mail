@@ -618,8 +618,8 @@ export function MailConnections({
                     )
                   : native && !web && !smtp
                     ? tr(
-                        "Your messages stay on the server. Open a message to load its content.",
-                        "Tus mensajes permanecen en el servidor. Abre un correo para cargar su contenido.",
+                        "Your mail stays on its server. This computer keeps an encrypted copy so it opens instantly.",
+                        "Tu correo sigue en su servidor. Este PC guarda una copia cifrada para abrirlo al instante.",
                       )
                     : description[kind]}{" "}
               {!smtp &&
@@ -630,12 +630,14 @@ export function MailConnections({
                 )}
             </p>
           </div>
-          <span className="badgeState">
-            <Icon name={local ? "device-desktop" : "cloud-lock"} size={15} />
-            {local
-              ? tr("Local app", "App local")
-              : tr("Preview", "Vista previa")}
-          </span>
+          {!native && (
+            <span className="badgeState">
+              <Icon name={local ? "device-desktop" : "cloud-lock"} size={15} />
+              {local
+                ? tr("Local app", "App local")
+                : tr("Preview", "Vista previa")}
+            </span>
+          )}
         </div>
         {account ? (
           <>
@@ -766,10 +768,16 @@ export function MailConnections({
                   onClick={() => action("sync")}
                 >
                   <Icon name="refresh" />
-                  {tr("Sync headers", "Sincronizar encabezados")}
+                  {native
+                    ? tr("Sync now", "Sincronizar ahora")
+                    : tr("Sync headers", "Sincronizar encabezados")}
                 </button>
               )}
-              <button disabled={busy} onClick={() => action("disconnect")}>
+              <button
+                className="disconnect"
+                disabled={busy}
+                onClick={() => action("disconnect")}
+              >
                 <Icon name="trash" />
                 {native && !smtp && sender
                   ? tr("Disconnect incoming mail", "Desconectar recepción")

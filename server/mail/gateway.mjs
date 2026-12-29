@@ -257,8 +257,10 @@ export function mailGateway(
     ) {
       accounts.set(id, a);
       const recent = sessions.feature("recent", id);
-      if (recent && !cache.load(id)) cache.commit(id, recent, recent);
-      else if (!cache.load(id)) {
+      if (recent && !cache.load(id)) {
+        copy.complete(id, recent);
+        cache.commit(id, recent, recent);
+      } else if (!cache.load(id)) {
         const { epoch, hasMore, rows } = copy.page(id) ?? {};
         if (rows?.length) {
           const old = { epoch, hasMore, rows, restored: true };

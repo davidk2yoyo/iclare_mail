@@ -53,11 +53,13 @@ export function SearchMail({
           if (!live) return;
           if (f.closed || f.path === s.folder) continue;
           try {
-            const match = await s.send<{ found: boolean }>(a.id, {
-              kind: "matches",
-              folder: f.path,
-              filters,
-            });
+            const ask = { kind: "matches", folder: f.path, filters };
+            const near = await s
+              .send<{ found?: boolean }>(a.id, { ...ask, local: true })
+              .catch(() => undefined);
+            const match = near?.found
+              ? near
+              : await s.send<{ found?: boolean }>(a.id, ask);
             if (live && match.found)
               results((v) => [
                 ...v,

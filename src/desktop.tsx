@@ -26,8 +26,10 @@ import { DraftWindow, detached } from "./DraftWindow";
 import "./draft.css";
 
 import { MyReplies } from "./MyReplies";
-import { MessagesSquare, ListFilter } from "lucide-react";
-type Page = "replies" | "inbox" | "accounts" | "settings" | "ai";
+import { ArrowLeft, HardDrive, ListFilter, MessagesSquare } from "lucide-react";
+import { CopySettings } from "./MailCopy";
+import "./shell.css";
+type Page = "replies" | "inbox" | "accounts" | "settings" | "ai" | "copy";
 
 function Desktop() {
   const [lang, language] = useState(localStorage.lang === "en" ? "en" : "es");
@@ -89,67 +91,71 @@ function Desktop() {
     focus(undefined);
     show(next);
   }
-  const sections = [
-    ["inbox", Inbox, tr("Inbox", "Bandeja")],
-    ["accounts", Settings, tr("Settings", "Ajustes")],
-  ] as const;
   const tabs = [
     ["accounts", MailPlus, tr("Accounts", "Cuentas")],
+    ["copy", HardDrive, tr("Saved mail", "Correo guardado")],
     ["replies", MessagesSquare, tr("My replies", "Mis respuestas")],
     ["ai", Sparkles, tr("AI", "IA")],
-    ["settings", ShieldCheck, tr("Privacy", "Privacidad")],
+    [
+      "settings",
+      ShieldCheck,
+      tr("General and privacy", "General y privacidad"),
+    ],
   ] as const;
+  const brand = (
+    <div className="nativeBrand">
+      <img src="/brand/mark.svg" alt="" />
+      <b>
+        iClare<span>Mail</span>
+      </b>
+    </div>
+  );
+  const themeButton = (
+    <button
+      className="themeSwitch"
+      title={
+        dark ? tr("Light mode", "Modo claro") : tr("Dark mode", "Modo oscuro")
+      }
+      aria-label={
+        dark ? tr("Light mode", "Modo claro") : tr("Dark mode", "Modo oscuro")
+      }
+      onClick={() => theme(!dark)}
+    >
+      {dark ? <Sun /> : <Moon />}
+    </button>
+  );
   return (
     <div className={"app nativeMail" + (dark ? " dark" : "")}>
       <main>
-        <header className="nativeHeader">
-          <div className="nativeBrand">
-            <img src="/brand/mark.svg" alt="" />
-            iClare<span>Mail</span>
-          </div>
-          {page && (
-            <div role="navigation" aria-label={tr("Main", "Principal")}>
-              {sections.map(([id, Icon, label]) => (
-                <button
-                  key={id}
-                  disabled={busy}
-                  aria-current={
-                    (id === "inbox" ? page === "inbox" : page !== "inbox")
-                      ? "page"
-                      : undefined
-                  }
-                  aria-label={label}
-                  onClick={() => {
-                    if (page === "inbox" || id === "inbox") go(id);
-                  }}
-                >
-                  <Icon />
-                  <span>{label}</span>
-                </button>
-              ))}
+        {page !== "inbox" && (
+          <header className="nativeHeader">
+            {page ? (
+              <button
+                className="backToMail"
+                aria-label={tr("Inbox", "Bandeja")}
+                disabled={busy}
+                onClick={() => go("inbox")}
+              >
+                <ArrowLeft />
+                <Inbox />
+                <span>{tr("Inbox", "Bandeja")}</span>
+              </button>
+            ) : (
+              brand
+            )}
+            <div className="nativeOptions">
+              <select
+                aria-label={tr("Language", "Idioma")}
+                value={lang}
+                onChange={(e) => language(e.target.value)}
+              >
+                <option value="es">Español</option>
+                <option value="en">English</option>
+              </select>
+              {themeButton}
             </div>
-          )}
-          <div className="nativeOptions">
-            <select
-              aria-label={tr("Language", "Idioma")}
-              value={lang}
-              onChange={(e) => language(e.target.value)}
-            >
-              <option value="es">Español</option>
-              <option value="en">English</option>
-            </select>
-            <button
-              aria-label={
-                dark
-                  ? tr("Light mode", "Modo claro")
-                  : tr("Dark mode", "Modo oscuro")
-              }
-              onClick={() => theme(!dark)}
-            >
-              {dark ? <Sun /> : <Moon />}
-            </button>
-          </div>
-        </header>
+          </header>
+        )}
         {!page && (
           <div className="nativeStart" role="status">
             <img src="/brand/mark.svg" alt="" width={56} />
@@ -177,6 +183,21 @@ function Desktop() {
             tr={tr}
             privateList={privacy}
             startAgent={false}
+            brand={brand}
+            controls={
+              <span className="nativeOptions">
+                <button
+                  title={tr("Settings", "Ajustes")}
+                  aria-label={tr("Settings", "Ajustes")}
+                  disabled={busy}
+                  onClick={() => go("accounts")}
+                >
+                  <Settings />
+                </button>
+                {themeButton}
+              </span>
+            }
+            storage={() => go("copy")}
             setup={() => go("accounts")}
             ai={(part) => {
               go("ai");
@@ -189,26 +210,117 @@ function Desktop() {
           />
         )}
         {page && page !== "inbox" && (
-          <div
-            className="settingsTabs"
-            role="group"
-            aria-label={tr("Settings categories", "Secciones de ajustes")}
-          >
-            <button disabled={busy} onClick={() => filter(true)}>
-              <ListFilter size={17} />
-              {tr("Filters", "Filtros")}
-            </button>
-            {tabs.map(([id, Icon, label]) => (
-              <button
-                key={id}
-                disabled={busy}
-                aria-pressed={page === id}
-                onClick={() => go(id)}
-              >
-                <Icon size={17} />
-                {label}
+          <div className="settingsPage">
+            <div
+              className="settingsTabs"
+              role="group"
+              aria-label={tr("Settings categories", "Secciones de ajustes")}
+            >
+              <h1>{tr("Settings", "Ajustes")}</h1>
+              {tabs.map(([id, Icon, label]) => (
+                <button
+                  key={id}
+                  disabled={busy}
+                  aria-pressed={page === id}
+                  onClick={() => go(id)}
+                >
+                  <Icon size={17} />
+                  {label}
+                </button>
+              ))}
+              <button disabled={busy} onClick={() => filter(true)}>
+                <ListFilter size={17} />
+                {tr("Filters", "Filtros")}
               </button>
-            ))}
+              <small>iClare Mail · 0.27.0</small>
+            </div>
+            {page === "accounts" && (
+              <div className="history studio nativeAccounts">
+                <MailConnections
+                  startNew={adding}
+                  tr={tr}
+                  native
+                  onStatus={onStatus}
+                  openInbox={() => go("inbox")}
+                />
+              </div>
+            )}
+            {page === "copy" && (
+              <div className="history nativeSettings">
+                <CopySettings tr={tr} />
+              </div>
+            )}
+            {page === "settings" && (
+              <div className="history nativeSettings">
+                <section className="glass">
+                  <header>
+                    <h2>{tr("General and privacy", "General y privacidad")}</h2>
+                    <p>
+                      {tr(
+                        "Remote images stay blocked until you allow them in each message.",
+                        "Las imágenes remotas se bloquean hasta que las permites en cada mensaje.",
+                      )}
+                    </p>
+                  </header>
+                  <label className="settingRow">
+                    <span>
+                      <b>{tr("Hide subjects", "Ocultar asuntos")}</b>
+                      <small>
+                        {tr(
+                          "The list shows only who wrote and when.",
+                          "La lista muestra solo quién escribe y cuándo.",
+                        )}
+                      </small>
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={privacy}
+                      onChange={(e) => hide(e.target.checked)}
+                    />
+                  </label>
+                  <label className="settingRow">
+                    <span>
+                      <b>{tr("Undo send", "Deshacer envío")}</b>
+                      <small>
+                        {tr(
+                          "Seconds to change your mind after Send.",
+                          "Segundos para arrepentirte después de Enviar.",
+                        )}
+                      </small>
+                    </span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="120"
+                      defaultValue={localStorage.undoSeconds ?? 10}
+                      onChange={(e) => {
+                        if (e.target.validity.valid)
+                          localStorage.undoSeconds = e.target.value;
+                      }}
+                    />
+                  </label>
+                  <AlertSettings tr={tr} />
+                  <Backup tr={tr} />
+                  <p>
+                    {tr(
+                      "Windows · Use the tray icon to hide the app or start it at login.",
+                      "Windows · Desde el icono junto al reloj puedes ocultar la aplicación o iniciar con Windows.",
+                    )}
+                  </p>
+                </section>
+              </div>
+            )}
+            {page === "replies" && <MyReplies tr={tr} />}
+            {page === "ai" && (
+              <AiCenter
+                native
+                start={part}
+                replies={() => go("replies")}
+                tr={tr}
+                onEdit={onEdit}
+              />
+            )}
           </div>
         )}
         {filters && (
@@ -216,76 +328,6 @@ function Desktop() {
             tr={tr}
             close={() => filter(false)}
             privateList={privacy}
-          />
-        )}
-        {page === "accounts" && (
-          <div className="history studio nativeAccounts">
-            <MailConnections
-              startNew={adding}
-              tr={tr}
-              native
-              onStatus={onStatus}
-              openInbox={() => go("inbox")}
-            />
-          </div>
-        )}
-        {page === "settings" && (
-          <div className="history nativeSettings">
-            <section className="glass">
-              <h2>
-                <Settings />
-                {tr("Privacy and display", "Privacidad y presentación")}
-              </h2>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={privacy}
-                  onChange={(e) => hide(e.target.checked)}
-                />
-                {tr(
-                  "Hide subjects in message lists",
-                  "Ocultar asuntos en las listas de correo",
-                )}
-              </label>
-              <p>
-                {tr(
-                  "Messages open on demand. Remote images are blocked. Choose an account in the inbox to change its color, add a logo or pause periodic sync.",
-                  "Los mensajes se abren al seleccionarlos. Las imágenes remotas están bloqueadas. Elige una cuenta en la bandeja para cambiar su color, añadir un logo o pausar la sincronización periódica.",
-                )}
-              </p>
-              <label>
-                {tr("Undo send (seconds)", "Deshacer envío (segundos)")}
-                <input
-                  type="number"
-                  min="1"
-                  max="120"
-                  defaultValue={localStorage.undoSeconds ?? 10}
-                  onChange={(e) => {
-                    if (e.target.validity.valid)
-                      localStorage.undoSeconds = e.target.value;
-                  }}
-                />
-              </label>
-              <AlertSettings tr={tr} />
-              <Backup tr={tr} />
-              <p>
-                {tr(
-                  "Windows · Use the tray icon to hide the app or start it at login.",
-                  "Windows · Desde el icono junto al reloj puedes ocultar la aplicación o iniciar con Windows.",
-                )}
-              </p>
-              <small>iClare Mail · 0.26.0</small>
-            </section>
-          </div>
-        )}
-        {page === "replies" && <MyReplies tr={tr} />}
-        {page === "ai" && (
-          <AiCenter
-            native
-            start={part}
-            replies={() => go("replies")}
-            tr={tr}
-            onEdit={onEdit}
           />
         )}
       </main>

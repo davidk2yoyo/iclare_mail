@@ -14,7 +14,9 @@ export function Backup({ tr }: { tr: Tr }) {
   const [error, warn] = useState(false);
   return (
     <details className="mailProof">
-      <summary>{tr("Backup and restore", "Copia y restauración")}</summary>
+      <summary>
+        {tr("Export or restore settings", "Exportar o restaurar ajustes")}
+      </summary>
       <p>
         {tr(
           "Display, language, undo and quiet hours only. No passwords, accounts or permissions.",

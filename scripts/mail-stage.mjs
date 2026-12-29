@@ -1,0 +1,273 @@
+// A window of the app over fictional accounts on a real protocol server.
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { ImapFlow } from "imapflow";
+import { chromium } from "playwright";
+import worker from "../site-build/server/index.js";
+import { mailGateway } from "../server/mail/gateway.mjs";
+import { imapWork } from "../server/mail/readers.mjs";
+import { connectionPool } from "../server/mail/pool.mjs";
+import { imapServer } from "../tests/helpers/imap.mjs";
+import { gateway } from "../tests/helpers/gateway.mjs";
+import { aiRequest } from "../server/api.ts";
+
+const day = 86400000,
+  hour = 3600000;
+const text = (name, topic) =>
+  "Hola Alex:\n\nTe comparto " +
+  topic +
+  ". Cuando puedas, dime si te parece bien o si prefieres cambiar algo.\n\nPodemos verlo el jueves a las 10:00. Si no te va bien, propón otra hora.\n\nGracias,\n" +
+  name;
+const mail = [
+  [
+    "lucia@example.test",
+    "Presupuesto de la campaña de enero",
+    "el presupuesto revisado",
+    0.4,
+    ["\\Seen", "\\Flagged"],
+    true,
+  ],
+  [
+    "pagos@example.test",
+    "Factura 2041 disponible",
+    "la factura de diciembre",
+    2,
+    [],
+    true,
+  ],
+  [
+    "equipo@example.test",
+    "Notas de la reunión de producto",
+    "las notas de la reunión",
+    5,
+    [],
+  ],
+  [
+    "marcos@example.test",
+    "¿Confirmamos la visita del jueves?",
+    "la propuesta de visita",
+    26,
+    [],
+  ],
+  [
+    "estudio@example.test",
+    "Primeras propuestas del logotipo",
+    "tres propuestas",
+    30,
+    ["\\Seen"],
+    true,
+  ],
+  [
+    "envios@example.test",
+    "Tu pedido sale mañana",
+    "el seguimiento del pedido",
+    51,
+    ["\\Seen"],
+  ],
+  [
+    "ana@example.test",
+    "Contrato de colaboración para firmar",
+    "el contrato",
+    75,
+    ["\\Seen"],
+    true,
+  ],
+  [
+    "banco@example.test",
+    "Resumen mensual de tu cuenta",
+    "el resumen mensual",
+    120,
+    ["\\Seen"],
+  ],
+  [
+    "boletin@example.test",
+    "Lo más leído de la semana",
+    "los artículos de la semana",
+    200,
+    ["\\Seen"],
+  ],
+  [
+    "sofia@example.test",
+    "Cambios en el calendario de entregas",
+    "el calendario nuevo",
+    420,
+    ["\\Seen"],
+  ],
+  [
+    "soporte@example.test",
+    "Hemos resuelto tu solicitud",
+    "la solución",
+    700,
+    ["\\Seen"],
+  ],
+  [
+    "viajes@example.test",
+    "Reserva confirmada para febrero",
+    "tu reserva",
+    1100,
+    ["\\Seen"],
+    true,
+  ],
+].reverse();
+const messages = mail.map(([from, subject, topic, ago, flags, attachment]) => ({
+  from,
+  to: "alex@example.test",
+  subject,
+  flags,
+  attachment,
+  date: Date.now() - ago * hour,
+  body: text(from.split("@")[0], topic),
+}));
+const few = (n, from) =>
+  Array.from({ length: n }, (_, i) => ({
+    from,
+    to: "alex@example.test",
+    subject: "Avance del proyecto, semana " + (i + 1),
+    flags: i < n - 1 ? ["\\Seen"] : [],
+    date: Date.now() - (n - i) * 6 * day,
+    body: text(from.split("@")[0], "el avance"),
+  }));
+export const servers = {
+  "alex@example.test": await imapServer({
+    folders: {
+      INBOX: { messages },
+      Borradores: { use: "\\Drafts", messages: few(1, "alex@example.test") },
+      Enviados: { use: "\\Sent", messages: few(4, "alex@example.test") },
+      Archivo: { use: "\\Archive", messages: few(6, "ana@example.test") },
+      Spam: { use: "\\Junk", messages: few(2, "promo@example.test") },
+      Papelera: { use: "\\Trash" },
+      Clientes: { messages: few(5, "marcos@example.test") },
+      "Clientes/Estudio Norte": { messages: few(3, "estudio@example.test") },
+      Facturas: { messages: few(8, "pagos@example.test") },
+      Viajes: {},
+    },
+  }),
+  "ventas@example.test": await imapServer({
+    folders: { INBOX: { messages: few(3, "marta@example.test") } },
+  }),
+};
+/** Lets a journey slow down or cut the connection to the mail server. */
+export const network = { delay: 0, down: false };
+const pool = connectionPool(3000);
+const socket = async (a, previous, op, size) => {
+  if (network.delay) await new Promise((r) => setTimeout(r, network.delay));
+  if (network.down)
+    throw Object.assign(Error("connection"), { code: "ECONNREFUSED" });
+  return a.kind === "smtp"
+    ? Promise.resolve({ epoch: "verify", rows: [] })
+    : pool.use(
+        a.address,
+        async () => {
+          const client = new ImapFlow({
+            host: "127.0.0.1",
+            port: servers[a.address].port,
+            secure: false,
+            doSTARTTLS: false,
+            auth: { user: a.address, pass: "x" },
+            logger: false,
+            disableAutoIdle: true,
+          });
+          client.on("error", () => client.close());
+          await client.connect();
+          return client;
+        },
+        (client) => imapWork(client, previous, op, size),
+      );
+};
+export const app = mailGateway(
+  { ICLARE_DESKTOP: "1", ICLARE_MAIL_COPY: "1" },
+  undefined,
+  socket,
+);
+export const origin = "http://127.0.0.1:4198";
+/** The same request the window makes. */
+export async function ask(route, value) {
+  const body = JSON.stringify(value);
+  const r = await app.request(
+    new Request(origin + "/api/mail/" + route, {
+      method: "POST",
+      headers: {
+        origin,
+        "content-type": "application/json",
+        "content-length": String(Buffer.byteLength(body)),
+        "x-iclare": "1",
+        "x-iclare-approve": "once",
+      },
+      body,
+    }),
+  );
+  const data = await r.json();
+  assert.ok(r.ok, JSON.stringify(data));
+  return data;
+}
+function connect(kind, address) {
+  const host = kind + ".example.test";
+  return ask("sync", {
+    kind,
+    address,
+    host,
+    approvedHost: host + ":" + (kind === "imap" ? 993 : 465),
+    password: "fictional",
+    enable: true,
+  });
+}
+for (const a of Object.keys(servers)) await connect("imap", a);
+await connect("smtp", "alex@example.test");
+const { env, send } = gateway();
+const browser = await chromium.launch({
+  executablePath:
+    process.env.CHROME ||
+    (process.platform === "win32"
+      ? String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`
+      : undefined),
+});
+export async function openWindow(theme, failures) {
+  const context = await browser.newContext({
+    locale: "es-CO",
+    viewport: { width: 1360, height: 860 },
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  page.on("pageerror", (e) => failures.push(theme + " " + e.message));
+  page.on("dialog", (d) => d.accept());
+  await page.addInitScript(
+    ([launch, t]) => {
+      window.__iclareLaunch = launch;
+      localStorage.theme = t;
+      localStorage.autoRead = "off";
+    },
+    [randomBytes(32).toString("hex"), theme],
+  );
+  await context.route("**/*", async (route) => {
+    const r = route.request(),
+      url = new URL(r.url());
+    if (url.origin !== origin) return route.abort();
+    const headers = new Headers(await r.allHeaders());
+    const body = r.postDataBuffer();
+    if (body) headers.set("content-length", String(body.length));
+    const req = new Request(url, {
+      method: r.method(),
+      headers,
+      body: body ?? undefined,
+    });
+    const res = url.pathname.startsWith("/api/mail/")
+      ? await app.request(req)
+      : url.pathname.startsWith("/api/ai/")
+        ? await aiRequest(req, env, "native", send)
+        : await worker.fetch(req, env);
+    await route
+      .fulfill({
+        status: res.status,
+        headers: Object.fromEntries(res.headers),
+        body: Buffer.from(await res.arrayBuffer()),
+      })
+      .catch(() => {});
+  });
+  return { context, page };
+}
+export async function closeStage() {
+  await browser.close();
+  app.close();
+  pool.drain();
+  Object.values(servers).forEach((s) => s.close());
+}

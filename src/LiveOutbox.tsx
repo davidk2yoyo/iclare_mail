@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { request, type Account } from "./MailConnections";
 import type { Draft } from "./LiveComposer";
 import type { Tr } from "./AiSession";
-import { Paperclip, Clock, FolderOpen } from "lucide-react";
+import { Paperclip, Clock, FilePen } from "lucide-react";
 type Item = { state: string; subject: string; at: number; key: string };
 type Box = { contacts: string[]; items: Item[] };
 const call = <T,>(id: string, op: string, composeId?: string, data?: object) =>
@@ -383,8 +383,7 @@ export function DraftList({
           void refresh();
         }}
       >
-        <FolderOpen size={17} />
-        {tr("Drafts", "Borradores")}
+        <FilePen size={17} />
       </button>
       <dialog ref={ref} className="commandList">
         <button onClick={() => ref.current?.close()}>
@@ -480,7 +479,7 @@ export function LocalDrafts({
                 .catch(() => set((v) => v.filter((x) => x !== i)))
             }
           >
-            <FolderOpen size={15} />
+            <FilePen size={15} />
             {i.subject || tr("No subject", "Sin asunto")}
           </button>
           <button

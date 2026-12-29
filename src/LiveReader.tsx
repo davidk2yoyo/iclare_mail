@@ -35,6 +35,7 @@ export type Content = {
 const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
 
 export function LiveReader({
+  actions,
   viewButton,
   visible,
   selected,
@@ -56,6 +57,8 @@ export function LiveReader({
   tr,
   active,
 }: {
+  /** Star, archive, move and the rest, in the same bar as the replies. */
+  actions?: ReactNode;
   viewButton: ReactNode;
   visible: Row[];
   selected: Row;
@@ -142,12 +145,14 @@ export function LiveReader({
               </button>
             )}
             <button
-              className="outline"
+              className="outline forwardOne"
+              aria-label={tr("Forward", "Reenviar")}
+              title={tr("Forward", "Reenviar")}
               disabled={!body}
               onClick={() => compose("forward")}
             >
               <Forward size={17} />
-              {tr("Forward", "Reenviar")}
+              <span>{tr("Forward", "Reenviar")}</span>
             </button>
           </>
         ) : (
@@ -156,9 +161,15 @@ export function LiveReader({
             {tr("Set up sending to reply", "Configurar envío para responder")}
           </button>
         )}
+        {actions}
         {body?.tree?.length ? (
           <button
             className="layoutToggle"
+            title={
+              plain
+                ? tr("Formatted view", "Ver con formato")
+                : tr("Plain text", "Texto plano")
+            }
             onClick={() => plainView(!plain)}
             aria-label={
               plain
@@ -177,6 +188,9 @@ export function LiveReader({
         {viewButton}
       </div>
       {inline && composer}
+      {restore && (
+        <h2 dir="auto">{selected.subject || tr("No subject", "Sin asunto")}</h2>
+      )}
       <div className="liveMeta">
         <small>
           <i style={{ background: color(selected.a) }} />
@@ -189,7 +203,9 @@ export function LiveReader({
           {tr("Protected view", "Vista protegida")}
         </small>
       </div>
-      <h2 dir="auto">{selected.subject || tr("No subject", "Sin asunto")}</h2>
+      {!restore && (
+        <h2 dir="auto">{selected.subject || tr("No subject", "Sin asunto")}</h2>
+      )}
       <div className="liveSender">
         <Avatar name={selected.from || "?"} />
         <div>

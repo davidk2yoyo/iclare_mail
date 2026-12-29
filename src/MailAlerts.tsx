@@ -208,9 +208,13 @@ export function AlertSettings({ tr }: { tr: Tr }) {
           ],
         ] as const
       ).map(([id, en, es]) => (
-        <label key={id}>
+        <label key={id} className="settingRow">
+          <span>
+            <b>{tr(en, es)}</b>
+          </span>
           <input
             type="checkbox"
+            role="switch"
             defaultChecked={
               id === "autoRead"
                 ? localStorage[id] !== "off"
@@ -230,7 +234,6 @@ export function AlertSettings({ tr }: { tr: Tr }) {
               localStorage[id] = input.checked ? "yes" : "off";
             }}
           />
-          {tr(en, es)}
         </label>
       ))}
       {error && (
@@ -241,8 +244,16 @@ export function AlertSettings({ tr }: { tr: Tr }) {
           )}
         </p>
       )}
-      <label>
-        {tr("Quiet hours", "Horario de silencio")}
+      <label className="settingRow">
+        <span>
+          <b>{tr("Quiet hours", "Horario de silencio")}</b>
+          <small>
+            {tr(
+              "No notices between these hours.",
+              "Sin avisos entre estas horas.",
+            )}
+          </small>
+        </span>
         {["quietFrom", "quietTo"].map((id, i) => (
           <input
             key={id}

@@ -92,7 +92,34 @@ export type FolderPage = {
   hasMore?: boolean;
   total?: number;
   filters: Filters;
+  /** It came from this device. The server has not confirmed it yet. */
+  local?: boolean;
+  /** Same value while the same list stays on screen. */
+  spot?: number;
+  older?: boolean;
 };
+/** Heading for a run of messages, from newest to oldest. */
+export function dayGroup(
+  at: number | null,
+  now: number,
+  locale: string,
+): "today" | "yesterday" | "week" | string {
+  if (!at) return "";
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  if (at >= +start) return "today";
+  start.setDate(start.getDate() - 1);
+  if (at >= +start) return "yesterday";
+  start.setDate(start.getDate() - 5);
+  if (at >= +start) return "week";
+  const d = new Date(at),
+    same = d.getFullYear() === new Date(now).getFullYear();
+  const text = d.toLocaleDateString(locale, {
+    month: "long",
+    ...(same ? {} : { year: "numeric" }),
+  });
+  return text[0].toUpperCase() + text.slice(1);
+}
 export const roleNames: Record<string, [string, string]> = {
   inbox: ["Inbox", "Entrada"],
   sent: ["Sent", "Enviados"],

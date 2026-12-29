@@ -520,9 +520,11 @@ export function folderService(socket, cache, history, copy) {
     const { id, kind } = b,
       folder = b.folder ?? "INBOX";
     if (kind === "folders") return copy.folders(id) ?? { missing: true };
-    check(kind === "view");
+    check(kind === "view" || kind === "matches");
     const filters = b.filters ?? {};
     validateFilters(filters);
+    if (kind === "matches")
+      return { found: !!copy.page(id, folder, { filters })?.rows.length };
     if (b.before) check(/^[1-9]\d{0,9}$/.test(b.before));
     const { complete, ...page } =
       copy.page(id, folder, { filters, before: b.before, epoch: b.epoch }) ??

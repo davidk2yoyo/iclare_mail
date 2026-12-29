@@ -13,8 +13,11 @@ export function IconButton({
   );
 }
 export function Avatar({ name }: { name: string }) {
+  // The whole name picks the colour, so people sharing an initial differ.
+  let sum = 0;
+  for (const c of name) sum = (sum * 31 + c.charCodeAt(0)) % 9973;
   return (
-    <span aria-hidden className={"avatar a" + (name.charCodeAt(0) % 7)}>
+    <span aria-hidden className={"avatar a" + (sum % 7)}>
       {name
         .split(" ")
         .map((n) => n[0])

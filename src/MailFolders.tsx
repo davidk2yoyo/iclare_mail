@@ -77,6 +77,8 @@ export function useFolders(
   const [moving, move] = useState<Row[]>(),
     [formError, showError] = useState("");
   const drag = useRef<Row[]>([]);
+  // True while the server confirms a list that is already on screen.
+  const [checking, confirmWith] = useState(false);
   const [trees, plant] = useState<Record<string, Tree>>({}),
     [counts, count] = useState<Record<string, Record<string, number>>>({}),
     [page, put] = useState<FolderPage>(),
@@ -122,6 +124,20 @@ export function useFolders(
   }
   async function list(account: string, attempt = 0) {
     plant((v) => ({ ...v, [account]: { ...v[account], failed: false } }));
+    if (!attempt)
+      await send<{ folders?: Folder[]; counts?: Record<string, number> }>(
+        account,
+        { kind: "folders", local: true },
+      )
+        .then((near) => {
+          const folders = near.folders;
+          if (!mounted.current || !folders) return;
+          plant((v) =>
+            v[account]?.folders ? v : { ...v, [account]: { folders } },
+          );
+          count((v) => ({ [account]: near.counts ?? {}, ...v }));
+        })
+        .catch(() => {});
     try {
       const r = await send<{ folders: Folder[] }>(account, { kind: "folders" });
       if (!mounted.current) return;
@@ -134,7 +150,11 @@ export function useFolders(
         window.setTimeout(() => {
           if (mounted.current) void list(account, attempt + 1);
         }, wait);
-      else plant((v) => ({ ...v, [account]: { ...v[account], failed: true } }));
+      else
+        plant((v) => ({
+          ...v,
+          [account]: { ...v[account], failed: !v[account]?.folders },
+        }));
     }
   }
   const ids = imap.map((a) => a.id).join();
@@ -180,6 +200,7 @@ export function useFolders(
     merge(undefined);
     live.current.enter(account);
     check([]);
+    confirmWith(false);
     if (path === "INBOX" && !Object.keys(filters).length && !older) {
       expect(undefined);
       put(undefined);
@@ -187,22 +208,58 @@ export function useFolders(
       return;
     }
     expect({ id: account, path: filters.star ? "*" : path });
+    const ask = { kind: "view", folder: path, filters, ...older };
+    const place = (data: FolderPage) =>
+      put({ ...data, id: account, filters, spot: token, older: !!older });
+    let shown = false;
     try {
-      const data = await send<FolderPage>(account, {
-        kind: "view",
-        folder: path,
-        filters,
-        ...older,
-      });
+      // First what is on this device. The server confirms it afterwards.
+      const near = await send<FolderPage>(account, {
+        ...ask,
+        local: true,
+      }).catch(() => undefined);
       if (seq.current !== token) return;
-      put({ ...data, id: account });
+      if (near?.local) {
+        shown = true;
+        place(near);
+        expect(undefined);
+        if (older) return;
+        confirmWith(true);
+      }
+      const data = await send<FolderPage>(account, ask);
+      if (seq.current !== token) return;
+      place(data);
       if (older && !data.rows.length)
         note(tr("No earlier messages.", "No hay mensajes anteriores."));
     } catch (e) {
-      if (seq.current === token) note(reason(e, tr));
+      if (seq.current === token)
+        note(
+          shown
+            ? tr(
+                "No connection. Showing the mail saved on this computer.",
+                "Sin conexión. Ves el correo guardado en este equipo.",
+              )
+            : reason(e, tr),
+        );
     } finally {
-      if (seq.current === token) expect(undefined);
+      if (seq.current === token) {
+        expect(undefined);
+        confirmWith(false);
+      }
     }
+  }
+  /** Repaint the open list from this device, without moving the reader. */
+  async function repaint() {
+    const p = latest.current;
+    if (!p || p.older || p.filters.text) return;
+    const near = await send<FolderPage>(p.id, {
+      kind: "view",
+      folder: p.folder,
+      filters: p.filters,
+      local: true,
+    }).catch(() => undefined);
+    if (near?.local && latest.current === p)
+      put({ ...near, id: p.id, filters: p.filters, spot: p.spot });
   }
   async function find(filters: Filters = {}, older = false) {
     if (id) return visit(folder, filters);
@@ -216,6 +273,23 @@ export function useFolders(
       return;
     }
     expect({ id: "", path: "INBOX" });
+    if (!older) {
+      const near = (
+        await Promise.all(
+          imap.map((a) =>
+            send<FolderPage>(a.id, { kind: "view", filters, local: true })
+              .then((p) => (p.local ? [{ ...p, id: a.id }] : []))
+              .catch(() => []),
+          ),
+        )
+      ).flat();
+      if (seq.current !== token || !mounted.current) return;
+      if (near.length) {
+        merge({ filters, pages: near });
+        expect(undefined);
+        confirmWith(true);
+      }
+    }
     const pages = await Promise.allSettled(
       imap.map(async (a) => {
         const prev = older
@@ -234,6 +308,7 @@ export function useFolders(
     );
     if (seq.current !== token || !mounted.current) return;
     expect(undefined);
+    confirmWith(false);
     merge({
       filters,
       pages: pages.flatMap((p) =>
@@ -496,15 +571,19 @@ export function useFolders(
     overlay,
     working: working > 0,
     busy: !!pending,
+    checking,
+    repaint,
     home: () => {
       seq.current++;
       merge(undefined);
       check([]);
       put(undefined);
       expect(undefined);
+      confirmWith(false);
     },
   };
 }
+
 export type FolderState = ReturnType<typeof useFolders>;
 
 function NameForm({
@@ -558,8 +637,11 @@ export function FolderRail({
   scope,
   all,
   color,
+  top,
   tr,
 }: {
+  /** Compose lives here while the folders are visible. */
+  top?: React.ReactNode;
   state: FolderState;
   filters: () => void;
   scope: string;
@@ -686,6 +768,7 @@ export function FolderRail({
   }
   return (
     <nav className="folderRail" aria-label={tr("Folders", "Carpetas")}>
+      {top}
       {several && (
         <button
           aria-pressed={!s.page && !s.pending && !scope}
@@ -695,10 +778,6 @@ export function FolderRail({
           <span>{tr("All inboxes", "Todas las entradas")}</span>
         </button>
       )}
-      <button className="railFilters" onClick={filters}>
-        <ListFilter size={17} />
-        {tr("Filters", "Filtros")}
-      </button>
       {s.accounts.map((a) => {
         const tree = s.trees[a.id];
         const { main, own } = folderTree(tree?.folders ?? []);
@@ -809,6 +888,10 @@ export function FolderRail({
           </section>
         );
       })}
+      <button className="railFilters" onClick={filters}>
+        <ListFilter size={17} />
+        <span>{tr("Filters", "Filtros")}</span>
+      </button>
       {menu &&
         (mode === "parent" || mode === "rescue" ? (
           <FolderPicker
@@ -1152,12 +1235,12 @@ export function Commands({
   return (
     <>
       <button
+        className="openCommands"
         title={tr("Commands", "Comandos") + " · Ctrl K"}
         aria-label={tr("Commands", "Comandos")}
         onClick={() => dialog.current?.showModal()}
       >
-        <Command size={16} />
-        {tr("Commands", "Comandos")}
+        <Command size={17} />
       </button>
       <dialog className="commandList" ref={dialog}>
         <button onClick={() => dialog.current?.close()}>×</button>
