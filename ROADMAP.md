@@ -2,6 +2,8 @@
 
 ## 0.34.0 · Revisión de perfiles de IA
 
+En Windows quedan por comprobar el marco con distintas escalas de pantalla, el historial tras reiniciar con una cuenta guardada y las fechas en carpetas antiguas de servidores reales. La reparación inicial de la copia local cubre hasta 100 resúmenes recientes por carpeta.
+
 Validar con dos cuentas autorizadas en Windows la separación de claves, los límites y la renovación de permisos al cambiar de modelo. La firma del instalador, los permisos OAuth de escritura y los resúmenes de periodos largos siguen pendientes.
 
 ## 0.33.0 · Pruebas con cuentas propias

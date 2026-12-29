@@ -580,6 +580,20 @@ try {
   await button("Clara").click();
   assert.equal(await desk.getByText(/Organizar sin preguntarme/).count(), 0);
   await shot("clara");
+  const turns = await chat.locator(".chatTurn").count();
+  await chat
+    .getByRole("button", { name: "Nueva conversación", exact: true })
+    .click();
+  assert.equal(await chat.locator(".chatTurn").count(), 0);
+  await chat.getByRole("button", { name: "Historial", exact: true }).click();
+  await shot("historial");
+  await chat
+    .locator(".pastTalks > div")
+    .nth(1)
+    .getByRole("button")
+    .first()
+    .click();
+  assert.equal(await chat.locator(".chatTurn").count(), turns);
   // Everything that can be configured is in one place, one click away.
   await button("Ajustes de IA").click();
   const rail = page.locator(".providerRail"),

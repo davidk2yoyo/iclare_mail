@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  History,
+  Trash2,
   ArrowUp,
   Check,
   FolderInput,
@@ -99,12 +101,46 @@ type Ask = {
   remember: boolean;
   answer: (yes: boolean) => void;
 };
-// Kept in memory while the app is open. It is never written to disk.
-const conversations = new Map<string, ReturnType<typeof newTalk>>();
+type Thread = ReturnType<typeof newTalk> & {
+  key: string;
+  input: string;
+  at: number;
+};
+const fresh = (): Thread => ({
+  ...newTalk(),
+  key: crypto.randomUUID(),
+  input: "",
+  at: Date.now(),
+});
+type Book = {
+  items: Thread[];
+  selected: Thread;
+  loaded: boolean;
+  writes: Promise<void>;
+};
+const conversations = new Map<string, Book>();
+function bookFor(id: string) {
+  let book = conversations.get(id);
+  if (!book) {
+    const first = fresh();
+    book = {
+      items: [first],
+      selected: first,
+      loaded: false,
+      writes: Promise.resolve(),
+    };
+    conversations.set(id, book);
+  }
+  return book;
+}
 export function pendingChats(id: string) {
   return (
-    conversations.get(id)?.said.filter((s) => s.plan?.state === "ask").length ??
-    0
+    conversations
+      .get(id)
+      ?.items.reduce(
+        (n, c) => n + c.said.filter((s) => s.plan?.state === "ask").length,
+        0,
+      ) ?? 0
   );
 }
 export function retainChats(ids: string[]) {
@@ -112,8 +148,10 @@ export function retainChats(ids: string[]) {
     if (!ids.includes(key)) conversations.delete(key);
 }
 export function revokeChat(id: string) {
-  const chat = conversations.get(id);
-  if (chat) delete chat.allowed;
+  conversations.get(id)?.items.forEach((c) => delete c.allowed);
+}
+export function clearChats(id: string) {
+  conversations.delete(id);
 }
 const perRequest = 10;
 const most = 100;
@@ -131,8 +169,8 @@ export function MailChat({
 }: Props) {
   const main = mailbox.id;
   const tool = scopedTool(main);
-  let talk = conversations.get(main) ?? newTalk();
-  conversations.set(main, talk);
+  const book = bookFor(main);
+  const talk = book.selected;
   const es = t("en", "es") === "es",
     language = es ? "es" : "en";
   const { profile, invoke } = useAi();
@@ -143,7 +181,9 @@ export function MailChat({
   const engine = ready ? names[provider] + " · " + model : "";
   const [, redraw] = useState(0);
   const refresh = () => redraw((n) => n + 1);
-  const [text, type] = useState(""),
+  const [past, seePast] = useState(false);
+  const [localOnly, warnLocal] = useState(false);
+  const [text, type] = useState(talk.input),
     [work, doing] = useState<{ label: string; done?: number; all?: number }>(),
     [ask, setAsk] = useState<Ask>(),
     [remember, keep] = useState(false),
@@ -152,6 +192,72 @@ export function MailChat({
       again?: () => void;
       setup?: boolean;
     }>();
+  useEffect(() => {
+    talk.input = text;
+  }, [talk, text]);
+  useEffect(() => {
+    if (book.loaded || !mailbox.remember) return;
+    let live = true;
+    void request<{ items: { key: string; turns: Said[]; at: number }[] }>(
+      "chats",
+      { id: main, op: "list" },
+    )
+      .then(({ items }) => {
+        if (!live) return;
+        for (const c of items)
+          if (!book.items.some((i) => i.key === c.key))
+            book.items.push({
+              ...fresh(),
+              key: c.key,
+              said: c.turns,
+              at: c.at,
+            });
+        book.loaded = true;
+        refresh();
+      })
+      .catch(() => {
+        if (live) warnLocal(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [main]);
+  function persist(thread: Thread, op: "save" | "remove") {
+    if (!mailbox.remember || conversations.get(main) !== book) return;
+    const turns = thread.said
+      .map((s) => ({
+        who: s.who,
+        text: [s.text, s.draft?.text].filter(Boolean).join("\n").slice(0, 4000),
+      }))
+      .filter((s) => s.text)
+      .slice(-32);
+    while (JSON.stringify(turns).length > 34000) turns.shift();
+    if (op === "save" && !turns.length) return;
+    book.writes = book.writes
+      .then(async () => {
+        if (conversations.get(main) !== book) return;
+        await request("chats", {
+          id: main,
+          op,
+          key: thread.key,
+          turns: op === "save" ? turns : undefined,
+        });
+      })
+      .catch(() => warnLocal(true));
+  }
+  function selectThread(thread: Thread) {
+    if (work || ask) return;
+    book.selected = thread;
+    book.items = [
+      thread,
+      ...book.items.filter((i) => i !== thread && (i.input || i.said.length)),
+    ].slice(0, 20);
+    type(thread.input);
+    seePast(false);
+    fail(undefined);
+    keep(false);
+    refresh();
+  }
   const control = useRef<AbortController>(undefined);
   const latest = useRef(rows);
   latest.current = rows;
@@ -175,7 +281,7 @@ export function MailChat({
     if (log && turn && !work && !ask && turn.offsetHeight > log.clientHeight)
       turn.scrollIntoView({ block: "start" });
     else end.current?.scrollIntoView({ block: "end" });
-  }, [talk.said.length, ask, problem, !!work]);
+  }, [talk.key, talk.said.length, ask, problem, !!work]);
   const find = (key: string) =>
     latest.current.find((m) => mailKey(m) === key) ??
     (talk.found.get(key) as Row | undefined);
@@ -234,6 +340,8 @@ export function MailChat({
   const many = new Set(rows.map((r) => r.a.id)).size > 1;
   function say(s: Said) {
     talk.said.push(s);
+    talk.at = Date.now();
+    persist(talk, "save");
     refresh();
   }
   /** Shown in the conversation. Nothing is sent before the answer. */
@@ -1274,6 +1382,99 @@ export function MailChat({
       className="mailChat"
       aria-label={t("Chat with Clara", "Conversación con Clara")}
     >
+      <div className="talkShelf">
+        <div
+          className="threadTabs"
+          role="group"
+          aria-label={t("Conversations", "Conversaciones")}
+        >
+          <button
+            title={t("New chat", "Nueva conversación")}
+            aria-label={t("New chat", "Nueva conversación")}
+            disabled={!!work || !!ask}
+            onClick={() => selectThread(fresh())}
+          >
+            <Plus size={16} />
+          </button>
+          {book.items.slice(0, 3).map((c) => (
+            <button
+              key={c.key}
+              disabled={!!work || !!ask}
+              aria-pressed={c === talk}
+              onClick={() => selectThread(c)}
+              title={c.said[0]?.text}
+            >
+              <span>{c.said[0]?.text || t("New", "Nueva")}</span>
+            </button>
+          ))}
+          <button
+            title={t("History", "Historial")}
+            aria-expanded={past}
+            onClick={() => seePast(!past)}
+          >
+            <History size={15} />
+            {t("History", "Historial")}
+          </button>
+        </div>
+        {past && (
+          <div className="pastTalks">
+            <small>
+              {mailbox.remember && !localOnly
+                ? t(
+                    "Recent text on this device · up to 20 chats",
+                    "Texto reciente en este equipo · hasta 20 chats",
+                  )
+                : t("This session only", "Solo esta sesión")}
+            </small>
+            {book.items.map((c) => (
+              <div key={c.key}>
+                <button
+                  disabled={!!work || !!ask}
+                  onClick={() => selectThread(c)}
+                >
+                  <span>{c.said[0]?.text || t("New", "Nueva")}</span>
+                  <small>
+                    {new Date(c.at).toLocaleDateString(es ? "es" : "en")}
+                  </small>
+                </button>
+                <button
+                  disabled={!!work || !!ask}
+                  aria-label={
+                    t("Delete conversation", "Eliminar conversación") +
+                    " " +
+                    (c.said[0]?.text ?? "")
+                  }
+                  onClick={() => {
+                    if (
+                      !confirm(
+                        t(
+                          "Delete this conversation from this device?",
+                          "¿Eliminar esta conversación de este equipo?",
+                        ),
+                      )
+                    )
+                      return;
+                    persist(c, "remove");
+                    book.items = book.items.filter((v) => v !== c);
+                    if (c === talk) selectThread(book.items[0] ?? fresh());
+                    else refresh();
+                  }}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {localOnly && (
+          <small role="status">
+            {t(
+              "Could not sync local history.",
+              "No se pudo actualizar el historial local.",
+            )}
+          </small>
+        )}
+      </div>
       <div className="chatLog" role="log" aria-busy={!!work}>
         {!talk.said.length && (
           <div className="chatEmpty">
@@ -1421,20 +1622,6 @@ export function MailChat({
             >
               <FolderTree />
               {t("Organize", "Organizar")}
-            </button>
-          )}
-          {!!talk.said.length && (
-            <button
-              disabled={!!work}
-              onClick={() => {
-                talk = newTalk();
-                conversations.set(main, talk);
-                fail(undefined);
-                refresh();
-              }}
-            >
-              <Plus />
-              {t("New chat", "Nueva conversación")}
             </button>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { WindowFrame, framed } from "./WindowFrame";
 import { useOutbox } from "./LiveOutbox";
 import { ExternalLink } from "lucide-react";
 import { WritingArea, type Writing, type TextRange } from "./RichBody";
@@ -289,27 +290,31 @@ export function LiveComposer({
       }}
     >
       <div className="liveForm">
-        <div className="liveHead">
-          <img src="/brand/envelope.svg" width="30" alt="" />
-          <h2>{title}</h2>
-          {popout && !out.at && (
+        {detached && framed ? (
+          <WindowFrame tr={tr} title={title} close={cancel} busy={busy} />
+        ) : (
+          <div className="liveHead">
+            <img src="/brand/envelope.svg" width="30" alt="" />
+            <h2>{title}</h2>
+            {popout && !out.at && (
+              <button
+                type="button"
+                aria-label={tr("Open in window", "Abrir en ventana")}
+                onClick={() => popout(out.value)}
+              >
+                <ExternalLink size={17} />
+              </button>
+            )}
             <button
               type="button"
-              aria-label={tr("Open in window", "Abrir en ventana")}
-              onClick={() => popout(out.value)}
+              aria-label={tr("Close", "Cerrar")}
+              disabled={busy}
+              onClick={cancel}
             >
-              <ExternalLink size={17} />
+              <Icon name="x" />
             </button>
-          )}
-          <button
-            type="button"
-            aria-label={tr("Close", "Cerrar")}
-            disabled={busy}
-            onClick={cancel}
-          >
-            <Icon name="x" />
-          </button>
-        </div>
+          </div>
+        )}
         <form
           inert={!!out.at || busy}
           className="liveFields"
@@ -456,6 +461,7 @@ export function LiveComposer({
             </>
           )}
         </form>
+        {native && !preview && !out.at && <div inert={busy}>{out.tools}</div>}
         {error && <p role="alert">{error}</p>}
         {!preview && assistant && (
           <MailboxAi mailbox={aiInbox}>

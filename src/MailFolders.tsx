@@ -907,7 +907,7 @@ export function FolderRail({
       {workspace}
       <button className="railFilters" onClick={filters}>
         <ListFilter size={17} />
-        <span>{tr("Filters", "Filtros")}</span>
+        <span>{tr("Mail rules", "Reglas de correo")}</span>
       </button>
       {menu &&
         (mode === "parent" || mode === "rescue" ? (

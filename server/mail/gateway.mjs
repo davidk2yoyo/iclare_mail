@@ -2,6 +2,7 @@ import { mailFilters } from "./filters.mjs";
 import { savedSearches } from "./searches.mjs";
 import { workflows } from "./workflows.mjs";
 import { documentText } from "./pdf.mjs";
+import { chatArchive } from "./chats.mjs";
 import { permission } from "./permissions.mjs";
 import { replySettings } from "./replies.mjs";
 import { outgoing } from "./outgoing.mjs";
@@ -416,13 +417,23 @@ export function mailGateway(
             ? 18000000
             : u.pathname === "/api/mail/replies"
               ? 200000
-              : ["/api/mail/prepare", "/api/mail/tools"].includes(u.pathname)
+              : [
+                    "/api/mail/prepare",
+                    "/api/mail/tools",
+                    "/api/mail/chats",
+                  ].includes(u.pathname)
                 ? 160000
                 : 8192)
       )
     )
       return result({ error: "invalid" }, 400);
     const b = await req.json();
+    if (u.pathname === "/api/mail/chats" && manual) {
+      const account = accounts.get(b.id);
+      if (!sessions.persistent || !account?.remember || account.kind === "smtp")
+        return result({ error: "scope" }, 403);
+      return result(chatArchive(sessions, b));
+    }
     if (u.pathname === "/api/mail/tools" && manual) {
       if (!accounts.has(b.scope) || accounts.get(b.scope).kind === "smtp")
         return result({ error: "scope" }, 400);

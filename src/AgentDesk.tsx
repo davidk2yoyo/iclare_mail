@@ -12,6 +12,9 @@ import {
   ArrowUp,
   Pause,
   Play,
+  Folder,
+  Tag,
+  FlaskConical,
   ChevronRight,
   Settings,
 } from "lucide-react";
@@ -392,12 +395,50 @@ export function Studio({
   const readable = !!plan?.steps.some((k) =>
     ["classify", "summary", "extract", "reply", "report", "sort"].includes(k),
   );
+  const moving = !!plan?.steps.includes("move");
+  const [destinations, loadFolders] = useState<string[]>([]);
+  const [failedFolders, folderError] = useState(false);
+  useEffect(() => {
+    if (!moving) return;
+    let alive = true;
+    folderError(false);
+    void request<{
+      folders: { path: string; role: string; closed?: boolean }[];
+    }>("folder", { id, kind: "folders" })
+      .then((r) => {
+        if (alive)
+          loadFolders(
+            r.folders
+              .filter(
+                (f) =>
+                  !f.closed &&
+                  ![
+                    "inbox",
+                    "flagged",
+                    "sent",
+                    "drafts",
+                    "all",
+                    "junk",
+                    "trash",
+                  ].includes(f.role),
+              )
+              .map((f) => f.path),
+          );
+      })
+      .catch(() => {
+        if (alive) folderError(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [id, moving]);
   const sorting = !!plan?.steps.includes("sort");
   const withAi = (useAiHere || sorting) && readable && isProvider(provider);
   const acts = !!plan?.steps.some((k) =>
     ["sort", "move", "read", "star"].includes(k),
   );
   const blocked =
+    (moving && !destinations.includes(plan?.target ?? "")) ||
     (sorting && !withAi) ||
     (plan?.trigger === "friday" && plan.time === "") ||
     (!!plan?.steps.some((s) => s === "move" || s === "label") &&
@@ -509,6 +550,7 @@ export function Studio({
       if (match) pick(match.id);
     }
     set(p);
+    display(undefined);
     answer(undefined);
     say("");
   }
@@ -621,6 +663,12 @@ export function Studio({
                 ? t("With AI", "Con IA")
                 : t("Without AI", "Sin IA"))}
         </small>
+        {e.target && e.steps.includes("label") && (
+          <span className="activityLabel">
+            <Tag size={14} />
+            {e.target}
+          </span>
+        )}
         {e.reason && (
           <p role="note">
             {e.reason === "cap"
@@ -924,14 +972,17 @@ export function Studio({
                     onClick={() =>
                       edit({
                         ...plan,
+                        target: ["move", "label", "sort"].includes(k)
+                          ? ""
+                          : plan.target,
                         steps: plan.steps.includes(k)
                           ? plan.steps.filter((x) => x !== k)
                           : [
                               // One destination: a folder, or the one Clara picks.
                               ...plan.steps.filter(
                                 (x) =>
-                                  !["move", "sort"].includes(k) ||
-                                  !["move", "sort"].includes(x),
+                                  !["move", "sort", "label"].includes(k) ||
+                                  !["move", "sort", "label"].includes(x),
                               ),
                               k,
                             ],
@@ -942,18 +993,102 @@ export function Studio({
                   </button>
                 ))}
               </div>
-              {plan.steps.some((k) => k === "move" || k === "label") && (
-                <label>
-                  {t("Folder or label", "Carpeta o etiqueta")}
-                  <input
-                    maxLength={120}
-                    value={plan.target}
-                    onChange={(e) => edit({ ...plan, target: e.target.value })}
-                  />
-                </label>
+              {moving && (
+                <div className="actionField">
+                  <label>
+                    <span>
+                      <Folder size={16} />
+                      {t("Destination folder", "Carpeta de destino")}
+                    </span>
+                    <select
+                      value={plan.target}
+                      onChange={(e) =>
+                        edit({ ...plan, target: e.target.value })
+                      }
+                    >
+                      <option value="">
+                        {t(
+                          "Choose a folder in this account",
+                          "Elige una carpeta de esta cuenta",
+                        )}
+                      </option>
+                      {destinations.map((path) => (
+                        <option key={path} value={path}>
+                          {path}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <small>
+                    {failedFolders
+                      ? t(
+                          "Could not load folders. Reconnect and retry.",
+                          "No se pudieron cargar las carpetas. Vuelve a conectar e inténtalo de nuevo.",
+                        )
+                      : t(
+                          "Choose an existing folder or create one in My folders first.",
+                          "Elige una carpeta existente o créala primero en Mis carpetas.",
+                        )}
+                  </small>
+                </div>
               )}
-              <label>
-                {t("Sample email", "Correo elegido")}
+              {plan.steps.includes("label") && (
+                <div className="actionField">
+                  <label>
+                    <span>
+                      <Tag size={16} />
+                      {t("Local label", "Etiqueta local")}
+                    </span>
+                    <input
+                      maxLength={120}
+                      value={plan.target}
+                      placeholder={t("e.g. Invoices", "Por ejemplo, Facturas")}
+                      onChange={(e) =>
+                        edit({ ...plan, target: e.target.value })
+                      }
+                    />
+                  </label>
+                  <div className="deskLine">
+                    {Array.from(
+                      new Set([
+                        t("Invoices", "Facturas"),
+                        t("Sales", "Ventas"),
+                        t("Follow-up", "Seguimiento"),
+                        ...view.jobs
+                          .filter((j) => j.steps.includes("label"))
+                          .map((j) => j.target),
+                      ]),
+                    )
+                      .slice(0, 8)
+                      .map((v) => (
+                        <button
+                          key={v}
+                          aria-pressed={plan.target === v}
+                          onClick={() => edit({ ...plan, target: v })}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                  </div>
+                  <small>
+                    {t(
+                      "Shown in this inbox and Activity. It does not change the provider’s labels.",
+                      "Se muestra en esta bandeja y en Actividad. No cambia las etiquetas del proveedor.",
+                    )}
+                  </small>
+                </div>
+              )}
+              <label className="actionField">
+                <span>
+                  <FlaskConical size={16} />
+                  {t("Email for testing", "Correo para probar el agente")}
+                </span>
+                <small>
+                  {t(
+                    "Preview this example. Your conditions determine which emails the agent handles.",
+                    "Usa este ejemplo para la vista previa. Las condiciones determinan qué correos procesará el agente.",
+                  )}
+                </small>
                 <select
                   value={uid}
                   onChange={(e) => {
@@ -963,7 +1098,7 @@ export function Studio({
                 >
                   {list.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.subject}
+                      {r.from} · {r.subject || t("No subject", "Sin asunto")}
                     </option>
                   ))}
                 </select>

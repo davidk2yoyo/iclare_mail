@@ -1,5 +1,11 @@
 # Architecture and storage decision
 
+## Desktop 0.34 · Continuity and message display
+
+Each incoming account has its own in-memory conversation list. For remembered accounts with the Windows vault, the manual gateway accepts list, save and remove through POST /api/mail/chats. It stores up to 20 local transcripts in the encrypted feature store keyed by account. Each has at most 32 turns of 4,000 characters each. The client also bounds the serialized turns. Draft text and generated summaries may be sensitive. Only text and speaker are restored, never approvals, tools, message objects or consent. Removing the account clears its features. A temporary connection keeps its conversations in memory.
+
+IMAP tries the envelope date, the Date header and then INTERNALDATE, without fabricating a timestamp. On upgrade, local copies revisit up to 100 recent summaries per folder once. The renderer keeps the existing protected document model. The Windows title bar uses four fixed navigation commands per window intercepted by the native host.
+
 ## Desktop 0.34 · AI routing
 
 The local gateway resolves the incoming account ID against live sessions. SMTP never owns a profile. The original device principal remains the default. A separate encrypted row for a mailbox opts out of sharing, including when its key list is empty. No schema migration or credential copy is needed. Unremembered profiles use a second in-memory vault. Saving that mailbox later initializes a blank profile in the protected store. The web worker keeps its existing authenticated principal.

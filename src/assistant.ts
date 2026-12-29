@@ -12,6 +12,7 @@ export type Task =
   | "rule"
   | "write"
   | "reply"
+  | "signature"
   | "polish"
   | "shorten"
   | "formal"
@@ -47,6 +48,8 @@ export const tongues = {
   it: ["Italian", "italiano"],
 } as const;
 export const jobs: Record<Task, string> = {
+  signature:
+    "Edit only the email signature. Return concise plain text with line breaks, keeping the original language, name, job, company, links and contact details exact. Do not add details, placeholders or greetings.",
   ask: "Answer the question in content using only the emails in originalEmail. Quote in quotation marks the exact sentence that supports the answer. If the answer is not there, say so clearly.",
   revise:
     "Rewrite the email in originalEmail following the change requested in content. Keep every fact and return the whole email.",
@@ -77,6 +80,8 @@ export const jobs: Record<Task, string> = {
   translate: "Translate this text. Keep names, amounts and paragraphs.",
 };
 const spanish: Partial<Record<Task, string>> = {
+  signature:
+    "Mejora solo la firma de correo. Devuelve texto plano breve, con saltos de línea. Conserva el idioma y exactamente el nombre, cargo, empresa, enlaces y datos de contacto. No inventes datos ni añadas marcadores ni saludos.",
   ask: "Responde la pregunta de content usando solo los correos de originalEmail. Cita entre comillas la frase exacta que apoya la respuesta. Si la respuesta no está, dilo claramente.",
   revise:
     "Reescribe el correo de originalEmail aplicando el cambio pedido en content. Conserva todos los datos y devuelve el correo completo.",

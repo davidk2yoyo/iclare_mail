@@ -491,6 +491,16 @@ try {
   await page
     .getByLabel("Firma", { exact: true })
     .fill("Alex Torres\nDirección de diseño · Estudio Sur");
+  page.once("dialog", (d) => d.accept());
+  await button("Mejorar con IA").click();
+  await page.locator(".signatureIdea").waitFor();
+  assert.match(aiCalls.at(-1).body, /Alex Torres/);
+  assert.doesNotMatch(aiCalls.at(-1).body, /alex@example.test/);
+  await check("signature-idea");
+  await page
+    .locator(".signatureIdea")
+    .getByRole("button", { name: "Descartar" })
+    .click();
   await button("Guardar firma").click();
   await page.getByText("Firma guardada.").waitFor();
   mail.close();
@@ -607,8 +617,9 @@ try {
   await check("composer-light");
   await page.keyboard.press("Escape");
   // Exercise independent webviews with the same ephemeral launch capability.
-  await page.addInitScript(() => {
+  await page.context().addInitScript(() => {
     window.__iclareWindows = false;
+    window.__iclareFrame = location.search.includes("draft=");
   });
   await page.reload();
   await page.locator(".liveRow").first().waitFor();
@@ -622,6 +633,23 @@ try {
   }
   const one = await openEditor();
   await one.locator(".ProseMirror").fill("Primer borrador");
+  await one.setViewportSize({ width: 1100, height: 760 });
+  await one
+    .locator(".composeTools input[type=file]")
+    .setInputFiles({
+      name: "propuesta.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("ejemplo"),
+    });
+  await one.locator(".filePill").waitFor();
+  assert.ok(
+    await one
+      .locator(".composeTools")
+      .evaluate((el) => el.getBoundingClientRect().top > innerHeight * 0.65),
+  );
+  if (process.env.MAIL_SHOTS)
+    await one.screenshot({ path: "screens/new-window.png" });
+  await one.locator(".filePill").click();
   const two = await openEditor();
   await two.locator(".ProseMirror").fill("Segundo borrador");
   assert.equal(

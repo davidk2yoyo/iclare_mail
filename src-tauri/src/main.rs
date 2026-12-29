@@ -19,6 +19,29 @@ impl Drop for Backend {
         let _ = self.0.wait();
     }
 }
+// Four fixed window actions. No IPC capability or arbitrary URL is exposed.
+fn frame(handle: &tauri::AppHandle, label: &str, url: &str) -> bool {
+    let action = match url {
+        "http://127.0.0.1:4198/?frame=drag" => "drag",
+        "http://127.0.0.1:4198/?frame=minimize" => "minimize",
+        "http://127.0.0.1:4198/?frame=maximize" => "maximize",
+        "http://127.0.0.1:4198/?frame=close" => "close",
+        _ => return false,
+    };
+    if let Some(window) = handle.get_webview_window(label) {
+        // WebView2 cannot block its navigation callback on the window event loop.
+        std::thread::spawn(move || {
+            let _ = match action {
+                "drag" => window.start_dragging(),
+                "minimize" => window.minimize(),
+                "maximize" if window.is_maximized().unwrap_or(false) => window.unmaximize(),
+                "maximize" => window.maximize(),
+                _ => window.close(),
+            };
+        });
+    }
+    true
+}
 fn main() {
     let app = tauri::Builder::default()
         .setup(|app| {
@@ -57,12 +80,14 @@ fn main() {
                 return Err("Local mail service failed to start".into());
             }
             app.manage(Mutex::new(Some(backend)));
-            let init = format!("if (location.origin === '{origin}' && window === window.top) {{ window.__iclareLaunch = '{token}'; window.__iclareWindows = true; window.__iclareDownloadEvents = {}; }}", cfg!(windows));
+            let init = format!("if (location.origin === '{origin}' && window === window.top) {{ window.__iclareLaunch = '{token}'; window.__iclareWindows = true; window.__iclareDownloadEvents = {}; window.__iclareFrame = window.__iclareDownloadEvents; }}", cfg!(windows));
             let handle = app.handle().clone();
             let _main = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(origin.parse()?))
+                .decorations(!cfg!(windows))
                 .initialization_script(init.clone())
                 .title("iClare Mail").inner_size(1260.0, 820.0).min_inner_size(390.0, 540.0)
                 .on_navigation(move |url| {
+                    if frame(&handle, "main", url.as_str()) { return false; }
                     if let Some(id) = url.as_str().strip_prefix("http://127.0.0.1:4198/?draft=") {
                         if id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
                             let label = format!("draft-{id}");
@@ -72,9 +97,11 @@ fn main() {
                             std::thread::spawn(move || {
                                 let (owner, name) = (app.clone(), label.clone());
                                 let draft = WebviewWindowBuilder::new(&app, label, WebviewUrl::External(target.clone()))
+                                    .decorations(!cfg!(windows))
                                     .initialization_script(script)
                                     .title("iClare Mail").inner_size(860.0, 730.0).min_inner_size(390.0, 480.0)
                                     .on_navigation(move |next| {
+                                        if frame(&owner, &name, next.as_str()) { return false; }
                                         if next.as_str() == close_url {
                                             let (owner, name) = (owner.clone(), name.clone());
                                             std::thread::spawn(move || {

@@ -267,54 +267,58 @@ export function useOutbox(
             </button>
           </details>
         )}
-        <div className="outFiles">
-          <input
-            hidden
-            type="file"
-            multiple
-            ref={input}
-            onChange={(e) => {
-              if (e.target.files) void attach(e.target.files);
-              e.target.value = "";
-            }}
-          />
-          <button type="button" onClick={() => input.current?.click()}>
-            <Paperclip size={15} />
-            {tr("Attach", "Adjuntar")}
-          </button>
-          {form.attachments?.map((f, i) => (
-            <button
-              type="button"
-              key={i}
-              onClick={() =>
-                edit({
-                  ...form,
-                  attachments: form.attachments?.filter((_, j) => i !== j),
-                })
-              }
-            >
-              {f.name} ×
-            </button>
-          ))}
-          <details>
-            <summary>
-              <Clock size={14} /> {when || tr("Send later", "Enviar después")}
-            </summary>
-            <input
-              aria-label={tr("Schedule", "Programar")}
-              type="datetime-local"
-              value={when}
-              onChange={(e) => set(e.target.value)}
-            />
-            <small>
-              {tr("Keep the app open.", "Mantén la aplicación abierta.")}
-            </small>
-          </details>
-          <small role="status">
-            {saved && tr("Draft saved", "Borrador guardado")}
-          </small>
-        </div>
       </>
+    ),
+    tools: (
+      <div className="outFiles composeTools">
+        <input
+          hidden
+          type="file"
+          multiple
+          ref={input}
+          onChange={(e) => {
+            if (e.target.files) void attach(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        <button type="button" onClick={() => input.current?.click()}>
+          <Paperclip size={15} />
+          {tr("Attach", "Adjuntar")}
+        </button>
+        {form.attachments?.map((f, i) => (
+          <button
+            type="button"
+            key={i}
+            className="filePill"
+            title={tr("Remove attachment", "Quitar adjunto") + " · " + f.name}
+            onClick={() =>
+              edit({
+                ...form,
+                attachments: form.attachments?.filter((_, j) => i !== j),
+              })
+            }
+          >
+            {f.name} ×
+          </button>
+        ))}
+        <details>
+          <summary>
+            <Clock size={14} /> {when || tr("Send later", "Enviar después")}
+          </summary>
+          <input
+            aria-label={tr("Schedule", "Programar")}
+            type="datetime-local"
+            value={when}
+            onChange={(e) => set(e.target.value)}
+          />
+          <small>
+            {tr("Keep the app open.", "Mantén la aplicación abierta.")}
+          </small>
+        </details>
+        <small role="status">
+          {saved && tr("Draft saved", "Borrador guardado")}
+        </small>
+      </div>
     ),
     label: when ? tr("Schedule", "Programar") : tr("Send", "Enviar"),
     undo: (

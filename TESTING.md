@@ -2,6 +2,8 @@
 
 ## Desktop 0.34.0
 
+Use `tests/chat-and-dates.mjs` for date fallback, charset handling and transcript limits. The desktop browser journeys cover draft attachments, suggested signatures, chat switching, quick dates, account navigation and Finance actions. With a disposable remembered mailbox on Windows, restart and reopen a chat, check account isolation, remove the chat and restart again. Verify dragging, minimize, restore and close with unsaved text on both windows. Use a nested HTML receipt with remote images disabled. Check the amount at narrow and wide widths. Browser emulation cannot validate native Windows controls.
+
 Run the 0.33 suite. The tests in `tests/mailbox-ai.mjs` use throwaway encrypted SQLite stores and a fake transport to check per-mailbox credentials and quotas, stale requests, unsupported senders, temporary profiles, restart and disconnect. `tests/ai-nebius.mjs` checks revoked and outdated agent grants. After the desktop build, `WORKSPACE_SHOTS=1 CHROME=/usr/bin/chromium node scripts/folders-ui.mjs` exercises the account switch, confirms scope changes and captures the settings panel at desktop, tablet and mobile widths.
 
 ## Desktop 0.33.0

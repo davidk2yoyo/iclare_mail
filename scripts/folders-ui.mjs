@@ -271,6 +271,15 @@ try {
   await separate.waitFor();
   await page.getByRole("button", { name: "Bandeja", exact: true }).click();
   await page.locator(".spacePrompt").waitFor();
+  await rail.getByText("Integraciones", { exact: true }).click();
+  await page.locator(".integrationHub .claraConnect").waitFor();
+  await page.getByRole("button", { name: "Volver al correo" }).click();
+  await row("Presupuesto").waitFor();
+  await page.getByRole("button", { name: "Búsqueda avanzada" }).click();
+  await page.locator(".searchDates").getByText("30 días").click();
+  assert.ok(await page.locator("input[name=since]").inputValue());
+  await shot("date-filter");
+  await page.getByRole("button", { name: "Búsqueda avanzada" }).click();
   await rail.getByText("Agentes", { exact: true }).click();
   await page.locator(".agentTemplates .spaceRow").nth(1).click();
   await page.locator(".spaceStudio .deskCard").first().waitFor();
@@ -278,6 +287,21 @@ try {
   const studio = page.locator(".spaceStudio");
   const studioButton = (name) =>
     studio.getByRole("button", { name, exact: true }).first();
+  await studio
+    .getByText("Etiqueta local", { exact: true })
+    .scrollIntoViewIfNeeded();
+  await shot("finance");
+  await studioButton("Mover").click();
+  await studio
+    .locator("select option[value='Clientes/Norte']")
+    .waitFor({ state: "attached" });
+  await studio.getByLabel("Carpeta de destino").selectOption("Clientes/Norte");
+  await shot("finance-folder");
+  await studioButton("Etiquetar").click();
+  await studio
+    .locator(".actionField")
+    .getByRole("button", { name: "Facturas", exact: true })
+    .click();
   await studio.getByLabel("Nombre del agente").fill("Solo Alex");
   await studioButton("Activar").click();
   await studio.locator(".savedAgent").getByText("Solo Alex").waitFor();

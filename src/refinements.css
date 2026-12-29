@@ -1,0 +1,440 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.windowFrame {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  height: 36px;
+  background: linear-gradient(110deg, #103873, #1355af);
+  color: white;
+  user-select: none;
+}
+.windowFrame > div {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  padding-left: 13px;
+}
+.windowFrame img {
+  width: 21px;
+  height: 21px;
+}
+.nativeMail .windowFrame button {
+  height: 100%;
+  width: 46px;
+  color: white;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+}
+.windowFrame button svg {
+  width: 14px;
+  height: 14px;
+}
+.nativeMail .windowFrame button:hover {
+  background: #ffffff21;
+}
+.nativeMail .windowFrame button:last-child:hover {
+  background: #ce2339;
+}
+.nativeMail main:has(> .windowFrame) > .liveMail {
+  min-height: 0;
+  flex: 1;
+}
+.nativeMail .liveEditor .liveForm .composeTools,
+.nativeMail .liveForm > .outFiles[role="status"] {
+  padding: 9px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  max-height: 23vh;
+  overflow: auto;
+  flex: none;
+  gap: 8px;
+}
+.nativeMail .liveForm > .outFiles[role="status"] {
+  background: var(--hover);
+  font-weight: 600;
+}
+.nativeMail .composeTools :is(button, summary) {
+  padding: 7px 10px;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-weight: 550;
+  color: var(--text);
+  gap: 7px;
+}
+.nativeMail .composeTools :is(button, summary):hover,
+.nativeMail .composeTools .filePill {
+  color: var(--accent);
+  background: var(--hover);
+}
+.nativeMail .composeTools small {
+  color: var(--mid);
+  background: none;
+}
+.nativeMail .draftWindow .liveFields,
+.draftWindow.nativeMail .liveEditor .liveFields {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+.draftWindow .liveFields > * {
+  flex: none;
+}
+.draftWindow .liveEditor .liveFields .writing {
+  flex: 1 0 140px;
+  cursor: text;
+}
+.draftWindow .liveEditor .liveFields .formatTools {
+  padding: 8px 0;
+  gap: 6px;
+}
+.draftWindow .liveEditor .liveFields .formatChoice {
+  font-size: 13px;
+}
+.nativeMail .mailSignature > .outline {
+  display: inline-flex;
+  margin: 8px 8px 0 0;
+}
+.signatureIdea {
+  margin-block: 10px;
+  padding: 14px;
+  background: var(--hover);
+  border-radius: 14px;
+}
+.signatureIdea p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.signatureIdea button {
+  display: inline-flex;
+}
+.nativeMail .liveMail.tintedMail {
+  --tint: color-mix(in oklab, var(--mailbox) 4%, var(--solid));
+  --wash: var(--solid);
+}
+.nativeMail .liveMail.tintedMail .liveBar,
+.nativeMail
+  .liveMail.tintedMail
+  :is(.quickViews, .liveIndex, .readerCommands, .liveReader, .searchHead) {
+  background: var(--solid);
+}
+.nativeMail .liveMail.tintedMail .folderRail {
+  background: linear-gradient(170deg, var(--tint), var(--solid) 70%);
+}
+.nativeMail .liveMail.tintedMail .folderRail .railTitle {
+  background: transparent;
+}
+.nativeMail
+  .liveMail.tintedMail
+  :is(.liveRow, .folderRail button)[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--mailbox) 11%, var(--solid));
+  box-shadow: inset 3px 0 var(--mailbox);
+}
+.nativeMail .liveMail .spaceCanvas {
+  --tone: color-mix(in oklab, var(--mailbox, #228dea) 70%, #6381e7);
+  background:
+    radial-gradient(
+      ellipse 58% 48% at 50% 4%,
+      color-mix(in oklab, var(--tone) 22%, transparent),
+      transparent
+    ),
+    radial-gradient(
+      ellipse 48% 48% at 85% 9%,
+      color-mix(in oklab, var(--mailbox) 13%, transparent),
+      transparent
+    ),
+    linear-gradient(165deg, var(--solid), var(--bg) 63%);
+}
+.nativeMail .spaceWave {
+  stroke: var(--tone);
+  opacity: 0.18;
+  stroke-width: 0.65;
+}
+.nativeMail .spaceCanvas .spaceBody h1 span {
+  background: linear-gradient(
+    100deg,
+    var(--accent),
+    color-mix(in oklab, var(--tone) 48%, var(--text))
+  );
+  color: transparent;
+  background-clip: text;
+}
+.nativeMail .folderHead .mailOptions,
+.nativeMail .searchHead .filterBtn {
+  gap: 5px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 560;
+  width: auto;
+  padding: 6px 8px;
+  min-width: 0;
+}
+.nativeMail .folderHead .mailOptions {
+  flex: none;
+}
+.nativeMail .searchHead .filterBtn {
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.nativeMail .searchHead .filterBtn[aria-expanded="true"],
+.searchDates button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--hover);
+}
+.searchDates {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-block: 7px;
+  font-size: 12px;
+}
+.searchDates strong {
+  margin-right: auto;
+}
+.searchDates button {
+  border: 1px solid var(--line);
+  padding: 5px 8px;
+  background: var(--solid);
+}
+.nativeMail .liveReader .readerExtras {
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 19%, var(--line));
+  padding: 8px 16px 14px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent) 5%, var(--solid)),
+    var(--solid)
+  );
+  box-shadow: var(--shadow);
+}
+.nativeMail .liveReader .readerExtras > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 680;
+  font-size: 15px;
+  padding: 10px 0;
+}
+.readerExtras > summary svg {
+  color: var(--accent);
+}
+.readerExtras > summary span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mid);
+}
+.readerExtras > summary:after {
+  content: "⌄";
+  margin-left: auto;
+}
+.readerExtras[open] > summary:after {
+  transform: rotate(180deg);
+}
+.nativeMail .liveReader .readerExtras .readAssist {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  margin-top: 6px;
+}
+.nativeMail .liveReader .readerExtras .aiChips button {
+  padding: 7px 11px;
+  color: var(--accent);
+  border-color: var(--line);
+  font-weight: 570;
+}
+.readerExtras .askMail {
+  background: var(--solid);
+  border-radius: 12px;
+}
+.nativeMail .liveReader .readerExtras .aiChips small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  font-size: 11px;
+}
+.mailDocument .mail-table {
+  table-layout: auto;
+  max-width: 100%;
+  width: 100%;
+  border-collapse: collapse;
+}
+.mailDocument :is(.mail-td, .mail-th) {
+  overflow-wrap: break-word;
+  word-break: normal;
+  min-width: min(8ch, 22vw);
+}
+.mailDocument .mail-table .mail-table :is(.mail-td, .mail-th) {
+  padding-inline: min(1.4vw, 12px) !important;
+}
+.mailDocument .mail-table .mail-table .mail-table :is(.mail-td, .mail-th) {
+  padding-inline: 4px !important;
+}
+.mailDocument .mail-td:empty {
+  min-width: 0;
+  padding: 0 !important;
+}
+.mailDocument {
+  container-type: inline-size;
+}
+@container (max-width:440px) {
+  .mailDocument
+    :is(
+      .mail-table,
+      .mail-tr,
+      .mail-td,
+      .mail-th,
+      .mail-tbody,
+      .mail-thead,
+      .mail-tfoot
+    ) {
+    display: block !important;
+    width: auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    padding-inline: 3px !important;
+  }
+}
+.desk .actionField {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 13px;
+  border-radius: 13px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.desk .actionField span,
+.activityLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.desk .actionField small {
+  color: var(--mid);
+  font-weight: 450;
+  line-height: 1.5;
+}
+.desk .actionField label {
+  min-width: 0;
+}
+.desk .actionField select {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.activityLabel {
+  border-radius: 20px;
+  background: var(--hover);
+  padding: 5px 10px;
+  font-size: 12px;
+  color: var(--accent);
+}
+.talkShelf {
+  position: relative;
+  flex: none;
+  min-width: 0;
+}
+.threadTabs,
+.pastTalks > div {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.threadTabs button,
+.pastTalks button {
+  padding: 7px;
+  min-width: 0;
+  font-size: 12px;
+  gap: 4px;
+}
+.threadTabs button:first-child,
+.threadTabs button:last-child {
+  flex: none;
+}
+.threadTabs span,
+.pastTalks span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.threadTabs button[aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--accent);
+}
+.threadTabs button:last-child {
+  margin-left: auto;
+}
+.pastTalks {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto;
+  z-index: 5;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: 0 10px 30px #00194522;
+  padding: 12px;
+  background: var(--solid);
+  max-height: min(40vh, 320px);
+  overflow: auto;
+}
+.pastTalks button:first-child {
+  flex: 1;
+  justify-content: space-between;
+}
+.pastTalks small {
+  color: var(--mid);
+  flex: none;
+}
+.integrationHub {
+  padding: 20px;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+.nativeMail .accountSwatches,
+.accountSwatches {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 4px 3px;
+}
+.app .accountSwatches button {
+  min-height: 0;
+  width: 23px;
+  min-width: 0;
+  height: 23px;
+  padding: 0;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--solid);
+  box-shadow: 0 0 0 1px var(--line);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--hue) 43%, white),
+    var(--hue) 74%
+  );
+}
+.app .accountSwatches button:is([aria-pressed="true"], :hover) {
+  box-shadow: 0 0 0 2px var(--hue);
+}
+.nativeMail .liveIndex .livePrefs {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.draftWindow .liveFields .copyToggle {
+  align-self: flex-end;
+  position: relative;
+  margin-bottom: -38px;
+  height: 33px;
+  z-index: 1;
+}
+.draftWindow .liveFields .header-to {
+  padding-right: 105px;
+}

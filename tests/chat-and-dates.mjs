@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { chatArchive } from "../server/mail/chats.mjs";
+import { checkpoints } from "../server/mail/cache.mjs";
+import { receivedAt, decodePreview } from "../server/mail/folders.mjs";
+test("A missing envelope date uses the original header then the IMAP arrival time", () => {
+  const internalDate = new Date("2026-06-10T01:00:00Z");
+  const headers = Buffer.from("Date: Thu, 4 Jun 2026 11:05:00 -0500\r\n");
+  assert.equal(
+    receivedAt({ headers, internalDate }),
+    Date.parse("2026-06-04T16:05:00Z"),
+  );
+  assert.equal(
+    receivedAt({ internalDate, envelope: { date: "invalid" } }),
+    +internalDate,
+  );
+  assert.equal(
+    receivedAt({ envelope: { date: "2026-01-12T09:00:00Z" }, internalDate }),
+    Date.parse("2026-01-12T09:00:00Z"),
+  );
+  assert.equal(receivedAt({}), null);
+});
+test("Snippet decoding preserves accents with UTF-8 and legacy headers", () => {
+  for (const encoding of ["latin1", "utf8"])
+    assert.equal(
+      decodePreview(Buffer.from("Miércoles, reunión", encoding), "iso-8859-1"),
+      "Miércoles, reunión",
+    );
+});
+test("Local chat history is scoped, bounded and cannot replay a proposal or consent", (t) => {
+  const vault = checkpoints();
+  t.after(() => vault.close());
+  const list = (id) => chatArchive(vault, { id, op: "list" }).items;
+  const turns = [
+    { who: "user", text: "facturas", allowed: "yes", plan: { action: "move" } },
+    { who: "ai", text: "Listo", draft: { key: "x" } },
+  ];
+  for (let i = 0; i < 23; i++)
+    chatArchive(vault, {
+      id: "a",
+      op: "save",
+      key: crypto.randomUUID(),
+      turns,
+    });
+  assert.equal(list("a").length, 20);
+  assert.equal(list("b").length, 0);
+  const { key, turns: restored } = list("a")[0];
+  assert.deepEqual(restored, [
+    { who: "user", text: "facturas" },
+    { who: "ai", text: "Listo" },
+  ]);
+  assert.throws(() =>
+    chatArchive(vault, {
+      id: "a",
+      op: "save",
+      key,
+      turns: [{ who: "system", text: "test" }],
+    }),
+  );
+  chatArchive(vault, { id: "a", op: "remove", key });
+  assert.equal(list("a").length, 19);
+  vault.clearFeatures("a");
+  assert.equal(list("a").length, 0);
+});

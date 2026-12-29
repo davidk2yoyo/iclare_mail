@@ -2,6 +2,11 @@
 
 ## 0.34.0 · Perfiles de IA por buzón en escritorio
 
+- Clara mantiene pestañas e historial por cuenta. Integraciones se abre dentro del espacio de trabajo y ofrece regreso al correo.
+- La ventana de Windows integra controles propios. Los adjuntos y la programación quedan al pie. La firma admite propuestas de IA con confirmación y revisión.
+- La búsqueda incluye períodos rápidos. El lector adapta tablas anidadas y agrupa las acciones de Clara. IMAP usa la fecha interna si falta la de origen y mejora la lectura de acentos.
+- El editor de agentes distingue carpetas del servidor, etiquetas locales y mensaje de prueba. El color de cuenta se concentra en los acentos de navegación.
+
 - Clara, el dictado, la redacción y los agentes pueden usar claves, modelos y límites distintos por cuenta. Las cuentas existentes conservan el perfil compartido hasta que el usuario elija separarlas.
 - El cambio de perfil revoca los permisos de lectura recordados y las autorizaciones de IA de los agentes de esa cuenta. Se rechazan las operaciones con una configuración anterior.
 - Los perfiles propios de cuentas temporales se quedan en memoria. Desconectar un buzón elimina su perfil propio.

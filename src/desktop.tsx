@@ -32,6 +32,8 @@ import { CopySettings } from "./MailCopy";
 import { usePreferenceChange } from "./preferences";
 import "./shell.css";
 import "./workspace.css";
+import "./refinements.css";
+import { WindowFrame } from "./WindowFrame";
 type Page = "replies" | "inbox" | "accounts" | "settings" | "ai" | "copy";
 
 function Desktop() {
@@ -135,6 +137,7 @@ function Desktop() {
   return (
     <div className={"app nativeMail" + (dark ? " dark" : "")}>
       <main>
+        <WindowFrame tr={tr} />
         {page !== "inbox" && (
           <header className="nativeHeader">
             {page ? (
