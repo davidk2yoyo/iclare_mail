@@ -1,8 +1,8 @@
 # iClare Mail
 
-## Windows 0.27.0 · Rama de revisión
+## Windows 0.27.0
 
-En GitHub Actions abre la ejecución **Desktop** de la rama `fix/desktop-local-mail`, baja **desktop-Windows** y extrae el ZIP. Abre **iClare-Mail-Setup.exe**. Consulta [Conexiones](CONEXIONES.md) para la instalación y [Progreso](PROGRESO.md) para las verificaciones y límites de esta versión.
+En GitHub Actions abre la ejecución **Desktop** de la rama `main`, baja **desktop-Windows** y extrae el ZIP. Abre **iClare-Mail-Setup.exe**. Consulta [Conexiones](CONEXIONES.md) para la instalación y [Progreso](PROGRESO.md) para las verificaciones y límites de esta versión.
 
 1. En **Ajustes → Cuentas** escribe la dirección, pulsa **Detectar proveedor** y revisa los servidores. Activa el envío solo si quieres responder desde esa cuenta.
 2. Abre la bandeja y usa **Búsqueda avanzada** (el botón junto al buscador) para buscar fuera de la lista reciente. Pulsa **V** para mover el mensaje abierto o crear su carpeta de destino. En **Filtros** revisa las coincidencias y elige si quieres incluir los mensajes que ya tienes. Los filtros actúan en la cuenta IMAP elegida mientras la aplicación está abierta.
