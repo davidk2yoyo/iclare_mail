@@ -355,7 +355,7 @@ test("Invoice PDF creates one scoped reminder and draft. Instructions in mail do
   assert.equal(reads, 4);
   assert.equal(state.events.length, 1);
   const e = state.events[0];
-  assert.ok(e.at && e.draft);
+  assert.ok(e.at && e.draft, JSON.stringify(e));
   assert.equal(e.status, "pending");
   assert.equal(writes, 0);
   assert.doesNotMatch(e.draft, /forward|secret/i);

@@ -543,7 +543,7 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
     }
     const used = store().usage().bytes;
     return {
-      available: true,
+      available: automatic,
       ...value,
       used,
       full:

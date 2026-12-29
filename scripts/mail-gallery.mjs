@@ -413,7 +413,15 @@ try {
       await button("IA").click();
     }
     for (const lang of ["es", "en"]) {
+      // The language is chosen in Settings. Come back to the same place.
+      const away = !(await page.locator(".nativeOptions select").count());
+      if (away)
+        await page
+          .getByLabel(/^(Ajustes|Settings)$/)
+          .first()
+          .click();
       await page.locator(".nativeOptions select").selectOption(lang);
+      if (away) await page.locator(".backToMail").click();
       for (const theme of ["dark", "light"]) {
         if (
           (await page
@@ -421,7 +429,7 @@ try {
             .evaluate((el) => el.classList.contains("dark"))) !==
           (theme === "dark")
         )
-          await page.locator(".nativeOptions button").click();
+          await page.locator(".themeSwitch").click();
         if (dest === "phase5" || dest === "agents") {
           await button("Clara").click();
           await button(lang === "es" ? "Automático" : "Automatic").click();

@@ -383,7 +383,11 @@ try {
   await button("Verificar modelo").click();
   assert.equal(aiCalls.length, 0);
   await button("Verificar conexión").click();
-  await page.getByText("La conexión funciona. Guarda y prueba abajo todas las funciones.").waitFor();
+  await page
+    .getByText(
+      "La conexión funciona. Guarda y prueba abajo todas las funciones.",
+    )
+    .waitFor();
   assert.equal(aiCalls.length, 1);
   await page.getByText("Clave sin guardar").waitFor();
   assert.equal(await options.getByText("IA del dispositivo").count(), 0);
@@ -534,7 +538,10 @@ try {
     .fill("Pregunta por los horarios");
   // The model is chosen in Settings, so the editor only says which one it is.
   assert.equal(await page.locator(".aiHeading select").count(), 0);
-  await page.locator(".aiHeading").getByText(/OpenAI/).waitFor();
+  await page
+    .locator(".aiHeading")
+    .getByText(/OpenAI/)
+    .waitFor();
   await button("Escribir la respuesta").click();
   await page.locator(".transferReview details summary").click();
   await page
@@ -616,9 +623,7 @@ try {
     await win.evaluate(() => window.dispatchEvent(new Event("iclare-close")));
     await closed;
   }
-  await button("Bandeja").click();
   await page.getByLabel("Idioma").selectOption("en");
-  await button("Settings").click();
   await button("Accounts").click();
   await page
     .locator(".linkedMail")

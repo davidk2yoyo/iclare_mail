@@ -213,7 +213,12 @@ try {
       );
     };
     for (const lang of ["es", "en"]) {
+      // The language is chosen in Settings.
+      await page.setViewportSize({ width: 1360, height: 850 });
+      await page.getByLabel(/^(Ajustes|Settings)$/).click();
       await page.locator(".nativeOptions select").selectOption(lang);
+      await page.locator(".backToMail").click();
+      await row("Presupuesto").waitFor();
       for (const theme of ["light", "dark"]) {
         if (
           (await page
@@ -221,7 +226,7 @@ try {
             .evaluate((el) => el.classList.contains("dark"))) !==
           (theme === "dark")
         )
-          await page.locator(".nativeOptions button").click();
+          await page.locator(".themeSwitch").click();
         for (const width of [1360, 1000, 820, 390]) {
           const name = lang + "-" + theme + "-" + width + "-";
           await page.setViewportSize({
@@ -439,7 +444,7 @@ try {
       .filter({ hasText: "Norte" })
       .click();
     await row("Medidas").waitFor();
-    await rail.getByRole("button").first().click();
+    await rail.getByRole("button", { name: "Todas las entradas" }).click();
     await row("Presupuesto").waitFor();
     await quick.getByText("Con adjuntos").click();
     await row("Presupuesto").waitFor({ state: "detached" });

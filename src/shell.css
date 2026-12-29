@@ -797,3 +797,8 @@
   border-radius: 5px;
   background: var(--solid);
 }
+
+/* A dialog paints its buttons with the text colour. Blue ones stay white. */
+.nativeMail .liveEditor .liveFoot .primary {
+  color: #fff;
+}

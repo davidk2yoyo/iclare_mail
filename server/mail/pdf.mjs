@@ -15,8 +15,9 @@ if (!isMainThread && workerData?.readInvoice) {
   });
   if (doc.numPages > 30) throw Error("size");
   const { text } = await extractText(doc, { mergePages: true });
+  // The caller ends this thread, which frees the document. An error raised
+  // after this line could arrive first and lose the text.
   parentPort.postMessage(text.slice(0, 64000));
-  await doc.destroy();
 }
 let readers = 0;
 export async function pdfText(file) {
