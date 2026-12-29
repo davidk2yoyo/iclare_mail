@@ -1,0 +1,31 @@
+name: Public beta
+on:
+  push:
+    branches: [main]
+    paths: [distribution/beta.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: public-beta
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'davidk2yoyo/iclare_mail' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Publish verified Desktop artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node distribution/beta.mjs
