@@ -631,10 +631,14 @@ try {
   // Exercise independent webviews with the same ephemeral launch capability.
   await page.context().addInitScript(() => {
     window.__iclareWindows = false;
-    window.__iclareFrame = location.search.includes("draft=");
+    window.__iclareFrame = true;
   });
   await page.reload();
   await page.locator(".liveRow").first().waitFor();
+  await page
+    .locator(".windowFrame")
+    .getByRole("button", { name: "Minimizar", exact: true })
+    .waitFor();
   async function openEditor() {
     const opened = page.waitForEvent("popup");
     await button("Redactar").click();

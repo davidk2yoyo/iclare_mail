@@ -521,7 +521,7 @@ try {
       await picker.selectOption("*");
       await row("Pedido 12").waitFor();
       await page.setViewportSize({ width: 1360, height: 860 });
-      await expect("Filtros", named("Filtros"));
+      await expect("Reglas de correo", named("Reglas de correo"));
       await expect("Búsqueda avanzada", named("Búsqueda avanzada"));
       for (const s of [
         "Todos",
