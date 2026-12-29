@@ -47,6 +47,7 @@ export async function imapServer({
     socket.on("close", () => sockets.delete(socket));
     socket.on("error", () => {});
     let selected,
+      readOnly,
       buffer = "";
     const say = (s) => socket.writable && socket.write(s + "\r\n");
     say("* OK [CAPABILITY " + caps() + "] ready");
@@ -250,6 +251,10 @@ export async function imapServer({
               q(t[0]) +
               " (MESSAGES " +
               b.messages.length +
+              " UIDNEXT " +
+              b.next +
+              " UIDVALIDITY " +
+              b.validity +
               " UNSEEN " +
               b.messages.filter((m) => !m.flags.has("\\Seen")).length +
               ")",
@@ -261,6 +266,7 @@ export async function imapServer({
           const b = boxes.get(t[0]);
           if (!b || b.noselect) return no("[NONEXISTENT] missing");
           selected = b;
+          readOnly = cmd === "EXAMINE";
           say("* FLAGS (\\Seen \\Flagged \\Deleted)");
           say("* OK [PERMANENTFLAGS (\\Seen \\Flagged \\Deleted \\*)] ok");
           say("* " + b.messages.length + " EXISTS");
@@ -281,8 +287,11 @@ export async function imapServer({
           const want = args.slice(args.indexOf(" ") + 1);
           if (rejectPeek && /BODY\.PEEK\[\d/.test(want))
             return no("unsupported");
-          for (const m of pick(t[0], uid))
+          for (const m of pick(t[0], uid)) {
+            // Like a real server: reading without PEEK marks as read.
+            if (!readOnly && /BODY\[/i.test(want)) m.flags.add("\\Seen");
             say(item(m, selected.messages.indexOf(m), want));
+          }
           return ok();
         }
         case "UID STORE": {

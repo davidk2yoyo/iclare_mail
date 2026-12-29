@@ -2,7 +2,8 @@ import { matching } from "./filters.mjs";
 import { validateFilters } from "./searches.mjs";
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
-import { imapContent } from "./content.mjs";
+import { contentFields, imapContent, messageContent } from "./content.mjs";
+import { ANSWERED, STARRED, UNREAD } from "./store.mjs";
 const check = (ok) => {
   if (!ok) throw Error("changed");
 };
@@ -184,6 +185,117 @@ async function countFolders(client, paths) {
   }
   return counts;
 }
+/** What tells whether a folder changed since the last look. */
+async function folderMarks(client, paths) {
+  const marks = {};
+  for (const path of paths) {
+    try {
+      const s = await client.status(path, {
+        messages: true,
+        uidNext: true,
+        uidValidity: true,
+        unseen: true,
+        highestModseq: true,
+      });
+      if (s?.uidValidity)
+        marks[path] = {
+          epoch: String(s.uidValidity),
+          next: Number(s.uidNext),
+          messages: s.messages,
+          unseen: s.unseen,
+          ...(s.highestModseq ? { modseq: String(s.highestModseq) } : {}),
+        };
+    } catch (e) {
+      if (!client.usable) throw e;
+    }
+  }
+  return marks;
+}
+/** Numbers and flags only. The list is complete from `low` up. */
+async function scanFolder(client, box, op) {
+  const find = async (where) => {
+    const ids = box.exists ? await client.search(where, { uid: true }) : [];
+    check(Array.isArray(ids));
+    return ids.sort((a, b) => a - b);
+  };
+  const all = await find({ deleted: false });
+  const recent = op.since
+    ? await find({ deleted: false, since: new Date(op.since) })
+    : all;
+  const floor = all.at(-50000) ?? 1;
+  const low = Math.max(
+    floor,
+    Math.min(
+      op.low ?? Infinity,
+      recent[0] ?? Infinity,
+      all.at(-100) ?? all[0] ?? 1,
+    ),
+  );
+  const ids = all.filter((id) => id >= low);
+  const marks = [];
+  for (let i = 0; i < ids.length; i += 5000) {
+    const part = ids.slice(i, i + 5000),
+      wanted = new Set(part);
+    for (const m of await client.fetchAll(
+      part[0] + ":" + part.at(-1),
+      { uid: true, flags: true },
+      { uid: true },
+    ))
+      if (wanted.has(m.uid))
+        marks.push({
+          uid: m.uid,
+          flags:
+            (m.flags.has("\\Seen") ? 0 : UNREAD) |
+            (m.flags.has("\\Flagged") ? STARRED : 0) |
+            (m.flags.has("\\Answered") ? ANSWERED : 0),
+        });
+  }
+  return {
+    epoch: String(box.uidValidity),
+    low,
+    hasOlder: all.length > ids.length,
+    total: all.length,
+    newest: all.length ? String(all.at(-1)) : undefined,
+    recent,
+    marks,
+  };
+}
+/** A few messages at a time. Attachments are listed, never downloaded. */
+async function folderTexts(client, ids) {
+  const out = [];
+  const found = await client.fetchAll(ids.join(","), contentFields, {
+    uid: true,
+  });
+  for (const m of found) {
+    if (!ids.includes(m.uid)) continue;
+    try {
+      out.push({
+        uid: m.uid,
+        body: await messageContent(client, m, undefined, 2 * 1024 * 1024),
+      });
+    } catch (e) {
+      if (!client.usable) throw e;
+      // Unreadable or too large to fetch ahead of time.
+    }
+  }
+  return out;
+}
+const folderRow = (m) => ({
+  id: String(m.uid),
+  from: m.envelope?.from?.[0]?.name || m.envelope?.from?.[0]?.address || "",
+  to: (m.envelope?.to ?? [])
+    .slice(0, 4)
+    .map((x) => x.name || x.address)
+    .filter(Boolean)
+    .join(", ")
+    .slice(0, 320),
+  subject: m.envelope?.subject || "",
+  date: +m.envelope?.date || null,
+  unread: !m.flags.has("\\Seen"),
+  flagged: m.flags.has("\\Flagged"),
+  ...threadFields(m),
+  ...summaryFields(m),
+});
 async function manageFolder(client, op) {
   if (op.kind === "create") {
     const made = await client.mailboxCreate(
@@ -206,6 +318,7 @@ const roleFolder = { archive: "Archive", trash: "Trash", junk: "Junk" };
 export async function folderOperation(client, op) {
   if (op.kind === "folders") return listFolders(client);
   if (op.kind === "counts") return countFolders(client, op.paths);
+  if (op.kind === "marks") return folderMarks(client, op.paths);
   if (["create", "rename", "remove"].includes(op.kind))
     return manageFolder(client, op);
   if (op.kind === "body") return imapContent(client, op);
@@ -215,6 +328,12 @@ export async function folderOperation(client, op) {
   check(box.uidValidity && (!op.epoch || epoch === op.epoch));
   if (write) check(!box.readOnly);
   if (op.kind === "identity") return { epoch };
+  if (op.kind === "scan") return scanFolder(client, box, op);
+  if (op.kind === "heads")
+    return (await mailSummaries(client, op.ids.join(","), true))
+      .filter((m) => op.ids.includes(m.uid))
+      .map(folderRow);
+  if (op.kind === "texts") return folderTexts(client, op.ids);
   if (op.kind === "match") return matching(client, box, op, attachment);
   if (op.kind === "inspect") {
     const ids = box.exists
@@ -287,6 +406,7 @@ export async function folderOperation(client, op) {
             epoch: String(receipt.uidValidity),
             folder: op.target,
             target: op.folder,
+            from: op.strict ? op.ids : present,
           }
         : null;
     }
@@ -362,23 +482,7 @@ export async function folderOperation(client, op) {
     rows: msgs
       .filter((m) => !q.file || attachment(m.bodyStructure))
       .sort((a, b) => b.uid - a.uid)
-      .map((m) => ({
-        id: String(m.uid),
-        from:
-          m.envelope?.from?.[0]?.name || m.envelope?.from?.[0]?.address || "",
-        to: (m.envelope?.to ?? [])
-          .slice(0, 4)
-          .map((x) => x.name || x.address)
-          .filter(Boolean)
-          .join(", ")
-          .slice(0, 320),
-        subject: m.envelope?.subject || "",
-        date: +m.envelope?.date || null,
-        unread: !m.flags.has("\\Seen"),
-        flagged: m.flags.has("\\Flagged"),
-        ...threadFields(m),
-        ...summaryFields(m),
-      })),
+      .map(folderRow),
   };
 }
 async function erase(client, ids) {
@@ -394,7 +498,7 @@ const validName = (name, delimiter) =>
   !(delimiter && name.includes(delimiter)) &&
   !inbox(name.trim());
 
-export function folderService(socket, cache, history) {
+export function folderService(socket, cache, history, copy) {
   const removals = new Map();
   const views = new Map(),
     undo = new Map(),
@@ -404,6 +508,27 @@ export function folderService(socket, cache, history) {
     views.delete(id);
     undo.delete(id);
     folders.delete(id);
+  }
+  // Keep a few pages so an action queued just before navigating still works.
+  function adopt(id, folder, filters, data) {
+    const view = { ...data, folder, filters, view: randomUUID() };
+    views.set(id, [view, ...(views.get(id) ?? [])].slice(0, 8));
+    return view;
+  }
+  /** What is already on this device. Never waits for the server. */
+  function near(b) {
+    const { id, kind } = b,
+      folder = b.folder ?? "INBOX";
+    if (kind === "folders") return copy.folders(id) ?? { missing: true };
+    check(kind === "view");
+    const filters = b.filters ?? {};
+    validateFilters(filters);
+    if (b.before) check(/^[1-9]\d{0,9}$/.test(b.before));
+    const { complete, ...page } =
+      copy.page(id, folder, { filters, before: b.before, epoch: b.epoch }) ??
+      {};
+    if (!page.rows || (b.before && !complete)) return { missing: true };
+    return { ...adopt(id, folder, filters, page), local: true };
   }
   async function run(a, b) {
     const { id, kind } = b;
@@ -567,10 +692,22 @@ export function folderService(socket, cache, history) {
         epoch: b.epoch,
       });
       check(data.rows.length <= 100);
-      const view = { ...data, folder, filters, view: randomUUID() };
-      // Keep a few pages so an action queued just before navigating still works.
-      views.set(id, [view, ...(views.get(id) ?? [])].slice(0, 6));
-      return view;
+      if (
+        !b.before &&
+        ["text", "person", "subject", "body"].some((k) => filters[k])
+      ) {
+        // The copy also finds words written without their accents.
+        const near = copy?.page(id, folder, { filters, epoch: data.epoch });
+        const have = new Set(data.rows.map((m) => m.id));
+        const extra = (near?.rows ?? [])
+          .filter((m) => !have.has(m.id))
+          .slice(0, 100 - data.rows.length);
+        if (extra.length) {
+          data.rows = [...data.rows, ...extra].sort((x, y) => y.id - x.id);
+          data.total += extra.length;
+        }
+      }
+      return adopt(id, folder, filters, data);
     }
     const trim = (test, patch) => {
       const snap = folder === "INBOX" && cache.load(id);
@@ -671,5 +808,5 @@ export function folderService(socket, cache, history) {
     );
     return { undo: op && !b.automatic ? key : undefined, target };
   }
-  return { run, drop };
+  return { run, near, drop };
 }

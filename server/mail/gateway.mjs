@@ -7,6 +7,7 @@ import { replySettings } from "./replies.mjs";
 import { outgoing } from "./outgoing.mjs";
 import { imageAccess } from "./media.mjs";
 import { folderService } from "./folders.mjs";
+import { mailCopy } from "./copy.mjs";
 import { mailTools, ToolError } from "./tools.mjs";
 import { mcpService } from "./mcp.mjs";
 import { automations } from "./automations.mjs";
@@ -33,7 +34,7 @@ const expired = (a) =>
 export function mailGateway(
   config,
   send = fetch,
-  socket = readSocket,
+  link = readSocket,
   desktopVault,
   ai,
 ) {
@@ -66,13 +67,26 @@ export function mailGateway(
   // An operator-supplied host list always takes priority, including on desktop.
   const manual = config.ICLARE_DESKTOP === "1" && !hosts.length;
   const sessions = desktopVault ?? cache;
+  const copy = mailCopy({
+    settings: sessions,
+    accounts,
+    socket: (...args) => socket(...args),
+    enabled: manual,
+    automatic: link === readSocket || config.ICLARE_MAIL_COPY === "1",
+  });
+  // One door to the servers, so the copy here follows every change.
+  const socket = async (a, previous, op, size) => {
+    const value = await link(a, previous, op, size);
+    copy.note(a, op, value);
+    return value;
+  };
   const replies = replySettings(sessions, accounts, socket);
   const rememberManual = manual && !!desktopVault;
   const agents = new Map();
   const images = imageAccess(sessions);
   const history = new Map();
   const filters = mailFilters(sessions, accounts, cache, socket);
-  const folders = folderService(socket, cache, history);
+  const folders = folderService(socket, cache, history, copy);
   const writeAction = async (a, op) => {
     const id = identity(a);
     if (accounts.get(id) !== a || expired(a)) throw Error("expired");
@@ -142,6 +156,8 @@ export function mailGateway(
     filters,
     outgoing: { run: (b) => queue.run(b) },
     async content(id, a, { folder, epoch, uid, part }) {
+      const near = !part && copy.body(id, folder, epoch, uid);
+      if (near) return near;
       if (a.kind === "imap")
         return socket(a, null, {
           folderOp: true,
@@ -168,9 +184,15 @@ export function mailGateway(
     const rows = snap.rows.map(({ snippet, ...header }) => header);
     sessions.writeFeature("recent", id, { ...snap, rows }, 86400000);
   }
+  // A list restored from the copy only fills the screen. It is not a baseline
+  // for automations, which must not act on everything missed while closed.
+  const baseline = (id) => {
+    const snap = cache.load(id);
+    return snap?.restored ? undefined : snap;
+  };
   async function refreshRules(id, a) {
     await ensureToken(id, a);
-    const previous = cache.load(id);
+    const previous = baseline(id);
     const data = a.token
       ? await readWeb(a, previous, send, 100)
       : await socket(a, previous, undefined, 100);
@@ -236,6 +258,14 @@ export function mailGateway(
       accounts.set(id, a);
       const recent = sessions.feature("recent", id);
       if (recent && !cache.load(id)) cache.commit(id, recent, recent);
+      else if (!cache.load(id)) {
+        const { epoch, hasMore, rows } = copy.page(id) ?? {};
+        if (rows?.length) {
+          const old = { epoch, hasMore, rows, restored: true };
+          cache.commit(id, old, old);
+        }
+      }
+      copy.soon(id, 4000);
     } else sessions.forget(id);
   }
   const purge = () => {
@@ -469,6 +499,7 @@ export function mailGateway(
       const prior = accounts.get(b.id);
       images.drop(b.id);
       folders.drop(b.id);
+      copy.drop(b.id);
       filters.drop(b.id);
       sessions.clearFeatures(b.id);
       rules.drop(b.id);
@@ -490,7 +521,7 @@ export function mailGateway(
       return result(await images.read(b));
     if (u.pathname === "/api/mail/watch") {
       const a = accounts.get(b.id);
-      if (!a || a.kind !== "imap" || !manual || socket !== readSocket)
+      if (!a || a.kind !== "imap" || !manual || link !== readSocket)
         return result({ available: false });
       return result(await socket(a, null, { watch: true, signal: req.signal }));
     }
@@ -540,8 +571,31 @@ export function mailGateway(
         locks.delete(b.id);
       }
     }
+    if (u.pathname === "/api/mail/copy" && manual) {
+      if (b.op === "configure") return result(copy.configure(b));
+      if (b.op === "clear") return result(copy.clear());
+      if (b.op === "now") {
+        for (const id of accounts.keys()) copy.soon(id, 100);
+        return result(copy.state());
+      }
+      if (b.op !== undefined) throw Error("invalid");
+      return result({
+        ...copy.state(),
+        ...(b.id ? { stamp: copy.stamp(b.id, b.folder ?? "INBOX") } : {}),
+      });
+    }
     if (u.pathname === "/api/mail/folder") {
       if (!manual || !accounts.has(b.id)) throw Error("expired");
+      // What is saved here never waits for a running sync.
+      if (b.local === true) {
+        const content = folders.near(b);
+        if (content.rows) filters.decorate(b.id, b.folder ?? "INBOX", content);
+        return result(content);
+      }
+      if (b.kind === "body" && !b.part) {
+        const near = copy.body(b.id, b.folder ?? "INBOX", b.epoch, b.message);
+        if (near) return result(images.bind(b.id, near));
+      }
       // Counting runs on its own connection and never delays a click.
       if (b.kind === "counts")
         return result(await folders.run(accounts.get(b.id), b));
@@ -589,6 +643,10 @@ export function mailGateway(
       );
     }
     const route = u.pathname;
+    if (route === "/api/mail/open" && manual) {
+      const near = copy.body(b.id, "INBOX", b.epoch, b.message);
+      if (near) return result(images.bind(b.id, near));
+    }
     if (
       [
         "/api/mail/older",
@@ -621,10 +679,13 @@ export function mailGateway(
             )
           )
             throw Error("changed");
-          const data = await socket(a, null, {
+          const near = copy.page(b.id, "INBOX", {
             before: b.before,
             epoch: b.epoch,
           });
+          const data = near?.complete
+            ? { epoch: near.epoch, rows: near.rows, hasMore: near.hasMore }
+            : await socket(a, null, { before: b.before, epoch: b.epoch });
           if (accounts.get(b.id) !== a || expired(a)) throw Error("expired");
           if (data.epoch !== b.epoch || data.rows.length > 100)
             throw Error("changed");
@@ -729,7 +790,7 @@ export function mailGateway(
           delta: snap.delta,
         });
       }
-      const previous = cache.load(id);
+      const previous = baseline(id);
       const data = account.token
         ? await readWeb(account, previous, send)
         : await socket(
@@ -762,6 +823,7 @@ export function mailGateway(
           else sessions.forget(id);
         }
         accounts.set(id, account);
+        copy.soon(id, b.id ? 15000 : 1000);
         if (b.id && manual)
           void flows.receive(id, account, previous, snap).catch(() => {});
         if (b.id && (!manual || !flows.paused(id)))
@@ -783,6 +845,7 @@ export function mailGateway(
   }
   return {
     poll,
+    copy,
     mcp: (req) =>
       manual
         ? mcp.request(req)
@@ -792,6 +855,7 @@ export function mailGateway(
       clearInterval(scheduler);
       clearInterval(timer);
       history.clear();
+      copy.close();
       accounts.clear();
       closeConnections();
       cache.close();

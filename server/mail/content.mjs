@@ -113,12 +113,14 @@ export async function imapContent(
     !/^\d+$/.test(message)
   )
     throw Error("changed");
-  const m = await client.fetchOne(
-    message,
-    { uid: true, envelope: true, bodyStructure: true },
-    { uid: true },
-  );
+  const m = await client.fetchOne(message, contentFields, { uid: true });
   if (String(m?.uid) !== message) throw Error("changed");
+  return messageContent(client, m, part);
+}
+export const contentFields = { uid: true, envelope: true, bodyStructure: true };
+/** Reads with PEEK, so the message stays unread on the server. */
+export async function messageContent(client, m, part, cap = Infinity) {
+  const message = String(m.uid);
   const files = [],
     texts = [];
   function visit(p) {
@@ -139,6 +141,7 @@ export async function imapContent(
     else files.push(file(p.part || "1", name, p.size));
   }
   visit(m.bodyStructure);
+  if (texts.some((p) => p.size > cap)) throw Error("size");
   const f = files.find((x) => x.id === part);
   if (part && !f) throw Error("invalid");
   const e = m.envelope ?? {};

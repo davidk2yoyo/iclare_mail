@@ -6,7 +6,9 @@ import {
   createDecipheriv,
   randomBytes,
 } from "node:crypto";
+import { dirname, join } from "node:path";
 import { limit } from "./readers.mjs";
+import { mailStore } from "./store.mjs";
 export function identity(a) {
   return createHash("sha256")
     .update(
@@ -51,7 +53,16 @@ export function checkpoints(path, secret) {
     ).run(id, Buffer.concat([iv, cipher.getAuthTag(), data]), expires);
   }
   purge();
+  let kept;
   return {
+    /** Mail saved on this device. Opened on first use, in a separate file. */
+    mail: () =>
+      (kept ??= mailStore(
+        path && path !== ":memory:"
+          ? join(dirname(path), "mail-copy.sqlite")
+          : ":memory:",
+        key,
+      )),
     writeFeature(feature, id, value, ttl = 0) {
       save("v2:" + feature + ":" + id, value, ttl ? Date.now() + ttl : 0);
     },
@@ -87,7 +98,10 @@ export function checkpoints(path, secret) {
         .all()
         .map(({ id }) => [id.slice(8), this.load(id)]);
     },
-    close: () => db.close(),
+    close() {
+      kept?.close();
+      db.close();
+    },
     drop: (id) => db.prepare("DELETE FROM inbox_window_v1 WHERE id=?").run(id),
     load(id) {
       purge();
