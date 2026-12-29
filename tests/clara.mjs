@@ -620,3 +620,100 @@ test("A reviewed workflow affects one UID and records undo through scoped mail t
   await s.tool("undo_action", { action: result.events[0].actions[0] });
   assert.ok(!box.messages.some((m) => m.flags.has("\\Flagged")));
 });
+
+test("An invoice waits in INBOX for its agent while the filter moves unrelated mail exactly once", async (t) => {
+  const s = await setup(t);
+  const input = { from: "luz@example.test", move_to: "Clientes" };
+  const { ticket } = await s.tool("preview_filter", input);
+  await s.tool("create_filter", { ...input, ticket, apply_to_existing: false });
+  const run = (op, v = {}) => s.call("workflows", { id: s.id, op, ...v });
+  await run("create", {
+    confirm: true,
+    plan: {
+      name: "Facturas",
+      es: true,
+      match: "Factura",
+      trigger: "arrival",
+      steps: ["summary", "reply"],
+      target: "",
+    },
+  });
+  const box = s.server.boxes.get("INBOX");
+  const uid = String(box.next);
+  for (const subject of ["Factura 33", "Recibo"]) {
+    box.messages.push({
+      ...box.messages[1],
+      uid: box.next++,
+      flags: new Set(),
+      subject,
+    });
+  }
+  await s.resync();
+  let event;
+  for (let i = 0; i < 100 && !event; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    event = (await run("list")).events.find((e) => e.status === "pending");
+  }
+  assert.equal(event?.message, uid);
+  assert.ok(event.draft);
+  assert.deepEqual(s.subjects("Clientes"), ["Recibo"]);
+  const rules = async () =>
+    (await s.call("filters", { id: s.id, op: "list" })).rules;
+  assert.deepEqual((await rules())[0].waiting, [uid]);
+  await s.resync();
+  assert.equal((await run("list")).events.length, 1);
+  assert.ok(s.subjects("INBOX").includes("Factura 33"));
+  await run("dismiss", { key: event.key });
+  await s.resync();
+  await s.resync();
+  assert.deepEqual(s.subjects("Clientes"), ["Recibo", "Factura 33"]);
+  assert.equal((await rules())[0].waiting, undefined);
+  assert.equal(s.sent.length, 0);
+});
+
+test("Desktop probe checks the selected endpoint without fetching messages or registering new accounts", async (t) => {
+  const s = await setup(t, { smtp: false });
+  const settings = {
+    kind: "imap",
+    host: "imap.example.test",
+    approvedHost: "imap.example.test:993",
+    address: "probe@example.test",
+    password: "fictional",
+  };
+  const start = s.server.log.length;
+  await assert.rejects(
+    s.call("probe", { ...settings, approvedHost: "wrong.test:993" }),
+    /endpoint/,
+  );
+  await assert.rejects(
+    s.call("probe", { ...settings, remember: true }),
+    /invalid/,
+  );
+  await assert.rejects(
+    s.call("probe", { ...settings, enable: true }),
+    /invalid/,
+  );
+  await assert.rejects(s.call("probe", { ...settings, id: s.id }), /invalid/);
+  assert.equal(s.server.log.length, start);
+  assert.deepEqual(await s.call("probe", settings), { verified: "imap" });
+  assert.deepEqual(
+    await s.call("probe", {
+      ...settings,
+      kind: "smtp",
+      host: "smtp.example.test",
+      approvedHost: "smtp.example.test:465",
+    }),
+    { verified: "smtp" },
+  );
+  const ran = s.server.log.slice(start);
+  assert.ok(ran.some((line) => line.includes("EXAMINE")));
+  assert.ok(!ran.some((line) => /FETCH|STORE|EXPUNGE|APPEND|MOVE/.test(line)));
+  assert.equal(s.sent.length, 0);
+  const status = await s.mail.request(
+    new Request(origin + "/api/mail/status", { headers: { "x-iclare": "1" } }),
+  );
+  assert.deepEqual(
+    (await status.json()).accounts.map((a) => a.id),
+    [s.id],
+  );
+});

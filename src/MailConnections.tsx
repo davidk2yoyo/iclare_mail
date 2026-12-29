@@ -821,6 +821,7 @@ export function MailConnections({
               locked={!!outgoingFor || !!seed?.update || (smtp && !!seed)}
               seed={seed}
               busy={busy}
+              onProbe={(connection) => request("probe", connection)}
               onSave={(first, second) => action("sync", first, second)}
             />
           )

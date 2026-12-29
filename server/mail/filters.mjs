@@ -33,7 +33,7 @@ function validate(o) {
 export async function matching(client, box, op, hasAttachment) {
   const input = op.input;
   const epoch = String(box.uidValidity),
-    high = Number(box.uidNext) - 1;
+    high = Math.min(Number(box.uidNext) - 1, op.through ?? Infinity);
   assert(Number.isSafeInteger(high) && high >= 0, "changed");
   const uid = String((op.after ?? 0) + 1) + ":" + high;
   async function search(test) {
@@ -232,24 +232,48 @@ export function mailFilters(store, accounts, cache, socket) {
     r.high = batch.high;
     save(id, s);
   }
-  async function sync(id) {
+  async function sync(id, reservation) {
     const s = get(id);
     for (const r of s.rules) {
       if (r.paused) continue;
       try {
         const target = await destination(id, r.input);
         assert(JSON.stringify(target) === JSON.stringify(r.target), "scope");
+        const guard = r.target && reservation;
+        if (guard) assert(guard.epoch === r.epoch, "changed");
+        // Recheck held messages against the server. Only these exact UIDs
+        // may precede the watermark, so peers are never applied twice.
+        const waiting = new Set(r.waiting ?? []);
         const batch = await call(id, {
           kind: "match",
           epoch: r.epoch,
           input: r.input,
-          after: r.high,
+          after: Math.min(
+            r.high,
+            ...Array.from(waiting, (uid) => Number(uid) - 1),
+          ),
+          through:
+            guard?.through === undefined
+              ? undefined
+              : Math.max(r.high, guard.through),
         });
-        batch.ids = batch.ids.filter(
-          (uid) => !s.restored?.includes(r.epoch + ":" + uid),
-        );
+        assert(batch.epoch === r.epoch, "changed");
+        const held = [];
+        batch.ids = batch.ids.filter((uid) => {
+          if (
+            (Number(uid) <= r.high && !waiting.has(uid)) ||
+            s.restored?.includes(r.epoch + ":" + uid)
+          )
+            return false;
+          if (!guard?.held.has(uid)) return true;
+          held.push(uid);
+          return false;
+        });
+        if (held.length) r.waiting = held;
+        else delete r.waiting;
+        batch.high = Math.max(r.high, batch.high);
         if (batch.ids.length) await apply(id, s, r, batch);
-        else if (batch.high > r.high) {
+        else if (batch.high > r.high || held.length !== waiting.size) {
           r.high = batch.high;
           save(id, s);
         }
@@ -423,6 +447,7 @@ export function mailFilters(store, accounts, cache, socket) {
       !!get(id).restored?.includes(epoch + ":" + uid),
     decorate,
     changed,
+    moves: (id) => get(id).rules.some((r) => !r.paused && r.target),
     active: (id) => get(id).rules.some((r) => !r.paused),
     drop: (id) => {
       plans.delete(id);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Tr } from "./AiSession";
 import type { Status } from "./MailConnections";
 import { SymbolIcon as Icon } from "./Icons";
@@ -45,7 +45,8 @@ export function MailAccountForm({
   detect,
   locked,
   seed,
-  busy,
+  busy: saving,
+  onProbe,
   onSave,
 }: {
   tr: Tr;
@@ -57,8 +58,78 @@ export function MailAccountForm({
   locked: boolean;
   seed?: Endpoint;
   busy: boolean;
+  onProbe: (connection: Connection) => Promise<{ verified: Protocol }>;
   onSave: (first: Connection, second?: Connection) => Promise<void>;
 }) {
+  const [testing, test] = useState(false);
+  const [report, result] = useState<{ ok: boolean; text: string }>();
+  const current = useRef(0);
+  useEffect(
+    () => () => {
+      current.current++;
+    },
+    [],
+  );
+  const busy = saving || testing;
+  async function verify(first: Connection, second?: Connection) {
+    const token = ++current.current;
+    test(true);
+    const done: string[] = [];
+    for (const conn of second ? [first, second] : [first]) {
+      const label = protocols[conn.kind];
+      result({ ok: true, text: tr("Checking ", "Verificando ") + label + "…" });
+      try {
+        const reply = await onProbe({
+          ...conn,
+          enable: false,
+          remember: false,
+        });
+        if (current.current !== token) return;
+        if (reply.verified !== conn.kind) throw Error("connection");
+        done.push(label);
+      } catch (e) {
+        if (current.current !== token) return;
+        const code = e instanceof Error ? e.message : "";
+        const reason =
+          code === "auth"
+            ? tr(
+                "Check your username and app password.",
+                "Revisa tu usuario y la contraseña de aplicación.",
+              )
+            : code === "dns" || code === "endpoint"
+              ? tr(
+                  "Check the server name and port.",
+                  "Revisa el servidor y el puerto.",
+                )
+              : code === "timeout" || code === "busy"
+                ? tr(
+                    "Try again in a moment.",
+                    "Vuelve a intentarlo en unos instantes.",
+                  )
+                : tr(
+                    "Check server, TLS and credentials.",
+                    "Revisa el servidor, TLS y las credenciales.",
+                  );
+        result({
+          ok: false,
+          text: (done.length ? done[0] + " ✓ · " : "") + label + " · " + reason,
+        });
+        test(false);
+        return;
+      }
+    }
+    result({
+      ok: true,
+      text:
+        done.join(" ✓ · ") +
+        " ✓ · " +
+        tr(
+          "Verified. Nothing saved or sent.",
+          "Conexión verificada. No se guardó ni se envió nada.",
+        ),
+    });
+    test(false);
+  }
   const manual = !!state.desktop && !state.hosts.length;
   const smtpOnly = kind === "smtp";
   const initial = (protocol: Protocol): Fields => ({
@@ -105,7 +176,14 @@ export function MailAccountForm({
       address: address.trim(),
       remember,
       enable: protocol === "smtp",
-      password: credentials.password,
+      // Google's app passwords are displayed as four groups of four.
+      password:
+        ["imap.gmail.com", "pop.gmail.com", "smtp.gmail.com"].includes(host) &&
+        /^([a-zA-Z0-9]{4}\s+){3}[a-zA-Z0-9]{4}$/.test(
+          credentials.password.trim(),
+        )
+          ? credentials.password.replace(/\s/g, "")
+          : credentials.password,
       ...(manual && {
         port: Number(fields.port),
         login: credentials.login.trim() || address.trim(),
@@ -285,6 +363,7 @@ export function MailAccountForm({
   return (
     <form
       className="accountSetup"
+      onChange={() => result(undefined)}
       onSubmit={(e) => {
         e.preventDefault();
         if (
@@ -296,6 +375,14 @@ export function MailAccountForm({
         const second = paired
           ? payload("smtp", outgoing, same ? incoming : outgoing)
           : undefined;
+        if (
+          (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
+          "probe"
+        ) {
+          void verify(first, second);
+          return;
+        }
+        result(undefined);
         receive({ ...incoming, password: "", approved: false });
         send({ ...outgoing, password: "", approved: false });
         void onSave(first, second);
@@ -400,6 +487,28 @@ export function MailAccountForm({
                 )}
         </p>
       </div>
+      {manual && (
+        <div className="connectionProbe">
+          <button
+            type="submit"
+            value="probe"
+            className="outline"
+            disabled={
+              busy || !incoming.approved || (paired && !outgoing.approved)
+            }
+          >
+            <Icon name="shield-check" />
+            {tr("Test connection", "Probar conexión")}
+          </button>
+          <small role={report && !report.ok ? "alert" : "status"}>
+            {report?.text ??
+              tr(
+                "Test sign-in without downloading messages or saving credentials.",
+                "Verifica el acceso sin descargar mensajes ni guardar credenciales.",
+              )}
+          </small>
+        </div>
+      )}
       <button
         className="primary"
         disabled={

@@ -192,6 +192,11 @@ export async function popWindow(client, previous, limit = 20) {
   return { epoch: "UIDL", rows };
 }
 export async function imapWork(client, previous, operation, size = 20) {
+  if (operation?.probe) {
+    const box = await client.mailboxOpen("INBOX", { readOnly: true });
+    if (!box.readOnly || !box.uidValidity) throw Error("mailbox");
+    return { epoch: "verify", rows: [] };
+  }
   if (operation?.sent) {
     const sent =
       (await client.list()).find((f) => f.specialUse === "\\Sent") ??
@@ -270,7 +275,7 @@ export async function readSocket(
       return client;
     };
     const work = (client) => imapWork(client, previous, operation, size);
-    if (operation?.watch) {
+    if (operation?.watch || operation?.probe) {
       const client = await connect();
       try {
         return await work(client);
@@ -299,6 +304,10 @@ export async function readSocket(
       streamReadTimeout: 10000,
     });
     try {
+      if (operation?.probe) {
+        await client.NOOP();
+        return { epoch: "verify", rows: [] };
+      }
       if (operation) return await popContent(client, operation);
       return await popWindow(client, previous, size);
     } finally {

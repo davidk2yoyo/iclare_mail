@@ -17,6 +17,7 @@ import { aiRequest } from "../server/api.ts";
 const root = mkdtempSync(join(tmpdir(), "native-ui-"));
 const key = randomBytes(32).toString("base64");
 const calls = [];
+const probes = [];
 const deliveries = [];
 let readAttempts = 0;
 import { mailLayout } from "../server/mail/layout.mjs";
@@ -29,6 +30,13 @@ const start = () =>
     { ICLARE_DESKTOP: "1" },
     undefined,
     async (account, previous, operation) => {
+      if (operation?.probe) {
+        assert.equal(account.remember, false);
+        probes.push(account.kind);
+        if (account.kind === "smtp" && probes.length === 2)
+          throw Object.assign(Error("private failure"), { code: "EAUTH" });
+        return { epoch: "verify", rows: [] };
+      }
       if (operation?.folderOp && operation.kind === "folders")
         return [
           "Inbox",
@@ -234,6 +242,27 @@ try {
     .fill("fictional-password");
   for (const f of await fields.all())
     await f.getByLabel(/Autorizo la conexión/).check();
+  await button("Probar conexión").click();
+  await page.getByText(/IMAP ✓ · SMTP · Revisa tu usuario/).waitFor();
+  await button("Probar conexión").click();
+  await page.getByText(/IMAP ✓ · SMTP ✓ · Conexión verificada/).waitFor();
+  assert.deepEqual(probes, ["imap", "smtp", "imap", "smtp"]);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(deliveries, []);
+  assert.deepEqual(
+    await page.evaluate(
+      async (key) =>
+        (
+          await (
+            await fetch("/api/mail/status", {
+              headers: { "x-iclare": "1", "x-iclare-launch": key },
+            })
+          ).json()
+        ).accounts,
+      launch,
+    ),
+    [],
+  );
   await check("accounts");
   await button("Modo oscuro").click();
   await page.setViewportSize({ width: 390, height: 850 });
