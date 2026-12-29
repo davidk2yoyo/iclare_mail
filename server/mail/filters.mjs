@@ -260,7 +260,7 @@ export function mailFilters(store, accounts, cache, socket) {
       }
     }
   }
-  async function run(b) {
+  async function run(b, inspect) {
     const { id, op } = b,
       s = get(id);
     if (op === "list" && s.rules.some((r) => r.target && !r.paused)) {
@@ -281,6 +281,7 @@ export function mailFilters(store, accounts, cache, socket) {
       const input = validate(b.input);
       const target = await destination(id, input);
       const batch = await call(id, { kind: "match", input });
+      inspect?.(batch);
       const ticket = randomUUID();
       plans.set(id, {
         input,
@@ -320,7 +321,11 @@ export function mailFilters(store, accounts, cache, socket) {
         input,
         epoch: batch.epoch,
       });
-      assert(!b.apply || current.ids.join() === batch.ids.join(), "stale");
+      assert(
+        current.epoch === batch.epoch &&
+          (!b.apply || current.ids.join() === batch.ids.join()),
+        "stale",
+      );
       const r = {
         id: rule?.id ?? randomUUID(),
         input,
@@ -363,7 +368,7 @@ export function mailFilters(store, accounts, cache, socket) {
         ].slice(0, 1250);
       e.status = "undone";
       delete e.label;
-    } else if (op !== "list") {
+    } else if (op !== "list" && op !== "history") {
       assert(rule);
       plans.delete(id);
       if (op === "pause") rule.paused = true;
@@ -375,7 +380,7 @@ export function mailFilters(store, accounts, cache, socket) {
         [s.rules[i], s.rules[j]] = [s.rules[j], s.rules[i]];
       } else throw Error("invalid");
     }
-    if (op !== "list") save(id, s);
+    if (op !== "list" && op !== "history") save(id, s);
     return {
       persistent: durable(id),
       rules: s.rules,

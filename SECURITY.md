@@ -1,5 +1,13 @@
 # Security boundary
 
+## Desktop 0.32 · Scope and approvals
+
+The local mail tool endpoint requires a receiving account id. It constrains search, reads, actions and undo to that identity. MCP retains its independent grant. The old global autonomy preference is ignored. Auto mode in chat is limited to one read or star flag operation on a single message. Scheduled agents have their own explicit grants. No workflow can send a reply. Previously configured vacation replies remain a separate feature.
+
+Filter review capabilities are single-use, held in process memory for up to five minutes, and tied to account, normalized terms, requested destination, actions, source epoch and exact matching UIDs. The final IMAP check still runs before applying to existing mail. Creating a missing folder is a separate server operation and can leave an empty folder if a subsequent validation fails. The native device and its local UI are trusted. Do not expose the local gateway to the network.
+
+A workflow write is marked uncertain before provider I/O. A missing receipt must be checked independently. Marking it verified never resubmits the action. Pausing prevents new actions and cannot recall a request already handed to the provider. The encrypted workflow history retains unresolved items under the existing 250-event capacity.
+
 ## Desktop 0.24.0 · Clara and other assistants
 
 - One catalogue of tools (server/mail/tool-list.mjs) serves Clara, the automatic sorting and MCP. No tool sends mail, erases it permanently or creates a forwarding rule. Filters made through it can move, archive, label, mark or star only.

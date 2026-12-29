@@ -30,6 +30,7 @@ import { ArrowLeft, HardDrive, ListFilter, MessagesSquare } from "lucide-react";
 import { CopySettings } from "./MailCopy";
 import { usePreferenceChange } from "./preferences";
 import "./shell.css";
+import "./workspace.css";
 type Page = "replies" | "inbox" | "accounts" | "settings" | "ai" | "copy";
 
 function Desktop() {
@@ -238,7 +239,7 @@ function Desktop() {
                 <ListFilter size={17} />
                 {tr("Filters", "Filtros")}
               </button>
-              <small>iClare Mail · 0.27.0</small>
+              <small>iClare Mail · 0.32.0</small>
             </div>
             {page === "accounts" && (
               <div className="history studio nativeAccounts">

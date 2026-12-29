@@ -3,7 +3,9 @@ import { useState } from "react";
 import type { Tr } from "./AiSession";
 import { request, type Account } from "./MailConnections";
 /** Reads and changes the one switch that lets Clara act without a review. */
-export const claraAuto = () => localStorage.claraAuto === "yes";
+import { revokeChat } from "./MailChat";
+export const claraAuto = (id = localStorage.getItem("mail.active") ?? "") =>
+  !!id && localStorage.getItem("claraAuto." + id) === "yes";
 /** What Clara may do. Everything about her that can be changed is here. */
 export function ClaraSettings({
   tr: t,
@@ -16,16 +18,18 @@ export function ClaraSettings({
   replies?: () => void;
   changed: () => void;
 }) {
-  const [auto, set] = useState(claraAuto);
+  const id = localStorage.getItem("mail.active");
+  const account = accounts.find((a) => a.id === id && a.kind !== "smtp");
+  const [auto, set] = useState(() => claraAuto());
   const [note, say] = useState("");
   const [busy, wait] = useState(false);
   async function forget() {
     wait(true);
     say("");
     try {
-      for (const a of accounts)
-        if (a.kind !== "smtp")
-          await request("permissions", { op: "reset", id: a.id });
+      if (!account) return;
+      await request("permissions", { op: "reset", id: account.id });
+      revokeChat(account.id);
       say(
         t(
           "Done. The AI asks again before reading.",
@@ -41,7 +45,11 @@ export function ClaraSettings({
   return (
     <section className="glass setup claraSettings">
       <h2>{t("What Clara may do", "Qué puede hacer Clara")}</h2>
-      <fieldset>
+      <p>
+        {account?.address ??
+          t("Select a mailbox first", "Elige una cuenta primero")}
+      </p>
+      <fieldset disabled={!account}>
         <legend>
           {t("When she organizes your mail", "Cuando organiza tu correo")}
         </legend>
@@ -52,7 +60,7 @@ export function ClaraSettings({
               name="claraAuto"
               checked={auto === v}
               onChange={() => {
-                localStorage.claraAuto = v ? "yes" : "no";
+                localStorage.setItem("claraAuto." + id, v ? "yes" : "no");
                 set(v);
                 changed();
               }}
@@ -66,8 +74,8 @@ export function ClaraSettings({
               <small>
                 {v
                   ? t(
-                      "You can undo it. The trash and new filters always ask.",
-                      "Lo puedes deshacer. La papelera y los filtros nuevos siempre preguntan.",
+                      "Only one read or star change at a time. Other changes require review.",
+                      "Solo cambia la lectura o la estrella de un correo. Los demás cambios requieren revisión.",
                     )
                   : t(
                       "You review the changes and confirm them together.",
@@ -88,7 +96,7 @@ export function ClaraSettings({
             )}
           </small>
         </span>
-        <button disabled={busy} onClick={() => void forget()}>
+        <button disabled={busy || !account} onClick={() => void forget()}>
           {t("Ask me again", "Volver a preguntarme")}
         </button>
       </div>

@@ -1,5 +1,9 @@
 # iClare Mail · Estado del producto y prioridades
 
+## 0.32.0 · En revisión
+
+La rama de escritorio incluye la navegación por cuenta, las plantillas editables, el seguimiento de llegadas IMAP y las aprobaciones. Prioridad para la prueba de campo con dos buzones de prueba y una interrupción larga. Pendientes para el siguiente ciclo quedan resolver conflictos con filtros que mueven primero el mensaje, ampliar la cobertura de resúmenes semanales y evaluar escritura nativa de Gmail API y Microsoft Graph con sus permisos. La instalación firmada y la ejecución con el equipo apagado requieren trabajo adicional.
+
 ## Escritorio 0.20.0 · Validación de campo
 
 La ruta actual reúne buzón IMAP, redacción y agentes en Windows. [PROGRESO.md](PROGRESO.md) separa las comprobaciones locales y los requisitos pendientes.

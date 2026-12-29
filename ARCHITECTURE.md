@@ -1,5 +1,15 @@
 # Architecture and storage decision
 
+## Desktop 0.28–0.32 · Per-mailbox workspace
+
+`LiveMail` selects one receiving identity from the gateway. The local preference stores an opaque identity or an explicit unified selection. Switching remounts the mailbox so folder state, reading buffers, queued replies and the Clara dock cannot be reused by the next account. The all-mail view has no agent authority. The same profile can still synchronize several accounts in the background. The desktop account picker is a context selector within an authenticated device, not an authorization boundary between different people.
+
+`Workspace` renders the home and template gallery from the live header window. Priority counts mean starred or follow-up rows in this window. The gallery starts an editable plan. The dock and the full-page studio share `AgentDesk`, the model configuration, tool registry and IMAP service. AI selection in the home prompt gives conversational context only. A saved agent is an explicitly enabled workflow.
+
+A job revision has a new id. New arrival workflows checkpoint the last considered UID and UIDVALIDITY with the event queue in the encrypted workflow feature. The cursor advances through nonmatches and stops before overflow. When the visible window cannot cover a gap, an IMAP UID search selects the oldest outstanding page and fetches at most 100 headers. The next refresh continues the backlog. Retry of a queued older item looks it up by the original UID. Checkpoints and per-job event keys prevent repeating finished work. The first snapshot after a UIDVALIDITY change is a new baseline. An opt-in catch-up policy permits resuming a saved cursor after cold start.
+
+Weekly jobs use local wall time and run on the first eligible sync that day. Summaries and delay triggers still use the recent window. Provider filters run first, so messages already moved out of INBOX may never match an arrival job. Storage remains the existing encrypted desktop feature store. Chat memory lasts for the running window. No cloud scheduler, schema migration or new package is required.
+
 ## Desktop 0.22.0
 
 `src/mail-chat.ts` holds the conversation without any network. Messages get a number that stays fixed during the conversation, and only numbers from the list that was sent lead back to a message. `src/MailChat.tsx` decides what is sent and asks first.

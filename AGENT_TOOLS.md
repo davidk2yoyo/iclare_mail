@@ -1,5 +1,9 @@
 # Agent contract
 
+## 0.32 desktop changes
+
+Clara includes `scope` alongside `tool` and `args` on the local tools route. For a filter, preview the planned destination and creation flag, then supply the returned one-use ticket with unchanged terms and destination. A changed preview requires a fresh review. The separate workflow route supports enable, disable, update and acknowledge in addition to the previous operations. Acknowledgement only records human verification of an uncertain result.
+
 ## Original fictional mailbox
 
 A user-entered command matches a finite English or Spanish grammar in src/core.ts. Unknown requests ask for a supported command. No generated HTML, code, SQL or model instructions. Matching uses fictional inbox fields. “Summaries” extract the first sentence. Agent presets change shortcuts and attribution, with identical local permissions.

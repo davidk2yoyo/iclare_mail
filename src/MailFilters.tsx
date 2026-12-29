@@ -55,6 +55,7 @@ type Preview = {
   target?: string;
 };
 type Props = {
+  locked?: string;
   tr: Tr;
   initial?: string;
   sender?: string;
@@ -72,7 +73,9 @@ export function MailFilters(p: Props) {
     void request<Status>("status")
       .then(({ accounts }) => {
         if (!alive) return;
-        const a = accounts.filter((a) => a.kind === "imap");
+        const a = accounts.filter(
+          (a) => a.kind === "imap" && (!p.locked || a.id === p.locked),
+        );
         set(a);
         choose(
           (current) => a.find((v) => v.id === current)?.id || a[0]?.id || "",

@@ -644,6 +644,8 @@ function NameForm({
   );
 }
 export function FolderRail({
+  workspace,
+  outside,
   filters,
   state: s,
   scope,
@@ -654,6 +656,8 @@ export function FolderRail({
 }: {
   /** Compose lives here while the folders are visible. */
   top?: React.ReactNode;
+  workspace?: React.ReactNode;
+  outside?: boolean;
   state: FolderState;
   filters: () => void;
   scope: string;
@@ -750,7 +754,7 @@ export function FolderRail({
         <button
           title={f.path === "*" ? undefined : f.path}
           disabled={f.closed}
-          aria-pressed={place.id === a.id && place.path === f.path}
+          aria-pressed={!outside && place.id === a.id && place.path === f.path}
           onClick={() =>
             void (f.path === "*"
               ? s.visit("INBOX", { star: true }, undefined, a.id)
@@ -900,6 +904,7 @@ export function FolderRail({
           </section>
         );
       })}
+      {workspace}
       <button className="railFilters" onClick={filters}>
         <ListFilter size={17} />
         <span>{tr("Filters", "Filtros")}</span>
@@ -1182,11 +1187,13 @@ export function MailTools({
   );
 }
 export function Commands({
+  find,
   tr,
   compose,
   act,
 }: {
   tr: Tr;
+  find?: () => void;
   compose: () => void;
   act: (what: "move" | "archive" | "trash" | "read" | "star" | "reply") => void;
 }) {
@@ -1196,8 +1203,9 @@ export function Commands({
     [
       tr("Search", "Buscar"),
       "/",
-      () =>
-        document.querySelector<HTMLInputElement>(".liveFind input")?.focus(),
+      find ??
+        (() =>
+          document.querySelector<HTMLInputElement>(".liveFind input")?.focus()),
     ],
     [tr("Next", "Siguiente"), "J", () => step(1)],
     [tr("Previous", "Anterior"), "K", () => step(-1)],
@@ -1253,6 +1261,10 @@ export function Commands({
         onClick={() => dialog.current?.showModal()}
       >
         <Command size={17} />
+        <span>
+          {tr("Search or run a command", "Buscar o ejecutar un comando")}
+        </span>
+        <kbd>⌘ K</kbd>
       </button>
       <dialog className="commandList" ref={dialog}>
         <button onClick={() => dialog.current?.close()}>×</button>

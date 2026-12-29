@@ -142,7 +142,11 @@ export const toolList = [
     "preview_filter",
     "Preview a filter",
     "Messages in the inbox that a filter would match. Changes nothing.",
-    input(conditions),
+    input({
+      ...conditions,
+      move_to: text("Folder to review.", 512),
+      create: flag("Create folder if absent."),
+    }),
   ),
   tool(
     "read",
@@ -222,6 +226,7 @@ export const toolList = [
     "Sort future mail automatically, and optionally what is already in the inbox. Needs at least one condition and one action.",
     input({
       ...conditions,
+      ticket: text("One-use review of matching messages.", 64),
       move_to: text("Folder that receives the messages.", 512),
       create: flag("Create that folder when it does not exist."),
       label: text("Label shown in the list.", 160),

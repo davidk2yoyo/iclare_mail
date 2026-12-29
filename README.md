@@ -1,5 +1,13 @@
 # iClare Mail
 
+## Escritorio 0.32.0 · Candidato a revisión
+
+En la rama de revisión, usa Node 24 y ejecuta `npm ci`, `npm run build:desktop` y `npm test`. Para comprobar la interfaz sin credenciales, ejecuta `CHROME=/ruta/a/chromium npm run check:mail` en Linux. La aplicación empaquetada se genera aparte mediante el flujo Desktop. Consulta [Conexiones](CONEXIONES.md) para configurar un buzón de prueba.
+
+Elige una cuenta en la barra superior y abre **Centro de comandos**. **Correo unificado** es opcional. Vuelve a una cuenta concreta para conversar con Clara. Con IMAP, entra en **Agentes**, selecciona una plantilla, revisa las condiciones y prueba un correo antes de activar. Comprueba el resultado en **Aprobaciones** y **Actividad**. El proveedor de IA y las claves se configuran para el perfil del dispositivo. Cada agente conserva la autorización de proveedor, modelo y límite diario con la que se activó.
+
+El motor funciona mientras la aplicación está abierta. La recuperación al volver a abrirla requiere una cuenta guardada, almacenamiento persistente y activar expresamente la recuperación de llegadas. Las versiones intermedias son hitos de esta rama. El historial de cambios está en [CHANGELOG.md](CHANGELOG.md).
+
 ## Windows 0.27.0
 
 En GitHub Actions abre la ejecución **Desktop** de la rama `main`, baja **desktop-Windows** y extrae el ZIP. Abre **iClare-Mail-Setup.exe**. Consulta [Conexiones](CONEXIONES.md) para la instalación y [Progreso](PROGRESO.md) para las verificaciones y límites de esta versión.

@@ -349,8 +349,22 @@ export function mailTools({
     need(Object.keys(input).length > 1, "Give at least one condition.");
     return input;
   }
-  const filterRun = (id, b) =>
-    filters.run({ id, ...b }).catch((e) => {
+  // Only the desktop review path receives a capability. Keep message ids server-side.
+  const reviews = new Map();
+  const signature = (id, v) =>
+    JSON.stringify([
+      id,
+      conditions(v),
+      v.move_to,
+      v.create,
+      v.label,
+      v.mark_read,
+      v.star,
+      v.archive,
+    ]);
+  const fingerprint = (batch) => JSON.stringify([batch.epoch, batch.ids]);
+  const filterRun = (id, b, inspect) =>
+    filters.run({ id, ...b }, inspect).catch((e) => {
       throw (
         {
           stale: new ToolError("The inbox changed meanwhile. Try again."),
@@ -558,10 +572,26 @@ export function mailTools({
     },
     async preview_filter(v, ctx) {
       const [id, a] = locate(ctx, v.account);
+      let batch;
       const p = await locked(id, () =>
-        filterRun(id, { op: "preview", input: conditions(v) }),
+        filterRun(
+          id,
+          { op: "preview", input: conditions(v) },
+          (b) => (batch = fingerprint(b)),
+        ),
       );
+      if (ctx.review) {
+        for (const [key, item] of reviews)
+          if (item.until <= Date.now()) reviews.delete(key);
+        if (reviews.size >= 64) reviews.delete(reviews.keys().next().value);
+        reviews.set(p.ticket, {
+          signature: signature(id, v),
+          batch,
+          until: Date.now() + 300000,
+        });
+      }
       return {
+        ...(ctx.review ? { ticket: p.ticket } : {}),
         account: a.address,
         count: p.count,
         examples: p.rows
@@ -654,20 +684,39 @@ export function mailTools({
       );
       need(!(v.move_to && v.archive), "Choose move_to or archive, not both.");
       return locked(id, async (a) => {
+        const review = ctx.review && reviews.get(v.ticket);
+        const check = (batch) => {
+          if (ctx.review)
+            need(
+              review &&
+                review.until > Date.now() &&
+                review.signature === signature(id, v) &&
+                review.batch === fingerprint(batch),
+              "The reviewed selection changed or expired. Preview again.",
+            );
+        };
+        if (ctx.review) {
+          reviews.delete(v.ticket);
+          await filterRun(id, { op: "preview", input: base }, check);
+        }
         const target = v.move_to
           ? await destination(id, a, v.move_to, v.create)
           : undefined;
-        const p = await filterRun(id, {
-          op: "preview",
-          input: {
-            ...base,
-            ...(target ? { move: target.path } : {}),
-            ...(v.label ? { label: v.label } : {}),
-            ...(v.mark_read ? { read: true } : {}),
-            ...(v.star ? { star: true } : {}),
-            ...(v.archive ? { archive: true } : {}),
+        const p = await filterRun(
+          id,
+          {
+            op: "preview",
+            input: {
+              ...base,
+              ...(target ? { move: target.path } : {}),
+              ...(v.label ? { label: v.label } : {}),
+              ...(v.mark_read ? { read: true } : {}),
+              ...(v.star ? { star: true } : {}),
+              ...(v.archive ? { archive: true } : {}),
+            },
           },
-        });
+          check,
+        );
         const known = new Set(
           (await filterRun(id, { op: "list" })).rules.map((r) => r.id),
         );

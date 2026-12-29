@@ -214,12 +214,10 @@ test("A plan uses folders that exist, moves each message once and stays in its a
     steps.map((s) => [s.account, s.folder, !!s.fresh, s.mails.length]),
     [
       ["x", "Casa/Facturas", false, 1],
-      ["y", "facturas", true, 1],
       ["x", "Compras", true, 1],
     ],
   );
   assert.equal(steps[0].mails[0].ref, "x:1:1:INBOX");
-  steps[1].mails[0].out = true;
   assert.deepEqual(
     always({ steps, state: "done", undo: [] }).map((s) => [s.from, s.folder]),
     [
@@ -227,6 +225,8 @@ test("A plan uses folders that exist, moves each message once and stays in its a
       ["tienda@example.test", "Compras"],
     ],
   );
+  steps[1].mails[0].out = true;
+  assert.equal(always({ steps, state: "done", undo: [] }).length, 1);
 });
 test("Pending is this week and what was never opened in the last month", () => {
   const more = [
@@ -239,4 +239,26 @@ test("Pending is this week and what was never opened in the last month", () => {
     inRange(more, "pending", now).map((m) => m.id),
     ["901", "902", "903"],
   );
+});
+test("Only the chosen account can supply an IMAP identifier, even when UIDs overlap", () => {
+  const talk = newTalk(),
+    other = { ...a, id: "y", address: "otra@example.test" };
+  const same = mail("1", "Luz", 1);
+  const all = [same, { ...same, a: other }];
+  mailList(talk, all, 9000, true);
+  const move = {
+    do: "move",
+    mails: ["1", "2"],
+    folder: "Facturas",
+    from: "",
+    subject: "",
+    contains: "",
+  };
+  for (const id of ["x", "y"]) {
+    const steps = planOf(talk, all, [move], { x: [], y: [] }, id);
+    assert.deepEqual(
+      steps.flatMap((s) => s.mails.map((m) => m.ref)),
+      [id + ":1:1:INBOX"],
+    );
+  }
 });
