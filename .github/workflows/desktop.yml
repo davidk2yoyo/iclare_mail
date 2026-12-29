@@ -37,6 +37,7 @@ jobs:
           export CHROME="$(command -v google-chrome)"
           node scripts/desktop-mail.mjs
           node scripts/folders-ui.mjs
+          node scripts/copy-ui.mjs
           node scripts/ai-ui.mjs
       - run: npx --yes @tauri-apps/cli@2.13.1 icon public/brand/app-512.png
       - run: cd src-tauri && cargo metadata --locked --format-version 1 > metadata.json

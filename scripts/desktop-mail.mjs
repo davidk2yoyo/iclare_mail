@@ -598,6 +598,14 @@ try {
     await one.locator(".ProseMirror").innerText(),
     "Primer borrador",
   );
+  // Open drafts follow the theme of the main window and keep their text.
+  await button("Modo oscuro").click();
+  await one.locator(".app.dark").waitFor();
+  await two.locator(".app.dark").waitFor();
+  assert.equal(
+    await one.locator(".ProseMirror").innerText(),
+    "Primer borrador",
+  );
   await one.getByRole("button", { name: "Escribir con IA" }).click();
   await one.locator(".aiCard").waitFor();
   for (const width of [860, 390]) {
@@ -623,6 +631,7 @@ try {
     await win.evaluate(() => window.dispatchEvent(new Event("iclare-close")));
     await closed;
   }
+  assert.equal(await page.locator(".nativeOptions select").count(), 1);
   await page.getByLabel("Idioma").selectOption("en");
   await button("Accounts").click();
   await page

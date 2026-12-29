@@ -28,6 +28,7 @@ import "./draft.css";
 import { MyReplies } from "./MyReplies";
 import { ArrowLeft, HardDrive, ListFilter, MessagesSquare } from "lucide-react";
 import { CopySettings } from "./MailCopy";
+import { usePreferenceChange } from "./preferences";
 import "./shell.css";
 type Page = "replies" | "inbox" | "accounts" | "settings" | "ai" | "copy";
 
@@ -44,6 +45,11 @@ function Desktop() {
   const [busy, wait] = useState(false);
   const [dirty, mark] = useState(false);
   const tr: Tr = (en, es) => (lang === "es" ? es : en);
+  usePreferenceChange((key, value) =>
+    key === "lang"
+      ? language(value === "en" ? "en" : "es")
+      : theme(value === "dark"),
+  );
   useEffect(() => {
     document.documentElement.lang = lang;
     localStorage.lang = lang;

@@ -16,6 +16,15 @@ import { aiRequest } from "../server/api.ts";
 
 import { cpus, release, totalmem } from "node:os";
 import { writeFileSync } from "node:fs";
+// Another window of the app changed it. The open screen stays as it is.
+const prefer = (page, key, value) =>
+  page.evaluate(
+    ([key, newValue]) => {
+      localStorage[key] = newValue;
+      dispatchEvent(new StorageEvent("storage", { key, newValue }));
+    },
+    [key, value],
+  );
 const performanceTest = process.env.GALLERY === "performance";
 const root = mkdtempSync(join(tmpdir(), "native-ui-"));
 const key = randomBytes(32).toString("base64");
@@ -413,25 +422,13 @@ try {
       await button("IA").click();
     }
     for (const lang of ["es", "en"]) {
-      // The language is chosen in Settings. Come back to the same place.
-      const away = !(await page.locator(".nativeOptions select").count());
-      if (away)
-        await page
-          .getByLabel(/^(Ajustes|Settings)$/)
-          .first()
-          .click();
-      await page.locator(".nativeOptions select").selectOption(lang);
-      if (away) await page.locator(".backToMail").click();
+      await prefer(page, "lang", lang);
       for (const theme of ["dark", "light"]) {
-        if (
-          (await page
-            .locator(".app")
-            .evaluate((el) => el.classList.contains("dark"))) !==
-          (theme === "dark")
-        )
-          await page.locator(".themeSwitch").click();
+        await prefer(page, "theme", theme);
         if (dest === "phase5" || dest === "agents") {
-          await button("Clara").click();
+          // Escape closes Clara only while the keyboard is inside the panel.
+          if (!(await page.locator("#claraDock").isVisible()))
+            await button("Clara").click();
           await button(lang === "es" ? "Automático" : "Automatic").click();
           if (dest === "agents" && lang === "es" && theme === "dark") {
             await button("Facturas").click();

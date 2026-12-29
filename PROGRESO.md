@@ -174,3 +174,11 @@ En Chrome local, con 5.000 mensajes ficticios repartidos en 50 páginas, la prim
 
 - [ZIP de Windows 0.26.0](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52381968910/artifacts/18106752940) · SHA-256 `36dfaabd1208c099a57b7353679db0a52e5a8db9806d1494327f6302210d227e`
 - iClare-Mail-Setup.exe · SHA-256 `4008d01892776cd539ee6ba92689644711fccaaf2c4c1e5b448a72dca2458e39`
+
+## 20 · Correo guardado y ventana nueva · 0.27.0
+
+La rama `fix/desktop-local-mail` parte de `fix/desktop-clara-panel` en 6d34908 e incluye todo su trabajo.
+
+Las listas y los textos recientes de las cuentas IMAP guardadas se copian cifrados en el equipo. Con un servidor simulado que tarda 2,5 segundos, una carpeta apareció en menos de 0,3 segundos y un mensaje en menos de 0,2. Con 5.000 mensajes guardados, leer la lista tardó 4 ms y buscar en todos los textos 285 ms. Son medidas con datos ficticios en un equipo.
+
+La revisión encontró y corrigió un fallo al leer facturas en PDF, texto oscuro en botones azules y nombres de carpeta superpuestos. Se verificaron 152 pruebas automatizadas, los recorridos de cuentas, carpetas, correo guardado e IA, y las galerías en español e inglés, claro y oscuro, de 390 a 1600 px. Queda fuera la comprobación con cuentas reales.

@@ -86,3 +86,7 @@ Queda comprobar la ruta final con la carpeta Descargas redirigida y con archivos
 ### Después de 0.26.0
 
 La interfaz de Clara, los fondos de cuenta y las carpetas plegables están en la rama de revisión. Queda medir la latencia de los proveedores con una conexión autorizada. Los tiempos de navegación con correo ficticio no miden la generación de respuestas.
+
+### Después de 0.27.0
+
+Queda comprobar la primera descarga con una cuenta real y grande, y extender el correo guardado a POP, Gmail y Outlook con acceso autorizado.

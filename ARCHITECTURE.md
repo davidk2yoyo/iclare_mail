@@ -230,6 +230,18 @@ The main WebView2 controller observes DownloadStarting and StateChanged for blob
 
 The Windows target directly references three already locked transitive dependencies. webview2-com 0.39.1 uses MIT. windows 0.62.2 and serde_json 1.0.157 use the Apache-2.0 alternative. The desktop inventory and notices are generated from Cargo metadata.
 
+### Saved mail on the device (0.27.0)
+
+server/mail/store.mjs owns a second SQLite file beside the vault, in WAL mode. Rows and texts are deflated and sealed with AES-256-GCM. server/mail/copy.mjs decides what enters it: every folder list first, then texts from newest to oldest within the chosen span, in small batches that share the account connection. It compares UIDVALIDITY, UIDNEXT and flags, so later runs only request changes, and mail that left the server leaves the copy. Junk, trash and virtual folders keep lists without text.
+
+The window asks twice. A folder request with local: true answers from the copy without any network, and the same request without it follows to confirm. The first answer paints the list. The second replaces it in place, keeping the scroll position. If the server fails, the first answer stays with a notice. Opening a message reads the copy first. Clara, filters and MCP use the same path. A message list or body is never uploaded anywhere by this feature.
+
+POST /api/mail/copy returns the state and a stamp per folder. The window repaints the open folder when the stamp changes. Automatic runs happen only in the packaged app. Tests and journeys enable them with ICLARE_MAIL_COPY=1. POP and OAuth accounts are not copied yet.
+
+### Desktop window (0.27.0)
+
+LiveMail receives the logo and the window options and draws one bar. src/shell.css loads last and scopes every rule to .nativeMail, so the web demo keeps its layout. MailRow draws a message and RowTools its pointer actions, which are hidden from assistive technology because the toolbar and the keyboard offer the same ones.
+
 ### Clara and mailbox appearance (0.26.0)
 
 The inbox and the non-modal Clara panel share a flex container. Collapsing the panel leaves its React state mounted. Closing it unmounts the assistant and cancels pending work. On narrower desktops the folder tree moves into the existing drawer. At 760 CSS pixels or below the conversation uses a bottom panel. The same mail gateway, provider consent and approval checks apply. Opening a conversation does not grant access to a message.

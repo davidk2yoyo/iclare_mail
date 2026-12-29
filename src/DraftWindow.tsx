@@ -3,6 +3,7 @@ import { LiveComposer, type Draft } from "./LiveComposer";
 import type { Account } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import { nativeHeaders } from "./launch";
+import { usePreferenceChange } from "./preferences";
 type Envelope = { initial: Draft; source?: string; accounts: Account[] };
 const native = (window as Window & { __iclareWindows?: boolean })
   .__iclareWindows;
@@ -55,13 +56,19 @@ export function DraftWindow() {
   const [draft, set] = useState<Envelope>();
   const [failed, fail] = useState(false);
   const [bus] = useState(() => channel(id!));
-  const [lang] = useState(
+  const [dark, theme] = useState(localStorage.theme === "dark");
+  const [lang, language] = useState(
     () =>
       localStorage.lang ?? (navigator.language.startsWith("es") ? "es" : "en"),
   );
   const tr: Tr = (en, es) => (lang === "es" ? es : en);
+  usePreferenceChange((key, value) =>
+    key === "lang" ? language(value) : theme(value === "dark"),
+  );
   useEffect(() => {
     document.documentElement.lang = lang;
+  }, [lang]);
+  useEffect(() => {
     const timer = window.setTimeout(() => fail(true), 16000);
     const leave = () => {
       bus.postMessage({ closed: true });
@@ -82,14 +89,9 @@ export function DraftWindow() {
       window.removeEventListener("pagehide", leave);
       bus.close();
     };
-  }, [bus, lang]);
+  }, [bus]);
   return (
-    <div
-      className={
-        "app nativeMail draftWindow" +
-        (localStorage.theme === "dark" ? " dark" : "")
-      }
-    >
+    <div className={"app nativeMail draftWindow" + (dark ? " dark" : "")}>
       {draft ? (
         <LiveComposer
           {...draft}

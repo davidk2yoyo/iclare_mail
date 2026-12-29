@@ -118,6 +118,15 @@ const browser = await chromium.launch({
       ? String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`
       : undefined),
 });
+// Another window of the app changed it. The open screen stays as it is.
+const prefer = (page, key, value) =>
+  page.evaluate(
+    ([key, newValue]) => {
+      localStorage[key] = newValue;
+      dispatchEvent(new StorageEvent("storage", { key, newValue }));
+    },
+    [key, value],
+  );
 const failures = [];
 const titles = (box, path) =>
   servers[box].boxes.get(path)?.messages.map((m) => m.subject);
@@ -213,20 +222,9 @@ try {
       );
     };
     for (const lang of ["es", "en"]) {
-      // The language is chosen in Settings.
-      await page.setViewportSize({ width: 1360, height: 850 });
-      await page.getByLabel(/^(Ajustes|Settings)$/).click();
-      await page.locator(".nativeOptions select").selectOption(lang);
-      await page.locator(".backToMail").click();
-      await row("Presupuesto").waitFor();
+      await prefer(page, "lang", lang);
       for (const theme of ["light", "dark"]) {
-        if (
-          (await page
-            .locator(".app")
-            .evaluate((el) => el.classList.contains("dark"))) !==
-          (theme === "dark")
-        )
-          await page.locator(".themeSwitch").click();
+        await prefer(page, "theme", theme);
         for (const width of [1360, 1000, 820, 390]) {
           const name = lang + "-" + theme + "-" + width + "-";
           await page.setViewportSize({
@@ -235,6 +233,19 @@ try {
           });
           await page.waitForTimeout(100);
           await snap(name + "bandeja");
+          assert.deepEqual(
+            await rail
+              .locator("button > span")
+              .evaluateAll((all) =>
+                all
+                  .filter(
+                    (el) => el.offsetHeight > el.parentElement.offsetHeight,
+                  )
+                  .map((el) => el.textContent),
+              ),
+            [],
+            "folder names do not overlap",
+          );
           await row("Presupuesto").click({ button: "right" });
           await snap(name + "mensaje");
           await page.keyboard.press("Escape");
@@ -270,7 +281,7 @@ try {
           if (width <= 1080) {
             await page.keyboard.press("Escape");
             await page.locator(".liveBack").first().click();
-          } else await rail.getByRole("button").first().click();
+          } else await rail.getByRole("button").nth(1).click();
           await row("Presupuesto").waitFor();
         }
       }

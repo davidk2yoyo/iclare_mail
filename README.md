@@ -1,20 +1,21 @@
 # iClare Mail
 
-## Windows 0.26.0 · Rama de revisión
+## Windows 0.27.0 · Rama de revisión
 
-En GitHub Actions abre la ejecución **Desktop** de la rama `fix/desktop-clara-panel`, baja **desktop-Windows** y extrae el ZIP. Abre **iClare-Mail-Setup.exe**. Consulta [Conexiones](CONEXIONES.md) para la instalación y [Progreso](PROGRESO.md) para las verificaciones y límites de esta versión.
+En GitHub Actions abre la ejecución **Desktop** de la rama `fix/desktop-local-mail`, baja **desktop-Windows** y extrae el ZIP. Abre **iClare-Mail-Setup.exe**. Consulta [Conexiones](CONEXIONES.md) para la instalación y [Progreso](PROGRESO.md) para las verificaciones y límites de esta versión.
 
 1. En **Ajustes → Cuentas** escribe la dirección, pulsa **Detectar proveedor** y revisa los servidores. Activa el envío solo si quieres responder desde esa cuenta.
 2. Abre la bandeja y usa **Búsqueda avanzada** (el botón junto al buscador) para buscar fuera de la lista reciente. Pulsa **V** para mover el mensaje abierto o crear su carpeta de destino. En **Filtros** revisa las coincidencias y elige si quieres incluir los mensajes que ya tienes. Los filtros actúan en la cuenta IMAP elegida mientras la aplicación está abierta.
 3. En **Ajustes → Mis respuestas** configura el estilo, las plantillas y las ausencias. **Responder** abre el editor dentro del hilo. **Redactar** abre una ventana aparte. Al enviar dispones de diez segundos para deshacer de forma predeterminada.
 4. Pulsa **Clara** para conversar al lado del correo. Pulsa **Minimizar Clara** para ganar espacio y vuelve a pulsar **Clara** para recuperar la conversación y el texto que estabas escribiendo. Puedes pedirle, por ejemplo, «¿Qué tengo pendiente?», «Organízame la bandeja en carpetas», «Busca la factura de la luz» o «Los boletines, siempre a su carpeta». Propone los cambios, quitas lo que no quieras y pulsas **Hacerlo**. **Deshacer** los revierte y **Hacerlo siempre** los convierte en filtros. En **Automático** puedes activar **Clara ordena lo que llega**. Funciona con la aplicación abierta. El icono junto al reloj permite ocultar la ventana sin salir.
    En **Ajustes → IA → Otras IA** se activa la conexión para Claude, Codex, Cursor y otras aplicaciones compatibles con MCP. Copia la configuración y pégala en la aplicación elegida.
-5. **Mis carpetas** está debajo de **Entrada** en cada cuenta IMAP. Pulsa el título para plegar el grupo y el icono de carpeta con + para crear una. En **Ajustes → Cuentas** elige el color y añade un logo PNG, JPEG o WebP de hasta 2 MB y 16 megapíxeles. También puedes hacerlo desde la bandeja de la cuenta, con el botón junto al título de la lista. El logo se guarda en este equipo. Pulsa el primer botón de la barra de cuentas para ocultar o mostrar carpetas. Las flechas de **Ampliar lectura** ocultan también la lista. Pulsa **Esc** para volver. Usa **Sincronizar correo** junto a **Redactar** para actualizar.
+5. **Mis carpetas** está debajo de **Entrada** en cada cuenta IMAP. Pulsa el título para plegar el grupo y el icono de carpeta con + para crear una. En **Ajustes → Cuentas** elige el color y añade un logo PNG, JPEG o WebP de hasta 2 MB y 16 megapíxeles. También puedes hacerlo desde la bandeja de la cuenta, con el botón junto al título de la lista. El logo se guarda en este equipo. Pulsa el primer botón de la barra superior para ocultar o mostrar carpetas. Las flechas de **Ampliar lectura** ocultan también la lista. Pulsa **Esc** para volver. Usa **Sincronizar correo**, junto a **Clara**, para actualizar.
 6. Abre **Adjuntos** y pulsa un archivo. En Windows espera **Archivo guardado** y comprueba la ruta. Si solo aparece **Descarga iniciada**, revisa Descargas. Puedes plegar tanto los adjuntos como el asistente pulsando su título.
 7. En **Ajustes → IA** está toda la configuración de IA. En **Modelo de IA** guarda tu proveedor y pulsa **Probar todas las funciones**. Si algo falla, **Copiar informe** reúne la causa sin incluir tu clave ni tus correos.
 8. En **Responder → Escribir con IA**, pulsa **Escribir la respuesta**. Puedes añadir antes lo que quieres decir. Ajusta la propuesta y pulsa **Usar este texto**. Para corregir lo que ya escribiste, usa **Mejorar**. Nada se envía hasta pulsar **Enviar**.
+9. El correo de tus cuentas IMAP guardadas se copia cifrado en tu PC: todas las listas y el texto de los últimos tres meses. Bajo la lista verás **Guardando** o **Guardado en tu PC**. En **Ajustes → Correo guardado** eliges el espacio máximo y desde cuándo descargar, y puedes pausar o borrar la copia.
 
-La web pública, el entorno de desarrollo y las funciones anteriores que se describen a continuación tienen alcances distintos. Las indicaciones anteriores corresponden a la aplicación de Windows 0.26.0.
+La web pública, el entorno de desarrollo y las funciones anteriores que se describen a continuación tienen alcances distintos. Las indicaciones anteriores corresponden a la aplicación de Windows 0.27.0.
 
 
 ## Automatizaciones de correo conectado · rama en desarrollo

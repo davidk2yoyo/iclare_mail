@@ -273,6 +273,7 @@ export function useFolders(
       return;
     }
     expect({ id: "", path: "INBOX" });
+    let saved: FolderPage[] = [];
     if (!older) {
       const near = (
         await Promise.all(
@@ -284,6 +285,7 @@ export function useFolders(
         )
       ).flat();
       if (seq.current !== token || !mounted.current) return;
+      saved = near;
       if (near.length) {
         merge({ filters, pages: near });
         expect(undefined);
@@ -311,12 +313,22 @@ export function useFolders(
     confirmWith(false);
     merge({
       filters,
-      pages: pages.flatMap((p) =>
-        p.status === "fulfilled" && p.value ? [p.value] : [],
+      // An account without connection keeps what this device found.
+      pages: pages.flatMap((p, i) =>
+        p.status === "fulfilled"
+          ? (p.value ?? [])
+          : saved.filter((x) => x.id === imap[i].id),
       ),
     });
     const failed = imap.filter((_, i) => pages[i].status === "rejected");
-    if (failed.length)
+    if (failed.length && failed.every((a) => saved.some((x) => x.id === a.id)))
+      note(
+        tr(
+          "No connection. Showing the mail saved on this computer.",
+          "Sin conexión. Ves el correo guardado en este equipo.",
+        ),
+      );
+    else if (failed.length)
       note(
         tr("Could not search: ", "No se pudo buscar en: ") +
           failed.map((a) => a.address).join(", "),

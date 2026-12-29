@@ -154,3 +154,9 @@ Ejecuta `npm run check:mail` con Chrome. En `scripts/folders-ui.mjs` se prueban 
 Ejecuta `npm run check:mail` con Chrome. El recorrido de IA usa un proveedor ficticio. Comprueba formato, HTML inerte, acceso a la bandeja con Clara abierta, conservación del texto al minimizar, lectura a 390 px y apertura de borradores sin perder la conversación. El recorrido de carpetas comprueba el orden bajo Entrada, el plegado, la persistencia del logo tras recargar, el cambio de fondo, el rechazo de SVG y la eliminación del logo. Se mantienen las pruebas de carpetas, descargas y aprobaciones.
 
 Con la compilación de escritorio lista, ejecuta `node scripts/mail-gallery.mjs` con `GALLERY=performance` para recorrer 50 páginas de 100 mensajes ficticios. El resultado queda en `screens/performance.json`. El tiempo de apertura se mide desde la recarga de la página hasta la primera fila visible.
+
+### Correo guardado y ventana nueva (0.27.0)
+
+tests/mail-copy.mjs prueba el almacén y la copia contra el servidor IMAP en memoria: cifrado, orden, altas y bajas, límite de espacio, pausa, borrado y que ninguna lectura marque un mensaje.
+
+Con la compilación de escritorio lista, `node scripts/copy-ui.mjs` abre la aplicación con un servidor que tarda 2,5 segundos y después sin conexión. Comprueba que carpetas, mensajes y búsqueda responden desde lo guardado, que un correo nuevo aparece solo, el aviso al llegar al máximo, la pausa y el borrado. `node scripts/mail-tour.mjs` guarda capturas de todas las pantallas en claro y oscuro en `screens/tour`. Ambos usan scripts/mail-stage.mjs y datos ficticios.

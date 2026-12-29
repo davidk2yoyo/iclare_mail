@@ -1,5 +1,17 @@
 # iClare Mail
 
+## 0.27.0 · Correo guardado y ventana nueva
+
+- **El correo se guarda en tu PC.** Las listas de todas las carpetas y el texto de los últimos tres meses se descargan solos en segundo plano, cifrados. Las carpetas y los correos se abren al instante y también sin internet. Lo nuevo se va sumando y nada se borra solo. Los adjuntos se descargan cuando los pides. Descargar en segundo plano no marca nada como leído. De momento solo en cuentas IMAP.
+- **Ajustes → Correo guardado** muestra el espacio usado por cuenta, el máximo (1 GB al empezar), desde cuándo descargar, y permite pausar o borrar la copia. Al llegar al máximo la aplicación avisa y tú decides.
+- **Ventana nueva.** Una sola barra en lugar de dos, **Redactar** encima de las carpetas, carpetas más juntas, mensajes agrupados por fecha y con el doble de información a la vista. Al pasar el ratón por un correo aparecen Archivar, Leído y Papelera, y el icono se convierte en casilla.
+- El correo abierto tiene una sola barra de acciones y el asistente ocupa una tarjeta.
+- **Ajustes** tiene un menú a la izquierda. El idioma y el tema se cambian allí y también llegan a los borradores abiertos en otra ventana.
+- La búsqueda responde primero con lo guardado y después completa con el servidor.
+- Corregido: el total y el vencimiento de una factura en PDF se perdían a veces, según qué terminara antes al leerla.
+- Corregido: en modo claro algunos botones azules tenían el texto oscuro.
+- Corregido: los nombres largos de carpetas se imprimían unos encima de otros.
+
 ## 0.26.0 · Clara junto al correo
 
 - Las respuestas de Clara muestran títulos, negritas, viñetas y numeración. El panel lateral permite leer y escribir mientras se conversa.

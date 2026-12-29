@@ -55,6 +55,11 @@ try {
   await page.locator(".liveFind input").fill("calendario nuevo");
   await page.keyboard.press("Enter");
   await row("Cambios en el calendario").waitFor();
+  // The result stays after the server fails to answer.
+  await page.getByText("Buscando también en el servidor").waitFor({
+    state: "detached",
+  });
+  await page.getByText("Sin conexión. Ves el correo guardado").waitFor();
   assert.equal(await page.locator(".liveRow").count(), 1);
   await shot("sin-conexion");
   await button("Quitar búsqueda").click();
