@@ -530,7 +530,10 @@ export function workflows(
       ? { engine: "local" }
       : { engine: "ai", summary: e.summary + "\n" + text };
   }
-  async function receive(id, a, before, snap) {
+  // Reserve a bounded page before a moving filter can change the source UID.
+  // Only stage existing, explicitly configured arrival jobs here. The other
+  // triggers, AI calls and provider writes still run after filtering.
+  async function receive(id, a, before, snap, phase = "all") {
     if (a.kind !== "imap" || !active(id)) return;
     const continuous = before?.epoch === snap.epoch;
     const high = highest(snap);
@@ -539,7 +542,8 @@ export function workflows(
     let s = list(id);
     const starts = new Map();
     for (const job of s.jobs) {
-      if (job.trigger !== "arrival" || job.paused) continue;
+      if (phase === "drain" || job.trigger !== "arrival" || job.paused)
+        continue;
       const cursor = job.cursor;
       // Without consent, a cold start is a baseline only.
       const start =
@@ -621,7 +625,7 @@ export function workflows(
         };
         continue;
       }
-      if (!continuous) continue;
+      if (phase === "stage" || !continuous) continue;
       if (
         p.trigger === "friday" &&
         (date.getDay() !== (p.weekday ?? 5) ||
@@ -719,6 +723,7 @@ export function workflows(
     // Commit the bounded batch before any await. Only read operations may resume.
     if (accounts.get(id) !== a || s.paused) return;
     save(id, s);
+    if (phase === "stage") return;
     for (const e of s.events.filter(live).reverse()) {
       if (accounts.get(id) !== a) break;
       await execute(id, a, snap, e.key);
@@ -898,5 +903,32 @@ export function workflows(
     }
     return list(id);
   }
-  return { receive, run, active, list, paused };
+  async function reserve(id, a, before, snap) {
+    await receive(id, a, before, snap, "stage");
+    check(accounts.get(id) === a);
+    const s = list(id);
+    const arrivals = s.jobs.filter((p) => !p.paused && p.trigger === "arrival");
+    const held = new Set(
+      s.events
+        .filter(
+          (e) =>
+            e.epoch === snap.epoch &&
+            !e.digest &&
+            (live(e) || ["pending", "uncertain", "failed"].includes(e.status)),
+        )
+        .map((e) => e.message),
+    );
+    // New mail can arrive between reading INBOX and running the filter search.
+    // Do not advance a moving filter past the slowest agent's reviewed UID.
+    const through = arrivals.length
+      ? Math.min(
+          highest(snap),
+          ...arrivals.map((p) =>
+            p.cursor?.epoch === snap.epoch ? p.cursor.high : 0,
+          ),
+        )
+      : undefined;
+    return { held, through, epoch: snap.epoch };
+  }
+  return { receive, reserve, run, active, list, paused };
 }

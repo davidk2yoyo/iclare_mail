@@ -1,5 +1,35 @@
 # Conexiones de correo e IA en iClare Mail
 
+## 0.33.0 · Probar dos cuentas en Windows
+
+Usa Windows 10 u 11 x64. Cierra la versión anterior desde el icono junto al reloj con **Salir**. Comprueba el SHA-256 del instalador con PowerShell y compáralo con el de la compilación que descargaste.
+
+```powershell
+Get-FileHash .\iClare-Mail-Setup.exe -Algorithm SHA256
+```
+
+El instalador de prueba todavía no tiene firma de editor. Si el hash difiere o Windows bloquea el archivo, detente. Tras instalar, confirma **0.33.0** en Ajustes. La versión de prueba procede de GitHub Actions y puede ser más reciente que la versión estable.
+
+### Gmail con IMAP
+
+1. En tu [cuenta de Google](https://myaccount.google.com/security) activa la verificación en dos pasos. Si tienes acceso a [Contraseñas de aplicaciones](https://myaccount.google.com/apppasswords), crea una exclusiva para iClare Mail. Escríbela únicamente dentro de la app de escritorio. No uses tu contraseña habitual. Algunas organizaciones y cuentas con protección avanzada no ofrecen esta opción. Consulta al administrador o usa OAuth si está configurado. No reduzcas las protecciones de la cuenta.
+2. En **Ajustes → Cuentas** añade la dirección y pulsa **Detectar proveedor**. Elige IMAP para probar agentes de llegada. Confirma `imap.gmail.com`, puerto `993` con TLS, y usa el correo completo como usuario. Si quieres enviar, marca **Configurar envío (opcional)** y revisa `smtp.gmail.com` con `465` (TLS) o `587` (STARTTLS). Reutiliza la contraseña de aplicación solo si ambos servidores son de Google.
+3. Autoriza cada destino y pulsa **Probar conexión**. La prueba autentica con los servidores autorizados. No registra la cuenta, no descarga correos y no envía mensajes. Si falla SMTP, puedes desactivar la salida y probar solo la recepción. Si el servidor rechaza la clave comprueba la dirección y que se permita el acceso por ese protocolo.
+4. Si solo vas a probar durante esta sesión, desmarca **Guardar la cuenta en este equipo** antes de guardar la recepción. En Windows una cuenta IMAP guardada puede activar la copia cifrada de listas y texto reciente. Revisa el límite, las fechas y la pausa en **Ajustes → Correo guardado**. La prueba de conexión termina antes de este paso.
+
+Con contraseña de aplicación no necesitas Google Cloud Console. La opción Gmail por OAuth requiere un cliente de escritorio y permisos de lectura, detallados abajo. El acceso de lectura por API no habilita las automatizaciones IMAP.
+
+### Segunda cuenta y Clara
+
+1. Añade otra cuenta IMAP con la configuración de su proveedor. Pon un color diferente a cada buzón. Elige la primera dirección en el selector superior.
+2. Empieza con correos de prueba sin datos sensibles. En **Agentes** crea una regla de llegada con una frase de asunto única, por ejemplo `Prueba Clara 033`, y una tarea de destacar. Desactiva la ejecución automática, el procesamiento durante ausencias y la lectura con IA para esta comprobación.
+3. Envía un mensaje con esa frase desde la segunda cuenta a la primera. Sincroniza y verifica en **Aprobaciones** el asunto y la cuenta. Cambia de buzón antes de aprobar y confirma que la misma propuesta no aparece allí. Vuelve a la primera cuenta, aprueba, comprueba la estrella en el proveedor y usa **Deshacer** en Actividad.
+4. Para probar el chat configura **Ajustes → IA** y verifica el modelo. Los permisos de Clara son independientes por buzón. El proveedor y la clave de IA pertenecen al perfil del dispositivo. Revisa los datos solicitados antes de permitir una consulta externa.
+5. Si un filtro iba a mover el mismo mensaje, el contador en **Filtros** indica que está esperando a un agente. Resuelve la tarea y sincroniza de nuevo. La regla vuelve a comprobar el mensaje si aún está en Entrada. La ejecución requiere la app abierta o en segundo plano.
+6. Al terminar, elimina la regla de prueba. Desconecta recepción y salida si ya no las necesitas. Para revocar la contraseña de aplicación, elimínala también en Google.
+
+Si algo falla, anota la versión, el protocolo, el puerto y el error visible. Oculta direcciones, asuntos y claves antes de compartir capturas.
+
 ## Windows 0.19.0
 
 El inicio con Windows se activa en el menú del icono de iClare Mail junto al reloj. Elige **Ocultar** para que continúen los agentes. **Salir** interrumpe los procesos. Desactiva el inicio automático antes de desinstalar si lo habías habilitado. Las preferencias de presentación se exportan en **Ajustes → Privacidad**. En **Mis respuestas → Historial y copia** puedes exportar los perfiles y plantillas por separado. El archivo puede contener datos de negocio.

@@ -311,3 +311,19 @@
     width: 100%;
   }
 }
+
+.accountSetup .connectionProbe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.accountSetup .connectionProbe small {
+  flex: 1 1 180px;
+  line-height: 1.5;
+  margin: 0;
+}
+.accountSetup .connectionProbe [role="alert"] {
+  color: var(--text);
+  font-weight: 600;
+}

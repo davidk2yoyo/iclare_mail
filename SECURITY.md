@@ -1,5 +1,9 @@
 # Security boundary
 
+## Desktop 0.33 · Testing a connection
+
+Only manual desktop setup offers `POST /api/mail/probe`. It requires the same approved host, secure port and local request checks as setup, rejects saved account IDs and save/enable flags, and constructs its own operation. Credentials are used to authenticate with the named server. IMAP opens INBOX read-only on a separate connection, POP3 uses NOOP and SMTP calls verify. No mail is fetched, no draft is accepted for delivery, and credentials never enter the session registry, copy or connection pool through this route. The form retains them in memory for retry or save. The response exposes the protocol or a normalized error.
+
 ## Desktop 0.32 · Scope and approvals
 
 The local mail tool endpoint requires a receiving account id. It constrains search, reads, actions and undo to that identity. MCP retains its independent grant. The old global autonomy preference is ignored. Auto mode in chat is limited to one read or star flag operation on a single message. Scheduled agents have their own explicit grants. No workflow can send a reply. Previously configured vacation replies remain a separate feature.

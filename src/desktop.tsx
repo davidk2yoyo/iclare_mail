@@ -239,7 +239,7 @@ function Desktop() {
                 <ListFilter size={17} />
                 {tr("Filters", "Filtros")}
               </button>
-              <small>iClare Mail · 0.32.0</small>
+              <small>iClare Mail · 0.33.0</small>
             </div>
             {page === "accounts" && (
               <div className="history studio nativeAccounts">

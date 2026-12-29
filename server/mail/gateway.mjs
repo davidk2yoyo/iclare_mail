@@ -202,14 +202,26 @@ export function mailGateway(
     const snap = cache.commit(id, previous, data);
     a.at = snap.at;
     a.delta = snap.delta;
-    if (manual && a.kind === "imap" && !flows.paused(id) && filters.active(id))
-      await filters.sync(id);
+    let reservation;
+    if (
+      manual &&
+      a.kind === "imap" &&
+      !flows.paused(id) &&
+      filters.active(id)
+    ) {
+      if (filters.moves(id))
+        reservation = await flows.reserve(id, a, previous, snap);
+      if (!flows.paused(id)) await filters.sync(id, reservation);
+    }
     if (!manual || !flows.paused(id))
       await rules.sync(id, a, cache.load(id) ?? snap);
     // Filters may already have moved new arrivals out of INBOX.
     const updated = cache.load(id) ?? snap;
     if (manual && a.kind === "imap" && a.remember) rememberHeaders(id, updated);
-    if (manual) void flows.receive(id, a, previous, updated).catch(() => {});
+    if (manual)
+      void flows
+        .receive(id, a, previous, updated, reservation ? "drain" : "all")
+        .catch(() => {});
     if (!manual || !flows.paused(id))
       void replies.receive(id, a, previous, updated).catch(() => {});
     agents.get(id)?.onSync(updated);
@@ -764,7 +776,9 @@ export function mailGateway(
         locks.delete(b.id);
       }
     }
-    if (u.pathname !== "/api/mail/sync") throw Error("invalid");
+    const probe = manual && u.pathname === "/api/mail/probe";
+    if (u.pathname !== "/api/mail/sync" && !probe) throw Error("invalid");
+    if (probe && (b.id || b.enable || b.remember)) throw Error("invalid");
     let account;
     if (b.id) {
       account = accounts.get(b.id);
@@ -823,6 +837,12 @@ export function mailGateway(
     if (locks.has(id)) throw Error("busy");
     locks.add(id);
     try {
+      if (probe) {
+        // Fresh transport only. Do not enter the pool, copy, cache or account registry.
+        const check = await link(account, null, { probe: true });
+        if (check.epoch !== "verify") throw Error("connection");
+        return result({ verified: account.kind });
+      }
       if (b.id) await ensureToken(id, account);
       if (b.id && (rules.active(id, account) || filters.active(id))) {
         const snap = await refreshRules(id, account);

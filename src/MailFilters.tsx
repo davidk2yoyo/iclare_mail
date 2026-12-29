@@ -33,6 +33,7 @@ type Spec = {
 type Rule = {
   id: string;
   paused: boolean;
+  waiting?: string[];
   input: Spec;
   error?: string;
   target?: { path: string };
@@ -522,6 +523,16 @@ function Editor({ id, tr: t, sender, privateList }: Props & { id: string }) {
                     <b>{summary(r.input)}</b> ·{" "}
                     {r.paused ? t("Paused", "En pausa") : t("Active", "Activo")}
                     <p>{actions(r.input)}</p>
+                    {!!r.waiting?.length && (
+                      <p role="status">
+                        {t("Waiting for agents", "En espera de los agentes")} ·{" "}
+                        {r.waiting.length}.{" "}
+                        {t(
+                          "Review Approvals and Activity. The filter checks again at the next sync.",
+                          "Revisa Aprobaciones y Actividad. El filtro se volverá a comprobar al sincronizar.",
+                        )}
+                      </p>
+                    )}
                     {r.error && (
                       <p role="alert">
                         {r.error === "destination"

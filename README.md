@@ -1,5 +1,11 @@
 # iClare Mail
 
+## Windows x64 · 0.33.0 en pruebas
+
+Consulta la [guía para probar Gmail y una segunda cuenta](CONEXIONES.md). En **Ajustes → Cuentas** usa **Probar conexión** antes de guardar. Verificar SMTP no envía mensajes. Para automatizaciones usa IMAP. En **Filtros** puedes ver si alguna regla de traslado está esperando la revisión de un agente.
+
+En GitHub Actions, abre **Desktop** de la rama `fix/desktop-033`, descarga **desktop-Windows** y extrae **iClare-Mail-Setup.exe**. La prueba de escritorio no requiere una cuenta de IA. Consulta [TESTING.md](TESTING.md) para reproducir los recorridos sin cuentas reales.
+
 ## Escritorio 0.32.0 · Candidato a revisión
 
 En la rama de revisión, usa Node 24 y ejecuta `npm ci`, `npm run build:desktop` y `npm test`. Para comprobar la interfaz sin credenciales, ejecuta `CHROME=/ruta/a/chromium npm run check:mail` en Linux. La aplicación empaquetada se genera aparte mediante el flujo Desktop. Consulta [Conexiones](CONEXIONES.md) para configurar un buzón de prueba.
