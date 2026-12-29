@@ -30,6 +30,7 @@ import { ArrowLeft, HardDrive, ListFilter, MessagesSquare } from "lucide-react";
 import { CopySettings } from "./MailCopy";
 import { usePreferenceChange } from "./preferences";
 import "./shell.css";
+import "./workspace.css";
 type Page = "replies" | "inbox" | "accounts" | "settings" | "ai" | "copy";
 
 function Desktop() {

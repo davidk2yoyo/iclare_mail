@@ -298,6 +298,7 @@ try {
   await page.getByText(/Recepción y envío guardados/).waitFor();
   assert.deepEqual(calls, ["imap", "smtp"]);
   await button("Abrir bandeja unificada").click();
+  await page.locator(".spaceHeading").first().click();
   await page.locator(".liveRow").first().waitFor();
   if (performanceTest) {
     mail.close();

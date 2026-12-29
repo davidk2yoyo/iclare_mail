@@ -26,6 +26,7 @@ try {
   const row = (t) => page.locator(".liveRow", { hasText: t }).first();
   const rail = page.locator(".folderRail");
   await page.goto(origin);
+  await page.locator(".accountPicker select").selectOption("*");
   await row("Presupuesto").waitFor();
   await page.getByText("Guardado en tu PC").waitFor({ timeout: 30000 });
 
@@ -51,7 +52,7 @@ try {
   await page.getByText("Sin conexión. Ves el correo guardado").waitFor();
   await row("semana 2").click();
   await page.locator(".liveBody", { hasText: "Te comparto" }).waitFor();
-  await page.locator(".liveScope button").first().click();
+  await page.locator(".folderRail").getByText("Todas las entradas").click();
   await row("Presupuesto").waitFor();
   await page.locator(".liveFind input").fill("calendario nuevo");
   await page.keyboard.press("Enter");

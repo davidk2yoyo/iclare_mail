@@ -202,6 +202,29 @@ try {
     page.locator(".liveReader .mailTools").getByRole("button", { name });
 
   await page.goto(origin);
+  const picker=page.locator(".accountPicker select");
+  const switchTo=async label=>{
+     await picker.selectOption({label});
+     await page.locator(".accountPicker select").evaluate(el=>el.value);
+     await page.waitForFunction(expected=>document.querySelector(".accountPicker select")?.selectedOptions[0]?.label===expected,label);
+     if(await page.locator(".spaceHeading").first().isVisible())await page.locator(".spaceHeading").first().click();
+  };
+  await page.locator(".spacePrompt").waitFor();
+  await page.locator(".folderRail .railAccount").first().waitFor();
+  assert.equal(await page.locator(".railAccount").count(),1);
+  await page.evaluate(()=>document.fonts.ready);
+  await shot("workspace");
+  await prefer(page,"theme","dark");
+  await shot("workspace-dark");
+  await page.setViewportSize({width:390,height:844});
+  await shot("workspace-mobile");
+  await page.setViewportSize({width:1360,height:860});
+  await prefer(page,"theme","light");
+  await rail.getByText("Agentes",{exact:true}).click();
+  await page.locator(".agentTemplates .spaceRow").nth(1).click();
+  await page.locator(".spaceStudio .deskCard").first().waitFor();
+  await shot("studio");
+  await picker.selectOption("*");
   await row("Presupuesto").waitFor();
   // Both accounts show their folders in the unified view.
   await account(0).getByText("Norte").waitFor();
@@ -295,7 +318,7 @@ try {
       }
       const named = (name) => page.getByRole("button", { name, exact: true });
       await page.setViewportSize({ width: 1234, height: 647 });
-      await page.locator(".liveScope").getByText("alex@example.test").click();
+      await switchTo("alex@example.test");
       const own = account(0).locator(".myFolders");
       assert.ok(
         await own.evaluate((el) =>
@@ -326,9 +349,9 @@ try {
       await row("Factura marzo").waitFor();
       await badge.waitFor();
       assert.equal(await badge.count(), 1);
-      await page.locator(".liveScope").getByText("ventas@example.test").click();
+      await switchTo("ventas@example.test");
       assert.notEqual(await tint(), bg);
-      await page.locator(".liveScope").getByText("alex@example.test").click();
+      await switchTo("alex@example.test");
       await named("Color, logo y sincronización de la cuenta").click();
       assert.equal(await tint(), bg);
       await prefs.locator("input[type=file]").setInputFiles({
@@ -398,7 +421,7 @@ try {
       await named("Cerrar aviso").click();
       checkDownloads = false;
       await named("Sincronizar correo").click();
-      await page.locator(".liveScope button").first().click();
+      await picker.selectOption("*");
       await row("Pedido 12").waitFor();
       await page.setViewportSize({ width: 1360, height: 860 });
       await expect("Filtros", named("Filtros"));

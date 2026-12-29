@@ -99,7 +99,7 @@ export function retainChats(ids: string[]) {
     if (!ids.includes(key)) conversations.delete(key);
 }
 export function revokeChat(id: string) {
-  conversations.delete(id);
+  const chat=conversations.get(id); if(chat) delete chat.allowed;
 }
 const perRequest = 10;
 const most = 100;

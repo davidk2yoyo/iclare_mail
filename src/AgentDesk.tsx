@@ -65,6 +65,7 @@ type View = {
   full?: boolean;
 };
 type Props = {
+  seed?: string;
   tr: Tr;
   accounts: Account[];
   rows: (Header & { a: Account; epoch: string })[];
@@ -88,7 +89,9 @@ export function AgentDesk(
   const [id, pick] = useState(props.initial || accounts[0].id);
   const [mode, view] = useState<"chat" | "agents">("chat");
   // Text handed from one side to the other. The key starts it only once.
-  const [handed, hand] = useState<{ text: string; n: number }>();
+  const [handed, hand] = useState<{ text: string; n: number }|undefined>(
+    props.seed ? { text: props.seed, n: 1 } : undefined,
+  );
   const pass = (to: "chat" | "agents", text: string) => {
     hand((h) => ({ text, n: (h?.n ?? 0) + 1 }));
     view(to);
@@ -197,7 +200,9 @@ export function AgentDesk(
     </aside>
   );
 }
-function Studio({
+export function Studio({
+  initialTab = 0,
+  preset,
   tr: t,
   rows,
   id,
@@ -206,7 +211,13 @@ function Studio({
   changed,
   wish,
   settings,
-}: Props & { id: string; wish?: string; chat: (text: string) => void }) {
+}: Props & {
+  initialTab?: number;
+  preset?: Plan;
+  id: string;
+  wish?: string;
+  chat: (text: string) => void;
+}) {
   const es = t("en", "es") === "es",
     list = rows.filter((r) => r.a.id === id);
   const labels: Record<string, string> = {
@@ -261,14 +272,14 @@ function Studio({
     ],
   ];
   const [q, ask] = useState(wish ?? ""),
-    [plan, set] = useState<Plan>(),
+    [plan, set] = useState<Plan|undefined>(preset),
     [view, show] = useState<View>({ jobs: [], events: [], paused: false }),
     [info, say] = useState(""),
     [busy, wait] = useState(false),
     [preview, display] = useState<Event>(),
     [hits, answer] = useState<typeof list>(),
     [uid, pick] = useState(list[0]?.id),
-    [tab, select] = useState(0);
+    [tab, select] = useState(initialTab);
   const { profile, invoke } = useAi();
   const provider = profile?.routes?.automation ?? profile?.writer;
   const guide = useReplies(id)?.current.rules.rule;

@@ -182,6 +182,7 @@ try {
       value,
     );
   await page.goto(origin);
+  await page.locator(".spaceHeading").first().click();
   // A deterministic inbox filter runs without the AI provider. The subsequent
   // chat must use the remaining messages only, even when the filter is active.
   const archived = page.locator(".liveRow", {
