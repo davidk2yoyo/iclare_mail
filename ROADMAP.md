@@ -82,3 +82,7 @@ Desde 0.24.0 Clara propone una organización en carpetas y la convierte en filtr
 ### Validación de Windows después de 0.23.1
 
 Queda comprobar la ruta final con la carpeta Descargas redirigida y con archivos duplicados en un equipo con WebView2. El aviso de guardado y la vista ampliada ya forman parte de la rama de revisión. Abrir la carpeta desde el aviso queda fuera de esta entrega.
+
+### Después de 0.26.0
+
+La interfaz de Clara, los fondos de cuenta y las carpetas plegables están en la rama de revisión. Queda medir la latencia de los proveedores con una conexión autorizada. Los tiempos de navegación con correo ficticio no miden la generación de respuestas.

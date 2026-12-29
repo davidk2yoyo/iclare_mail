@@ -165,3 +165,12 @@ La rama fix/desktop-clara reúne 0.23.1 y 0.24.0. Los ajustes de IA quedan en un
 La rama de revisión `fix/desktop-clara-panel` parte de `origin/main` en 6e4b03d. Incluye las integraciones de Clara y los ajustes de IA de 0.25.0, además de la lectura y las descargas de 0.23.1.
 
 El chat presenta títulos, negritas, listas y viñetas sin interpretar HTML. Se puede minimizar sin perder el texto pendiente. En escritorio deja a la vista el correo y en ventanas estrechas se recoge desde abajo. Los colores y logos identifican cada cuenta. Mis carpetas se pliega debajo de Entrada y mantiene la estructura del servidor.
+
+Se verificaron 139 pruebas automatizadas, el recorrido de cuentas y carpetas y 15 tareas de IA con proveedores simulados. El chat conservó el texto al minimizar, pudo abrir un mensaje y un borrador sin ocultarse en escritorio y dejó las etiquetas HTML como texto. El logo persistió tras recargar y se pudo retirar. Se rechazó un SVG. En una ventana estrecha una regla global ocultaba el panel de Clara. Se corrigió y se verificó su visibilidad a 390 px. Se revisaron capturas claras y oscuras con datos ficticios de ambas versiones.
+
+En Chrome local, con 5.000 mensajes ficticios repartidos en 50 páginas, la primera fila se hizo visible en 857 ms. El percentil 95 de cambio de página fue 447 ms. Los 600 intervalos de animación medidos tuvieron un percentil 95 de 27,7 ms y tres superaron 50 ms. Estas cifras no miden el servicio del proveedor de correo ni la latencia de la IA. npm registró cero vulnerabilidades, 80 firmas verificadas y 38 certificaciones. No se añadieron dependencias.
+
+[Verify](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52381968955) pasó para 9213f02. En la [compilación de Windows](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52381968910/job/162189575470), el primer intento se interrumpió al actualizar las firmas de Defender con el error 0x80070652. El reintento con el mismo código y los mismos controles pasó. Defender no detectó amenazas en la distribución, el instalador ni los archivos instalados. Se verificaron la instalación, el inicio de la ventana y el servicio local, el cierre y la desinstalación en el equipo temporal de GitHub.
+
+- [ZIP de Windows 0.26.0](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52381968910/artifacts/18106752940) · SHA-256 `36dfaabd1208c099a57b7353679db0a52e5a8db9806d1494327f6302210d227e`
+- iClare-Mail-Setup.exe · SHA-256 `4008d01892776cd539ee6ba92689644711fccaaf2c4c1e5b448a72dca2458e39`

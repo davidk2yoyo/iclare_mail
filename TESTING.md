@@ -148,3 +148,9 @@ tests/folders.mjs cubre jerarquías con punto y barra, Bogotá, carpetas especia
 ### Lectura y descargas (0.23.1)
 
 Ejecuta `npm run check:mail` con Chrome. En `scripts/folders-ui.mjs` se prueban preferencias, plegado, Esc, recarga, una descarga de navegador y dos eventos de Windows simulados en orden inverso. Se descarta un identificador ajeno. Los archivos, cuentas y rutas son ficticios. En Windows, descarga el mismo adjunto dos veces, compara el nombre real y la ruta de cada copia con el aviso y comprueba que una interrupción nunca indique éxito. El ensayo del instalador de GitHub no pulsa los adjuntos.
+
+### Clara y cuentas (0.26.0)
+
+Ejecuta `npm run check:mail` con Chrome. El recorrido de IA usa un proveedor ficticio. Comprueba formato, HTML inerte, acceso a la bandeja con Clara abierta, conservación del texto al minimizar, lectura a 390 px y apertura de borradores sin perder la conversación. El recorrido de carpetas comprueba el orden bajo Entrada, el plegado, la persistencia del logo tras recargar, el cambio de fondo, el rechazo de SVG y la eliminación del logo. Se mantienen las pruebas de carpetas, descargas y aprobaciones.
+
+Con la compilación de escritorio lista, ejecuta `node scripts/mail-gallery.mjs` con `GALLERY=performance` para recorrer 50 páginas de 100 mensajes ficticios. El resultado queda en `screens/performance.json`. El tiempo de apertura se mide desde la recarga de la página hasta la primera fila visible.

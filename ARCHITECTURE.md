@@ -229,3 +229,11 @@ La sincronización ejecuta primero los filtros IMAP activos y las reglas anterio
 The main WebView2 controller observes DownloadStarting and StateChanged for blob URLs from the local mail origin. It never sets a path, changes Handled or bypasses the download UI. The bridge serializes terminal events as JSON to the main view. React accepts only its own pending blob URLs, keeps paths in memory for the transient notice and expires pending entries after one minute. Only COMPLETED yields a saved notice. Other browsers only report initiation. No filesystem API is exposed. Folder visibility is a device preference. Expanding the reader leaves the message list mounted to retain its scroll position.
 
 The Windows target directly references three already locked transitive dependencies. webview2-com 0.39.1 uses MIT. windows 0.62.2 and serde_json 1.0.157 use the Apache-2.0 alternative. The desktop inventory and notices are generated from Cargo metadata.
+
+### Clara and mailbox appearance (0.26.0)
+
+The inbox and the non-modal Clara panel share a flex container. Collapsing the panel leaves its React state mounted. Closing it unmounts the assistant and cancels pending work. On narrower desktops the folder tree moves into the existing drawer. At 760 CSS pixels or below the conversation uses a bottom panel. The same mail gateway, provider consent and approval checks apply. Opening a conversation does not grant access to a message.
+
+ClaraAnswer renders an allowlist of text, strong emphasis, inline code, headings and lists. It never interprets raw HTML, external links or images. The plain draft and tool proposal are separate from the presentation. Inbox rows are derived once per data change, and chat range counts are reused across keystrokes within a minute.
+
+The desktop reads the existing account color and blends it with theme surfaces. A user-selected PNG, JPEG or WebP is decoded locally and drawn proportionally into an 80 × 80 transparent canvas. Only the resulting PNG is stored in localStorage under the account ID. No remote logo service, provider change or new dependency is involved.
