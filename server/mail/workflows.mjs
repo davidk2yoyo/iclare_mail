@@ -17,15 +17,24 @@ function check(x) {
 }
 function validate(p) {
   check(p && typeof p.es === "boolean");
-  const { es, ai, auto, name,icon,instructions,...proposal } = p;
+  const { es, ai, auto, name,icon,instructions,field,exclude,weekday,time,branch,catchUp,...proposal } = p;
   const safe=(s,max)=>s===undefined||(typeof s==="string"&&s.length<=max&&!/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(s));
   check(safe(name,80)&&safe(instructions,600));
   check(!icon||["mark","orbit","inbox","finance","follow"].includes(icon));
   check(validProposal(proposal));
+  check(field===undefined||["either","sender","subject"].includes(field));
+  check(safe(exclude,120)&&safe(branch,120));
+  check(weekday===undefined||(Number.isInteger(weekday)&&weekday>=0&&weekday<=6));
+  check(time===undefined||(typeof time==="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(time)));
+  check(catchUp===undefined||typeof catchUp==="boolean");
   check(auto === undefined || typeof auto === "boolean");
   check(!p.steps.includes("sort") || (ai && !p.steps.includes("move")));
   return {
     ...proposal,
+    ...(field?{field}:{}),...(exclude?.trim()?{exclude:exclude.trim()}:{}),
+    ...(p.trigger==="arrival"&&branch?.trim()?{branch:branch.trim()}:{}),
+    ...(p.trigger==="arrival"&&catchUp?{catchUp}:{}),
+    ...(p.trigger==="friday"?{weekday:weekday??5,time:time??"00:00"}:{}),
     ...(name?.trim()?{name:name.trim()}:{}),
     ...(icon?{icon}:{}),
     ...(instructions?.trim()?{instructions:instructions.trim()}:{}),
@@ -66,13 +75,10 @@ const utcDay = () => new Date().toISOString().slice(0, 10);
 const tomorrow = () => Date.parse(utcDay()) + day + 60000;
 class AiError extends Error {}
 function matches(p, row) {
-  const s = (
-    row.from +
-    " " +
-    (row.sender ?? "") +
-    " " +
-    row.subject
-  ).toLowerCase();
+  const from=row.from+" "+(row.sender??"");
+  const both=(from+" "+row.subject).toLowerCase();
+  if(p.exclude && both.includes(p.exclude.toLowerCase()))return false;
+  const s=p.field==="sender"?from.toLowerCase():p.field==="subject"?row.subject.toLowerCase():both;
   return (
     !p.match ||
     p.match
@@ -81,6 +87,12 @@ function matches(p, row) {
       .some((x) => x.trim() && s.includes(x.trim()))
   );
 }
+// An optional second path can only add a local reminder, never a write.
+function route(p,row){
+ return p.branch && row.subject.toLowerCase().includes(p.branch.toLowerCase()) && !p.steps.includes("remind")
+ ? {...p,steps:[...p.steps,"remind"]}:p;
+}
+const highest=snap=>Math.max(0,...(snap?.rows??[]).map(r=>Number(r.id)));
 export function workflows(
   store,
   accounts,
@@ -299,8 +311,15 @@ export function workflows(
     };
   }
   async function execute(id, a, snap, key) {
-    const s = get(id),
-      e = s.events.find((v) => v.key === key),
+    let s=get(id);
+    let e=s.events.find(v=>v.key===key);
+    if(e&&box?.page&&e.epoch===snap.epoch&&!snap.rows.some(r=>r.id===e.message)&&!e.digest){
+      const uid=Number(e.message);
+      const found=await box.page(a,e.epoch,uid-1,uid);
+      snap={...snap,rows:found.rows};
+      s=get(id); e=s.events.find(v=>v.key===key);
+    }
+    const
       lock = id + "|" + key;
     if (
       !e ||
@@ -342,7 +361,7 @@ export function workflows(
     try {
       const info = e.digest
         ? await weekly(id, a, snap, e, p)
-        : await inspect(id, a, snap, row, p);
+        : await inspect(id, a, snap, row, route(p,row));
       if (accounts.get(id) !== a) return;
       const next = get(id),
         event = next.events.find((x) => x.key === key);
@@ -453,16 +472,30 @@ export function workflows(
       : { engine: "ai", summary: e.summary + "\n" + text };
   }
   async function receive(id, a, before, snap) {
-    if (
-      !before ||
-      a.kind !== "imap" ||
-      snap.epoch !== before.epoch ||
-      !active(id)
-    )
-      return;
-    const latest = Math.max(0, ...before.rows.map((x) => Number(x.id)));
-    const date = new Date();
-    const s = list(id);
+    if(a.kind!=="imap"||!active(id))return;
+    const continuous=before?.epoch===snap.epoch;
+    const high=highest(snap);
+    const latest=continuous?highest(before):high;
+    const date=new Date();
+    let s=list(id);
+    const starts=new Map();
+    for(const job of s.jobs){
+      if(job.trigger!=="arrival"||job.paused)continue;
+      const cursor=job.cursor;
+      // Without consent, a cold start is a baseline only.
+      const start=cursor&&cursor.epoch!==snap.epoch?high:
+        !continuous&&!job.catchUp?high:cursor?.high??latest;
+      starts.set(job.id,start);
+    }
+    const low=Math.min(high,...starts.values());
+    let page;
+    const floor=Math.min(...snap.rows.map(r=>Number(r.id)));
+    if(box?.page && low+1<floor && high>low && (snap.hasMore||snap.rows.length>=100)){
+      page=await box.page(a,snap.epoch,low,high);
+      check(page.epoch===snap.epoch&&(!page.hasMore||page.rows.length));
+      s=list(id);
+      if(accounts.get(id)!==a||s.paused)return;
+    }
     const replied = new Set(
       s.jobs.some((p) => p.trigger === "delay")
         ? [...accounts.entries()]
@@ -487,7 +520,26 @@ export function workflows(
     ];
     for (const p of jobs) {
       if(p.paused)continue;
-      if (p.trigger === "friday" && date.getDay() !== 5) continue;
+      if(p.trigger==="arrival"&&p.id!=="auto"){
+        if(!starts.has(p.id))continue;
+        const start=starts.get(p.id);
+        if(p.cursor?.epoch===snap.epoch&&p.cursor.high>start)continue;
+        const batch=[...(page??snap).rows].sort((a,b)=>Number(a.id)-Number(b.id));
+        let cursor=start,blocked=false;
+        for(const row of batch){
+          const uid=Number(row.id);
+          if(uid<=cursor||uid>high)continue;
+          const key=[p.id,snap.epoch,row.id,""].join(":");
+          if(matches(p,row)&&!box?.restored(id,snap.epoch,row.id)&&!s.events.some(e=>e.key===key)&&!s.history?.includes(key)){
+            if(!enqueue(s,snap,row,p,key)){blocked=true;break;}
+          }
+          cursor=uid;
+        }
+        p.cursor={epoch:snap.epoch,high:blocked||page?.hasMore?cursor:Math.max(cursor,high),backlog:blocked||!!page?.hasMore};
+        continue;
+      }
+      if(!continuous)continue;
+      if(p.trigger==="friday" && (date.getDay()!==(p.weekday??5)||date.toTimeString().slice(0,5)<(p.time??"00:00")))continue;
       if (
         p.trigger === "friday" &&
         p.steps.includes("report") &&
@@ -520,7 +572,7 @@ export function workflows(
             created: Date.now(),
             epoch: snap.epoch,
             message: selected[0].id,
-            subject: p.es ? "Resumen del viernes" : "Friday digest",
+            subject:p.name||(p.es?"Resumen semanal":"Weekly digest"),
             steps: p.steps,
             summary: p.es
               ? selected.length +
@@ -589,6 +641,7 @@ export function workflows(
       snap = cache.load(id);
     check(a && a.kind === "imap");
     const s = list(id);
+    const newJob=p=>({...p,id:randomUUID(),...(p.trigger==="arrival"&&box?.page&&snap?{cursor:{epoch:snap.epoch,high:highest(snap)}}:{})});
     if (op === "list") return s;
     if (op === "pause") {
       s.paused = true;
@@ -601,12 +654,14 @@ export function workflows(
       const index=s.jobs.findIndex(j=>j.id===b.job);
       check(index>=0);
       if(op==="disable"||op==="enable"){
-        s.jobs[index].paused=op==="disable";
+        const job=s.jobs[index];
+        job.paused=op==="disable";
+        if(!job.paused&&!job.catchUp&&snap&&job.cursor)job.cursor={epoch:snap.epoch,high:highest(snap)};
       }else{
         // A new revision never inherits queued operations or their approvals.
         if(op==="update"){
           check(b.confirm===true);
-          s.jobs[index]={...validate(b.plan),id:randomUUID(),paused:!!s.jobs[index].paused};
+          s.jobs[index]={...newJob(validate(b.plan)),paused:!!s.jobs[index].paused};
         }else s.jobs.splice(index,1);
         for(const e of s.events)
           if((live(e)||["pending","failed"].includes(e.status))&&(e.job===b.job||e.key.startsWith(b.job+":"))){
@@ -620,7 +675,7 @@ export function workflows(
       if (
         !s.jobs.some(({ id, paused, cursor, ...j }) => JSON.stringify(j) === JSON.stringify(p))
       )
-        s.jobs.push({ ...p, id: randomUUID() });
+        s.jobs.push(newJob(p));
       save(id, s);
     } else if (op === "preview" || op === "once") {
       const p = validate(b.plan);
@@ -629,7 +684,7 @@ export function workflows(
       if (op === "preview")
         return {
           matches: matches(p, row),
-          ...(await inspect(id, a, snap, row, p, false).catch((e) => {
+          ...(await inspect(id, a, snap, row, route(p,row), false).catch((e) => {
             throw e instanceof AiError ? Error("ai:" + e.message) : e;
           })),
         };
@@ -647,7 +702,7 @@ export function workflows(
           !s.paused &&
             ["failed", "interrupted", "paused"].includes(e.status) &&
             e.epoch === snap?.epoch &&
-            snap.rows.some((row) => row.id === e.message),
+            (box?.page||snap.rows.some((row) => row.id === e.message)),
         );
         e.status = "queued";
         save(id, s);
@@ -667,7 +722,7 @@ export function workflows(
           !s.paused &&
             e.status === "pending" &&
             e.epoch === snap?.epoch &&
-            snap.rows.some((r) => r.id === e.message) &&
+            (box?.page||snap.rows.some((r) => r.id === e.message)) &&
             e.changes[0] === b.action &&
             e.target === b.target &&
             b.confirm === true,

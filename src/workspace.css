@@ -69,3 +69,5 @@
 .desk .flowIdentity select{width:auto;max-width:108px}
 .spaceStudio .flowEditor>label:not(.deskAi){border-inline-start:2px solid var(--line);padding-inline-start:12px}
 .spaceStudio .deskLine button[aria-pressed=true]{font-weight:650}
+.scheduleFields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.scheduleFields label{min-width:0}

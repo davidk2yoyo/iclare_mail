@@ -88,6 +88,23 @@ export async function imapWindow(client, previous, limit = 20, cursor) {
     recent.some((x) => !Number.isSafeInteger(x.uid) || x.uid < 1)
   )
     throw Error("window");
+  return hydrate(client,epoch,recent,old,limit,end>limit);
+}
+// Read headers from the oldest outstanding UIDs, independently of the visible window.
+async function arrivals(client,{epoch,after,through}) {
+ const box=await client.mailboxOpen("INBOX",{readOnly:true});
+ if(!box.readOnly||String(box.uidValidity)!==epoch||!Number.isSafeInteger(after)||after<0||!Number.isSafeInteger(through)||through<=after)throw Error("changed");
+ const hits=await client.search({deleted:false,uid:(after+1)+":"+through},{uid:true});
+ if(!Array.isArray(hits)||hits.some(n=>!Number.isSafeInteger(n)||n<=after||n>through))throw Error("changed");
+ const ids=hits.sort((a,b)=>a-b).slice(0,100);
+ if(!ids.length)return {epoch,rows:[],hasMore:false};
+ const recent=await client.fetchAll(ids.join(","),{uid:true,flags:true},{uid:true});
+ if(recent.length!==ids.length||recent.some(x=>!ids.includes(x.uid)))throw Error("changed");
+ const page=await hydrate(client,epoch,recent,new Map(),100,hits.length>ids.length);
+ if(page.rows.length!==ids.length)throw Error("changed");
+ return page;
+}
+async function hydrate(client,epoch,recent,old,limit,hasMore){
   const missing = recent
     .filter((x) => !old.has(String(x.uid)))
     .map((x) => x.uid);
@@ -119,7 +136,7 @@ export async function imapWindow(client, previous, limit = 20, cursor) {
   }
   return {
     epoch,
-    hasMore: end > limit,
+    hasMore,
     rows: recent
       .reverse()
       .filter((m) => old.has(String(m.uid)) && !m.flags?.has("\\Deleted"))
@@ -180,6 +197,7 @@ export async function imapWork(client, previous, operation, size = 20) {
       client.idle().catch(() => done(false));
     });
   }
+  if(operation?.arrivals)return arrivals(client,operation);
   if (operation?.folderOp) return await folderOperation(client, operation);
   if (operation?.before)
     return await imapWindow(client, undefined, limit, operation);

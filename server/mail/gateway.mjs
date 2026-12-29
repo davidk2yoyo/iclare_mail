@@ -136,6 +136,7 @@ export function mailGateway(
     writeAction,
     ai,
     {
+      page:(a,epoch,after,through)=>socket(a,null,{arrivals:true,epoch,after,through}),
       restored: (id, epoch, uid) => filters.isRestored(id, epoch, uid),
       call: (name, args, id) =>
         tools.call(name, args, {

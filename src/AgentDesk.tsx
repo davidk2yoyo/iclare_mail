@@ -21,7 +21,7 @@ import { calendar } from "./MailAgent";
 import { MailChat, scopedTool } from "./MailChat";
 import type { AiPart } from "./AiCenter";
 import "./desk.css";
-type Plan = {name?:string;icon?:string;instructions?:string;
+type Plan = {field?:string;exclude?:string;weekday?:number;time?:string;catchUp?:boolean;branch?:string;name?:string;icon?:string;instructions?:string;
   match: string;
   trigger: string;
   target: string;
@@ -57,7 +57,7 @@ type Event = {job?:string;name?:string;
 };
 type View = {
   jobs: (Plan & {
-    id: string;paused?:boolean;cursor?:unknown;
+    id: string;paused?:boolean;cursor?:{backlog?:boolean};
     ai?: { provider: string; model: string; daily: number };
   })[];
   events: Event[];
@@ -279,7 +279,7 @@ export function Studio({
     [busy, wait] = useState(false),
     [preview, display] = useState<Event>(),
     [hits, answer] = useState<typeof list>(),
-    [uid, pick] = useState(list[0]?.id),
+    [uid, pick] = useState(list.find(r=>preset?.match&&preset.match.split("|").some(w=>[r.from,r.sender,r.subject].join(" ").toLowerCase().includes(w.toLowerCase())))?.id??list[0]?.id),
     [tab, select] = useState(initialTab);
   const { profile, invoke } = useAi();
   const provider = profile?.routes?.automation ?? profile?.writer;
@@ -371,7 +371,7 @@ export function Studio({
   const acts = !!plan?.steps.some((k) =>
     ["sort", "move", "read", "star"].includes(k),
   );
-  const blocked = sorting && !withAi;
+  const blocked = (sorting && !withAi)|| (plan?.trigger==="friday"&&plan.time==="") || (!!plan?.steps.some(s=>s==="move"||s==="label")&&!plan.target.trim());
   const pending = view.events.filter((e) => e.status === "pending");
   const state: Record<string, string> = {
     queued: t("Waiting to read", "En cola de lectura"),
@@ -493,6 +493,7 @@ export function Studio({
     });
   }
   function interpret() {
+    revise(undefined);
     const s = q.trim().toLowerCase();
     if (!s) return;
     const rule = /^(cada|cuando|siempre|av[ií]same|every|when|always|notify)/;
@@ -747,18 +748,24 @@ export function Studio({
                         [
                           t("New mail", "Al recibir un correo"),
                           samples[2][0],
-                          samples[4][0],
+                          t("Weekly","Semanal"),
                         ][i]
                       }
                     </option>
                   ))}
                 </select>
               </label>
+              {plan.trigger==="friday"&&<div className="scheduleFields"><label>{t("Day","Día")}<select value={plan.weekday??5} onChange={e=>edit({...plan,weekday:Number(e.target.value)})}>
+                {Array.from({length:7},(_,i)=><option key={i} value={i}>{new Date(2025,5,i+1).toLocaleDateString(es?"es":"en",{weekday:"long"})}</option>)}
+              </select></label><label>{t("From (local time)","Desde las (hora local)")}<input type="time" required value={plan.time??"00:00"} onChange={e=>edit({...plan,time:e.target.value})}/></label></div>}
+              {plan.trigger==="arrival"&&<label className="deskAi"><input type="checkbox" checked={!!plan.catchUp} onChange={e=>edit({...plan,catchUp:e.target.checked})}/>{t("Include arrivals while closed or paused on the next sync","Procesar también lo recibido con la app cerrada o en pausa al sincronizar")}</label>}
               <label>
-                2 ·{" "}
+                2 · {t("Check","Revisar")} <select value={plan.field??"either"} onChange={e=>edit({...plan,field:e.target.value})}><option value="either">{t("Sender or subject","Remitente o asunto")}</option><option value="sender">{t("Sender","Remitente")}</option><option value="subject">{t("Subject","Asunto")}</option></select>
+              </label>
+              <label>
                 {t(
-                  "Sender or subject includes (blank means all)",
-                  "Remitente o asunto contiene (vacío incluye todos)",
+                  "Contains (separate options with |, blank matches all)",
+                  "Contiene (separa opciones con |, vacío incluye todos)",
                 )}
                 <input
                   value={plan.match}
@@ -766,6 +773,8 @@ export function Studio({
                   onChange={(e) => edit({ ...plan, match: e.target.value })}
                 />
               </label>
+              <label>{t("Skip if sender or subject contains","Omitir si el remitente o asunto contiene")}<input maxLength={120} value={plan.exclude??""} onChange={e=>edit({...plan,exclude:e.target.value})}/></label>
+              {plan.trigger==="arrival"&&<label>{t("Also remind me if the subject contains","Añadir recordatorio si el asunto contiene")}<input maxLength={120} value={plan.branch??""} onChange={e=>edit({...plan,branch:e.target.value})}/></label>}
               <b>3 · {plan.steps.map((k) => labels[k]).join(" → ")}</b>
               <div className="deskLine">
                 {Object.keys(labels).map((k) => (
@@ -832,7 +841,7 @@ export function Studio({
                   )}
                 </label>
               )}
-              {blocked && (
+              {sorting&&!withAi && (
                 <small role="alert">
                   {t(
                     "Connect an AI provider in Settings to sort into folders.",
@@ -938,6 +947,8 @@ export function Studio({
           {view.jobs.map((j) => (
             <div key={j.id} className="deskCard savedAgent">
               <div className="flowIdentity"><img alt="" src={"/brand/"+(j.icon||"orbit")+".svg"}/><strong>{j.name||t("Automation","Automatización")}</strong><small>{j.paused||view.paused?t("Paused","En pausa"):t("Active","Activo")}</small></div>
+              {j.cursor?.backlog&&<small>{t("More arrivals on the next sync","Quedan correos para la próxima sincronización")}</small>}
+              <small>{j.trigger==="friday"?new Date(2025,5,(j.weekday??5)+1).toLocaleDateString(es?"es":"en",{weekday:"long"})+" · "+(j.time??"00:00"):j.trigger==="delay"?samples[2][0]:t("New mail","Correo nuevo")}</small>
               <b>
                 {j.match || t("All", "Todos")} ·{" "}
                 {j.steps.map((k) => labels[k]).join(" → ")}
