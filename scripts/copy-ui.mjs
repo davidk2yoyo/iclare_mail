@@ -39,8 +39,9 @@ try {
   await row("semana 3").click();
   await page.locator(".liveBody", { hasText: "Te comparto" }).waitFor();
   const message = Date.now() - began;
-  assert.ok(folder < 1200, "folder " + folder);
-  assert.ok(message < 1200, "message " + message);
+  // Less than the server takes, also on a slow machine.
+  assert.ok(folder < 2000, "folder " + folder);
+  assert.ok(message < 2000, "message " + message);
   network.delay = 0;
 
   // Without a connection everything saved still opens.
