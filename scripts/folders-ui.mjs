@@ -10,7 +10,7 @@ import { imapWork } from "../server/mail/readers.mjs";
 import { connectionPool } from "../server/mail/pool.mjs";
 import { imapServer } from "../tests/helpers/imap.mjs";
 import { gateway } from "../tests/helpers/gateway.mjs";
-import { aiRequest } from "../server/api.ts";
+import { desktopAi } from "../server/ai-store.mjs";
 
 const letters = (from, names) =>
   names.map((subject) => ({
@@ -79,7 +79,15 @@ const socket = async (a, previous, op, size) =>
         },
         (client) => imapWork(client, previous, op, size),
       );
-const mail = mailGateway({ ICLARE_DESKTOP: "1" }, undefined, socket);
+const { env, send } = gateway();
+env.localRuntime = true;
+const mail = mailGateway(
+  { ICLARE_DESKTOP: "1" },
+  undefined,
+  socket,
+  undefined,
+  desktopAi(env, "native", send),
+);
 const origin = "http://127.0.0.1:4198";
 async function connect(kind, address) {
   const body = JSON.stringify({
@@ -107,10 +115,6 @@ async function connect(kind, address) {
 }
 for (const a of Object.keys(servers)) await connect("imap", a);
 await connect("smtp", "alex@example.test");
-const { env, send } = (() => {
-  const g = gateway();
-  return { env: g.env, send: g.send };
-})();
 const browser = await chromium.launch({
   executablePath:
     process.env.CHROME ||
@@ -173,7 +177,7 @@ try {
     const res = url.pathname.startsWith("/api/mail/")
       ? await mail.request(req)
       : url.pathname.startsWith("/api/ai/")
-        ? await aiRequest(req, env, "native", send)
+        ? await mail.requestAi(req)
         : await worker.fetch(req, env);
     if (checkDownloads && url.pathname === "/api/mail/open" && res.ok)
       return route.fulfill({
@@ -231,6 +235,42 @@ try {
   await shot("workspace-tablet");
   await page.setViewportSize({ width: 1360, height: 860 });
   await prefer(page, "theme", "light");
+  await rail.getByText("Ajustes de IA", { exact: true }).click();
+  const scope = page.getByLabel("Configurar IA para");
+  const separate = page.getByRole("button", {
+    name: "Crear perfil propio",
+    exact: true,
+  });
+  const shared = page.getByRole("button", {
+    name: "Usar perfil compartido",
+    exact: true,
+  });
+  await separate.click();
+  await shared.waitFor();
+  await shot("ai-profile");
+  await prefer(page, "theme", "dark");
+  await shot("ai-profile-dark");
+  for (const [width, height] of [
+    [390, 844],
+    [820, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await shot("ai-profile-" + width);
+    assert.ok(
+      await page
+        .locator(".aiScope")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+  }
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await prefer(page, "theme", "light");
+  await scope.selectOption({ label: "ventas@example.test · IMAP" });
+  await separate.waitFor();
+  await scope.selectOption({ label: "alex@example.test · IMAP" });
+  await shared.click();
+  await separate.waitFor();
+  await page.getByRole("button", { name: "Bandeja", exact: true }).click();
+  await page.locator(".spacePrompt").waitFor();
   await rail.getByText("Agentes", { exact: true }).click();
   await page.locator(".agentTemplates .spaceRow").nth(1).click();
   await page.locator(".spaceStudio .deskCard").first().waitFor();

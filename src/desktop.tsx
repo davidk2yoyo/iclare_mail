@@ -16,7 +16,8 @@ import "./account.css";
 import "./assistant.css";
 import "./composer.css";
 import { AiSession, type Tr } from "./AiSession";
-import { AiCenter, type AiPart } from "./AiCenter";
+import type { AiPart } from "./AiCenter";
+import { MailboxAiSettings } from "./MailboxAiSettings";
 import { MailConnections, request, type Status } from "./MailConnections";
 import { LiveMail } from "./LiveMail";
 import "./desktop.css";
@@ -239,7 +240,7 @@ function Desktop() {
                 <ListFilter size={17} />
                 {tr("Filters", "Filtros")}
               </button>
-              <small>iClare Mail · 0.33.0</small>
+              <small>iClare Mail · 0.34.0</small>
             </div>
             {page === "accounts" && (
               <div className="history studio nativeAccounts">
@@ -320,8 +321,9 @@ function Desktop() {
             )}
             {page === "replies" && <MyReplies tr={tr} />}
             {page === "ai" && (
-              <AiCenter
-                native
+              <MailboxAiSettings
+                busy={busy}
+                dirty={dirty}
                 start={part}
                 replies={() => go("replies")}
                 tr={tr}

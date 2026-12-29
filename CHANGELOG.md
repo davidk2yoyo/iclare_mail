@@ -1,5 +1,11 @@
 # iClare Mail
 
+## 0.34.0 · Perfiles de IA por buzón en escritorio
+
+- Clara, el dictado, la redacción y los agentes pueden usar claves, modelos y límites distintos por cuenta. Las cuentas existentes conservan el perfil compartido hasta que el usuario elija separarlas.
+- El cambio de perfil revoca los permisos de lectura recordados y las autorizaciones de IA de los agentes de esa cuenta. Se rechazan las operaciones con una configuración anterior.
+- Los perfiles propios de cuentas temporales se quedan en memoria. Desconectar un buzón elimina su perfil propio.
+
 ## 0.33.0 · Conexiones y filtros de entrada
 
 - **Probar conexión** comprueba IMAP, POP3 y SMTP por separado antes de guardar. Permite distinguir un fallo de recepción de uno de salida. La app admite contraseñas de aplicación de Google en cuatro grupos.

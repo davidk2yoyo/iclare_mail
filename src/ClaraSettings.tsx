@@ -10,17 +10,19 @@ export const claraAuto = (id = localStorage.getItem("mail.active") ?? "") =>
 export function ClaraSettings({
   tr: t,
   accounts,
+  mailbox,
   replies,
   changed,
 }: {
   tr: Tr;
   accounts: Account[];
+  mailbox?: string;
   replies?: () => void;
   changed: () => void;
 }) {
-  const id = localStorage.getItem("mail.active");
+  const id = mailbox ?? "";
   const account = accounts.find((a) => a.id === id && a.kind !== "smtp");
-  const [auto, set] = useState(() => claraAuto());
+  const [auto, set] = useState(() => claraAuto(id));
   const [note, say] = useState("");
   const [busy, wait] = useState(false);
   async function forget() {

@@ -287,7 +287,8 @@ export function mailGateway(
   const purge = () => {
     outbox.expire(Date.now());
     for (const [id, a] of accounts)
-      if (expired(a)) {
+      if (expired(a) && !locks.has(id)) {
+        ai?.drop?.(id);
         history.delete(id);
         accounts.delete(id);
         agents.delete(id);
@@ -544,7 +545,15 @@ export function mailGateway(
         throw Error("config");
       const saved = { ...account, remember: true };
       delete saved.until;
-      if (!account.remember) rules.drop(b.id);
+      if (!account.remember) {
+        locks.add(b.id);
+        try {
+          await ai?.keep?.(b.id);
+        } finally {
+          locks.delete(b.id);
+        }
+        rules.drop(b.id);
+      }
       sessions.remember(b.id, saved);
       outbox.forget(b.id);
       accounts.set(b.id, saved);
@@ -553,6 +562,7 @@ export function mailGateway(
     if (u.pathname === "/api/mail/disconnect") {
       if (!accounts.has(b.id) || locks.has(b.id)) throw Error("expired");
       const prior = accounts.get(b.id);
+      ai?.drop?.(b.id);
       images.drop(b.id);
       folders.drop(b.id);
       copy.drop(b.id);
@@ -883,6 +893,13 @@ export function mailGateway(
           history.delete(id);
           agents.delete(id);
           outbox.forget(id);
+          if (
+            accounts.has(id) &&
+            !!account.remember !== !!accounts.get(id).remember
+          ) {
+            if (account.remember) await ai?.keep?.(id);
+            else ai?.drop?.(id);
+          }
           if (account.remember) sessions.remember(id, account);
           else sessions.forget(id);
         }
@@ -910,6 +927,39 @@ export function mailGateway(
   return {
     poll,
     copy,
+    async requestAi(req) {
+      const id = req.headers.get("x-iclare-mailbox");
+      if (id === null) return ai.request(req);
+      purge();
+      const account = accounts.get(id);
+      if (!account || account.kind === "smtp")
+        return result({ error: "scope" }, 403);
+      const path = new URL(req.url).pathname;
+      const mutating = path === "/api/ai/scope" || path === "/api/ai/save";
+      try {
+        if (mutating) {
+          const locked = await turn(id);
+          if (locked !== account) {
+            locks.delete(id);
+            return result({ error: "stale" }, 409);
+          }
+        }
+      } catch {
+        return result({ error: "busy" }, 409);
+      }
+      try {
+        const response = await ai.request(req, id, account.remember);
+        if (path === "/api/ai/scope" && response.ok) {
+          permission(sessions, { id, op: "reset" });
+          flows.revokeAi(id);
+        }
+        return response;
+      } catch {
+        return result({ error: "unavailable" }, 503);
+      } finally {
+        if (mutating) locks.delete(id);
+      }
+    },
     mcp: (req) =>
       manual
         ? mcp.request(req)
@@ -919,6 +969,7 @@ export function mailGateway(
       clearInterval(scheduler);
       clearInterval(timer);
       history.clear();
+      ai?.close?.();
       copy.close();
       accounts.clear();
       closeConnections();

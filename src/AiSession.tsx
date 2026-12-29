@@ -117,17 +117,26 @@ export const cloudModels = (
   key?: string,
 ) => request<{ models: string[] }>("catalog", profile, { provider, key });
 export const localModels = (signal: AbortSignal) =>
-  request<{ models: string[] }>("models", undefined, undefined, signal);
+  request<{ models: string[] }>("models", undefined, undefined, { signal });
 async function request<T>(
   path: string,
   p?: Profile,
   value?: unknown,
-  signal?: AbortSignal,
-  lang?: string,
-  watch?: Watch,
+  {
+    signal,
+    lang,
+    watch,
+    mailbox = p?.mailbox,
+  }: {
+    signal?: AbortSignal;
+    lang?: string;
+    watch?: Watch;
+    mailbox?: string;
+  } = {},
 ) {
   if (location.protocol === "file:") throw Error("unavailable");
   const headers: Record<string, string> = { ...nativeHeaders, "x-iclare": "1" };
+  if (mailbox) headers["x-iclare-mailbox"] = mailbox;
   if (watch) headers.accept = "application/x-ndjson";
   if (p) {
     headers["x-iclare-viewer"] = p.viewer;
@@ -187,13 +196,13 @@ type Change = {
   remove?: boolean;
   key?: string;
 };
-function useSession() {
+function useSession(mailbox?: string) {
   const [profile, set] = useState<Profile>();
   const [pending, wait] = useState(true);
   const refresh = () => {
     wait(true);
-    return request<Profile>("profile")
-      .then(set)
+    return request<Profile>("profile", undefined, undefined, { mailbox })
+      .then((next) => set({ ...next, mailbox }))
       .catch(() => set(undefined))
       .finally(() => wait(false));
   };
@@ -203,8 +212,9 @@ function useSession() {
   async function save(change: Change) {
     if (!profile) throw Error("auth");
     const value = await request<Profile>("save", profile, change);
-    set(value);
-    return value;
+    const next = { ...value, mailbox };
+    set(next);
+    return next;
   }
   async function invoke(
     path: "test" | "write" | "transcribe",
@@ -219,9 +229,7 @@ function useSession() {
         path,
         profile,
         body,
-        signal,
-        lang,
-        watch,
+        { signal, lang, watch },
       );
       set((p) =>
         p && p.revision === profile.revision ? { ...p, used: value.used } : p,
@@ -232,11 +240,38 @@ function useSession() {
       throw e;
     }
   }
-  return { profile, pending, refresh, save, invoke };
+  async function changeScope() {
+    if (!profile || !mailbox) throw Error("scope");
+    await request("scope", profile, {
+      mode: profile.independent ? "device" : "independent",
+    });
+  }
+  return { profile, pending, refresh, save, invoke, mailbox, changeScope };
 }
 const context = createContext<ReturnType<typeof useSession> | null>(null);
-export function AiSession({ children }: { children: ReactNode }) {
-  const value = useSession();
+export function MailboxAi({
+  mailbox,
+  children,
+}: {
+  mailbox?: string;
+  children: ReactNode;
+}) {
+  const parent = useContext(context);
+  if (!mailbox || parent?.mailbox === mailbox) return <>{children}</>;
+  return (
+    <AiSession key={mailbox} mailbox={mailbox}>
+      {children}
+    </AiSession>
+  );
+}
+export function AiSession({
+  children,
+  mailbox,
+}: {
+  children: ReactNode;
+  mailbox?: string;
+}) {
+  const value = useSession(mailbox);
   return <context.Provider value={value}>{children}</context.Provider>;
 }
 export const useAi = () => useContext(context)!;

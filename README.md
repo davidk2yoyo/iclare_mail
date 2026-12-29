@@ -1,10 +1,16 @@
 # iClare Mail
 
+Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas con agentes de IA bajo tu control. Desarrollado por INNOVALY BUSINESS.
+
+## Escritorio 0.34.0 · En revisión
+
+En **Ajustes → IA** elige la cuenta que quieras configurar. **Crear perfil propio** separa sus claves, modelos, dictado y consumo de IA. Empieza sin proveedor configurado. Puedes seguir usando el correo sin IA. Consulta la [guía de perfiles y conexiones](CONEXIONES.md) antes de cambiar los permisos de Clara.
+
 ## Windows x64 · 0.33.0 en pruebas
 
 Consulta la [guía para probar Gmail y una segunda cuenta](CONEXIONES.md). En **Ajustes → Cuentas** usa **Probar conexión** antes de guardar. Verificar SMTP no envía mensajes. Para automatizaciones usa IMAP. En **Filtros** puedes ver si alguna regla de traslado está esperando la revisión de un agente.
 
-En GitHub Actions, abre **Desktop** de la rama `fix/desktop-033`, descarga **desktop-Windows** y extrae **iClare-Mail-Setup.exe**. La prueba de escritorio no requiere una cuenta de IA. Consulta [TESTING.md](TESTING.md) para reproducir los recorridos sin cuentas reales.
+Inicia sesión en GitHub, abre la [compilación de prueba 0.33.0](https://github.com/davidk2yoyo/iclare_mail/actions/runs/52596827451) y descarga **desktop-Windows** en **Artifacts** mientras esté disponible. Después abre el ZIP y extrae **iClare-Mail-Setup.exe**. La prueba de escritorio no requiere una cuenta de IA. Consulta [TESTING.md](TESTING.md) para reproducir los recorridos sin cuentas reales.
 
 ## Escritorio 0.32.0 · Candidato a revisión
 

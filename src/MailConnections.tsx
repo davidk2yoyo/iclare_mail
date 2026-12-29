@@ -29,6 +29,7 @@ const methods = {
   smtp: "TLS · 465",
 };
 export type Account = {
+  aiInbox?: string;
   signature?: string;
   full?: boolean;
   remember?: boolean;

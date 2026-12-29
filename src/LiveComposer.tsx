@@ -9,7 +9,7 @@ import { Dictation } from "./Dictation";
 import { useState, useRef, useEffect } from "react";
 import { request, type Account } from "./MailConnections";
 import { SymbolIcon as Icon } from "./Icons";
-import type { Tr } from "./AiSession";
+import { MailboxAi, type Tr } from "./AiSession";
 
 import { ProfileTools } from "./ReplyIdeas";
 export type Draft = {
@@ -83,6 +83,9 @@ export function LiveComposer({
   const writer = useRef<Writing>(null);
   const [copies, showCopies] = useState(!!(initial.cc || initial.bcc));
   const [include, sign] = useState(initial.includeSignature ?? true);
+  const aiInbox = native
+    ? (form.inbox ?? accounts.find((a) => a.id === form.id)?.aiInbox)
+    : undefined;
   const signature =
     form.personalSignature || accounts.find((a) => a.id === form.id)?.signature;
   const out = useOutbox(
@@ -323,6 +326,7 @@ export function LiveComposer({
             ) : (
               <select
                 required
+                disabled={dictating || assistant}
                 value={form.id}
                 onChange={(e) => {
                   sign(true);
@@ -454,28 +458,30 @@ export function LiveComposer({
         </form>
         {error && <p role="alert">{error}</p>}
         {!preview && assistant && (
-          <WritingAssistant
-            inbox={form.inbox}
-            guide={form.guide}
-            body={range?.text ?? form.text}
-            selected={!!range}
-            reply={range ? undefined : source}
-            tr={tr}
-            first={form.contact ?? ""}
-            subject={form.subject}
-            to={form.to}
-            close={() => {
-              selectRange(undefined);
-              assist(false);
-            }}
-            apply={(value, subject) =>
-              subject
-                ? edit({ ...form, subject: value })
-                : range
-                  ? range.apply(value)
-                  : writer.current?.replace(value)
-            }
-          />
+          <MailboxAi mailbox={aiInbox}>
+            <WritingAssistant
+              inbox={aiInbox ?? form.inbox}
+              guide={form.guide}
+              body={range?.text ?? form.text}
+              selected={!!range}
+              reply={range ? undefined : source}
+              tr={tr}
+              first={form.contact ?? ""}
+              subject={form.subject}
+              to={form.to}
+              close={() => {
+                selectRange(undefined);
+                assist(false);
+              }}
+              apply={(value, subject) =>
+                subject
+                  ? edit({ ...form, subject: value })
+                  : range
+                    ? range.apply(value)
+                    : writer.current?.replace(value)
+              }
+            />
+          </MailboxAi>
         )}
         {out.at ? (
           out.undo
@@ -498,12 +504,14 @@ export function LiveComposer({
                   <Icon name="sparkles" />
                   {tr("Write with AI", "Escribir con IA")}
                 </button>
-                <Dictation
-                  tr={tr}
-                  label={tr("Dictate message", "Dictar mensaje")}
-                  onActive={record}
-                  insert={(text) => writer.current?.insert(text)}
-                />
+                <MailboxAi mailbox={aiInbox}>
+                  <Dictation
+                    tr={tr}
+                    label={tr("Dictate message", "Dictar mensaje")}
+                    onActive={record}
+                    insert={(text) => writer.current?.insert(text)}
+                  />
+                </MailboxAi>
               </>
             )}
             <small>

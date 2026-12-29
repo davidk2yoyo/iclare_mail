@@ -46,7 +46,7 @@ import { inboxAgent } from "./inbox-agent";
 import { Automations } from "./Automations";
 import { MailAgent } from "./MailAgent";
 import { Fragment, useState, useEffect, useRef, useMemo } from "react";
-import type { Tr } from "./AiSession";
+import { MailboxAi, type Tr } from "./AiSession";
 import { SymbolIcon as Icon } from "./Icons";
 import { Avatar } from "./ui";
 import { request, type Account, type Header } from "./MailConnections";
@@ -205,12 +205,22 @@ function Mailbox({
   }, [available, owner, saved, restore]);
   const senders = useMemo(
     () =>
-      box?.accounts.filter(
-        (a) =>
-          a.kind === "smtp" &&
-          (!owner || a.address.toLowerCase() === owner.address.toLowerCase()),
-      ) ?? [],
-    [box?.accounts, owner],
+      box?.accounts
+        .filter(
+          (a) =>
+            a.kind === "smtp" &&
+            (!owner || a.address.toLowerCase() === owner.address.toLowerCase()),
+        )
+        .map((a) => {
+          const sources = accounts.filter(
+            (m) => m.address.toLowerCase() === a.address.toLowerCase(),
+          );
+          return {
+            ...a,
+            aiInbox: sources.length === 1 ? sources[0].id : undefined,
+          };
+        }) ?? [],
+    [box?.accounts, owner, accounts],
   );
   const rows: Row[] = useMemo(
     () =>
@@ -680,13 +690,16 @@ function Mailbox({
         {
           initial,
           source: context,
-          accounts: senders.map(({ id, kind, address, host, signature }) => ({
-            id,
-            kind,
-            address,
-            host,
-            signature,
-          })),
+          accounts: senders.map(
+            ({ id, kind, address, host, signature, aiInbox }) => ({
+              aiInbox,
+              id,
+              kind,
+              address,
+              host,
+              signature,
+            }),
+          ),
         },
         () =>
           note(
@@ -1080,7 +1093,7 @@ function Mailbox({
       />
     </label>
   );
-  return (
+  const content = (
     <div
       className={
         "liveMail" +
@@ -1923,62 +1936,64 @@ function Mailbox({
                           }}
                         />
                       )}
-                      <LiveReader
-                        actions={
-                          folders.on &&
-                          selected.a.kind === "imap" && (
-                            <div className="messageActions">
-                              <MailTools
-                                state={folders}
-                                rows={[selected]}
-                                tr={tr}
-                                snooze={() => schedule(true)}
-                              />
-                              {makeFilter(selected, true)}
-                            </div>
-                          )
-                        }
-                        viewButton={
-                          !narrow &&
-                          restore && (
-                            <button
-                              className="wideRead"
-                              title={readLabel}
-                              aria-label={readLabel}
-                              aria-pressed={reading}
-                              onClick={() => expand(!reading)}
-                            >
-                              {reading ? (
-                                <Minimize2 size={17} />
-                              ) : (
-                                <Maximize2 size={17} />
-                              )}
-                            </button>
-                          )
-                        }
-                        key={active}
-                        {...{
-                          visible,
-                          selected,
-                          load,
-                          date,
-                          clear,
-                          senders,
-                          body,
-                          compose,
-                          copies,
-                          setup,
-                          inline,
-                          composer,
-                          color,
-                          loading,
-                          issue,
-                          restore,
-                          folders,
-                          tr,
-                          active,
-                        }}
-                      />
+                      <MailboxAi mailbox={restore ? selected.a.id : undefined}>
+                        <LiveReader
+                          actions={
+                            folders.on &&
+                            selected.a.kind === "imap" && (
+                              <div className="messageActions">
+                                <MailTools
+                                  state={folders}
+                                  rows={[selected]}
+                                  tr={tr}
+                                  snooze={() => schedule(true)}
+                                />
+                                {makeFilter(selected, true)}
+                              </div>
+                            )
+                          }
+                          viewButton={
+                            !narrow &&
+                            restore && (
+                              <button
+                                className="wideRead"
+                                title={readLabel}
+                                aria-label={readLabel}
+                                aria-pressed={reading}
+                                onClick={() => expand(!reading)}
+                              >
+                                {reading ? (
+                                  <Minimize2 size={17} />
+                                ) : (
+                                  <Maximize2 size={17} />
+                                )}
+                              </button>
+                            )
+                          }
+                          key={active}
+                          {...{
+                            visible,
+                            selected,
+                            load,
+                            date,
+                            clear,
+                            senders,
+                            body,
+                            compose,
+                            copies,
+                            setup,
+                            inline,
+                            composer,
+                            color,
+                            loading,
+                            issue,
+                            restore,
+                            folders,
+                            tr,
+                            active,
+                          }}
+                        />
+                      </MailboxAi>
                     </>
                   )}
                 </section>
@@ -2064,4 +2079,5 @@ function Mailbox({
       {draft && !inline && composer}
     </div>
   );
+  return <MailboxAi mailbox={owner?.id}>{content}</MailboxAi>;
 }

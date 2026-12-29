@@ -71,7 +71,7 @@ type View = {
     id: string;
     paused?: boolean;
     cursor?: { backlog?: boolean };
-    ai?: { provider: string; model: string; daily: number };
+    ai?: { provider: string; model: string; daily: number; revision?: string };
   })[];
   events: Event[];
   paused: boolean;
@@ -450,7 +450,7 @@ export function Studio({
     try {
       const ai =
         plan && withAi && isProvider(provider)
-          ? { provider, model, daily }
+          ? { provider, model, daily, revision: profile?.revision }
           : undefined;
       const data = {
         ...(op === "update" ? { job: editing } : {}),
@@ -1151,10 +1151,14 @@ export function Studio({
                     " · " +
                     j.ai.daily +
                     t(" per day", " al día") +
-                    (j.ai.provider !== provider || j.ai.model !== model
+                    (j.ai.provider !== provider ||
+                    j.ai.model !== model ||
+                    (j.ai.revision
+                      ? j.ai.revision !== profile?.revision
+                      : profile?.independent)
                       ? t(
-                          " · Paused: your model changed. Create the agent again.",
-                          " · IA detenida: cambiaste de modelo. Créala de nuevo.",
+                          " · AI paused. Edit and authorize the agent again.",
+                          " · IA en pausa. Edita y vuelve a autorizar al agente.",
                         )
                       : "")
                   : t("Without AI", "Sin IA")}

@@ -13,7 +13,7 @@ import {
   RotateCw,
 } from "lucide-react";
 import { request, type Account } from "./MailConnections";
-import { useAi, type Tr } from "./AiSession";
+import { MailboxAi, useAi, type Tr } from "./AiSession";
 import { Dictation } from "./Dictation";
 import { names, isProvider } from "./ai-contract";
 import "./automations.css";
@@ -102,15 +102,17 @@ export function Automations(props: Props) {
           ))}
         </select>
         {account && (
-          <Editor
-            old={props.old}
-            subject={id === initial ? props.subject : ""}
-            privateList={props.privateList}
-            key={id}
-            account={account}
-            t={t}
-            open={props.open}
-          />
+          <MailboxAi mailbox={id}>
+            <Editor
+              old={props.old}
+              subject={id === initial ? props.subject : ""}
+              privateList={props.privateList}
+              key={id}
+              account={account}
+              t={t}
+              open={props.open}
+            />
+          </MailboxAi>
         )}
       </div>
     </dialog>

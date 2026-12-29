@@ -408,7 +408,7 @@ try {
     .evaluateAll((icons) => Promise.all(icons.map((i) => i.decode())));
   assert.equal(await options.locator("img").count(), 7);
   await check("ai-dark");
-  assert.equal(await page.locator(".aiCenter select").count(), 0);
+  assert.equal(await page.locator(".aiCenter .centerGrid select").count(), 0);
   await page.locator("#apiKey").fill(fake);
   await button("Verificar modelo").click();
   assert.equal(aiCalls.length, 0);
