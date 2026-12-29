@@ -34,6 +34,8 @@ export type Step = {
   contains: string;
   /** For a filter: how many inbox messages match, and whether to move them. */
   count?: number;
+  ticket?: string;
+  examples?: { from: string; subject: string }[];
   existing?: boolean;
   off?: boolean;
 };
@@ -92,6 +94,7 @@ export function planOf(
   shelves: Record<string, Shelf[]>,
   main?: string,
 ): Step[] {
+  if (main) rows = rows.filter((m) => m.a.id === main);
   const taken = new Set<string>();
   const steps: Step[] = [];
   const known = (account: string, name: string) =>
@@ -117,7 +120,7 @@ export function planOf(
       ...(d.do === "filter" ? { existing: true } : {}),
     });
   };
-  const imap = Object.keys(shelves);
+  const imap = Object.keys(shelves).filter((id) => !main || id === main);
   for (const d of deeds) {
     const mails = byNumbers(talk, rows, d.mails).filter(
       (m) => m.a.kind === "imap",

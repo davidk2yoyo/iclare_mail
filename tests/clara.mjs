@@ -106,7 +106,7 @@ async function setup(t, { folders, ai, smtp = true, ...options } = {}) {
     id,
     sent,
     resync: () => call("sync", { id, kind: "imap" }),
-    tool: (tool, args = {}) => call("tools", { tool, args }),
+    tool: (tool, args = {}) => call("tools", { tool, args, scope: id }),
     subjects: (path) =>
       server.boxes.get(path)?.messages.map((m) => m.subject) ?? null,
   };
@@ -221,9 +221,14 @@ test("Marks, folders, filters and drafts work and nothing is sent", async (t) =>
   await s.tool("rename_folder", { folder: made.folder, name: "Vuelos" });
   await s.tool("delete_folder", { folder: "Vuelos" });
   assert.equal(s.subjects("Vuelos"), null);
-  const seen = await s.tool("preview_filter", { from: "luz@example.test" });
+  const seen = await s.tool("preview_filter", {
+    from: "luz@example.test",
+    move_to: "Luz",
+    create: true,
+  });
   assert.equal(seen.count, 2);
   const filter = await s.tool("create_filter", {
+    ticket: seen.ticket,
     from: "luz@example.test",
     move_to: "Luz",
     create: true,
@@ -522,4 +527,43 @@ test("Clara sorts new mail by herself only into existing folders, and undo is re
   assert.ok(s.subjects("INBOX").includes("Nuevo uno"));
   // The older mail was never touched.
   assert.ok(s.subjects("INBOX").includes("Contrato"));
+});
+
+test("Clara binds approval to the mailbox, destination and exact UIDs, only once", async (t) => {
+  const s = await setup(t);
+  await assert.rejects(
+    s.call("tools", { tool: "search_mail", args: {} }),
+    /scope/,
+  );
+  await assert.rejects(
+    s.call("tools", { scope: "other", tool: "search_mail", args: {} }),
+    /scope/,
+  );
+  const input = { from: "luz@example.test", move_to: "Luz", create: true };
+  const review = async () => (await s.tool("preview_filter", input)).ticket;
+  const approve = (ticket, move_to = "Luz") =>
+    s.tool("create_filter", {
+      ...input,
+      ticket,
+      move_to,
+      apply_to_existing: true,
+    });
+  await assert.rejects(approve(await review(), "Clientes"), /changed/);
+  const ticket = await review();
+  const box = s.server.boxes.get("INBOX");
+  box.messages.push({
+    ...box.messages[1],
+    uid: box.next++,
+    subject: "Factura nueva",
+  });
+  await assert.rejects(approve(ticket), /changed/);
+  assert.equal(s.subjects("Luz"), null);
+  assert.equal((await s.tool("list_filters")).filters.length, 0);
+  const second = await review();
+  box.messages.splice(1, 1);
+  box.messages.push({ ...box.messages.at(-1), uid: box.next++ });
+  await assert.rejects(approve(second), /changed/);
+  const final = await review();
+  assert.equal((await approve(final)).applied, 3);
+  await assert.rejects(approve(final), /changed/);
 });

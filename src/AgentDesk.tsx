@@ -18,7 +18,7 @@ import {
 import { request, type Account, type Header } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import { calendar } from "./MailAgent";
-import { MailChat, tool } from "./MailChat";
+import { MailChat, scopedTool } from "./MailChat";
 import type { AiPart } from "./AiCenter";
 import "./desk.css";
 type Plan = {
@@ -156,9 +156,9 @@ export function AgentDesk(
           <MailChat
             key={handed?.n ?? 0}
             tr={t}
-            rows={props.rows}
+            rows={props.rows.filter((r) => r.a.id === id)}
             open={props.open}
-            main={props.initial}
+            mailbox={accounts.find((a) => a.id === id)!}
             changed={props.changed}
             initial={handed?.text}
             automate={(text) => pass("agents", text)}
@@ -1035,7 +1035,7 @@ function Studio({
                     wait(true);
                     try {
                       for (const action of [...e.actions!].reverse())
-                        await tool("undo_action", { action });
+                        await scopedTool(id)("undo_action", { action });
                       show(await api("dismiss", { key: e.key }));
                       changed();
                       say(t("Undone", "Deshecho"));

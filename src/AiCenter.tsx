@@ -64,7 +64,7 @@ export function AiCenter({
   const [assigned, assign] = useState(false);
   const [part, open] = useState<AiPart | undefined>(native ? start : undefined);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [auto, setAuto] = useState(claraAuto);
+  const [auto, setAuto] = useState(() => claraAuto());
   useEffect(() => {
     if (native)
       void request<Status>("status").then(

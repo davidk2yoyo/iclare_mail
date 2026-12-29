@@ -61,8 +61,10 @@ type Found = {
   unread: boolean;
 };
 type Done = { actions: { action: string; can_undo: boolean }[] };
-export const tool = <T,>(name: string, args: object) =>
-  request<T>("tools", { tool: name, args });
+export const scopedTool =
+  (scope: string) =>
+  <T,>(name: string, args: object) =>
+    request<T>("tools", { scope, tool: name, args });
 type Props = {
   tr: Tr;
   rows: Row[];
@@ -75,7 +77,7 @@ type Props = {
     place?: { folder: string; subject: string },
   ) => void;
   /** Account on screen, for folders and filters without a clear owner. */
-  main?: string;
+  mailbox: Account;
   /** Folders or messages changed. */
   changed: () => void;
   /** A repeated task is created and reviewed as an agent. */
@@ -91,7 +93,14 @@ type Ask = {
   answer: (yes: boolean) => void;
 };
 // Kept in memory while the app is open. It is never written to disk.
-let talk = newTalk();
+const conversations = new Map<string, ReturnType<typeof newTalk>>();
+export function retainChats(ids: string[]) {
+  for (const key of conversations.keys())
+    if (!ids.includes(key)) conversations.delete(key);
+}
+export function revokeChat(id: string) {
+  conversations.delete(id);
+}
 const perRequest = 10;
 const most = 100;
 const fatal = ["limit", "limited", "credential", "missing", "model", "stale"];
@@ -100,12 +109,16 @@ export function MailChat({
   tr: t,
   rows,
   initial,
-  main,
+  mailbox,
   changed,
   open,
   automate,
   settings,
 }: Props) {
+  const main = mailbox.id;
+  const tool = scopedTool(main);
+  let talk = conversations.get(main) ?? newTalk();
+  conversations.set(main, talk);
   const es = t("en", "es") === "es",
     language = es ? "es" : "en";
   const { profile, invoke } = useAi();
@@ -156,7 +169,7 @@ export function MailChat({
     ...latest.current,
     ...([...talk.found.values()] as Row[]),
   ];
-  const auto = claraAuto();
+  const auto = claraAuto(main);
   const go = (m: Row, text?: string) =>
     open(m.a.id, m.id, m.epoch, text, {
       folder: m.folder ?? "INBOX",
@@ -169,7 +182,7 @@ export function MailChat({
     if (shelves.current && Date.now() - shelves.current.at < 60000)
       return shelves.current.all;
     const all: Record<string, Shelf[]> = {};
-    for (const a of new Map(latest.current.map((r) => [r.a.id, r.a])).values())
+    for (const a of [mailbox])
       if (a.kind === "imap")
         all[a.id] = await request<{ folders: Shelf[] }>("folder", {
           id: a.id,
@@ -226,7 +239,7 @@ export function MailChat({
   const kept = useRef(false);
   kept.current = remember;
   async function permit() {
-    const accounts = [...new Set(latest.current.map((r) => r.a.id))].sort();
+    const accounts = [main];
     const key = JSON.stringify([
       provider,
       model,
@@ -568,7 +581,7 @@ export function MailChat({
     const keys: string[] = [];
     for (const m of r.messages) {
       const [short, epoch, uid] = m.id.split(":");
-      const a = latest.current.find((x) => x.a.id.startsWith(short))?.a;
+      const a = mailbox.id.startsWith(short) ? mailbox : undefined;
       if (!a) continue;
       const row = {
         id: decodeURIComponent(uid),
@@ -751,17 +764,31 @@ export function MailChat({
     for (const s of steps)
       if (s.do === "filter") {
         doing({ label: t("Checking the filter", "Comprobando el filtro") });
-        s.count = await tool<{ count: number }>("preview_filter", {
+        const preview = await tool<{
+          count: number;
+          ticket: string;
+          examples: { from: string; subject: string }[];
+        }>("preview_filter", {
+          move_to: s.folder,
+          create: true,
           account: s.account,
           ...terms(s),
-        })
-          .then((r) => r.count)
-          .catch(() => undefined);
+        });
+        Object.assign(s, {
+          count: preview.count,
+          ticket: preview.ticket,
+          examples: preview.examples,
+        });
         if (c.signal.aborted) throw new Stopped();
       }
     const plan: Plan = { steps, state: "ask", undo: [] };
     say({ who: "ai", text, plan });
-    if (auto && steps.every((s) => !["trash", "filter"].includes(s.do)))
+    if (
+      auto &&
+      steps.length === 1 &&
+      steps[0].mails.length === 1 &&
+      ["read", "unread", "star", "unstar"].includes(steps[0].do)
+    )
       await carry(plan);
   }
   const terms = (s: Step) =>
@@ -771,6 +798,7 @@ export function MailChat({
         .map((k) => [k, s[k]]),
     );
   async function carry(plan: Plan) {
+    if (plan.state !== "ask") return;
     plan.state = "doing";
     plan.note = undefined;
     refresh();
@@ -783,6 +811,7 @@ export function MailChat({
           await tool("create_folder", { account: s.account, name: s.folder });
         else if (s.do === "filter")
           await tool("create_filter", {
+            ticket: s.ticket,
             account: s.account,
             ...terms(s),
             move_to: s.folder,
@@ -881,13 +910,22 @@ export function MailChat({
                         : t("messages", "correos")}
                     </i>
                   )}
-                  {many && (
-                    <small>
-                      {rows.find((r) => r.a.id === s.account)?.a.address}
-                    </small>
-                  )}
+                  <small>{mailbox.address}</small>
                 </span>
               </label>
+              {!!s.examples?.length && (
+                <details>
+                  <summary>
+                    {t("Reviewed messages", "Correos revisados")} ·{" "}
+                    {s.examples.length}/{s.count}
+                  </summary>
+                  {s.examples.map((m, i) => (
+                    <p key={i}>
+                      {m.from} · {m.subject}
+                    </p>
+                  ))}
+                </details>
+              )}
               {s.do === "filter" && (
                 <p>
                   {[
@@ -1272,7 +1310,7 @@ export function MailChat({
                   onChange={(e) => keep(e.target.checked)}
                 />
                 {t(
-                  "Remember for these accounts and this model",
+                  "Remember for this account and this model",
                   "Recordar para estas cuentas y este modelo",
                 )}
               </label>
@@ -1346,6 +1384,7 @@ export function MailChat({
               disabled={!!work}
               onClick={() => {
                 talk = newTalk();
+                conversations.set(main, talk);
                 fail(undefined);
                 refresh();
               }}

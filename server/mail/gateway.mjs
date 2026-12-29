@@ -408,13 +408,18 @@ export function mailGateway(
     )
       return result({ error: "invalid" }, 400);
     const b = await req.json();
-    if (u.pathname === "/api/mail/tools" && manual)
+    if (u.pathname === "/api/mail/tools" && manual) {
+      if (!accounts.has(b.scope) || accounts.get(b.scope).kind === "smtp")
+        return result({ error: "scope" }, 400);
       return result(
         await tools.call(b.tool, b.args, {
           by: "Clara",
+          accounts: [b.scope],
+          review: true,
           levels: ["read", "organize", "draft"],
         }),
       );
+    }
     if (u.pathname === "/api/mail/mcp" && manual) return result(mcp.admin(b));
     if (
       u.pathname === "/api/mail/searches" &&

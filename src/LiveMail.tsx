@@ -56,20 +56,8 @@ type WindowData = {
 };
 type Inbox = { accounts: Account[]; windows: Record<string, WindowData> };
 
-export function LiveMail({
-  privateList,
-  startAgent,
-  local,
-  tr,
-  setup,
-  ai,
-  addAccount = setup,
-  examples,
-  restore = false,
-  brand,
-  controls,
-  storage,
-}: {
+import { retainChats } from "./MailChat";
+type LiveProps = {
   /** The desktop app has a single bar, so its logo and options live here. */
   brand?: React.ReactNode;
   controls?: React.ReactNode;
@@ -85,13 +73,45 @@ export function LiveMail({
   /** Opens the only place where AI is configured. */
   ai?: (part?: AiPart) => void;
   addAccount?: () => void;
-}) {
+};
+export function LiveMail(props: LiveProps) {
+  const [chosen, select] = useState(() =>
+    props.restore ? (localStorage.getItem("mail.active") ?? "") : "",
+  );
+  return (
+    <Mailbox
+      key={chosen}
+      {...props}
+      chosen={chosen}
+      choose={(id) => {
+        localStorage.setItem("mail.active", id);
+        select(id);
+      }}
+    />
+  );
+}
+function Mailbox({
+  chosen,
+  choose,
+  privateList,
+  startAgent,
+  local,
+  tr,
+  setup,
+  ai,
+  addAccount = setup,
+  examples,
+  restore = false,
+  brand,
+  controls,
+  storage,
+}: LiveProps & { chosen: string; choose: (id: string) => void }) {
   const [page, browse] = useState<Omit<WindowData, "at"> & { id: string }>();
   const [paging, fetching] = useState(false);
   const [source, original] = useState<string>();
   const [now, clock] = useState(Date.now),
     [saved, set] = useState<Inbox>(),
-    [scope, filter] = useState(""),
+    [focused, filter] = useState(""),
     [query, search] = useState(""),
     [active, pick] = useState(""),
     [body, show] = useState<Content>(),
@@ -156,13 +176,33 @@ export function LiveMail({
       }
   }, [sequence]);
   const box = local ? saved : preview;
-  const accounts = useMemo(
+  const available = useMemo(
     () => box?.accounts.filter((a) => a.kind !== "smtp") ?? [],
     [box?.accounts],
   );
+  const unified = restore && chosen === "*" && available.length > 1;
+  const owner =
+    restore && !unified
+      ? (available.find((a) => a.id === chosen) ?? available[0])
+      : undefined;
+  const scope = owner?.id ?? focused;
+  const accounts = useMemo(
+    () => (owner ? [owner] : available),
+    [owner, available],
+  );
+  useEffect(() => {
+    if (!restore || !saved) return;
+    retainChats(available.map((a) => a.id));
+    if (owner) localStorage.setItem("mail.active", owner.id);
+  }, [available, owner, saved, restore]);
   const senders = useMemo(
-    () => box?.accounts.filter((a) => a.kind === "smtp") ?? [],
-    [box?.accounts],
+    () =>
+      box?.accounts.filter(
+        (a) =>
+          a.kind === "smtp" &&
+          (!owner || a.address.toLowerCase() === owner.address.toLowerCase()),
+      ) ?? [],
+    [box?.accounts, owner],
   );
   const rows: Row[] = useMemo(
     () =>
@@ -227,7 +267,7 @@ export function LiveMail({
       ? page
       : undefined);
   const current = previous ?? recent;
-  const owner = folders.page
+  const pageOwner = folders.page
     ? accounts.find((a) => a.id === folders.page!.id)
     : single;
   const list: Row[] = (
@@ -238,9 +278,9 @@ export function LiveMail({
             return a ? p.rows.map((m) => ({ ...m, a, epoch: p.epoch })) : [];
           })
           .sort((a, b) => (b.date ?? 0) - (a.date ?? 0))
-      : previous && owner
+      : previous && pageOwner
         ? previous.rows
-            .map((m) => ({ ...m, a: owner, epoch: previous.epoch }))
+            .map((m) => ({ ...m, a: pageOwner, epoch: previous.epoch }))
             .sort((a, b) => (restore ? (b.date ?? 0) - (a.date ?? 0) : 0))
         : rows
   )
@@ -274,7 +314,7 @@ export function LiveMail({
       );
   };
   const outgoing = !!folders.page && ["sent", "drafts"].includes(folders.role);
-  const color = (a: Account) => swatch(a.id, accounts.indexOf(a));
+  const color = (a: Account) => swatch(a.id, available.indexOf(a));
   const date = (n: number | null, long = false) =>
     humanDate(n, tr("en-US", "es-ES"), long);
   function clear() {
@@ -676,6 +716,7 @@ export function LiveMail({
       agent(true);
       return;
     }
+    if (!owner) return;
     if (!desk) workspace(true);
     minimize(docked);
     if (minimized && desk)
@@ -927,7 +968,25 @@ export function LiveMail({
           </button>
         )}
         {brand}
-        {(!restore || accounts.length > 1) && (
+        {restore && available.length > 0 && (
+          <label className="liveScope accountPicker">
+            {owner && <MailboxMark id={owner.id} color={color(owner)} />}
+            <select
+              aria-label={tr("Active mailbox", "Cuenta activa")}
+              value={owner?.id ?? "*"}
+              disabled={!!draft}
+              onChange={(e) => choose(e.target.value)}
+            >
+              {available.map((a) => (
+                <option value={a.id} key={a.id}>
+                  {a.address}
+                </option>
+              ))}
+              {available.length > 1 && <option value="*">{all}</option>}
+            </select>
+          </label>
+        )}
+        {!restore && (
           <div className="liveScope">
             <button
               aria-pressed={!scope}
@@ -1025,7 +1084,15 @@ export function LiveMail({
           <button
             className="agentLaunch"
             aria-expanded={docked}
-            disabled={!accounts.length}
+            disabled={!accounts.length || unified}
+            title={
+              unified
+                ? tr(
+                    "Select a mailbox to use Clara",
+                    "Elige una cuenta para usar Clara",
+                  )
+                : undefined
+            }
             onClick={toggleClara}
           >
             <Icon name="sparkles" />
@@ -1046,6 +1113,7 @@ export function LiveMail({
       {filtersFor && (
         <MailFilters
           {...filtersFor}
+          locked={owner?.id}
           privateList={privateList}
           tr={tr}
           close={() => {
@@ -1477,7 +1545,7 @@ export function LiveMail({
                   </Fragment>
                 ))}
                 {local &&
-                  ((owner?.kind === "imap" && current?.hasMore) ||
+                  ((pageOwner?.kind === "imap" && current?.hasMore) ||
                     folders.multi?.pages.some((p) => p.hasMore)) && (
                     <button
                       className="historyPage"
@@ -1678,7 +1746,7 @@ export function LiveMail({
             </section>
           </div>
         )}
-        {desk && !!accounts.length && (
+        {desk && !!owner && (
           <AgentDesk
             minimized={minimized}
             minimize={minimizeClara}
