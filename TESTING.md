@@ -1,5 +1,9 @@
 # Verification
 
+## Desktop account switching and EML
+
+After `npm run build:desktop`, run `CHROME=/usr/bin/chromium node scripts/desktop-eml.mjs`. The test holds back the inbox response while switching between two local IMAP accounts, checks for cross-account rows and verifies that the attached message loads only on request. It also checks collapsed Vercel metadata, inert HTML, text fallback and responsive layout. Run `node --test tests/eml.mjs` for MIME and malformed input cases.
+
 ## Desktop 0.35.0
 
 Run `node --test tests/desktop-updates.mjs` for channel, architecture, digest, redirect, request scope and privacy checks. After `npm run build:desktop`, run `CHROME=/usr/bin/chromium node scripts/desktop-updates.mjs`. The UI journey uses a fictional later release, simulated downloads and local mail sessions. Check the screenshots under `screens/updates`. On native hardware verify that the file manager opens Downloads, operating-system protections remain active and the browser opens the fixed public issue URL. Never use real credentials in CI.

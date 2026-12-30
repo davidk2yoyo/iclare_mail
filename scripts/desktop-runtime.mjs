@@ -141,6 +141,7 @@ export const serverFiles = [
   "server/mail/media.mjs",
   "server/mail/automations.mjs",
   "server/mail/content.mjs",
+  "server/mail/eml.mjs",
   "server/mail/delivery.mjs",
   "server/mail/endpoint.mjs",
   "server/mail/gateway.mjs",

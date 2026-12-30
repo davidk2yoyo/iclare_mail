@@ -14,6 +14,7 @@ import { mailTools, ToolError } from "./tools.mjs";
 import { mcpService } from "./mcp.mjs";
 import { automations } from "./automations.mjs";
 import { inboxAgent } from "../../src/inbox-agent.ts";
+import { previewMessage } from "./eml.mjs";
 import { webContent } from "./content.mjs";
 import { delivery, mailbox } from "./delivery.mjs";
 import { execFile } from "node:child_process";
@@ -706,6 +707,8 @@ export function mailGateway(
         if (b.kind === "view")
           filters.decorate(b.id, b.folder ?? "INBOX", content);
         if (accounts.get(b.id) !== a) throw Error("expired");
+        if (b.kind === "body" && b.part && b.preview === "eml")
+          return result(await previewMessage(content));
         if (b.kind === "body" && b.part && b.extract === true)
           return result({ text: await documentText(content) });
         return result(images.bind(b.id, content));
@@ -812,6 +815,8 @@ export function mailGateway(
           ? await webContent(a, op, send)
           : await socket(a, null, op);
         if (accounts.get(b.id) !== a || expired(a)) throw Error("expired");
+        if (op.part && b.preview === "eml")
+          return result(await previewMessage(data));
         if (manual && op.part && b.extract === true)
           return result({ text: await documentText(data) });
         return result(manual ? images.bind(b.id, data) : data);
@@ -1035,6 +1040,7 @@ export function mailGateway(
                       "scope",
                       "uncertain",
                       "expired",
+                      "eml",
                       "limited",
                       "invalid",
                       "endpoint",

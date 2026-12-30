@@ -2,6 +2,10 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas con agentes de IA bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
+## Leer un correo adjunto · En revisión
+
+En **Adjuntos**, pulsa **Ver correo** en un archivo `.eml` para consultar el mensaje sin guardarlo manualmente. Puedes alternar entre el formato protegido y texto simple. La flecha descarga el original. La vista previa admite hasta 8 MiB y mantiene bloqueadas las imágenes externas.
+
 ## Escritorio 0.35.0 · En revisión
 
 En **Ajustes → Actualizaciones** puedes buscar paquetes en GitHub, cambiar entre Beta y Estable y activar el aviso diario. Beta incluye las versiones estables. Elige **Descargar** para obtener el archivo verificado en una subcarpeta de Descargas. Cierra la aplicación antes de instalarlo. Conserva las protecciones de tu sistema. Los paquetes todavía carecen de firma de editor.

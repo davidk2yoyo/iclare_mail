@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useState, useRef, useEffect, type ReactNode } from "react";
+import { MessagePreview, type AttachedMessage } from "./AttachedMessage";
+import { mailText } from "./mail-text";
 import { ReplyIdeas } from "./ReplyIdeas";
 import { Attention } from "./Attention";
 import { Avatar } from "./ui";
@@ -11,6 +13,7 @@ import type { useFolders } from "./MailFolders";
 import { thread } from "./mail-tools";
 import { readMailbox } from "./mail-read";
 import {
+  MailOpen,
   Sparkles,
   ReplyAll,
   Reply,
@@ -31,7 +34,7 @@ export type Content = {
   fromAddress?: string;
   messageId?: string;
   runs: { text: string; bold?: boolean }[];
-  files: { name: string; id: string; size: number }[];
+  files: { name: string; id: string; size: number; eml?: boolean }[];
 };
 const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
 
@@ -41,6 +44,7 @@ export function LiveReader({
   visible,
   selected,
   load,
+  previewFile,
   date,
   clear,
   senders,
@@ -64,6 +68,10 @@ export function LiveReader({
   visible: Row[];
   selected: Row;
   load: (r: Row, part?: string) => void;
+  previewFile?: (
+    part: string,
+    onOpen: (value: AttachedMessage) => void,
+  ) => void;
   date: (n: number | null, long?: boolean) => string;
   clear: () => void;
   senders: Account[];
@@ -85,6 +93,7 @@ export function LiveReader({
   tr: Tr;
   active: string;
 }) {
+  const [eml, openEml] = useState<AttachedMessage>();
   const [plain, plainView] = useState(false),
     [attachment, extract] = useState<{
       id: string;
@@ -101,6 +110,14 @@ export function LiveReader({
   );
   return (
     <>
+      {eml && (
+        <MessagePreview
+          value={eml}
+          date={date}
+          close={() => openEml(undefined)}
+          tr={tr}
+        />
+      )}
       {problem && <p role="alert">{problem}</p>}{" "}
       {thread(
         visible.filter((r) => r.a.id === selected.a.id),
@@ -261,7 +278,11 @@ export function LiveReader({
           ) : (
             <div className="liveBody" dir="auto">
               {body.runs.map((r, i) =>
-                r.bold ? <strong key={i}>{r.text}</strong> : r.text,
+                r.bold ? (
+                  <strong key={i}>{mailText(r.text, tr)}</strong>
+                ) : (
+                  mailText(r.text, tr)
+                ),
               )}
             </div>
           )}
@@ -273,28 +294,58 @@ export function LiveReader({
                 </span>
               </summary>
               <div>
-                {body.files.map((f) => (
-                  <button
-                    className="liveFile"
-                    title={tr("Download ", "Descargar ") + f.name}
-                    disabled={loading}
-                    key={f.id}
-                    onClick={() => load(selected, f.id)}
-                  >
-                    <Icon name="file-text" />
-                    <span>
-                      <bdi>{f.name}</bdi>
-                      <small>
-                        {f.size < 1024
-                          ? f.size + " B"
-                          : (f.size / 1024).toLocaleString(tr("en", "es"), {
+                {body.files.map((f) =>
+                  previewFile && (f.eml || /\.eml$/i.test(f.name)) ? (
+                    <div className="emlFile" key={f.id}>
+                      <button
+                        disabled={loading}
+                        onClick={() => previewFile(f.id, openEml)}
+                        title={f.name}
+                      >
+                        <MailOpen size={20} />
+                        <span>
+                          <bdi>{f.name}</bdi>
+                          <small>
+                            {tr("View email", "Ver correo")} ·{" "}
+                            {(f.size / 1024).toLocaleString(tr("en", "es"), {
                               maximumFractionDigits: 1,
-                            }) + " KB"}
-                      </small>
-                    </span>
-                    <Icon name="download" />
-                  </button>
-                ))}
+                            })}{" "}
+                            KB
+                          </small>
+                        </span>
+                      </button>
+                      <button
+                        disabled={loading}
+                        aria-label={tr("Download ", "Descargar ") + f.name}
+                        title={tr("Download ", "Descargar ") + f.name}
+                        onClick={() => load(selected, f.id)}
+                      >
+                        <Icon name="download" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      className="liveFile"
+                      title={tr("Download ", "Descargar ") + f.name}
+                      disabled={loading}
+                      key={f.id}
+                      onClick={() => load(selected, f.id)}
+                    >
+                      <Icon name="file-text" />
+                      <span>
+                        <bdi>{f.name}</bdi>
+                        <small>
+                          {f.size < 1024
+                            ? f.size + " B"
+                            : (f.size / 1024).toLocaleString(tr("en", "es"), {
+                                maximumFractionDigits: 1,
+                              }) + " KB"}
+                        </small>
+                      </span>
+                      <Icon name="download" />
+                    </button>
+                  ),
+                )}
               </div>
             </details>
           )}

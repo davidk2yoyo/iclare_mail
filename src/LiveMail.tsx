@@ -40,6 +40,7 @@ import {
 import { dayGroup, humanDate } from "./mail-tools";
 import { Reminder, useMailAlerts } from "./MailAlerts";
 
+import type { AttachedMessage } from "./AttachedMessage";
 import { LiveReader, type Content } from "./LiveReader";
 import { MailboxColor, useMailboxColors } from "./MailboxColor";
 import { inboxAgent } from "./inbox-agent";
@@ -84,6 +85,9 @@ type LiveProps = {
   addAccount?: () => void;
 };
 export function LiveMail(props: LiveProps) {
+  // Only recent headers live across account changes. Closing LiveMail (e.g.
+  // to disconnect in Settings) drops this reference, including all windows.
+  const recent = useRef<Inbox | undefined>(undefined);
   const [chosen, select] = useState(() =>
     props.restore ? (localStorage.getItem("mail.active") ?? "") : "",
   );
@@ -91,6 +95,7 @@ export function LiveMail(props: LiveProps) {
     <Mailbox
       key={chosen}
       {...props}
+      recentInbox={recent}
       chosen={chosen}
       choose={(id) => {
         localStorage.setItem("mail.active", id);
@@ -100,6 +105,7 @@ export function LiveMail(props: LiveProps) {
   );
 }
 function Mailbox({
+  recentInbox,
   chosen,
   choose,
   privateList,
@@ -114,12 +120,27 @@ function Mailbox({
   brand,
   controls,
   storage,
-}: LiveProps & { chosen: string; choose: (id: string) => void }) {
+}: LiveProps & {
+  recentInbox: React.RefObject<Inbox | undefined>;
+  chosen: string;
+  choose: (id: string) => void;
+}) {
   const [page, browse] = useState<Omit<WindowData, "at"> & { id: string }>();
   const [paging, fetching] = useState(false);
   const [source, original] = useState<string>();
   const [now, clock] = useState(Date.now),
-    [saved, set] = useState<Inbox>(),
+    [saved, set] = useState<Inbox | undefined>(() => {
+      const last = recentInbox.current;
+      if (
+        !local ||
+        !restore ||
+        last?.accounts.some(
+          (a) => a.until !== undefined && !(a.until > Date.now()),
+        )
+      )
+        return;
+      return last;
+    }),
     [focused, filter] = useState(""),
     [query, search] = useState(""),
     [active, pick] = useState(""),
@@ -175,6 +196,7 @@ function Mailbox({
     return demos.current.get(id)!;
   };
   const [sequence, advance] = useState(0);
+  const mounted = useRef(true);
   const lock = useRef(false),
     generation = useRef(0);
   const preview = !local && examples ? examples(tr, now, sequence) : undefined;
@@ -201,6 +223,7 @@ function Mailbox({
   );
   useEffect(() => {
     if (!restore || !saved) return;
+    recentInbox.current = saved;
     retainChats(available.map((a) => a.id));
     if (owner) localStorage.setItem("mail.active", owner.id);
   }, [available, owner, saved, restore]);
@@ -426,6 +449,7 @@ function Mailbox({
     try {
       if (opening && restore) {
         const initial = await request<Inbox>("inbox");
+        if (!mounted.current) return;
         set(initial);
         sources = initial.accounts;
         ids = initial.accounts
@@ -448,8 +472,9 @@ function Mailbox({
         if (!ids.length) return;
       }
       for (const id of ids) {
+        if (!mounted.current) return;
         try {
-          await readMailbox("sync", { id });
+          await readMailbox("sync", { id }, () => mounted.current);
         } catch (e) {
           const name = sources?.find((a) => a.id === id)?.address;
           errors.push((name ? name + " · " : "") + reason(e, tr));
@@ -457,6 +482,7 @@ function Mailbox({
             enable((prev) => prev.filter((x) => x !== id));
         }
       }
+      if (!mounted.current) return;
       const updated = await request<Inbox>("inbox");
       set(updated);
       if (ids.length && (!quiet || errors.length))
@@ -469,8 +495,10 @@ function Mailbox({
     }
   }
   useEffect(() => {
+    mounted.current = true;
     if (local) void refresh([], true);
     return () => {
+      mounted.current = false;
       generation.current++;
     };
   }, [local]);
@@ -494,7 +522,12 @@ function Mailbox({
     if (active && !selected) clear();
     if (scope && !account) filter("");
   }, [!!selected, !!account, scope, active]);
-  async function load(row: Row, part?: string, inboxOnly = false) {
+  async function load(
+    row: Row,
+    part?: string,
+    inboxOnly = false,
+    previewEml?: (value: AttachedMessage) => void,
+  ) {
     go("mail");
     const attachment = part && body?.files.find((file) => file.id === part);
     const pop = row.a.kind === "pop";
@@ -552,6 +585,21 @@ function Mailbox({
           )
             folders.edit([row], "read", {}, true);
         }
+      } else if (previewEml) {
+        const params = { ...args, preview: "eml" };
+        const value = source
+          ? await readMailbox<AttachedMessage>(
+              "folder",
+              {
+                ...params,
+                view: source.view,
+                folder: source.folder,
+                kind: "body",
+              },
+              () => seq === generation.current,
+            )
+          : await request<AttachedMessage>("file", params);
+        if (seq === generation.current) previewEml(value);
       } else {
         const file = source
           ? await readMailbox<{ name: string; data: string }>("folder", {
@@ -564,7 +612,7 @@ function Mailbox({
             ? await request<{ name: string; data: string }>("file", args)
             : undefined;
         if (seq !== generation.current) {
-          if (attachment) downloads.interrupted(attachment.name);
+          if (attachment && !previewEml) downloads.interrupted(attachment.name);
           return;
         }
         const blob = file
@@ -576,7 +624,7 @@ function Mailbox({
         downloads.save(blob, file?.name ?? body!.files[0].name);
       }
     } catch (e) {
-      if (attachment) downloads.interrupted(attachment.name);
+      if (attachment && !previewEml) downloads.interrupted(attachment.name);
       if (seq === generation.current) warn(reason(e, tr));
     } finally {
       if (seq === generation.current) wait(false);
@@ -1359,14 +1407,24 @@ function Mailbox({
         </div>
       )}
       <div className={"mailSplit" + (docked ? " hasClara" : "")}>
-        {!accounts.length ? (
+        {local && !saved ? (
+          <div className="liveEmpty" role="status">
+            <img width="52" src="/brand/inbox.svg" alt="" />
+            {!syncing && message ? (
+              <button
+                className="outline"
+                onClick={() => void refresh([], true)}
+              >
+                {tr("Retry", "Reintentar")}
+              </button>
+            ) : (
+              tr("Opening mail…", "Abriendo correo…")
+            )}
+          </div>
+        ) : !accounts.length ? (
           <div className="liveEmpty glass">
             <img width="74" src="/brand/inbox.svg" alt="" />
-            <h2>
-              {syncing
-                ? tr("Checking sessions…", "Buscando sesiones…")
-                : tr("Bring your inboxes together", "Reúne tus bandejas")}
-            </h2>
+            <h2>{tr("Bring your inboxes together", "Reúne tus bandejas")}</h2>
             <p>
               {tr(
                 "Connect an account to see your recent messages. Content loads when you open a message.",
@@ -1961,6 +2019,12 @@ function Mailbox({
                       )}
                       <MailboxAi mailbox={restore ? selected.a.id : undefined}>
                         <LiveReader
+                          previewFile={
+                            local
+                              ? (part, onOpen) =>
+                                  void load(selected, part, false, onOpen)
+                              : undefined
+                          }
                           actions={
                             folders.on &&
                             selected.a.kind === "imap" && (

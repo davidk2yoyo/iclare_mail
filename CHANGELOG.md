@@ -1,5 +1,11 @@
 # iClare Mail
 
+## En revisión · Bandejas y mensajes adjuntos
+
+- El cambio de cuenta muestra las cabeceras disponibles mientras se actualiza la bandeja.
+- Los archivos .eml se pueden leer en vista protegida o descargar por separado.
+- El lector permite desplegar las referencias largas de Vercel sin modificar el mensaje.
+
 ## 0.35.0 · En revisión
 
 - Ajustes incorpora un historial de versiones, canales Beta y Estable y avisos diarios opcionales que puedes aplazar.

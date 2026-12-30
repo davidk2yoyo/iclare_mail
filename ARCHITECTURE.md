@@ -1,5 +1,11 @@
 # Architecture and storage decision
 
+## Desktop inbox transitions and enclosed messages
+
+The live mail screen keeps its latest inbox snapshot in memory across account changes. A new account view derives its rows from its own account ID before refreshing from the local gateway. Selected messages, searches and conversations are reset with the keyed child. A snapshot with an expired session is skipped. Leaving the screen discards the snapshot. No extra message cache is written.
+
+A preview reuses the existing authorized file or folder request with the exact message, mailbox, epoch, part and folder view. PostalMime projects the attachment on demand into bounded headers, text and the inert mail layout. Embedded attachments are counted only. The preview receives no image permissions, original markup or executable code. The original download remains available.
+
 ## Desktop 0.35 · Release checks
 
 The main window owns one update session across mailbox switches. Language and display choices remain local. The optional daily check starts after startup and uses a per-channel timestamp. No mail sync, AI or MCP tool triggers a download. The native server reads up to 50 GitHub releases and returns ten recent notes as text. Beta accepts both channels. Stable only accepts published vX.Y.Z tags. Semantic version comparison rejects downgrades and same-number replacements. A missing asset on one platform does not block another. The local service streams one package at a time to a private temporary name, checks size and SHA-256, then renames it. The UI receives a folder name only. No installer runs automatically. The diagnostics endpoint only counts local session state and recent sync activity.
