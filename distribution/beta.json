@@ -1,8 +1,8 @@
 {
-  "version": "0.36.0",
-  "run": 52840705860,
-  "commit": "e299df67b3999e3be9f284fb440e276d15bea535",
+  "version": "0.36.1",
+  "run": 52850145006,
+  "commit": "707a20041540423c15b156ef69cdc1fe9048e70d",
   "platforms": ["windows", "linux"],
-  "es": "Las automatizaciones ahora se dibujan con bloques. Elige qué pasa con cada correo, pruébalo sin cambiar nada y apruébalo cuando quieras. También puedes escribir o dictar lo que necesitas. Desde Ajustes puedes buscar versiones nuevas y descargar el instalador verificado.",
-  "en": "Automations are now drawn with blocks. Choose what happens to each message, test it without changing anything and approve it when you want. You can also type or say what you need. Settings can now check for new versions and download the verified installer."
+  "es": "Al abrir el correo en Windows, verás los mensajes guardados mientras se actualiza tu cuenta. Despliega una conversación bajo el asunto, abre adjuntos .eml en vista protegida y usa «Responder con Clara» para preparar un borrador. También mejoramos los boletines HTML, los ajustes por cuenta y la confirmación al borrar en Spam y Papelera.",
+  "en": "On Windows, see saved messages while your account syncs. Expand a conversation below the subject, preview .eml attachments in protected view and use Reply with Clara to prepare a draft. This update also improves HTML newsletters, account settings and confirmation before permanently deleting messages in Spam or Trash."
 }

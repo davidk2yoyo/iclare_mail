@@ -2,7 +2,9 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
-## Escritorio 0.36.1 · En revisión
+## Escritorio 0.36.1 · Beta pública
+
+Descarga la [beta 0.36.1 para Windows y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.36.1). Si tienes la 0.35.0 o una versión posterior, también puedes buscarla en **Ajustes → Actualizaciones** con el canal Beta. Los instaladores aún no tienen firma de editor. Comprueba el archivo con `SHA256SUMS.txt` antes de instalar.
 
 Al abrir iClare Mail, las cuentas guardadas en Windows muestran la última lista local disponible mientras se sincroniza el correo pendiente. La cuenta seleccionada tiene prioridad. Si nunca se guardaron mensajes en el equipo, la primera sincronización requiere conexión.
 
@@ -10,15 +12,15 @@ Abre **Conversación** bajo el asunto para ver los mensajes relacionados que ya 
 
 En **Ajustes → Cuentas**, selecciona una dirección para ver su última sincronización y configurar su aspecto, firma y envío. En Spam y Papelera revisa la cuenta y la cantidad antes de confirmar el borrado permanente.
 
-Para probar la firma de la aplicación y del instalador para Apple Silicon, consulta la [guía de macOS](distribution/FIRMA_MACOS.md). Esta rama no publica instaladores.
+Para probar la firma de la aplicación y del instalador para Apple Silicon, consulta la [guía de macOS](distribution/FIRMA_MACOS.md). El paquete de macOS sigue pendiente de firma y notarización.
 
-## Escritorio 0.36.0 · Beta pública
+## Escritorio 0.36.0 · Beta anterior
 
 Elige una cuenta IMAP y abre **Automatizaciones**. Empieza con una idea o escribe qué quieres que se haga solo. Aparece un dibujo por bloques: toca uno para cambiarlo y **+** para añadir un paso. Con **Probar con un correo** ves el camino que seguiría sin cambiar nada. Después elige **Preguntarme antes** o **Hacerlo sola** y pulsa **Activar**.
 
 Las tareas que esperan tu sí están en **Por aprobar**. Las respuestas se preparan y las envías tú. Funciona mientras la aplicación está abierta.
 
-## Leer un correo adjunto · En revisión
+## Leer un correo adjunto · Desde la beta 0.36.1
 
 En **Adjuntos**, pulsa **Ver correo** en un archivo `.eml` para consultar el mensaje sin guardarlo manualmente. Puedes alternar entre el formato protegido y texto simple. La flecha descarga el original. La vista previa admite hasta 8 MiB y mantiene bloqueadas las imágenes externas.
 
@@ -27,8 +29,6 @@ En **Adjuntos**, pulsa **Ver correo** en un archivo `.eml` para consultar el men
 En **Ajustes → Actualizaciones** puedes buscar paquetes en GitHub, cambiar entre Beta y Estable y activar el aviso diario. Beta incluye las versiones estables. Elige **Descargar** para obtener el archivo verificado en una subcarpeta de Descargas. Cierra la aplicación antes de instalarlo. Conserva las protecciones de tu sistema. Los paquetes todavía carecen de firma de editor.
 
 En **Ayuda y comentarios → Revisar** puedes ver un resumen local. Si necesitas probar un servidor usa **Ajustes → Cuentas → Probar conexión**. Los reportes de GitHub son públicos. Revisa el contenido antes de compartirlo y evita incluir datos privados.
-
-La [beta pública 0.36.0](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.36.0) está disponible para Windows y Linux. Quien use la 0.34.0 debe descargarla a mano, porque esa versión todavía no busca actualizaciones.
 
 ## Escritorio 0.34.0 · Beta anterior
 
