@@ -506,11 +506,12 @@ export function automationAi(env: Env, uid: string, send: Transport = fetch) {
       const p = await profile();
       const provider = p.routes?.automation ?? p.writer;
       return isProvider(provider)
-        ? { provider, model: p.models[provider] }
+        ? { provider, model: p.models[provider], revision: p.revision }
         : undefined;
     },
-    async write(brief: object, signal?: AbortSignal) {
+    async write(brief: object, signal?: AbortSignal, expected?: string) {
       const p = await profile();
+      if (expected && p.revision !== expected) throw new ServiceError("stale");
       const response = await call("write", {
         method: "POST",
         signal,

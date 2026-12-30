@@ -1,10 +1,9 @@
 // Single-user local runtime. No public listener or plaintext key on disk.
 import { localSpeech } from "./speech.mjs";
-import { localAi } from "./ai-store.mjs";
+import { desktopAi, localAi } from "./ai-store.mjs";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
-import { aiRequest, automationAi } from "./api.ts";
 import worker from "../site-build/server/index.js";
 import { mailGateway } from "./mail/gateway.mjs";
 import { once } from "node:events";
@@ -50,7 +49,7 @@ const mail = mailGateway(
   undefined,
   undefined,
   vault,
-  automationAi(env, "local-single-user"),
+  desktopAi(env),
 );
 const origin = "http://127.0.0.1:4198";
 // Sent once to the native parent via its private stdout pipe, never via a URL.
@@ -112,7 +111,7 @@ createServer(async (req, res) => {
     const response = path.startsWith("/api/mail/")
       ? await mail.request(request)
       : path.startsWith("/api/ai/")
-        ? await aiRequest(request, env, "local-single-user")
+        ? await mail.requestAi(request)
         : await worker.fetch(request, env);
     if (path === "/api/mail/status" && response.ok) connected = true;
     res.writeHead(response.status, {

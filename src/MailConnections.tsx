@@ -1,7 +1,10 @@
+import { clearChats } from "./MailChat";
 import { MailboxLogo } from "./MailboxLogo";
 import { useState, useEffect, useRef } from "react";
 import { Brand, SymbolIcon as Icon } from "./Icons";
-import { useAi, type Tr } from "./AiSession";
+import { names, isProvider } from "./ai-contract";
+import { Sparkles } from "lucide-react";
+import { MailboxAi, errorText, useAi, type Tr } from "./AiSession";
 import {
   MailAccountForm,
   type Connection,
@@ -29,6 +32,7 @@ const methods = {
   smtp: "TLS · 465",
 };
 export type Account = {
+  aiInbox?: string;
   signature?: string;
   full?: boolean;
   remember?: boolean;
@@ -171,6 +175,9 @@ export function MailConnections({
             if (initialSelection.current) {
               initialSelection.current = false;
               const first =
+                status.accounts.find(
+                  (a) => a.id === localStorage.getItem("mail.active"),
+                ) ??
                 status.accounts.find((a) => a.kind !== "smtp") ??
                 status.accounts[0];
               if (first) reset(first.kind, first.id);
@@ -274,6 +281,7 @@ export function MailConnections({
           { id: active },
         );
         try {
+          clearChats(active);
           localStorage.removeItem("mail.logo." + active);
         } catch {
           /* Local storage may be disabled. */
@@ -676,12 +684,24 @@ export function MailConnections({
               </p>
             )}
             {native && (smtp || sender) && (
-              <SignatureSettings
-                key={(smtp ? account : sender!).id}
-                account={smtp ? account : sender!}
-                tr={tr}
-                saved={set}
-              />
+              <MailboxAi
+                mailbox={
+                  smtp
+                    ? incoming.find(
+                        (a) =>
+                          a.address.toLowerCase() ===
+                          account.address.toLowerCase(),
+                      )?.id
+                    : account.id
+                }
+              >
+                <SignatureSettings
+                  key={(smtp ? account : sender!).id}
+                  account={smtp ? account : sender!}
+                  tr={tr}
+                  saved={set}
+                />
+              </MailboxAi>
             )}
             <div className="mailControls">
               {native && !smtp && (
@@ -928,6 +948,51 @@ function SignatureSettings({
   saved: (s: Status) => void;
 }) {
   const [value, edit] = useState(account.signature ?? "");
+  const { profile, invoke } = useAi();
+  const [idea, suggest] = useState("");
+  async function improve() {
+    if (!profile || !isProvider(profile.writer)) {
+      report(
+        tr(
+          "Choose a writing model in AI settings first.",
+          "Elige primero un modelo de escritura en Ajustes → IA.",
+        ),
+      );
+      return;
+    }
+    const provider = profile.writer;
+    if (
+      !confirm(
+        tr(
+          "Share only this signature with ",
+          "¿Compartir solo esta firma con ",
+        ) +
+          names[provider] +
+          " · " +
+          profile.models[provider] +
+          "?",
+      )
+    )
+      return;
+    wait(true);
+    report("");
+    suggest("");
+    try {
+      const next = (
+        await invoke("write", {
+          task: "signature",
+          language: tr("en", "es") as "en" | "es",
+          text: value,
+        })
+      ).trim();
+      if (!next || next.length > 1500) throw Error("large");
+      suggest(next);
+    } catch (e) {
+      report(errorText(e, tr));
+    } finally {
+      wait(false);
+    }
+  }
   const [status, report] = useState("");
   const [busy, wait] = useState(false);
   async function save() {
@@ -980,12 +1045,41 @@ function SignatureSettings({
         value={value}
         onChange={(e) => {
           edit(e.target.value);
+          suggest("");
           report("");
         }}
       />
+      {idea && (
+        <section className="signatureIdea">
+          <b>{tr("Suggested signature", "Firma sugerida")}</b>
+          <p dir="auto">{idea}</p>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              edit(idea);
+              suggest("");
+            }}
+          >
+            {tr("Use suggestion", "Usar sugerencia")}
+          </button>
+          <button type="button" onClick={() => suggest("")}>
+            {tr("Discard", "Descartar")}
+          </button>
+        </section>
+      )}
+      <button
+        type="button"
+        className="outline"
+        disabled={busy || !value.trim()}
+        onClick={improve}
+      >
+        <Sparkles size={15} />
+        {tr("Improve with AI", "Mejorar con IA")}
+      </button>
       <button
         className="outline"
-        disabled={busy || value.trim() === (account.signature ?? "")}
+        disabled={busy || !!idea || value.trim() === (account.signature ?? "")}
         onClick={save}
       >
         {value.trim()

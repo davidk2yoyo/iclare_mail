@@ -11,6 +11,7 @@ import type { useFolders } from "./MailFolders";
 import { thread } from "./mail-tools";
 import { readMailbox } from "./mail-read";
 import {
+  Sparkles,
   ReplyAll,
   Reply,
   Forward,
@@ -360,7 +361,10 @@ export function LiveReader({
             </p>
           )}
           <details key={attachment?.id} className="readerExtras" open>
-            <summary>{tr("Email assistant", "Asistente de correo")}</summary>{" "}
+            <summary>
+              <Sparkles size={17} aria-hidden /> Clara{" "}
+              <span>{tr("Email assistant", "Asistente de correo")}</span>
+            </summary>{" "}
             {restore && (
               <ReplyIdeas
                 key={"idea" + active}

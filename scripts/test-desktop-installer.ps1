@@ -42,25 +42,41 @@ if ($LASTEXITCODE -ne 0) { throw 'Installed backend failed' }
 
 # A normal user has no system Node, npm or development tools on PATH.
 $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-$app = Start-Process $exe -WorkingDirectory $dir -WindowStyle Hidden -PassThru
+# MainWindowHandle only reports a visible top-level window. Launch the UI
+# normally, just as a user would, even on the hosted runner.
+$app = Start-Process $exe -WorkingDirectory $dir -PassThru
 try {
     $ready = $false
-    for ($i = 0; $i -lt 60; $i++) {
+    $timer = [System.Diagnostics.Stopwatch]::StartNew()
+    $pageReady = $false
+    $connected = $false
+    $windowReady = $false
+    $previous = ''
+    while ($timer.Elapsed.TotalSeconds -lt 90) {
+        $app.Refresh()
+        $windowReady = $app.MainWindowHandle -ne 0
         if ($app.HasExited) { throw "Native app exited: $($app.ExitCode)" }
         try {
             $response = Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:4198/ -TimeoutSec 2
             $status = Invoke-RestMethod -Uri http://127.0.0.1:4198/desktop-ready -TimeoutSec 2
-            if ($response.Content -match 'iClare' -and $app.MainWindowHandle -ne 0 -and $status.connected) {
+            $pageReady = $response.Content -match 'iClare'
+            $connected = $status.connected -eq $true
+            if ($pageReady -and $windowReady -and $connected) {
                 $ready = $true
                 break
             }
         } catch [System.Net.WebException] {
-            # The local listener is still starting.
+            $pageReady = $false
+            $connected = $false
+        }
+        $stage = "window=$windowReady page=$pageReady mail=$connected"
+        if ($stage -ne $previous) {
+            Write-Output "Desktop startup $stage"
+            $previous = $stage
         }
         Start-Sleep -Milliseconds 500
-        $app.Refresh()
     }
-    if (!$ready) { throw 'Desktop window or mailbox service failed to start' }
+    if (!$ready) { throw "Desktop startup timed out after 90 seconds ($previous)" }
     if (!$status.vault) { throw 'Windows protected session storage unavailable' }
     if (!$app.CloseMainWindow() -or !$app.WaitForExit(15000)) { throw 'Desktop shutdown failed' }
 } finally {

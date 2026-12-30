@@ -1,5 +1,6 @@
 import {
   mailSummaries,
+  receivedAt,
   summaryFields,
   folderOperation,
   threadFields,
@@ -26,7 +27,7 @@ const clean = (value) =>
 function header(id, from, subject, date) {
   if (typeof id !== "string" || !id || id.length > 1000)
     throw Error("identifier");
-  const time = Date.parse(date);
+  const time = typeof date === "number" ? date : Date.parse(date);
   return {
     id,
     from: clean(from),
@@ -133,7 +134,12 @@ async function arrivals(client, { epoch, after, through }) {
 }
 async function hydrate(client, epoch, recent, old, limit, hasMore) {
   const missing = recent
-    .filter((x) => !old.has(String(x.uid)))
+    .filter(
+      (x) =>
+        !old.has(String(x.uid)) ||
+        (old.get(String(x.uid)).date == null &&
+          !old.get(String(x.uid)).checkedDate),
+    )
     .map((x) => x.uid);
   if (missing.length) {
     const items = await mailSummaries(
@@ -148,12 +154,13 @@ async function hydrate(client, epoch, recent, old, limit, hasMore) {
         id = String(m.uid);
       old.set(id, {
         ...threadFields(m),
+        ...(receivedAt(m) == null ? { checkedDate: true } : {}),
         ...summaryFields(m),
         ...header(
           id,
           e.from?.[0]?.name || e.from?.[0]?.address,
           e.subject,
-          e.date,
+          receivedAt(m) ?? "",
         ),
         ...(e.from?.[0]?.name && e.from[0].address
           ? { sender: clean(e.from[0].address) }

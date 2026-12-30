@@ -118,6 +118,7 @@ export const serverFiles = [
   "src/evidence.ts",
   "src/agent-contract.ts",
   "server/mail/permissions.mjs",
+  "server/mail/chats.mjs",
   "server/ai-stream.ts",
   "server/providers.ts",
   "server/0001_ai.sql",

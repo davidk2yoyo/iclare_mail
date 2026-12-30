@@ -23,6 +23,7 @@ let readAttempts = 0;
 import { mailLayout } from "../server/mail/layout.mjs";
 const newsletter =
   '<table><tr><td style="padding:16px"><h1>Una nueva colección para diciembre</h1><p>Conoce los proyectos que seleccionó nuestro equipo esta semana.</p><a href="https://example.test/cards" style="display:block;text-align:center;background:#1f59dc;color:#fff;padding:14px;border-radius:22px;font-weight:700">Ver la colección</a><img src="https://tracker.invalid/open"><h2>Arquitectura y diseño</h2><p>El nuevo estudio aprovecha la luz natural con grandes ventanales y espacios abiertos.</p></td></tr></table>' +
+  '<table><tr><td></td><td style="padding:32px"><table><tr><td style="padding:24px"><table><tr><td style="padding:30px">Importe<h2>$50.00</h2></td><td>Factura</td></tr></table></td></tr></table></td><td></td></tr></table>' +
   "<p>Contenido adicional de la selección semanal.</p>".repeat(16);
 
 const start = () =>
@@ -408,7 +409,7 @@ try {
     .evaluateAll((icons) => Promise.all(icons.map((i) => i.decode())));
   assert.equal(await options.locator("img").count(), 7);
   await check("ai-dark");
-  assert.equal(await page.locator(".aiCenter select").count(), 0);
+  assert.equal(await page.locator(".aiCenter .centerGrid select").count(), 0);
   await page.locator("#apiKey").fill(fake);
   await button("Verificar modelo").click();
   assert.equal(aiCalls.length, 0);
@@ -491,6 +492,16 @@ try {
   await page
     .getByLabel("Firma", { exact: true })
     .fill("Alex Torres\nDirección de diseño · Estudio Sur");
+  page.once("dialog", (d) => d.accept());
+  await button("Mejorar con IA").click();
+  await page.locator(".signatureIdea").waitFor();
+  assert.match(aiCalls.at(-1).body, /Alex Torres/);
+  assert.doesNotMatch(aiCalls.at(-1).body, /alex@example.test/);
+  await check("signature-idea");
+  await page
+    .locator(".signatureIdea")
+    .getByRole("button", { name: "Descartar" })
+    .click();
   await button("Guardar firma").click();
   await page.getByText("Firma guardada.").waitFor();
   mail.close();
@@ -498,6 +509,15 @@ try {
   await page.reload();
   await page.locator(".liveRow").first().click();
   await page.locator(".mailDocument h1").waitFor();
+  const amount = page.locator(".mailDocument h2").filter({ hasText: "$50.00" });
+  const checkReceipt = async () =>
+    assert.ok(
+      await amount.evaluate(
+        (el) =>
+          el.clientHeight < 2 * parseFloat(getComputedStyle(el).lineHeight),
+      ),
+    );
+  await checkReceipt();
   await check("reader");
   await button("Responder a todos").click();
   assert.equal(
@@ -521,9 +541,11 @@ try {
         el.closest(".liveReader").getBoundingClientRect().top - 1,
     ),
   );
+  await check("reader-assistant");
   await page.locator(".liveReader").evaluate((el) => (el.scrollTop = 0));
   await button("Modo oscuro").click();
   await page.setViewportSize({ width: 390, height: 820 });
+  await checkReceipt();
   await check("reader-phone");
   await button("Responder").click();
   const editor = page.locator(".liveEditor");
@@ -607,11 +629,16 @@ try {
   await check("composer-light");
   await page.keyboard.press("Escape");
   // Exercise independent webviews with the same ephemeral launch capability.
-  await page.addInitScript(() => {
+  await page.context().addInitScript(() => {
     window.__iclareWindows = false;
+    window.__iclareFrame = true;
   });
   await page.reload();
   await page.locator(".liveRow").first().waitFor();
+  await page
+    .locator(".windowFrame")
+    .getByRole("button", { name: "Minimizar", exact: true })
+    .waitFor();
   async function openEditor() {
     const opened = page.waitForEvent("popup");
     await button("Redactar").click();
@@ -622,6 +649,21 @@ try {
   }
   const one = await openEditor();
   await one.locator(".ProseMirror").fill("Primer borrador");
+  await one.setViewportSize({ width: 1100, height: 760 });
+  await one.locator(".composeTools input[type=file]").setInputFiles({
+    name: "propuesta.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("ejemplo"),
+  });
+  await one.locator(".filePill").waitFor();
+  assert.ok(
+    await one
+      .locator(".composeTools")
+      .evaluate((el) => el.getBoundingClientRect().top > innerHeight * 0.65),
+  );
+  if (process.env.MAIL_SHOTS)
+    await one.screenshot({ path: "screens/new-window.png" });
+  await one.locator(".filePill").click();
   const two = await openEditor();
   await two.locator(".ProseMirror").fill("Segundo borrador");
   assert.equal(

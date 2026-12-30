@@ -1,5 +1,16 @@
 # Design references
 
+## 0.34 · Correo de escritorio y Clara
+
+Patrones observados en Mobbin y adaptados a iClare Mail. Las capturas de terceros quedan fuera del producto.
+
+- [Superhuman Mail](https://mobbin.com/screens/28015fb0-2df9-4c7f-a6de-534bb84067c6?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) y [Front](https://mobbin.com/screens/9743256b-dd7b-46a2-9a8a-a11598e3cc75?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) agrupan las herramientas de envío. Adjuntos y programación tienen una franja propia al pie para que se distinga lo que recibe el destinatario.
+- [Notion Mail](https://mobbin.com/screens/420e47f2-c1d2-43dc-94b4-0aa793d2ea62?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) y [Front](https://mobbin.com/screens/b701a2e5-bd01-4443-b9fb-33e4886e28ff?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) mantienen los criterios cerca de la lista. En iClare las fechas se filtran desde la búsqueda. La paleta identifica las preferencias visuales. Las carpetas se eligen por ruta y las etiquetas locales tienen sugerencias.
+- [ChatGPT](https://mobbin.com/screens/aa10c227-727c-4f1c-b628-c219f29cbfb8?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) y [Remote](https://mobbin.com/screens/0bcf6705-7614-4e61-a3ca-40acb5cd7e3a?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) facilitan reabrir temas anteriores. Las pestañas de Clara muestran los últimos temas del buzón activo y el historial permite recuperar o eliminar los demás.
+- [Pipedrive](https://mobbin.com/screens/b5baec3a-d198-46fd-8b21-1d0b123334dd?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) inspira la revisión de sugerencias. La firma propuesta puede descartarse o editarse antes de guardarla.
+
+El color del buzón aparece en la selección y el ambiente del centro de comandos. Las áreas de escritura y lectura conservan el contraste del tema. El marco integrado se limita a Windows.
+
 ## 0.32 · Centro de comandos
 
 Las capturas de referencia aportadas por el propietario guían la composición en ambos temas. Se recuperan la identidad orbital, las ondas, el cuadro de instrucciones, las tarjetas de prioridad y agentes y el selector superior. El patrón de reglas progresivas ya estudiado se aplica a los campos de horario y condiciones. La cuenta unificada exige una elección explícita. En pantallas pequeñas se abre la navegación desde Carpetas. Todos los iconos de marca proceden de los recursos locales.

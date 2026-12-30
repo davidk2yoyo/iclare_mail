@@ -27,13 +27,20 @@ import { Dictation } from "./Dictation";
 import type { AiPart } from "./AiCenter";
 
 export type Space =
-  "home" | "mail" | "agents" | "automation" | "activity" | "approval";
+  | "home"
+  | "mail"
+  | "agents"
+  | "automation"
+  | "activity"
+  | "approval"
+  | "integrations";
 export function titles(t: Tr) {
   return {
     home: t("Command Center", "Centro de comandos"),
     mail: t("Mail", "Correo"),
     agents: t("Agents", "Agentes"),
     automation: t("Automations", "Automatizaciones"),
+    integrations: t("Integrations", "Integraciones"),
     activity: t("Activity", "Actividad"),
     approval: t("Approvals", "Aprobaciones"),
   };
@@ -89,10 +96,7 @@ export function WorkspaceLinks({ go, t, settings, account, view }: Navigation) {
         <Settings2 size={17} />
         {t("AI settings", "Ajustes de IA")}
       </button>
-      <button onClick={() => settings("connect")}>
-        <Plug size={17} />
-        {t("Integrations", "Integraciones")}
-      </button>
+      {link("integrations", Plug)}
       {link("activity", Activity)}
     </>
   );
@@ -148,7 +152,7 @@ export function agents(t: Tr) {
         "Extrae datos de facturas y crea recordatorios",
       ),
       "factura|invoice",
-      "extract,remind",
+      "extract,remind,label",
     ],
     [
       t("Follow-up Agent", "Agente de seguimiento"),
@@ -208,7 +212,7 @@ export function agents(t: Tr) {
     match,
     steps: steps.split(","),
     trigger: i === 2 ? "delay" : i === 5 ? "friday" : "arrival",
-    target: "",
+    target: steps.split(",").includes("label") ? t("Invoices", "Facturas") : "",
     es: t("en", "es") === "es",
   }));
 }

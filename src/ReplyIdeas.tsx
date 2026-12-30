@@ -1,3 +1,4 @@
+import { MessagesSquare, ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Tr } from "./AiSession";
 import { useReplies } from "./MyReplies";
@@ -120,7 +121,9 @@ export function ReplyIdeas({
       open={["suggest", "draft"].includes(settings.levels[kind])}
     >
       <summary>
+        <MessagesSquare size={17} aria-hidden />
         {tr("Reply ideas", "Ideas para responder")} · {p.name}
+        <ChevronDown size={15} aria-hidden />
       </summary>
       <label>
         {tr("Using", "Usando")}{" "}

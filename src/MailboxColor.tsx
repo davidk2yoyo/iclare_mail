@@ -49,15 +49,40 @@ export function MailboxColor({
 }) {
   const label = tr("Inbox color for ", "Color de bandeja de ") + address;
   return (
-    <label className="inboxPaint" title={label}>
-      <i style={{ backgroundColor: value }} aria-hidden="true" />
-      Color
-      <input
-        type="color"
-        aria-label={label}
-        value={value}
-        onInput={(event) => onChange(event.currentTarget.value)}
-      />
-    </label>
+    <>
+      <label className="inboxPaint" title={label}>
+        <i style={{ backgroundColor: value }} aria-hidden="true" />
+        Color
+        <input
+          type="color"
+          aria-label={label}
+          value={value}
+          onInput={(event) => onChange(event.currentTarget.value)}
+        />
+      </label>
+      <div
+        className="accountSwatches"
+        role="group"
+        aria-label={tr("Account colors", "Colores de cuenta")}
+      >
+        {palette.map((hex, i) => {
+          const name = tr(
+            ["Ocean", "Lagoon", "Violet", "Sunset", "Rose", "Forest"][i],
+            ["Océano", "Laguna", "Violeta", "Atardecer", "Rosa", "Bosque"][i],
+          );
+          return (
+            <button
+              type="button"
+              key={hex}
+              title={name}
+              aria-label={name}
+              aria-pressed={hex === value}
+              style={{ "--hue": hex } as React.CSSProperties}
+              onClick={() => onChange(hex)}
+            />
+          );
+        })}
+      </div>
+    </>
   );
 }

@@ -5,6 +5,15 @@ import type { Tr } from "./AiSession";
 import { request } from "./MailConnections";
 import type { useFolders } from "./MailFolders";
 import type { Filters } from "./mail-tools";
+function rangeDate(offset: number) {
+  const date = new Date();
+  date.setDate(date.getDate() - offset);
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
 type Saved = { key: string; name: string; filters: Filters; folder: string };
 export function SearchMail({
   state: s,
@@ -167,6 +176,7 @@ export function SearchMail({
           onClick={() => toggle(!open)}
         >
           <SlidersHorizontal size={15} />
+          <span>{tr("Filters", "Filtros")}</span>
           {!active && items.length > 0 && <small>{items.length}</small>}
         </button>
         {filters && Object.keys(filters).length > 0 && (
@@ -288,6 +298,28 @@ export function SearchMail({
             }
           }}
         >
+          <div className="searchDates">
+            <strong>{tr("Date", "Fecha")}</strong>
+            {[1, 7, 30].map((days) => (
+              <button
+                key={days}
+                type="button"
+                aria-pressed={
+                  fields.since === rangeDate(days - 1) &&
+                  fields.before === rangeDate(-1)
+                }
+                onClick={() =>
+                  edit({
+                    ...fields,
+                    since: rangeDate(days - 1),
+                    before: rangeDate(-1),
+                  })
+                }
+              >
+                {days === 1 ? tr("Today", "Hoy") : days + tr(" days", " días")}
+              </button>
+            ))}
+          </div>
           {!!items.length && (
             <div className="savedFinds">
               <strong>{tr("Saved searches", "Búsquedas guardadas")}</strong>

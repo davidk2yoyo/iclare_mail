@@ -53,6 +53,8 @@ export const defaults: Preferences = {
 };
 export type Profile = Preferences & {
   nativeVoice?: boolean;
+  mailbox?: string;
+  independent?: boolean;
   localRuntime: boolean;
   protectedAi: boolean;
   keys: ProviderId[];

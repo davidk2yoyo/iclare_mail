@@ -31,7 +31,33 @@ export function threadFields(m) {
       : {}),
   };
 }
+// Mail servers may omit the Date envelope field or return a non-ISO string.
+export function receivedAt(m) {
+  const raw = String(m.headers ?? "").match(/^date:[ \t]*([^\r\n]+)/im)?.[1];
+  for (const value of [m.envelope?.date, raw, m.internalDate]) {
+    if (!value) continue;
+    const time = new Date(value).getTime();
+    if (Number.isFinite(time)) return time;
+  }
+  return null;
+}
+export function decodePreview(bytes, charset) {
+  // Some senders declare Latin-1 but send UTF-8. Prefer valid UTF-8 in this case.
+  if (/^(?:iso-8859-1|latin-?1|us-ascii|windows-1252)$/i.test(charset || "")) {
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {}
+  }
+  try {
+    return new TextDecoder(charset || "utf-8", { fatal: true }).decode(bytes, {
+      stream: true,
+    });
+  } catch {
+    return new TextDecoder("windows-1252").decode(bytes);
+  }
+}
 export const threadHeaders = [
+  "Date",
   "References",
   "List-Id",
   "Return-Path",
@@ -48,6 +74,7 @@ export async function mailSummaries(
   const fields = {
     uid: true,
     envelope: true,
+    internalDate: true,
     headers: threadHeaders,
     ...(flags ? { flags: true } : {}),
   };
@@ -114,8 +141,7 @@ export async function mailSummaries(
                       "latin1",
                     )
                   : raw;
-            const text = new TextDecoder(p.parameters?.charset || "utf-8")
-              .decode(bytes)
+            const text = decodePreview(bytes, p.parameters?.charset)
               .replace(/[\s\p{Cc}\p{Cf}]+/gu, " ")
               .trim()
               .slice(0, 140)
@@ -290,7 +316,7 @@ const folderRow = (m) => ({
     .join(", ")
     .slice(0, 320),
   subject: m.envelope?.subject || "",
-  date: +m.envelope?.date || null,
+  date: receivedAt(m),
   unread: !m.flags.has("\\Seen"),
   flagged: m.flags.has("\\Flagged"),
   ...threadFields(m),

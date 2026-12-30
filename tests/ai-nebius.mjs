@@ -284,3 +284,22 @@ test("The Friday digest sends senders and subjects, never message text", async (
   assert.match(e.summary, /1 mensajes[^]*Ana pide/);
   assert.doesNotMatch(t.calls[0].body.messages[0].content, /antes del viernes/);
 });
+
+test("A previous grant cannot call a provider after the profile revision changes", async () => {
+  const t = await agent();
+  t.plan.ai.revision = crypto.randomUUID();
+  await t.engine.run({ id, op: "create", plan: t.plan, confirm: true });
+  await t.engine.receive(id, a, before, snap);
+  assert.equal(t.calls.length, 0);
+  assert.equal(t.read().events[0].reason, "stale");
+  assert.equal(t.writes(), 0);
+});
+
+test("Returning to the shared profile cannot revive a legacy agent grant", async () => {
+  const t = await agent();
+  await t.engine.run({ id, op: "create", plan: t.plan, confirm: true });
+  t.engine.revokeAi(id);
+  await t.engine.receive(id, a, before, snap);
+  assert.equal(t.calls.length, 0);
+  assert.equal(t.read().events[0].reason, "stale");
+});

@@ -8,7 +8,7 @@ import {
   PanelLeftOpen,
   Maximize2,
   Minimize2,
-  Settings2,
+  Palette,
 } from "lucide-react";
 import { MailFilters } from "./MailFilters";
 import { Panel } from "./FolderPicker";
@@ -46,7 +46,7 @@ import { inboxAgent } from "./inbox-agent";
 import { Automations } from "./Automations";
 import { MailAgent } from "./MailAgent";
 import { Fragment, useState, useEffect, useRef, useMemo } from "react";
-import type { Tr } from "./AiSession";
+import { MailboxAi, type Tr } from "./AiSession";
 import { SymbolIcon as Icon } from "./Icons";
 import { Avatar } from "./ui";
 import { request, type Account, type Header } from "./MailConnections";
@@ -64,6 +64,7 @@ type WindowData = {
 };
 type Inbox = { accounts: Account[]; windows: Record<string, WindowData> };
 
+import { ClaraConnect } from "./ClaraConnect";
 import { retainChats } from "./MailChat";
 type LiveProps = {
   /** The desktop app has a single bar, so its logo and options live here. */
@@ -205,12 +206,22 @@ function Mailbox({
   }, [available, owner, saved, restore]);
   const senders = useMemo(
     () =>
-      box?.accounts.filter(
-        (a) =>
-          a.kind === "smtp" &&
-          (!owner || a.address.toLowerCase() === owner.address.toLowerCase()),
-      ) ?? [],
-    [box?.accounts, owner],
+      box?.accounts
+        .filter(
+          (a) =>
+            a.kind === "smtp" &&
+            (!owner || a.address.toLowerCase() === owner.address.toLowerCase()),
+        )
+        .map((a) => {
+          const sources = accounts.filter(
+            (m) => m.address.toLowerCase() === a.address.toLowerCase(),
+          );
+          return {
+            ...a,
+            aiInbox: sources.length === 1 ? sources[0].id : undefined,
+          };
+        }) ?? [],
+    [box?.accounts, owner, accounts],
   );
   const rows: Row[] = useMemo(
     () =>
@@ -238,7 +249,7 @@ function Mailbox({
       folders.home();
       search("");
       browse(undefined);
-      workspace(false);
+      if (desk) minimize(true);
       template(undefined);
     }
     navigate(next);
@@ -680,13 +691,16 @@ function Mailbox({
         {
           initial,
           source: context,
-          accounts: senders.map(({ id, kind, address, host, signature }) => ({
-            id,
-            kind,
-            address,
-            host,
-            signature,
-          })),
+          accounts: senders.map(
+            ({ id, kind, address, host, signature, aiInbox }) => ({
+              aiInbox,
+              id,
+              kind,
+              address,
+              host,
+              signature,
+            }),
+          ),
         },
         () =>
           note(
@@ -1080,7 +1094,7 @@ function Mailbox({
       />
     </label>
   );
-  return (
+  const content = (
     <div
       className={
         "liveMail" +
@@ -1413,7 +1427,28 @@ function Mailbox({
                   <div className="spaceStudio desk">
                     <h2>{titles(tr)[view]}</h2>
                     <p>{owner?.address}</p>
-                    {owner?.kind === "imap" ? (
+                    {view === "integrations" ? (
+                      <div className="claraPane integrationHub">
+                        <div className="deskLine">
+                          <button
+                            className="outline"
+                            onClick={() => go("mail")}
+                          >
+                            {tr("Back to mail", "Volver al correo")}
+                          </button>
+                          <button className="outline" onClick={setup}>
+                            {tr("Manage accounts", "Gestionar cuentas")}
+                          </button>
+                        </div>
+                        <p>
+                          {tr(
+                            "External assistants use the connections you authorize on this device.",
+                            "Los asistentes externos usan las conexiones que autorices en este equipo.",
+                          )}
+                        </p>
+                        <ClaraConnect tr={tr} accounts={available} />
+                      </div>
+                    ) : owner?.kind === "imap" ? (
                       <Studio
                         {...deskProps}
                         key={owner.id + view}
@@ -1525,7 +1560,8 @@ function Mailbox({
                           aria-expanded={options}
                           onClick={() => setOptions(!options)}
                         >
-                          <Settings2 size={16} />
+                          <Palette size={16} />
+                          <span>{tr("Customize", "Personalizar")}</span>
                         </button>
                       )}
                     </div>
@@ -1923,62 +1959,64 @@ function Mailbox({
                           }}
                         />
                       )}
-                      <LiveReader
-                        actions={
-                          folders.on &&
-                          selected.a.kind === "imap" && (
-                            <div className="messageActions">
-                              <MailTools
-                                state={folders}
-                                rows={[selected]}
-                                tr={tr}
-                                snooze={() => schedule(true)}
-                              />
-                              {makeFilter(selected, true)}
-                            </div>
-                          )
-                        }
-                        viewButton={
-                          !narrow &&
-                          restore && (
-                            <button
-                              className="wideRead"
-                              title={readLabel}
-                              aria-label={readLabel}
-                              aria-pressed={reading}
-                              onClick={() => expand(!reading)}
-                            >
-                              {reading ? (
-                                <Minimize2 size={17} />
-                              ) : (
-                                <Maximize2 size={17} />
-                              )}
-                            </button>
-                          )
-                        }
-                        key={active}
-                        {...{
-                          visible,
-                          selected,
-                          load,
-                          date,
-                          clear,
-                          senders,
-                          body,
-                          compose,
-                          copies,
-                          setup,
-                          inline,
-                          composer,
-                          color,
-                          loading,
-                          issue,
-                          restore,
-                          folders,
-                          tr,
-                          active,
-                        }}
-                      />
+                      <MailboxAi mailbox={restore ? selected.a.id : undefined}>
+                        <LiveReader
+                          actions={
+                            folders.on &&
+                            selected.a.kind === "imap" && (
+                              <div className="messageActions">
+                                <MailTools
+                                  state={folders}
+                                  rows={[selected]}
+                                  tr={tr}
+                                  snooze={() => schedule(true)}
+                                />
+                                {makeFilter(selected, true)}
+                              </div>
+                            )
+                          }
+                          viewButton={
+                            !narrow &&
+                            restore && (
+                              <button
+                                className="wideRead"
+                                title={readLabel}
+                                aria-label={readLabel}
+                                aria-pressed={reading}
+                                onClick={() => expand(!reading)}
+                              >
+                                {reading ? (
+                                  <Minimize2 size={17} />
+                                ) : (
+                                  <Maximize2 size={17} />
+                                )}
+                              </button>
+                            )
+                          }
+                          key={active}
+                          {...{
+                            visible,
+                            selected,
+                            load,
+                            date,
+                            clear,
+                            senders,
+                            body,
+                            compose,
+                            copies,
+                            setup,
+                            inline,
+                            composer,
+                            color,
+                            loading,
+                            issue,
+                            restore,
+                            folders,
+                            tr,
+                            active,
+                          }}
+                        />
+                      </MailboxAi>
                     </>
                   )}
                 </section>
@@ -2064,4 +2102,5 @@ function Mailbox({
       {draft && !inline && composer}
     </div>
   );
+  return <MailboxAi mailbox={owner?.id}>{content}</MailboxAi>;
 }

@@ -1,5 +1,9 @@
 # Agent contract
 
+## Desktop 0.34 · Agent grants
+
+New AI grants bind the mailbox workflow to the current profile revision, provider, model and daily budget. The runtime rechecks before invoking the provider. A stale grant stops the AI step and needs explicit editing and authorization. Legacy grants without revisions only work on the shared profile until a scope change. Returning to the shared profile does not revive them. Pending mail operations retain their original target checks.
+
 ## 0.32 desktop changes
 
 Clara includes `scope` alongside `tool` and `args` on the local tools route. For a filter, preview the planned destination and creation flag, then supply the returned one-use ticket with unchanged terms and destination. A changed preview requires a fresh review. The separate workflow route supports enable, disable, update and acknowledge in addition to the previous operations. Acknowledgement only records human verification of an uncertain result.

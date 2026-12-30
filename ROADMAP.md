@@ -1,5 +1,11 @@
 # iClare Mail · Estado del producto y prioridades
 
+## 0.34.0 · Revisión de perfiles de IA
+
+En Windows quedan por comprobar el marco con distintas escalas de pantalla, el historial tras reiniciar con una cuenta guardada y las fechas en carpetas antiguas de servidores reales. La reparación inicial de la copia local cubre hasta 100 resúmenes recientes por carpeta.
+
+Validar con dos cuentas autorizadas en Windows la separación de claves, los límites y la renovación de permisos al cambiar de modelo. La firma del instalador, los permisos OAuth de escritura y los resúmenes de periodos largos siguen pendientes.
+
 ## 0.33.0 · Pruebas con cuentas propias
 
 El cliente de escritorio ya admite verificar conexiones antes de guardar y coordina agentes de llegada con filtros IMAP que cambian la carpeta. La prueba de campo con dos proveedores autorizados sigue pendiente. Próximos puntos de control: permisos OAuth para escritura, claves de IA independientes por cuenta, ejecución de resúmenes sobre periodos largos y firma de Windows. Las reglas heredadas y los filtros del propio proveedor no participan en la espera entre agentes y filtros locales.

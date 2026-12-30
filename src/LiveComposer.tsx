@@ -1,3 +1,4 @@
+import { WindowFrame, framed } from "./WindowFrame";
 import { useOutbox } from "./LiveOutbox";
 import { ExternalLink } from "lucide-react";
 import { WritingArea, type Writing, type TextRange } from "./RichBody";
@@ -9,7 +10,7 @@ import { Dictation } from "./Dictation";
 import { useState, useRef, useEffect } from "react";
 import { request, type Account } from "./MailConnections";
 import { SymbolIcon as Icon } from "./Icons";
-import type { Tr } from "./AiSession";
+import { MailboxAi, type Tr } from "./AiSession";
 
 import { ProfileTools } from "./ReplyIdeas";
 export type Draft = {
@@ -83,6 +84,9 @@ export function LiveComposer({
   const writer = useRef<Writing>(null);
   const [copies, showCopies] = useState(!!(initial.cc || initial.bcc));
   const [include, sign] = useState(initial.includeSignature ?? true);
+  const aiInbox = native
+    ? (form.inbox ?? accounts.find((a) => a.id === form.id)?.aiInbox)
+    : undefined;
   const signature =
     form.personalSignature || accounts.find((a) => a.id === form.id)?.signature;
   const out = useOutbox(
@@ -286,27 +290,31 @@ export function LiveComposer({
       }}
     >
       <div className="liveForm">
-        <div className="liveHead">
-          <img src="/brand/envelope.svg" width="30" alt="" />
-          <h2>{title}</h2>
-          {popout && !out.at && (
+        {detached && framed ? (
+          <WindowFrame tr={tr} title={title} close={cancel} busy={busy} />
+        ) : (
+          <div className="liveHead">
+            <img src="/brand/envelope.svg" width="30" alt="" />
+            <h2>{title}</h2>
+            {popout && !out.at && (
+              <button
+                type="button"
+                aria-label={tr("Open in window", "Abrir en ventana")}
+                onClick={() => popout(out.value)}
+              >
+                <ExternalLink size={17} />
+              </button>
+            )}
             <button
               type="button"
-              aria-label={tr("Open in window", "Abrir en ventana")}
-              onClick={() => popout(out.value)}
+              aria-label={tr("Close", "Cerrar")}
+              disabled={busy}
+              onClick={cancel}
             >
-              <ExternalLink size={17} />
+              <Icon name="x" />
             </button>
-          )}
-          <button
-            type="button"
-            aria-label={tr("Close", "Cerrar")}
-            disabled={busy}
-            onClick={cancel}
-          >
-            <Icon name="x" />
-          </button>
-        </div>
+          </div>
+        )}
         <form
           inert={!!out.at || busy}
           className="liveFields"
@@ -323,6 +331,7 @@ export function LiveComposer({
             ) : (
               <select
                 required
+                disabled={dictating || assistant}
                 value={form.id}
                 onChange={(e) => {
                   sign(true);
@@ -452,30 +461,33 @@ export function LiveComposer({
             </>
           )}
         </form>
+        {native && !preview && !out.at && <div inert={busy}>{out.tools}</div>}
         {error && <p role="alert">{error}</p>}
         {!preview && assistant && (
-          <WritingAssistant
-            inbox={form.inbox}
-            guide={form.guide}
-            body={range?.text ?? form.text}
-            selected={!!range}
-            reply={range ? undefined : source}
-            tr={tr}
-            first={form.contact ?? ""}
-            subject={form.subject}
-            to={form.to}
-            close={() => {
-              selectRange(undefined);
-              assist(false);
-            }}
-            apply={(value, subject) =>
-              subject
-                ? edit({ ...form, subject: value })
-                : range
-                  ? range.apply(value)
-                  : writer.current?.replace(value)
-            }
-          />
+          <MailboxAi mailbox={aiInbox}>
+            <WritingAssistant
+              inbox={aiInbox ?? form.inbox}
+              guide={form.guide}
+              body={range?.text ?? form.text}
+              selected={!!range}
+              reply={range ? undefined : source}
+              tr={tr}
+              first={form.contact ?? ""}
+              subject={form.subject}
+              to={form.to}
+              close={() => {
+                selectRange(undefined);
+                assist(false);
+              }}
+              apply={(value, subject) =>
+                subject
+                  ? edit({ ...form, subject: value })
+                  : range
+                    ? range.apply(value)
+                    : writer.current?.replace(value)
+              }
+            />
+          </MailboxAi>
         )}
         {out.at ? (
           out.undo
@@ -498,12 +510,14 @@ export function LiveComposer({
                   <Icon name="sparkles" />
                   {tr("Write with AI", "Escribir con IA")}
                 </button>
-                <Dictation
-                  tr={tr}
-                  label={tr("Dictate message", "Dictar mensaje")}
-                  onActive={record}
-                  insert={(text) => writer.current?.insert(text)}
-                />
+                <MailboxAi mailbox={aiInbox}>
+                  <Dictation
+                    tr={tr}
+                    label={tr("Dictate message", "Dictar mensaje")}
+                    onActive={record}
+                    insert={(text) => writer.current?.insert(text)}
+                  />
+                </MailboxAi>
               </>
             )}
             <small>

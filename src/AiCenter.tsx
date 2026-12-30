@@ -1,5 +1,5 @@
 import { AiCheck } from "./AiCheck";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Brand, SymbolIcon as I } from "./Icons";
 import {
   defaults,
@@ -37,6 +37,8 @@ export function AiCenter({
   tr,
   initial,
   initialDictation = false,
+  scopeControl,
+  changingScope,
   onEdit,
   native = false,
   start,
@@ -44,6 +46,8 @@ export function AiCenter({
 }: {
   /** The installed app: every AI setting is here and nowhere else. */
   native?: boolean;
+  scopeControl?: ReactNode;
+  changingScope?: boolean;
   start?: AiPart;
   replies?: () => void;
   onEdit?: (dirty: boolean, busy: boolean) => void;
@@ -51,7 +55,7 @@ export function AiCenter({
   initial?: ProviderId;
   initialDictation?: boolean;
 }) {
-  const { profile, pending, refresh, save, invoke } = useAi();
+  const { profile, pending, refresh, save, invoke, mailbox } = useAi();
   const [dictation, setDictation] = useState(initialDictation);
   const [selection, select] = useState<Preferences["writer"] | undefined>(
     initial,
@@ -64,7 +68,7 @@ export function AiCenter({
   const [assigned, assign] = useState(false);
   const [part, open] = useState<AiPart | undefined>(native ? start : undefined);
   const [accounts, setAccounts] = useState<Account[]>([]);
-  const [auto, setAuto] = useState(() => claraAuto());
+  const [auto, setAuto] = useState(() => claraAuto(mailbox ?? ""));
   useEffect(() => {
     if (native)
       void request<Status>("status").then(
@@ -341,17 +345,16 @@ export function AiCenter({
   return (
     <div className="history studio aiCenter">
       <h1>{tr("AI settings", "Configuración de IA")}</h1>
-      <p>
-        {native
-          ? tr(
-              "Everything about AI is set here, for Clara and for all your accounts.",
-              "Todo lo de la IA se configura aquí, para Clara y para todas tus cuentas.",
-            )
-          : tr(
-              "Choose how iClare writes and transcribes for your profile across mailboxes.",
-              "Elige cómo redactar y transcribir en todos los buzones de tu perfil.",
-            )}
-      </p>
+      {native ? (
+        scopeControl
+      ) : (
+        <p>
+          {tr(
+            "Choose how iClare writes and transcribes for your profile across mailboxes.",
+            "Elige cómo redactar y transcribir en todos los buzones de tu perfil.",
+          )}
+        </p>
+      )}
       {!native &&
         profile &&
         profile.writer === "demo" &&
@@ -368,7 +371,7 @@ export function AiCenter({
             </button>
           </div>
         )}
-      <div className="centerGrid">
+      <div className="centerGrid" inert={changingScope}>
         <div className="providerRail">
           <section className="glass">
             <button
@@ -477,8 +480,9 @@ export function AiCenter({
           <ClaraSettings
             tr={tr}
             accounts={accounts}
+            mailbox={mailbox}
             replies={replies}
-            changed={() => setAuto(claraAuto())}
+            changed={() => setAuto(claraAuto(mailbox ?? ""))}
           />
         ) : part === "connect" ? (
           <div className="glass claraPane">

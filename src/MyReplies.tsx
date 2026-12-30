@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Plus, History, Save, Sparkles } from "lucide-react";
 import { request, type Status } from "./MailConnections";
-import { type Tr, useAi, errorText } from "./AiSession";
+import { MailboxAi, type Tr, useAi, errorText } from "./AiSession";
 import {
   type Preferences,
   type Style,
@@ -64,7 +64,11 @@ export function MyReplies({ tr }: { tr: Tr }) {
     void request<Status>("status").then((s) => {
       const list = s.accounts.filter((a) => a.kind !== "smtp");
       set(list);
-      pick(list[0]?.id ?? "");
+      pick(
+        list.find((a) => a.id === localStorage.getItem("mail.active"))?.id ??
+          list[0]?.id ??
+          "",
+      );
     });
   }, []);
   return (
@@ -84,7 +88,9 @@ export function MyReplies({ tr }: { tr: Tr }) {
         </select>
       </div>
       {id ? (
-        <Settings key={id} id={id} tr={tr} />
+        <MailboxAi mailbox={id}>
+          <Settings key={id} id={id} tr={tr} />
+        </MailboxAi>
       ) : (
         <p>
           {tr(

@@ -1,5 +1,9 @@
 # Security boundary
 
+## Desktop 0.34 · Profile lifecycle
+
+Profiles are an isolation feature within one trusted local OS session. They do not authenticate separate people sharing that session. A mailbox ID alone cannot authorize AI. The native boundary validates the launch capability, the gateway requires an active incoming account and writes check the selected viewer and revision. Scope changes additionally require explicit confirmation. Changing scope revokes stored reading permissions and workflow grants for the selected account. Disconnect removes its independent row. Removal is logical and cannot erase old backups or recall data already sent. Shared credentials remain until removed separately.
+
 ## Desktop 0.33 · Testing a connection
 
 Only manual desktop setup offers `POST /api/mail/probe`. It requires the same approved host, secure port and local request checks as setup, rejects saved account IDs and save/enable flags, and constructs its own operation. Credentials are used to authenticate with the named server. IMAP opens INBOX read-only on a separate connection, POP3 uses NOOP and SMTP calls verify. No mail is fetched, no draft is accepted for delivery, and credentials never enter the session registry, copy or connection pool through this route. The form retains them in memory for retry or save. The response exposes the protocol or a normalized error.

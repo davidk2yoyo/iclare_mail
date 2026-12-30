@@ -87,13 +87,23 @@ function grant(v) {
       v.daily >= 1 &&
       v.daily <= 100,
   );
-  return { provider: v.provider, model: v.model, daily: v.daily };
+  check(
+    v.revision === undefined ||
+      (typeof v.revision === "string" && /^[a-f0-9-]{36}$/.test(v.revision)),
+  );
+  return {
+    provider: v.provider,
+    model: v.model,
+    daily: v.daily,
+    ...(v.revision ? { revision: v.revision } : {}),
+  };
 }
 const smart = ["classify", "summary", "extract", "reply", "sort"];
 const reasons = [
   "credential",
   "missing",
   "model",
+  "stale",
   "space",
   "unusable",
   "empty",
@@ -215,18 +225,30 @@ export function workflows(
     return true;
   }
   /** Ask the allowed provider. Nothing it answers can act on the mailbox. */
-  async function think(p, brief, before) {
+  async function think(id, p, brief, before) {
     if (!p.ai || !ai) return;
-    const now = await ai.current();
+    const client = ai.forAccount?.(id, accounts.get(id)?.remember) ?? ai;
+    const now = await client.current();
+    if (
+      (client.independent && !p.ai.revision) ||
+      (p.ai.revision && p.ai.revision !== now?.revision)
+    )
+      throw new AiError("stale");
     if (now?.provider !== p.ai.provider || now.model !== p.ai.model) return;
     before();
     try {
-      return await ai.write({
-        ...brief,
-        ...(p.instructions ? { text: p.instructions + "\n" + brief.text } : {}),
-        provider: p.ai.provider,
-        language: p.es ? "es" : "en",
-      });
+      return await client.write(
+        {
+          ...brief,
+          ...(p.instructions
+            ? { text: p.instructions + "\n" + brief.text }
+            : {}),
+          provider: p.ai.provider,
+          language: p.es ? "es" : "en",
+        },
+        undefined,
+        now.revision,
+      );
     } catch (e) {
       throw new AiError(e.message);
     }
@@ -281,6 +303,7 @@ export function workflows(
     );
     const answer = wanted
       ? await think(
+          id,
           p,
           {
             task: "agent",
@@ -512,6 +535,7 @@ export function workflows(
           .slice(0, 220),
       );
     const text = await think(
+      id,
       p,
       {
         task: "summary",
@@ -930,5 +954,12 @@ export function workflows(
       : undefined;
     return { held, through, epoch: snap.epoch };
   }
-  return { receive, reserve, run, active, list, paused };
+  function revokeAi(id) {
+    const state = get(id);
+    // Switching back to a previous profile must not revive an old grant.
+    for (const plan of [...state.jobs, ...state.events.map((e) => e.plan)])
+      if (plan?.ai) plan.ai.revision = "revoked";
+    save(id, state);
+  }
+  return { receive, reserve, run, active, list, paused, revokeAi };
 }

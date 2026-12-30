@@ -1,5 +1,14 @@
 # Conexiones de correo e IA en iClare Mail
 
+## 0.34.0 · IA por cuenta en escritorio
+
+1. Abre **Ajustes → IA → Configurar IA para** y comprueba la dirección. Las cuentas existentes siguen usando el perfil compartido del equipo. Si lo editas, el cambio afecta a todas las cuentas que lo usan.
+2. Antes de introducir una clave exclusiva pulsa **Crear perfil propio** y confirma la dirección. Revisa que aparezca **Perfil propio**. Selecciona modelo y dictado, ajusta el límite diario y guarda. El límite cuenta las solicitudes de este perfil. El proveedor puede aplicar otros límites y costes.
+3. Cambia de cuenta y verifica su perfil. Vuelve al primer buzón y revisa los permisos de Clara. En **Agentes** edita y autoriza de nuevo los agentes con IA tras un cambio de perfil o de configuración. Las acciones que ya necesitan revisión siguen pendientes.
+4. **Usar perfil compartido** elimina el perfil propio tras confirmar. Desconectar también lo elimina. Conserva una copia segura de tus claves fuera de la aplicación.
+
+La persistencia del perfil propio requiere una cuenta guardada y el almacén protegido de Windows. En una sesión temporal, las claves propias se pierden al salir. Si decides guardar esa cuenta más tarde, tendrás un perfil propio vacío y deberás configurar sus claves otra vez. En **Otras IA**, el servidor MCP sigue siendo una opción del equipo.
+
 ## 0.33.0 · Probar dos cuentas en Windows
 
 Usa Windows 10 u 11 x64. Cierra la versión anterior desde el icono junto al reloj con **Salir**. Comprueba el SHA-256 del instalador con PowerShell y compáralo con el de la compilación que descargaste.

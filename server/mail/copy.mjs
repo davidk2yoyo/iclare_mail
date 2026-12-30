@@ -130,6 +130,7 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
         if (!mark) continue;
         if (
           b?.mark &&
+          b.summaryVersion === 2 &&
           b.start === since &&
           JSON.stringify(b.mark) === JSON.stringify(mark) &&
           (mark.modseq || Date.now() - b.at < settle)
@@ -186,11 +187,20 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
     const box = store().batch(() => {
       const box = store().saveBox(id, f.path, state);
       const have = store().flags(box);
+      // Repair the visible window once when upgrading a pre-fallback copy.
+      const repair = new Set(
+        b && b.summaryVersion !== 2
+          ? store()
+              .rows(box, { limit: 100 })
+              .filter((r) => !r.date || /[ÃÂ]/.test(r.snippet ?? ""))
+              .map((r) => Number(r.id))
+          : [],
+      );
       for (const m of seen.marks) {
         const old = have.get(m.uid),
           want = recent.has(m.uid) ? 1 : 0;
         have.delete(m.uid);
-        if (!old) missing.push(m.uid);
+        if (!old || repair.has(m.uid)) missing.push(m.uid);
         else if (old.flags !== m.flags || (want && !old.want)) {
           store().mark(box, m.uid, m.flags, want || old.want);
           touched = true;
@@ -224,7 +234,12 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
       });
       stamp(id, f.path);
     }
-    store().saveBox(id, f.path, { ...state, mark, at: Date.now() });
+    store().saveBox(id, f.path, {
+      ...state,
+      mark,
+      summaryVersion: 2,
+      at: Date.now(),
+    });
   }
   async function texts(id, f, call, alive, j) {
     const b = store().box(id, f.path);
@@ -326,6 +341,7 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
     );
     for (const row of snap.rows) {
       const m = near.get(row.id);
+      if (!row.date && m?.date) row.date = m.date;
       if (!row.snippet && m?.snippet) row.snippet = m.snippet;
     }
   }
