@@ -2,7 +2,9 @@
 
 ## Desktop 0.36.1
 
-With Node 24 and a free port 4198, run `npm run build:desktop`, then `node scripts/desktop-startup.mjs`. Nine fresh Node processes restore four synthetic accounts with 100 encrypted headers each. The medians measure process start through service readiness and through the authenticated inbox response. This excludes native launch, DPAPI, rendering and live providers. For comparison run the same script in a separate build of 395a731 with `--status-first` to include the former session request. Avoid concurrent workloads. These are diagnostics, not CI timing thresholds.
+With Node 24 and a free port 4198, run `npm run build:desktop`, then `node scripts/desktop-startup.mjs`. Nine fresh Node processes restore four synthetic accounts with 100 encrypted headers each. The medians measure process start through service readiness and through the authenticated inbox response. This excludes native launch, DPAPI, rendering and live providers. For comparison run the same script in a separate checkout of 27b3792 with `--status-first` to include the former session request. Avoid concurrent workloads. Use the same worker payload and Node dependencies in both directories to isolate the local service. These diagnostics have no CI timing threshold.
+
+In the Linux development environment with Node 24, the median authenticated inbox response went from 1,984 ms on 27b3792 to 1,257 ms on 50c9a78. Service readiness alone went from 1,781 ms to 1,182 ms. Windows launch time remains unmeasured.
 
 Run `npm run check:mail` with CHROME configured. The EML journey checks for one inbox request at startup. The copy suite verifies that a restart preserves the sync timestamp. The staged runtime smoke test checks dynamically imported providers and the authenticated startup handshake. The macOS shell tests use stand-ins for Apple tools. Validate the real signed package and launch on an Apple Silicon Mac using [the checklist](distribution/FIRMA_MACOS.md).
 
