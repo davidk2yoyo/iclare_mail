@@ -7,14 +7,9 @@ import {
   threadHeaders,
 } from "./folders.mjs";
 import { publicServer } from "./endpoint.mjs";
-import { imapContent, popContent } from "./content.mjs";
 // Desktop-only transports. A sync reads a rolling INBOX window, never bodies.
-import { ImapFlow } from "imapflow";
 import { createHash } from "node:crypto";
 import { connectionPool } from "./pool.mjs";
-import Pop3Command from "node-pop3";
-import nodemailer from "nodemailer";
-import mime from "libmime";
 export const limit = 100;
 const pool = connectionPool();
 export const closeConnections = () => pool.drain();
@@ -38,7 +33,7 @@ function header(id, from, subject, date) {
 function fields(rows, key) {
   return rows.find((h) => h.name.toLowerCase() === key)?.value;
 }
-function parseTop(id, raw) {
+function parseTop(id, raw, mime) {
   const lines = raw
     .split(/\r?\n\r?\n/, 1)[0]
     .replace(/\r?\n[ \t]+/g, " ")
@@ -187,6 +182,7 @@ async function hydrate(client, epoch, recent, old, limit, hasMore) {
   };
 }
 export async function popWindow(client, previous, limit = 20) {
+  const { default: mime } = await import("libmime");
   const total = Number(String(await client.STAT()).split(" ")[0]);
   if (!Number.isSafeInteger(total) || total < 0) throw Error("count");
   const old = new Map(previous?.rows.map((r) => [r.id, r]));
@@ -194,7 +190,7 @@ export async function popWindow(client, previous, limit = 20) {
   for (let i = total; i > Math.max(0, total - limit); i--) {
     const [n, id] = await client.UIDL(i);
     if (Number(n) !== i || !id || id.length > 70) throw Error("uidl");
-    rows.push(old.get(id) ?? parseTop(id, await client.TOP(i, 0)));
+    rows.push(old.get(id) ?? parseTop(id, await client.TOP(i, 0), mime));
   }
   return { epoch: "UIDL", rows };
 }
@@ -241,7 +237,8 @@ export async function imapWork(client, previous, operation, size = 20) {
   if (operation?.before)
     return await imapWindow(client, undefined, limit, operation);
   if (operation?.change) return await changeImap(client, operation);
-  if (operation) return await imapContent(client, operation);
+  if (operation)
+    return (await import("./content.mjs")).imapContent(client, operation);
   return await imapWindow(client, previous, size);
 }
 export async function readSocket(
@@ -265,6 +262,7 @@ export async function readSocket(
   };
   if (kind === "imap") {
     const connect = async () => {
+      const { ImapFlow } = await import("imapflow");
       const client = new ImapFlow({
         ...options,
         port: port ?? 993,
@@ -297,6 +295,7 @@ export async function readSocket(
     return pool.use(key, connect, work);
   }
   if (kind === "pop") {
+    const { default: Pop3Command } = await import("node-pop3");
     const client = new Pop3Command({
       host: target,
       servername: host,
@@ -315,13 +314,17 @@ export async function readSocket(
         await client.NOOP();
         return { epoch: "verify", rows: [] };
       }
-      if (operation) return await popContent(client, operation);
+      if (operation) {
+        const { popContent } = await import("./content.mjs");
+        return await popContent(client, operation);
+      }
       return await popWindow(client, previous, size);
     } finally {
       await client.QUIT().catch(() => {});
     }
   }
   if (kind === "smtp") {
+    const { default: nodemailer } = await import("nodemailer");
     const transport = nodemailer.createTransport({
       ...options,
       port: port ?? 465,

@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -16,6 +16,22 @@ assert.ok(files.some((f) => f.replaceAll("\\", "/") === "pino/pino.js"));
 assert.ok(!files.some((f) => f.endsWith("generate-benchmark-doc.js")));
 const node =
   process.platform === "win32" ? resolve(cwd, "node.exe") : process.execPath;
+// Startup intentionally does not import providers and message parsers.
+// Exercise the shipped dependency graph separately, without credentials.
+execFileSync(
+  node,
+  [
+    "--input-type=module",
+    "-e",
+    `
+  await Promise.all([
+    import("imapflow"), import("node-pop3"), import("nodemailer"),
+    import("libmime"), import("./server/mail/eml.mjs"),
+  ]);
+`,
+  ],
+  { cwd, timeout: 30000 },
+);
 const server = spawn(node, ["server/local.mjs"], {
   cwd,
   env: { ...process.env, ICLARE_DESKTOP: "1" },
@@ -32,14 +48,18 @@ try {
   assert.match(launch, /^[0-9a-f]{64}$/);
   const url = "http://127.0.0.1:4198";
   assert.match(await (await fetch(url)).text(), /assets\/desktop-/);
-  for (const path of ["/api/mail/status", "/api/ai/profile"]) {
+  for (const path of [
+    "/api/mail/status",
+    "/api/mail/inbox",
+    "/api/ai/profile",
+  ]) {
     assert.equal(
       (await fetch(url + path, { headers: { "x-iclare": "1" } })).status,
       403,
     );
   }
   const mail = await (
-    await fetch(url + "/api/mail/status", {
+    await fetch(url + "/api/mail/inbox", {
       headers: {
         "x-iclare": "1",
         "sec-fetch-site": "same-origin",
@@ -49,6 +69,11 @@ try {
   ).json();
   assert.equal(mail.desktop, true);
   assert.deepEqual(mail.accounts, []);
+  assert.deepEqual(mail.windows, {});
+  assert.equal(
+    (await (await fetch(url + "/desktop-ready")).json()).connected,
+    true,
+  );
   if (process.platform === "win32" && process.env.ICLARE_VOICE_FIXTURE) {
     const headers = {
       "x-iclare": "1",

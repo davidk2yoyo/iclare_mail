@@ -63,11 +63,12 @@ type WindowData = {
   epoch: string;
   rows: Header[];
 };
-type Inbox = { accounts: Account[]; windows: Record<string, WindowData> };
+export type Inbox = { accounts: Account[]; windows: Record<string, WindowData> };
 
 import { ClaraConnect } from "./ClaraConnect";
 import { retainChats } from "./MailChat";
 type LiveProps = {
+  startup?: Inbox;
   /** The desktop app has a single bar, so its logo and options live here. */
   brand?: React.ReactNode;
   controls?: React.ReactNode;
@@ -87,7 +88,7 @@ type LiveProps = {
 export function LiveMail(props: LiveProps) {
   // Only recent headers live across account changes. Closing LiveMail (e.g.
   // to disconnect in Settings) drops this reference, including all windows.
-  const recent = useRef<Inbox | undefined>(undefined);
+  const recent = useRef<Inbox | undefined>(props.startup);
   const [chosen, select] = useState(() =>
     props.restore ? (localStorage.getItem("mail.active") ?? "") : "",
   );
@@ -105,6 +106,7 @@ export function LiveMail(props: LiveProps) {
   );
 }
 function Mailbox({
+  startup,
   recentInbox,
   chosen,
   choose,
@@ -448,7 +450,7 @@ function Mailbox({
     let sources = saved?.accounts;
     try {
       if (opening && restore) {
-        const initial = await request<Inbox>("inbox");
+        const initial = startup && startup === saved ? startup : await request<Inbox>("inbox");
         if (!mounted.current) return;
         set(initial);
         sources = initial.accounts;
@@ -460,6 +462,10 @@ function Mailbox({
                 Date.now() - initial.windows[a.id].at >= 120000),
           )
           .map((a) => a.id);
+        // Give the selected account priority over other slow providers.
+        const preferred = initial.accounts.find((a) => a.id === chosen && a.kind !== "smtp") ?? initial.accounts.find((a) => a.kind !== "smtp");
+        const position = preferred ? ids.indexOf(preferred.id) : -1;
+        if (position > 0) ids.unshift(...ids.splice(position, 1));
         enable(
           initial.accounts
             .filter(
@@ -475,6 +481,11 @@ function Mailbox({
         if (!mounted.current) return;
         try {
           await readMailbox("sync", { id }, () => mounted.current);
+          if (opening && ids.length > 1 && id === ids[0] && mounted.current) {
+            const latest = await request<Inbox>("inbox");
+            if (!mounted.current) return;
+            set(latest);
+          }
         } catch (e) {
           const name = sources?.find((a) => a.id === id)?.address;
           errors.push((name ? name + " · " : "") + reason(e, tr));

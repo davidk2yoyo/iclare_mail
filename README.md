@@ -1,5 +1,11 @@
 # iClare Mail
 
+## Escritorio 0.36.0 · En revisión
+
+Al abrir iClare Mail, las cuentas guardadas en Windows muestran la última lista local disponible mientras se sincroniza el correo pendiente. La cuenta seleccionada tiene prioridad. Si nunca se guardaron mensajes en el equipo, la primera sincronización requiere conexión.
+
+Para probar la firma de la aplicación y del instalador para Apple Silicon, consulta la [guía de macOS](distribution/FIRMA_MACOS.md). Esta rama no publica instaladores.
+
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas con agentes de IA bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
 ## Leer un correo adjunto · En revisión

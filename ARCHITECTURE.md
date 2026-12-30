@@ -1,5 +1,11 @@
 # Architecture and storage decision
 
+## Desktop 0.36 · Startup
+
+The authenticated inbox response includes accounts and headers, so the main window hands that response to the first mailbox mount once. Leaving the mailbox releases its snapshot. A provider sync is independent of this first render. The selected stale account goes first and its results are shown before waiting on another account. Saved recent headers retain their provider sync time. A list reconstructed from the offline copy uses a zero timestamp and remains excluded from automation baselines.
+
+IMAP, POP3, SMTP and message parsers are imported on demand. The encrypted checkpoint store reuses its lookup statements and indexes nonzero expirations. The native readiness probe accepts a successful authorized inbox load. On macOS the Mach-O binary is the bundle entry point, with the local service under Contents/Resources. The optional local signing path checks two matching Developer ID identities and requires successful notarization, stapling and Gatekeeper assessment before exporting the package.
+
 ## Desktop inbox transitions and enclosed messages
 
 The live mail screen keeps its latest inbox snapshot in memory across account changes. A new account view derives its rows from its own account ID before refreshing from the local gateway. Selected messages, searches and conversations are reset with the keyed child. A snapshot with an expired session is skipped. Leaving the screen discards the snapshot. No extra message cache is written.

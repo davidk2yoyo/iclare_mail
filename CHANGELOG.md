@@ -1,7 +1,10 @@
 # iClare Mail
 
-## En revisión · Bandejas y mensajes adjuntos
+## 0.36.0 · En revisión
 
+- El arranque recupera las cuentas y la bandeja en una sola consulta local. Los módulos de conexión y lectura se cargan cuando hacen falta.
+- La bandeja conserva la fecha de su última sincronización. Si hay varias cuentas pendientes, se actualiza primero la seleccionada.
+- Se prepara la firma local opcional de la aplicación y del instalador para macOS, con notarización y verificación de Gatekeeper.
 - El cambio de cuenta muestra las cabeceras disponibles mientras se actualiza la bandeja.
 - Los archivos .eml se pueden leer en vista protegida o descargar por separado.
 - El lector permite desplegar las referencias largas de Vercel sin modificar el mensaje.

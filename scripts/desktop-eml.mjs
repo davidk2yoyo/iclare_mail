@@ -32,9 +32,15 @@ try {
   page.on("request", (r) => {
     if (r.url().includes("tracker.invalid")) failures.push("tracker");
   });
+  const boot = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (/^\/api\/mail\/(inbox|status)$/.test(path)) boot.push(path);
+  });
   await page.goto(origin);
   const picker = page.locator(".accountPicker select");
   await picker.waitFor();
+  assert.deepEqual(boot, ["/api/mail/inbox"]);
   const options = await picker
     .locator("option")
     .evaluateAll((o) => o.map((x) => [x.label, x.value]));
