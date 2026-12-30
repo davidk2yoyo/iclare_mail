@@ -78,15 +78,15 @@ for (const lang of ["es", "en"]) {
     [
       t("¿Qué es iClare Mail?", "What is iClare Mail?"),
       t(
-        "Es una aplicación de correo gratuita y de código abierto para Windows, macOS y Linux. Reúne varias cuentas en una sola ventana, ayuda a redactar y resumir con la IA que elijas y automatiza tareas con tu permiso.",
-        "It is a free, open-source email app for Windows, macOS and Linux. It brings several accounts into one window, helps you write and summarize with the AI you choose, and automates tasks with your permission.",
+        "Es una aplicación de correo gratuita y de código abierto para Windows y Linux. Reúne varias cuentas en una sola ventana, ayuda a redactar y resumir con la IA que elijas y automatiza tareas con tu permiso. La versión para macOS todavía no se puede descargar.",
+        "It is a free, open-source email app for Windows and Linux. It brings several accounts into one window, helps you write and summarize with the AI you choose, and automates tasks with your permission. The macOS version is not available to download yet.",
       ),
     ],
     [
       t("¿Qué puedo automatizar?", "What can I automate?"),
       t(
-        "Mover, archivar, etiquetar o destacar correos, leer el total y el vencimiento de una factura, recibir un aviso, preparar una respuesta o tener un resumen semanal. Necesitas una cuenta conectada por IMAP y la aplicación abierta. El dibujo con bloques llega con la beta 0.36.0.",
-        "Move, archive, label or star messages, read the total and due date of an invoice, get a reminder, prepare a reply or receive a weekly summary. You need an account connected through IMAP and the app open. Drawing with blocks arrives in beta 0.36.0.",
+        "Mover, archivar, etiquetar o destacar correos, leer el total y el vencimiento de una factura, recibir un aviso, preparar una respuesta o tener un resumen semanal. Necesitas una cuenta conectada por IMAP y la aplicación abierta.",
+        "Move, archive, label or star messages, read the total and due date of an invoice, get a reminder, prepare a reply or receive a weekly summary. You need an account connected through IMAP and the app open.",
       ),
     ],
     [
@@ -171,8 +171,8 @@ for (const lang of ["es", "en"]) {
     "iClare Mail · Free email app with AI and automations",
   );
   const summary = t(
-    "Aplicación de correo gratuita y de código abierto para Windows, macOS y Linux. Une tus cuentas y automatiza tareas dibujándolas, con la IA que elijas.",
-    "Free, open-source email app for Windows, macOS and Linux. Bring your accounts together and draw your automations, with the AI you choose.",
+    "Aplicación de correo gratuita y de código abierto para Windows y Linux. Une tus cuentas y automatiza tareas dibujándolas, con la IA que elijas.",
+    "Free, open-source email app for Windows and Linux. Bring your accounts together and draw your automations, with the AI you choose.",
   );
   const page = en ? "en.html" : "";
   const org = {
@@ -202,7 +202,7 @@ for (const lang of ["es", "en"]) {
         description: summary,
         inLanguage: lang,
         applicationCategory: "CommunicationApplication",
-        operatingSystem: "Windows 10, Windows 11, macOS, Ubuntu 24.04",
+        operatingSystem: "Windows 10, Windows 11, Ubuntu 24.04",
         isAccessibleForFree: true,
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         license: "https://www.apache.org/licenses/LICENSE-2.0",
@@ -363,7 +363,7 @@ for (const lang of ["es", "en"]) {
    <figure><h3>${t("Todo en una lista", "All in one list")}</h3><p>${t("Cada una se explica en una frase. La enciendes o la apagas con un interruptor.", "Each one is explained in a sentence. Turn it on or off with a switch.")}</p>${shot("list", t("Lista de automatizaciones de iClare Mail con su interruptor y lo que hicieron hoy", "List of iClare Mail automations with their switch and what they did today"), 1200, 772)}</figure>
    <figure><h3>${t("Tú das el sí", "You say yes")}</h3><p>${t("Ves qué pasó con cada correo y apruebas los cambios. Las respuestas las envías tú.", "See what happened to each message and approve the changes. You send the replies.")}</p>${shot("activity", t("Una factura leída por iClare Mail, con su total, su vencimiento y el botón para aprobar moverla a Pagos", "An invoice read by iClare Mail, with its total, due date and the button to approve moving it to Payments"), 1200, 608)}</figure>
   </div>
-  <p class="fine">${t("Llega con la próxima beta, la 0.36.0. Requiere una cuenta conectada por IMAP y la aplicación abierta. Correos inventados.", "Coming in the next beta, 0.36.0. Requires an account connected through IMAP and the app open. Fictional messages.")}</p>
+  <p class="fine">${t("Disponible desde la beta 0.36.0. Requiere una cuenta conectada por IMAP y la aplicación abierta. Correos inventados.", "Available from beta 0.36.0. Requires an account connected through IMAP and the app open. Fictional messages.")}</p>
  </section>
  <section id="for-you" class="audience wrap block">
   <div class="eyebrow">${t("Para quién", "Who it’s for")}</div>

@@ -9,7 +9,7 @@
 - Los archivos .eml se pueden leer en vista protegida o descargar por separado.
 - El lector permite desplegar las referencias largas de Vercel sin modificar el mensaje.
 
-## 0.36.0 · En revisión
+## 0.36.0 · Beta pública
 
 - **Automatizaciones** reúne en una sola pantalla lo que antes eran Agentes y Automatizaciones. Cada una muestra su frase, un interruptor y lo que hizo hoy.
 - El formulario deja paso a un dibujo por bloques. Toca un bloque para cambiarlo con botones y **+** para añadir un paso. Las preguntas abren dos caminos, **Sí** y **No**, y cada uno puede tener sus propios pasos.
@@ -21,7 +21,7 @@
 - **Todas las cuentas** se conserva al volver a abrir. A veces se perdía si cambiabas de vista durante una sincronización.
 - Un PDF dañado o protegido ya no detiene la automatización. Se usa el texto del correo y se indica.
 
-## 0.35.0 · En revisión
+## 0.35.0 · Incluida en la beta 0.36.0
 
 - Ajustes incorpora un historial de versiones, canales Beta y Estable y avisos diarios opcionales que puedes aplazar.
 - Las descargas se verifican por tamaño y SHA-256 antes de guardar el paquete instalable.

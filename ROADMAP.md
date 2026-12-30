@@ -4,11 +4,11 @@
 
 Probar con proveedores reales autorizados el cambio rápido de cuentas y los mensajes reenviados como archivo. Queda pendiente abrir archivos EML directamente desde el sistema operativo y admitir adjuntos internos del mensaje reenviado. Medir el arranque completo en Windows con el almacén protegido. Validar la firma local con Developer ID en Apple Silicon, notarizar y probar la instalación en otro Mac antes de preparar una etapa de publicación protegida.
 
-## 0.36.0 · En revisión
+## 0.36.0 · Beta pública
 
 Comprobar con personas si el dibujo se entiende sin ayuda, y con cuentas y modelos reales el orden de los pasos, las preguntas de Clara y la conversión de automatizaciones anteriores. Queda fuera ejecutar con la aplicación cerrada, conectar con otros servicios y arrastrar bloques con el ratón. Los pasos se ordenan con botones.
 
-## 0.35.0 · En revisión
+## 0.35.0 · Incluida en la beta 0.36.0
 
 Validar la descarga desde una versión anterior con un paquete de prueba, la apertura de la carpeta en cada sistema y la conservación de las advertencias de seguridad. Comprobar la actualización sobre una instalación con datos ficticios guardados. Resolver la disponibilidad del ejecutor ARM de macOS. La instalación desatendida queda pendiente de la firma de editor y de una verificación independiente de GitHub.
 
