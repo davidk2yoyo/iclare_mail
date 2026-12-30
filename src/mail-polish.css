@@ -1,0 +1,447 @@
+/* Account navigation, separated from connection details and appearance. */
+.nativeMail .nativeAccounts .manageAccounts {
+  display: grid;
+  grid-template-columns: minmax(240px, 31%) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  max-width: 1120px;
+}
+.manageAccounts > .line {
+  grid-column: 1/-1;
+}
+.manageAccounts .linkedMail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  gap: 5px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--solid);
+}
+.nativeAccounts .linkedMail button {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 15px;
+  width: 100%;
+  border: 1px solid transparent;
+  gap: 11px;
+  align-items: center;
+  border-radius: 12px;
+  padding: 12px 10px;
+}
+.nativeAccounts .linkedMail button:hover {
+  background: var(--hover);
+}
+.nativeAccounts .linkedMail button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 8%, var(--solid));
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+  color: var(--accent);
+}
+.nativeAccounts .linkedMail button > svg {
+  color: var(--mid);
+}
+.nativeAccounts .linkedMail b {
+  font-weight: 620;
+  font-size: 13px;
+}
+.settingsMark {
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--hover);
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+}
+.settingsMark i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--solid);
+}
+.nativeMail .nativeAccounts .manageAccounts .mailDetail {
+  min-width: 0;
+  padding: clamp(14px, 2vw, 26px);
+  border-radius: 18px;
+  box-shadow: 0 8px 30px #15357406;
+}
+.manageAccounts .mailIntro strong {
+  font-size: 17px;
+  letter-spacing: -0.03em;
+  flex-wrap: nowrap;
+}
+.connectionInfo {
+  background: color-mix(in srgb, var(--hover) 54%, var(--solid));
+  border-radius: 13px;
+  padding: 4px 14px;
+  margin: 18px 0;
+}
+.connectionInfo > div {
+  display: grid;
+  grid-template-columns: minmax(146px, 36%) 1fr;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  padding: 11px 0;
+}
+.connectionInfo > div + div {
+  border-top: 1px solid var(--line);
+}
+.connectionInfo dt,
+.identityPicker,
+.reviewButtons,
+.deleteScope,
+.digestHelp summary,
+.conversationList summary,
+.ideaChoices,
+.customIdea {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.connectionInfo dt {
+  color: var(--mid);
+  font-size: 12px;
+}
+.connectionInfo dt svg {
+  width: 15px;
+  height: 15px;
+}
+.connectionInfo dd {
+  margin: 0;
+  font-weight: 510;
+}
+.identityPicker {
+  flex-wrap: wrap;
+  padding: 2px 0 14px;
+  row-gap: 10px;
+}
+.identityPicker strong {
+  width: 100%;
+  font-size: 13px;
+}
+.manageAccounts .mailControls {
+  padding-top: 16px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  gap: 8px;
+}
+.manageAccounts .mailControls button {
+  font-size: 13px;
+  padding: 9px 12px;
+}
+.manageAccounts .mailControls .primary {
+  order: -1;
+}
+.nativeAccounts .manageAccounts .mailControls .disconnect {
+  width: 100%;
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding: 16px 0 0;
+  border-radius: 0;
+  justify-content: flex-start;
+}
+@media (max-width: 1100px) {
+  .nativeMail .nativeAccounts .manageAccounts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .manageAccounts .linkedMail {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .connectionInfo > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .connectionInfo dd {
+    margin-left: 23px;
+  }
+  .manageAccounts .linkedMail {
+    max-height: 168px;
+    overflow-y: auto;
+  }
+  .manageAccounts .mailIntro strong {
+    font-size: 15px;
+  }
+}
+/* Local confirmation, shared by keyboard, selection and message actions. */
+dialog.mailPanel.deleteReview {
+  width: min(425px, 94vw);
+  padding: 0;
+  border-radius: 20px;
+  color: var(--ink);
+  background: var(--solid);
+}
+.nativeMail .mailPanel.deleteReview > header,
+.nativeMail .mailPanel.deleteReview > .reviewButtons {
+  padding: 16px 20px;
+}
+.deleteReview .deleteScope {
+  margin: 18px 20px 12px;
+  gap: 14px;
+}
+.deleteScope > div {
+  background: light-dark(#fff0f2, #421f33);
+  color: light-dark(#bc2040, #fc91a3);
+  height: 42px;
+  width: 42px;
+  flex: none;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+}
+.deleteScope section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.deleteScope section small {
+  display: block;
+  color: var(--mid);
+  margin-top: 4px;
+}
+.nativeMail .mailPanel.deleteReview > p {
+  margin: 10px 20px 18px;
+  line-height: 1.5;
+  font-size: 14px;
+  color: var(--mid);
+}
+.deleteReview .reviewButtons {
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+.nativeMail .mailPanel.deleteReview > .reviewButtons button {
+  width: auto;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.nativeMail .mailPanel.deleteReview > .reviewButtons {
+  flex-wrap: wrap;
+}
+.deleteReview .eraseMail {
+  background: #c02643;
+  color: white;
+  border-radius: 11px;
+  padding: 10px 15px;
+  font-weight: 600;
+}
+.deleteReview .eraseMail:enabled:hover {
+  background: #a31a35;
+}
+/* Thread history stays next to the subject, leaving the toolbar in place. */
+.conversationList {
+  border-block: 1px solid var(--line);
+  margin-bottom: 16px;
+  padding: 3px 0;
+}
+.conversationList summary,
+.digestHelp summary {
+  cursor: pointer;
+  list-style: none;
+}
+.conversationList summary {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 4px;
+  color: var(--accent);
+}
+.conversationList summary span {
+  font-size: 12px;
+  color: var(--mid);
+  font-weight: 480;
+}
+.conversationList summary svg:last-child {
+  margin-left: auto;
+}
+.conversationList[open] summary svg:last-child,
+.readerExtras[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.liveReader .conversationList .threadItem {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: start;
+  padding: 10px;
+  border-radius: 12px;
+  margin: 2px 0;
+}
+.conversationList .threadItem[aria-current="true"] {
+  opacity: 1;
+  color: var(--accent);
+  background: var(--hover);
+}
+.conversationList .threadItem :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conversationList .threadItem :is(time, small) {
+  font-size: 12px;
+  color: var(--mid);
+}
+.conversationList .threadItem b {
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+/* The review surface keeps the main action and question ahead of templates. */
+.nativeMail .liveReader .readerExtras[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 16px 16px;
+}
+.nativeMail .liveReader .readerExtras > summary {
+  padding: 2px 0 4px;
+}
+.readerExtras > summary svg:last-child {
+  margin-left: auto;
+}
+.readerExtras > summary:after {
+  display: none;
+}
+.nativeMail .liveReader .readerExtras .readAssist {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.nativeMail .liveReader .readerExtras > :is(.ideas, .mailProof) {
+  margin: 10px 0 0;
+  min-width: 0;
+}
+.nativeMail .readerExtras .aiChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.liveReader .readerExtras .readAssist .aiChips button.claraReply {
+  order: -1;
+  background: linear-gradient(115deg, #185eed, #4846d7);
+  color: white;
+  border-color: transparent;
+  border-radius: 11px;
+  box-shadow: 0 4px 10px #155eef1c;
+}
+.liveReader .readerExtras .readAssist .aiChips button.claraReply svg {
+  color: inherit;
+}
+.liveReader .readerExtras .readAssist .aiChips button.claraReply:enabled:hover {
+  background: #204ad0;
+  color: white;
+}
+.readerExtras .aiChips small {
+  margin-left: auto;
+  color: var(--mid);
+}
+.readerExtras .quickComposer {
+  display: grid;
+  gap: 10px;
+  padding: 4px 6px;
+}
+.readerExtras .quickComposer label {
+  font-size: 12px;
+  color: var(--mid);
+}
+.readerExtras .ideaChoices {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.readerExtras .ideaChoices button {
+  display: inline-flex;
+  margin: 0;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+.readerExtras .customIdea input {
+  min-width: 0;
+  flex: 1;
+}
+.readerExtras .customIdea button {
+  margin: 0;
+}
+#claraDock .digestHelp summary,
+.digestHelp summary {
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--mid);
+}
+.digestHelp p {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 7px 0;
+  color: var(--mid);
+}
+#claraDock .chatFoot .chatChips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+#claraDock .chatFoot .chatChips button {
+  min-width: 0;
+  justify-content: flex-start;
+  white-space: normal;
+  gap: 6px;
+  border-radius: 10px;
+  padding: 7px 9px;
+  text-align: start;
+  background: var(--solid);
+}
+#claraDock .chatFoot .chatChips button:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+.chatFoot .chatChips button span {
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 650;
+  background: var(--hover);
+  border-radius: 6px;
+  min-width: 20px;
+  text-align: center;
+  padding: 2px 4px;
+}
+.chatFoot .chatChips svg {
+  color: var(--accent);
+  flex: none;
+}
+/* Trusted rendering primitives only. Never use the sender's CSS directly. */
+.mailDocument .mail-table {
+  margin-inline: auto;
+}
+.mailDocument .mail-td,
+.mailDocument .mail-th {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mailDocument .imageLabel {
+  display: inline-block;
+  font-size: 13px;
+  color: inherit;
+}
+.mailDocument img {
+  vertical-align: middle;
+  object-fit: contain;
+}
+.mailDocument .mailLink:has(img) {
+  display: inline-block;
+  max-width: 100%;
+  line-height: 0;
+}
+.mailDocument
+  .mail-table
+  :is(.mail-td, .mail-th)
+  :is(p, h1, h2, h3, h4, h5, h6) {
+  white-space: normal;
+}
+.mailDocument :is(h1, h2, h3) {
+  text-wrap: balance;
+}

@@ -270,10 +270,10 @@
   min-width: min(8ch, 22vw);
 }
 .mailDocument .mail-table .mail-table :is(.mail-td, .mail-th) {
-  padding-inline: min(1.4vw, 12px) !important;
+  padding-inline: min(1.4vw, 12px);
 }
 .mailDocument .mail-table .mail-table .mail-table :is(.mail-td, .mail-th) {
-  padding-inline: 4px !important;
+  padding-inline: 4px;
 }
 .mailDocument .mail-td:empty {
   min-width: 0;

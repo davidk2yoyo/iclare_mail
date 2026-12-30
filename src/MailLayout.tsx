@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { mailText } from "./mail-text";
 import { request } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import { Copy, X, ShieldCheck } from "lucide-react";
@@ -13,6 +14,7 @@ export type MailNode =
   | {
       tag: string;
       index?: number;
+      alt?: string;
       style: CSSProperties;
       link?: string;
       children: MailNode[];
@@ -69,12 +71,25 @@ export function MailLayout({
   const [link, reveal] = useState("");
   const [copied, report] = useState(false);
   function render(item: MailNode, key: number): ReactNode {
-    if (typeof item === "string") return item;
+    if (typeof item === "string") return mailText(item, tr);
     const { tag, children, style } = item;
     if (tag === "remote") {
       const src = images[item.index ?? -1];
       return src ? (
-        <img key={key} src={src} alt="" style={{ maxWidth: "100%" }} />
+        <img
+          key={key}
+          src={src}
+          alt={item.alt || ""}
+          style={{
+            ...style,
+            height: "auto",
+            maxWidth: style.maxWidth || "100%",
+          }}
+        />
+      ) : item.alt ? (
+        <span className="imageLabel" key={key}>
+          {item.alt}
+        </span>
       ) : null;
     }
     if (tag === "br" || tag === "hr") return createElement(tag, { key });

@@ -2,7 +2,6 @@ import { matching } from "./filters.mjs";
 import { validateFilters } from "./searches.mjs";
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
-import { contentFields, imapContent, messageContent } from "./content.mjs";
 import { ANSWERED, STARRED, UNREAD } from "./store.mjs";
 const check = (ok) => {
   if (!ok) throw Error("changed");
@@ -288,6 +287,7 @@ async function scanFolder(client, box, op) {
 }
 /** A few messages at a time. Attachments are listed, never downloaded. */
 async function folderTexts(client, ids) {
+  const { contentFields, messageContent } = await import("./content.mjs");
   const out = [];
   const found = await client.fetchAll(ids.join(","), contentFields, {
     uid: true,
@@ -347,7 +347,7 @@ export async function folderOperation(client, op) {
   if (op.kind === "marks") return folderMarks(client, op.paths);
   if (["create", "rename", "remove"].includes(op.kind))
     return manageFolder(client, op);
-  if (op.kind === "body") return imapContent(client, op);
+  if (op.kind === "body") return (await import("./content.mjs")).imapContent(client, op);
   const write = ["edit", "seen", "empty"].includes(op.kind);
   const box = await client.mailboxOpen(op.folder, { readOnly: !write });
   const epoch = String(box.uidValidity);

@@ -18,7 +18,7 @@ async function journey(theme, act) {
     );
     if (wide > 0) failures.push(theme + " " + name + " overflows " + wide);
   };
-  await page.goto(origin);
+  await page.goto(origin, { timeout: 30000 });
   const picker = page.locator(".accountPicker select");
   await picker.selectOption({ label: "alex@example.test" });
   await page.locator(".spacePrompt").waitFor();

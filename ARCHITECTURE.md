@@ -1,5 +1,23 @@
 # Architecture and storage decision
 
+## Desktop 0.36.1 · Reading and destructive actions
+
+The conversation list follows message identifiers and references within the active account and loaded result set. Prefix stripping only changes display text. Snippets are plain text and respect list privacy. HTML mail remains a bounded tree projected onto supported elements, with constrained numeric dimensions and remote images gated by the existing policy. Clara uses the same account-scoped reply and approval path.
+
+Spam and Trash distinguish selected UIDs from emptying the folder. Selected UIDs must still be present in the same account, folder and UID validity epoch. A read flag change may replace the local page without invalidating these targets. Emptying requires the original server view and count. The server bounds that operation by the newest UID in the reviewed view.
+
+## Desktop 0.36 · Startup
+
+The authenticated inbox response includes accounts and headers, so the main window hands that response to the first mailbox mount once. Leaving the mailbox releases its snapshot. A provider sync is independent of this first render. The selected stale account goes first and its results are shown before waiting on another account. Saved recent headers retain their provider sync time. A list reconstructed from the offline copy uses a zero timestamp and remains excluded from automation baselines.
+
+IMAP, POP3, SMTP and message parsers are imported on demand. The encrypted checkpoint store reuses its lookup statements and indexes nonzero expirations. The native readiness probe accepts a successful authorized inbox load. On macOS the Mach-O binary is the bundle entry point, with the local service under Contents/Resources. The optional local signing path checks two matching Developer ID identities and requires successful notarization, stapling and Gatekeeper assessment before exporting the package.
+
+## Desktop inbox transitions and enclosed messages
+
+The live mail screen keeps its latest inbox snapshot in memory across account changes. A new account view derives its rows from its own account ID before refreshing from the local gateway. Selected messages, searches and conversations are reset with the keyed child. A snapshot with an expired session is skipped. Leaving the screen discards the snapshot. No extra message cache is written.
+
+A preview reuses the existing authorized file or folder request with the exact message, mailbox, epoch, part and folder view. PostalMime projects the attachment on demand into bounded headers, text and the inert mail layout. Embedded attachments are counted only. The preview receives no image permissions, original markup or executable code. The original download remains available.
+
 ## Desktop 0.35 · Release checks
 
 The main window owns one update session across mailbox switches. Language and display choices remain local. The optional daily check starts after startup and uses a per-channel timestamp. No mail sync, AI or MCP tool triggers a download. The native server reads up to 50 GitHub releases and returns ten recent notes as text. Beta accepts both channels. Stable only accepts published vX.Y.Z tags. Semantic version comparison rejects downgrades and same-number replacements. A missing asset on one platform does not block another. The local service streams one package at a time to a private temporary name, checks size and SHA-256, then renames it. The UI receives a folder name only. No installer runs automatically. The diagnostics endpoint only counts local session state and recent sync activity.

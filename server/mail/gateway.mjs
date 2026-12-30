@@ -14,7 +14,6 @@ import { mailTools, ToolError } from "./tools.mjs";
 import { mcpService } from "./mcp.mjs";
 import { automations } from "./automations.mjs";
 import { inboxAgent } from "../../src/inbox-agent.ts";
-import { webContent } from "./content.mjs";
 import { delivery, mailbox } from "./delivery.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -28,6 +27,13 @@ const headers = {
 };
 const result = (value, status = 200) =>
   Response.json(value, { status, headers });
+// Keep the offline inbox independent of HTML, MIME and transport startup.
+async function previewMessage(file) {
+  return (await import("./eml.mjs")).previewMessage(file);
+}
+async function webContent(account, operation, send) {
+  return (await import("./content.mjs")).webContent(account, operation, send);
+}
 const ports = { imap: 993, pop: 995, smtp: 465 };
 const origin = "http://127.0.0.1:4198";
 // OAuth and previously authorized timed sessions keep their original deadline.
@@ -273,15 +279,17 @@ export function mailGateway(
       !expired(a)
     ) {
       accounts.set(id, a);
-      const recent = sessions.feature("recent", id);
-      if (recent && !cache.load(id)) {
-        copy.complete(id, recent);
-        cache.commit(id, recent, recent);
-      } else if (!cache.load(id)) {
-        const { epoch, hasMore, rows } = copy.page(id) ?? {};
-        if (rows?.length) {
-          const old = { epoch, hasMore, rows, restored: true };
-          cache.commit(id, old, old);
+      if (!cache.load(id)) {
+        const recent = sessions.feature("recent", id);
+        if (recent) {
+          copy.complete(id, recent);
+          cache.commit(id, recent, recent, recent.at ?? 0);
+        } else {
+          const { epoch, hasMore, rows } = copy.page(id) ?? {};
+          if (rows?.length) {
+            const old = { epoch, hasMore, rows, restored: true };
+            cache.commit(id, old, old, 0);
+          }
         }
       }
       copy.soon(id, 4000);
@@ -706,6 +714,8 @@ export function mailGateway(
         if (b.kind === "view")
           filters.decorate(b.id, b.folder ?? "INBOX", content);
         if (accounts.get(b.id) !== a) throw Error("expired");
+        if (b.kind === "body" && b.part && b.preview === "eml")
+          return result(await previewMessage(content));
         if (b.kind === "body" && b.part && b.extract === true)
           return result({ text: await documentText(content) });
         return result(images.bind(b.id, content));
@@ -812,6 +822,8 @@ export function mailGateway(
           ? await webContent(a, op, send)
           : await socket(a, null, op);
         if (accounts.get(b.id) !== a || expired(a)) throw Error("expired");
+        if (op.part && b.preview === "eml")
+          return result(await previewMessage(data));
         if (manual && op.part && b.extract === true)
           return result({ text: await documentText(data) });
         return result(manual ? images.bind(b.id, data) : data);
@@ -1035,6 +1047,7 @@ export function mailGateway(
                       "scope",
                       "uncertain",
                       "expired",
+                      "eml",
                       "limited",
                       "invalid",
                       "endpoint",

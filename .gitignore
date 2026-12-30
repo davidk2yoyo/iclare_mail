@@ -11,3 +11,13 @@ site-build/
 /src-tauri/gen/
 /desktop-out/
 /src-tauri/metadata.json
+
+# Local macOS signing and native installer output
+*.p12
+*.p8
+*.certSigningRequest
+/notary-result.json
+/iClare-Mail-macOS.pkg
+/package-root/
+/unpacked/
+/packages/iClare-Mail-*

@@ -146,7 +146,13 @@ export async function imapServer({
             ")",
         );
       }
-      if (/BODYSTRUCTURE/i.test(want) && m.attachment)
+      if (/BODYSTRUCTURE/i.test(want) && m.eml)
+        out.push(
+          'BODYSTRUCTURE (("TEXT" "PLAIN" ("CHARSET" "utf-8") NIL NIL "8BIT" 45 1)("APPLICATION" "OCTET-STREAM" ("NAME" "original.eml") NIL NIL "8BIT" ' +
+            Buffer.byteLength(m.eml) +
+            ' NIL ("ATTACHMENT" ("FILENAME" "original.eml"))) "MIXED")',
+        );
+      else if (/BODYSTRUCTURE/i.test(want) && m.attachment)
         out.push(
           'BODYSTRUCTURE (("TEXT" "PLAIN" ("CHARSET" "utf-8") NIL NIL "8BIT" 45 1)("APPLICATION" "PDF" ("NAME" "detail.pdf") NIL NIL "BASE64" 240 NIL ("ATTACHMENT" ("FILENAME" "detail.pdf"))) "MIXED")',
         );
@@ -159,14 +165,19 @@ export async function imapServer({
       for (const [, part, range] of want.matchAll(
         /BODY(?:\.PEEK)?\[([^\]]*)\](<[\d.]+>)?/gi,
       )) {
-        const value = /HEADER/i.test(part)
-          ? (m.references ? "References: " + m.references + "\r\n" : "") +
-            "\r\n"
-          : /MIME/i.test(part)
-            ? "Content-Type: text/plain; charset=utf-8\r\n\r\n"
-            : range && !range.startsWith("<0")
-              ? ""
-              : m.body;
+        const value =
+          m.eml && part === "2.MIME"
+            ? "Content-Type: application/octet-stream\r\n\r\n"
+            : m.eml && part === "2"
+              ? m.eml
+              : /HEADER/i.test(part)
+                ? (m.references ? "References: " + m.references + "\r\n" : "") +
+                  "\r\n"
+                : /MIME/i.test(part)
+                  ? "Content-Type: text/plain; charset=utf-8\r\n\r\n"
+                  : range && !range.startsWith("<0")
+                    ? ""
+                    : m.body;
         out.push(
           "BODY[" +
             part +

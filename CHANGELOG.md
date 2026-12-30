@@ -1,5 +1,20 @@
 # iClare Mail
 
+## 0.36.1 · En revisión
+
+- El arranque recupera las cuentas y la bandeja en una sola consulta local. Los módulos de conexión y lectura se cargan cuando hacen falta.
+- La bandeja conserva la fecha de su última sincronización. Si hay varias cuentas pendientes, se actualiza primero la seleccionada.
+- Se prepara la firma local opcional de la aplicación y del instalador para macOS, con notarización y verificación de Gatekeeper.
+- El cambio de cuenta muestra las cabeceras disponibles mientras se actualiza la bandeja.
+- Los archivos .eml se pueden leer en vista protegida o descargar por separado.
+- El lector permite desplegar las referencias largas de Vercel sin modificar el mensaje.
+
+- Conversaciones plegables bajo el asunto, con remitentes, fechas y fragmentos de texto cuando están disponibles.
+- Clara distingue los correos cargados de los grupos de resumen y permite preparar una respuesta editable desde el lector.
+- Las cuentas tienen una lista propia junto a los datos de conexión, la apariencia y la firma de la cuenta elegida.
+- Spam y Papelera muestran la selección o la carpeta completa antes de borrar del servidor.
+- El lector conserva más dimensiones de boletines y evita repetir el texto alternativo al mostrar imágenes autorizadas.
+
 ## 0.36.0 · Beta pública
 
 - **Automatizaciones** reúne en una sola pantalla lo que antes eran Agentes y Automatizaciones. Cada una muestra su frase, un interruptor y lo que hizo hoy.

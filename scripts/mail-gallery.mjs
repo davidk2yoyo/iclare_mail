@@ -270,7 +270,7 @@ try {
       await page.screenshot({ path: "screens/native-" + name + ".png" });
     }
   }
-  await page.goto(origin);
+  await page.goto(origin, { timeout: 30000 });
   const fields = page.locator(".mailServer");
   await fields.first().waitFor();
   assert.ok(
@@ -297,8 +297,7 @@ try {
   await button("Guardar recepción y envío").click();
   await page.getByText(/Recepción y envío guardados/).waitFor();
   assert.deepEqual(calls, ["imap", "smtp"]);
-  await button("Abrir bandeja unificada").click();
-  await page.locator(".spaceHeading").first().click();
+  await button("Abrir bandeja").click();
   await page.locator(".liveRow").first().waitFor();
   if (performanceTest) {
     mail.close();

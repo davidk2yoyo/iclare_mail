@@ -20,7 +20,7 @@ import { AiSession, type Tr } from "./AiSession";
 import type { AiPart } from "./AiCenter";
 import { MailboxAiSettings } from "./MailboxAiSettings";
 import { MailConnections, request, type Status } from "./MailConnections";
-import { LiveMail } from "./LiveMail";
+import { LiveMail, type Inbox as InboxSnapshot } from "./LiveMail";
 import "./desktop.css";
 import { AlertSettings } from "./MailAlerts";
 import "./super.css";
@@ -34,6 +34,7 @@ import { usePreferenceChange } from "./preferences";
 import "./shell.css";
 import "./workspace.css";
 import "./refinements.css";
+import "./mail-polish.css";
 import { WindowFrame } from "./WindowFrame";
 import { Updates, UpdateNotice, useUpdates } from "./Updates";
 import { version } from "./desktop-version";
@@ -49,6 +50,7 @@ function Desktop() {
   const [part, focus] = useState<AiPart>();
   const [adding, add] = useState(false);
   const [page, show] = useState<Page>();
+  const [startup, setStartup] = useState<InboxSnapshot>();
   const [failed, error] = useState(false);
   const [attempt, retry] = useState(0);
   const [busy, wait] = useState(false);
@@ -68,14 +70,13 @@ function Desktop() {
   useEffect(() => {
     let active = true;
     error(false);
-    request<Status>("status")
-      .then((status) => {
-        if (active)
-          show(
-            status.accounts.some((a) => a.kind !== "smtp")
-              ? "inbox"
-              : "accounts",
-          );
+    request<InboxSnapshot>("inbox")
+      .then((inbox) => {
+        if (!active) return;
+        if (inbox.accounts.some((a) => a.kind !== "smtp")) {
+          setStartup(inbox);
+          show("inbox");
+        } else show("accounts");
       })
       .catch(() => {
         if (active) error(true);
@@ -84,6 +85,10 @@ function Desktop() {
       active = false;
     };
   }, [attempt]);
+  // Hand off once. Returning from Settings must recheck the current sessions.
+  useEffect(() => {
+    if (startup) setStartup(undefined);
+  }, [startup]);
   const onStatus = useCallback(
     (_: Status | undefined, pending: boolean) => wait(pending),
     [],
@@ -208,6 +213,7 @@ function Desktop() {
         )}
         {page === "inbox" && (
           <LiveMail
+            startup={startup}
             local
             restore
             tr={tr}

@@ -251,6 +251,19 @@ test("reading, moving and undoing keep the copy exact without a new download", a
   ]);
 });
 
+test("reopening saved IMAP headers keeps the actual sync time without an IMAP round trip", async (t) => {
+  const s = await setup(t, folders());
+  const snapshot = await s.inbox();
+  s.sent();
+  s.offline(true);
+  s.restart();
+  const reopened = await s.inbox();
+  assert.ok(snapshot.at > 0);
+  assert.equal(reopened.at, snapshot.at);
+  assert.deepEqual(subjects(reopened), subjects(snapshot));
+  assert.deepEqual(s.sent(), []);
+});
+
 test("everything opens without connection after a restart", async (t) => {
   const s = await setup(t, folders());
   await s.download();
@@ -274,6 +287,7 @@ test("a list restored after days away is not new mail for automations", async (t
   const box = await s.inbox();
   assert.equal(box.rows.length, 3);
   assert.equal(box.restored, true);
+  assert.equal(box.at, 0, "recovered list needs a fresh sync");
   await s.call("sync", { id: s.id });
   assert.equal((await s.inbox()).restored, undefined);
 });

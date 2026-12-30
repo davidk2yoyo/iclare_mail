@@ -1,5 +1,9 @@
 # Publicar iClare Mail
 
+## macOS
+
+La [guía de firma para Apple Silicon](FIRMA_MACOS.md) describe la opción local con Developer ID y notarización. El trabajo Desktop de GitHub sigue produciendo paquetes sin firma de editor.
+
 La aplicación, la web y [GitHub Releases](https://github.com/davidk2yoyo/iclare_mail/releases) viven en el mismo repositorio. GitHub proporciona un token temporal para cada ejecución. No se necesitan claves personales.
 
 ## Beta pública

@@ -45,11 +45,27 @@ fn frame(handle: &tauri::AppHandle, label: &str, url: &str) -> bool {
 fn main() {
     let app = tauri::Builder::default()
         .setup(|app| {
-            let dir = std::env::current_exe()?.parent().ok_or("Missing directory")?.join("runtime");
+            let exe = std::env::current_exe()?;
+            let base = exe.parent().ok_or("Missing directory")?;
+            #[cfg(target_os = "macos")]
+            let base = if base.ends_with("Contents/MacOS") {
+                base.parent().ok_or("Missing bundle")?.join("Resources")
+            } else {
+                base.to_path_buf()
+            };
+            let dir = base.join("runtime");
             #[cfg(windows)]
             let mut cmd = Command::new(dir.join("node.exe"));
-            #[cfg(not(windows))]
+            #[cfg(not(any(windows, target_os = "macos")))]
             let mut cmd = Command::new("node");
+            // Finder does not inherit the shell's PATH. Use the same trusted
+            // install locations as the previous wrapper, with a native entry.
+            #[cfg(target_os = "macos")]
+            let mut cmd = {
+                let mut node = Command::new("node");
+                node.env("PATH", "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin");
+                node
+            };
             #[cfg(windows)]
             {
                 use std::os::windows::process::CommandExt;

@@ -67,6 +67,7 @@ import "./style.css";
 import "./account.css";
 import "./composer.css";
 import "./assistant.css";
+import "./mail-polish.css";
 import { Dictation } from "./Dictation";
 import { ReadingAssistant } from "./WritingAssistant";
 const nav: [string, Glyph][] = [

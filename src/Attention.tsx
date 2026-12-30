@@ -43,6 +43,14 @@ export function Attention({
   const high = priority ?? proof.urgent;
   return (
     <>
+      <ReadingAssistant
+        key={extra ? "thread" : "single"}
+        inbox={id}
+        source={document ? "document" : extra ? "thread" : "message"}
+        tr={tr}
+        message={{ from, body: extra || body }}
+        reply={reply}
+      />
       <details
         className="mailProof"
         open={high || document || !!proof.check || undefined}
@@ -108,14 +116,6 @@ export function Attention({
         )}
         <span role="status">{msg}</span>
       </details>
-      <ReadingAssistant
-        key={extra ? "thread" : "single"}
-        inbox={id}
-        source={document ? "document" : extra ? "thread" : "message"}
-        tr={tr}
-        message={{ from, body: extra || body }}
-        reply={reply}
-      />
     </>
   );
 }

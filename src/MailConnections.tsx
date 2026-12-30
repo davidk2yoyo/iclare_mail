@@ -1,9 +1,17 @@
 import { clearChats } from "./MailChat";
-import { MailboxLogo } from "./MailboxLogo";
+import { MailboxLogo, MailboxMark } from "./MailboxLogo";
 import { useState, useEffect, useRef } from "react";
 import { Brand, SymbolIcon as Icon } from "./Icons";
 import { names, isProvider } from "./ai-contract";
-import { Sparkles } from "lucide-react";
+import {
+  Sparkles,
+  ChevronRight,
+  ArrowDownLeft,
+  ArrowUpRight,
+  RefreshCw,
+  HardDrive,
+  Palette,
+} from "lucide-react";
 import { MailboxAi, errorText, useAi, type Tr } from "./AiSession";
 import {
   MailAccountForm,
@@ -475,7 +483,13 @@ export function MailConnections({
     ),
   };
   return (
-    <section id="mailSetup" className="glass card mailConnect">
+    <section
+      id="mailSetup"
+      className={
+        "glass card mailConnect" +
+        (native && account && !outgoingFor ? " manageAccounts" : "")
+      }
+    >
       <div className="line">
         <h2>
           <Icon name="mail-cog" />
@@ -543,7 +557,16 @@ export function MailConnections({
               aria-pressed={active === a.id}
               onClick={() => reset(a.kind, a.id)}
             >
-              <Brand id={a.kind} />
+              {native ? (
+                <span className="settingsMark">
+                  <MailboxMark
+                    id={a.id}
+                    color={color(a.id, Math.max(0, incoming.indexOf(a)))}
+                  />
+                </span>
+              ) : (
+                <Brand id={a.kind} />
+              )}
               <span>
                 <b>{a.address}</b>
                 <small>
@@ -555,9 +578,14 @@ export function MailConnections({
                   )
                     ? " + SMTP"
                     : ""}{" "}
-                  · {a.at ? datetime(a.at) : tr("Authorized", "Autorizada")}
+                  {!native && (
+                    <>
+                      · {a.at ? datetime(a.at) : tr("Authorized", "Autorizada")}
+                    </>
+                  )}
                 </small>
               </span>
+              {native && <ChevronRight size={15} />}
             </button>
           ))}
         </div>
@@ -613,30 +641,32 @@ export function MailConnections({
                       )
                     : tr("Read-only inbox", "Bandeja de solo lectura")}
             </strong>
-            <p>
-              {web && (account ? account.full : full)
-                ? tr(
-                    "Read-only access to messages and attachments.",
-                    "Acceso de lectura a mensajes y adjuntos.",
-                  )
-                : account && smtp
+            {!(native && account && !web && !smtp) && (
+              <p>
+                {web && (account ? account.full : full)
                   ? tr(
-                      "Every message requires confirmation.",
-                      "Cada mensaje requiere confirmación.",
+                      "Read-only access to messages and attachments.",
+                      "Acceso de lectura a mensajes y adjuntos.",
                     )
-                  : native && !web && !smtp
+                  : account && smtp
                     ? tr(
-                        "Your mail stays on its server. This computer keeps an encrypted copy so it opens instantly.",
-                        "Tu correo sigue en su servidor. Este PC guarda una copia cifrada para abrirlo al instante.",
+                        "Every message requires confirmation.",
+                        "Cada mensaje requiere confirmación.",
                       )
-                    : description[kind]}{" "}
-              {!smtp &&
-                !native &&
-                tr(
-                  "IMAP loads 100 headers per page. Messages and attachments load on demand.",
-                  "IMAP carga 100 encabezados por página. Los mensajes y adjuntos se cargan a petición.",
-                )}
-            </p>
+                    : native && !web && !smtp
+                      ? tr(
+                          "Your mail stays on its server. This computer keeps an encrypted copy so it opens instantly.",
+                          "Tu correo sigue en su servidor. Este PC guarda una copia cifrada para abrirlo al instante.",
+                        )
+                      : description[kind]}{" "}
+                {!smtp &&
+                  !native &&
+                  tr(
+                    "IMAP loads 100 headers per page. Messages and attachments load on demand.",
+                    "IMAP carga 100 encabezados por página. Los mensajes y adjuntos se cargan a petición.",
+                  )}
+              </p>
+            )}
           </div>
           {!native && (
             <span className="badgeState">
@@ -649,39 +679,100 @@ export function MailConnections({
         </div>
         {account ? (
           <>
-            <p>
-              {account.host && (
-                <>
-                  {account.host}
-                  {account.port && " · " + account.port} ·{" "}
-                </>
-              )}
-              {smtp
-                ? tr("Sending enabled", "Envío habilitado")
-                : tr("Last sync", "Última sincronización")}{" "}
-              · {account.at ? datetime(account.at) : tr("Never", "Nunca")} ·{" "}
-              {account.until &&
-                tr("Expires ", "Caduca ") + datetime(account.until) + " · "}
-              {account.remember
-                ? tr("Saved on this device", "Guardada en este equipo")
-                : tr(
-                    "Connected for this session",
-                    "Conectada durante esta sesión",
-                  )}
-              {!smtp &&
-                state?.persistent &&
-                tr(" · Encrypted cache · 24 h", " · Caché cifrada · 24 h")}
-            </p>
-            {native && !web && !smtp && (
-              <p className="pairStatus">
-                {sender
-                  ? tr("Incoming and outgoing mail", "Recepción y envío") +
-                    " · SMTP · " +
-                    sender.host +
-                    " · " +
-                    (sender.port ?? 465)
-                  : tr("Receiving only", "Solo recepción")}
+            {native ? (
+              <dl className="connectionInfo">
+                <div>
+                  <dt>
+                    {smtp ? <ArrowUpRight /> : <ArrowDownLeft />}
+                    {smtp
+                      ? tr("Sending", "Envío")
+                      : tr("Incoming", "Recepción")}
+                  </dt>
+                  <dd>
+                    {titles[account.kind]}
+                    {account.host && " · " + account.host}
+                    {account.port && " · " + account.port}
+                  </dd>
+                </div>
+                {!smtp && !web && (
+                  <div>
+                    <dt>
+                      <ArrowUpRight />
+                      {tr("Sending", "Envío")}
+                    </dt>
+                    <dd>
+                      {sender
+                        ? "SMTP · " + sender.host + " · " + (sender.port ?? 465)
+                        : tr("Not configured", "Sin configurar")}
+                    </dd>
+                  </div>
+                )}
+                {!smtp && (
+                  <div>
+                    <dt>
+                      <RefreshCw />
+                      {tr("Last sync", "Última sincronización")}
+                    </dt>
+                    <dd>
+                      {account.at ? datetime(account.at) : tr("Never", "Nunca")}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt>
+                    <HardDrive />
+                    {tr("Connection", "Conexión")}
+                  </dt>
+                  <dd>
+                    {account.remember
+                      ? tr("Saved on this device", "Guardada en este equipo")
+                      : tr("Session only", "Solo esta sesión")}
+                    {account.until &&
+                      " · " +
+                        tr("Expires ", "Caduca ") +
+                        datetime(account.until)}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <p>
+                {account.host && (
+                  <>
+                    {account.host}
+                    {account.port && " · " + account.port} ·{" "}
+                  </>
+                )}
+                {smtp
+                  ? tr("Sending enabled", "Envío habilitado")
+                  : tr("Last sync", "Última sincronización")}{" "}
+                · {account.at ? datetime(account.at) : tr("Never", "Nunca")} ·{" "}
+                {account.until &&
+                  tr("Expires ", "Caduca ") + datetime(account.until) + " · "}
+                {account.remember
+                  ? tr("Saved on this device", "Guardada en este equipo")
+                  : tr(
+                      "Connected for this session",
+                      "Conectada durante esta sesión",
+                    )}
+                {!smtp &&
+                  state?.persistent &&
+                  tr(" · Encrypted cache · 24 h", " · Caché cifrada · 24 h")}
               </p>
+            )}
+            {native && !smtp && (
+              <div className="identityPicker">
+                <strong>
+                  <Palette size={16} />
+                  {tr("Appearance", "Apariencia")}
+                </strong>
+                <MailboxColor
+                  tr={tr}
+                  address={account.address}
+                  value={color(account.id, incoming.indexOf(account))}
+                  onChange={(hex) => change(account.id, hex)}
+                />
+                <MailboxLogo key={account.id} id={account.id} tr={tr} />
+              </div>
             )}
             {native && (smtp || sender) && (
               <MailboxAi
@@ -704,17 +795,6 @@ export function MailConnections({
               </MailboxAi>
             )}
             <div className="mailControls">
-              {native && !smtp && (
-                <>
-                  <MailboxColor
-                    tr={tr}
-                    address={account.address}
-                    value={color(account.id, incoming.indexOf(account))}
-                    onChange={(hex) => change(account.id, hex)}
-                  />
-                  <MailboxLogo key={account.id} id={account.id} tr={tr} />
-                </>
-              )}
               {!web &&
                 state?.canSave &&
                 (!account.remember || account.until !== undefined) && (
@@ -776,9 +856,21 @@ export function MailConnections({
                   </button>
                 )}
               {!smtp && openInbox && (
-                <button className="primary" disabled={busy} onClick={openInbox}>
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    if (native) {
+                      localStorage.setItem("mail.active", account.id);
+                      sessionStorage.setItem("mail.view." + account.id, "mail");
+                    }
+                    openInbox();
+                  }}
+                >
                   <Icon name="inbox" />
-                  {tr("Open unified inbox", "Abrir bandeja unificada")}
+                  {native
+                    ? tr("Open inbox", "Abrir bandeja")
+                    : tr("Open unified inbox", "Abrir bandeja unificada")}
                 </button>
               )}
               {!smtp && (

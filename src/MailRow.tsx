@@ -4,6 +4,24 @@ import { Avatar } from "./ui";
 import type { Tr } from "./AiSession";
 import { perform, type FolderState, type Row } from "./MailFolders";
 
+// Text-only decoding for providers that put numeric HTML entities in snippets.
+export function snippetPreview(text: string) {
+  return text.replace(
+    /&#(x[0-9a-f]{1,6}|[0-9]{1,7});/gi,
+    (match, code: string) => {
+      const n = Number.parseInt(
+        code.replace(/^x/i, ""),
+        /^x/i.test(code) ? 16 : 10,
+      );
+      return n >= 32 &&
+        n <= 0x10ffff &&
+        !(n >= 0xd800 && n <= 0xdfff) &&
+        !/[\p{Cc}\p{Cf}]/u.test(String.fromCodePoint(n))
+        ? String.fromCodePoint(n)
+        : match;
+    },
+  );
+}
 /** One message in the desktop list. Name and date first, then the subject. */
 export function MailRow({
   row: r,
@@ -60,7 +78,9 @@ export function MailRow({
         )}
         {r.unread && <i aria-label={tr("Unread", "No leído")} />}
       </span>
-      {!hidden && r.snippet && <small className="snippet">{r.snippet}</small>}
+      {!hidden && r.snippet && (
+        <small className="snippet">{snippetPreview(r.snippet)}</small>
+      )}
       {(r.follow || labels.length > 0) && (
         <small className="rowTags">
           {r.follow && <span>{tr("Follow-up", "Seguimiento")}</span>}

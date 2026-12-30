@@ -122,31 +122,37 @@ export function ReplyIdeas({
     >
       <summary>
         <MessagesSquare size={17} aria-hidden />
-        {tr("Reply ideas", "Ideas para responder")} · {p.name}
+        {tr("Quick replies", "Respuestas rápidas")}
         <ChevronDown size={15} aria-hidden />
       </summary>
-      <label>
-        {tr("Using", "Usando")}{" "}
-        <select value={p.name} onChange={(e) => pick(e.target.value)}>
-          {settings.profiles.map((x) => (
-            <option key={x.name}>{x.name}</option>
+      <div className="quickComposer">
+        <label>
+          {tr("Writing profile", "Perfil de escritura")}{" "}
+          <select value={p.name} onChange={(e) => pick(e.target.value)}>
+            {settings.profiles.map((x) => (
+              <option key={x.name}>{x.name}</option>
+            ))}
+          </select>
+        </label>
+        <div className="ideaChoices">
+          {ideas.map((label, i) => (
+            <button key={i} onClick={() => start(content[i])}>
+              {label}
+            </button>
           ))}
-        </select>
-      </label>
-      {ideas.map((label, i) => (
-        <button key={i} onClick={() => start(content[i])}>
-          {label}
-        </button>
-      ))}
-      <input
-        aria-label={tr("I want to say", "Quiero decir")}
-        placeholder={tr("I want to say…", "Quiero decir…")}
-        value={intent}
-        onChange={(e) => type(e.target.value)}
-      />
-      <button disabled={!intent.trim()} onClick={() => start(intent)}>
-        {tr("Draft", "Redactar")}
-      </button>
+        </div>
+        <div className="customIdea">
+          <input
+            aria-label={tr("I want to say", "Quiero decir")}
+            placeholder={tr("I want to say…", "Quiero decir…")}
+            value={intent}
+            onChange={(e) => type(e.target.value)}
+          />
+          <button disabled={!intent.trim()} onClick={() => start(intent)}>
+            {tr("Draft", "Redactar")}
+          </button>
+        </div>
+      </div>
     </details>
   );
 }

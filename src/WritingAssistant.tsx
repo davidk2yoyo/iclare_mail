@@ -768,6 +768,7 @@ export function WritingAssistant({
   );
 }
 export function ReadingAssistant({
+  live,
   source,
   inbox,
   message,
@@ -778,6 +779,7 @@ export function ReadingAssistant({
   source?: "message" | "document" | "thread";
   message: Pick<Mail, "from" | "body"> & { subject?: string };
   tr: Tr;
+  live?: boolean;
   reply: (text: string) => void;
 }) {
   const a = useAssistant(tr, true, inbox, undefined, source);
@@ -799,6 +801,7 @@ export function ReadingAssistant({
         </button>
         <button
           disabled={a.busy}
+          className={live || inbox ? "claraReply" : undefined}
           onClick={() =>
             a.run({
               task: "reply",
@@ -809,7 +812,9 @@ export function ReadingAssistant({
           }
         >
           <Sparkles />
-          {tr("Suggest reply", "Sugerir respuesta")}
+          {live || inbox
+            ? tr("Reply with Clara", "Responder con Clara")
+            : tr("Suggest reply", "Sugerir respuesta")}
         </button>
         {a.engine}
       </div>

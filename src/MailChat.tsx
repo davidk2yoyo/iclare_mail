@@ -2,6 +2,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   History,
+  ListChecks,
+  CalendarDays,
+  MailOpen,
+  Inbox,
+  CalendarClock,
+  Info,
   Trash2,
   ArrowUp,
   Check,
@@ -1231,11 +1237,11 @@ export function MailChat({
     await busy(t("Thinking", "Pensando"), (c) => answer(said, before, c));
   }
   const titles: Record<Range, string> = {
-    pending: t("Pending", "Pendiente"),
+    pending: t("To review", "Por revisar"),
     today: t("Today", "Hoy"),
     unread: t("Unread", "Sin leer"),
     week: t("Last 7 days", "Últimos 7 días"),
-    all: t("Whole inbox", "Toda la bandeja"),
+    all: t("Loaded mail", "Cargados"),
   };
   const minute = Math.floor(Date.now() / 60000);
   const counts = useMemo(
@@ -1599,11 +1605,32 @@ export function MailChat({
         <div ref={end} />
       </div>
       <div className="chatFoot">
+        <details className="digestHelp">
+          <summary>
+            <ListChecks size={15} />
+            {t("Summarize emails", "Resumir correos")}
+            <Info size={14} />
+          </summary>
+          <p>
+            {t(
+              "Numbers count loaded messages. Groups can overlap. To review includes the last 7 days plus unread, non-automated mail from the last 30 days.",
+              "Cada grupo cuenta correos cargados y puede coincidir con otro. «Por revisar» incluye todo lo de los últimos 7 días. También suma los correos sin leer de los últimos 30 días que no sean automáticos.",
+            )}
+          </p>
+        </details>
         <div className="chatChips">
           {(Object.keys(titles) as Range[]).map((r) => {
             const n = counts.get(r);
+            const RangeIcon = {
+              today: CalendarClock,
+              week: CalendarDays,
+              all: Inbox,
+              unread: MailOpen,
+              pending: ListChecks,
+            }[r];
             return !n ? null : (
               <button key={r} disabled={!!work} onClick={() => start(r)}>
+                <RangeIcon size={14} />
                 {titles[r]} <span>{n}</span>
               </button>
             );
@@ -1621,7 +1648,7 @@ export function MailChat({
               }
             >
               <FolderTree />
-              {t("Organize", "Organizar")}
+              {t("Suggest folders", "Proponer carpetas")}
             </button>
           )}
         </div>

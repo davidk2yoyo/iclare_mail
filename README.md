@@ -2,11 +2,25 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
+## Escritorio 0.36.1 · En revisión
+
+Al abrir iClare Mail, las cuentas guardadas en Windows muestran la última lista local disponible mientras se sincroniza el correo pendiente. La cuenta seleccionada tiene prioridad. Si nunca se guardaron mensajes en el equipo, la primera sincronización requiere conexión.
+
+Abre **Conversación** bajo el asunto para ver los mensajes relacionados que ya están cargados en esa cuenta. **Responder con Clara** prepara un texto que puedes revisar y editar antes de enviarlo. En el panel lateral, **Resumir correos** explica los contadores. **Por revisar** incluye los últimos siete días y añade los mensajes sin leer de los últimos 30 días que no sean automáticos. Los grupos pueden solaparse. **Cargados** cuenta los mensajes disponibles para Clara en esa vista.
+
+En **Ajustes → Cuentas**, selecciona una dirección para ver su última sincronización y configurar su aspecto, firma y envío. En Spam y Papelera revisa la cuenta y la cantidad antes de confirmar el borrado permanente.
+
+Para probar la firma de la aplicación y del instalador para Apple Silicon, consulta la [guía de macOS](distribution/FIRMA_MACOS.md). Esta rama no publica instaladores.
+
 ## Escritorio 0.36.0 · Beta pública
 
 Elige una cuenta IMAP y abre **Automatizaciones**. Empieza con una idea o escribe qué quieres que se haga solo. Aparece un dibujo por bloques: toca uno para cambiarlo y **+** para añadir un paso. Con **Probar con un correo** ves el camino que seguiría sin cambiar nada. Después elige **Preguntarme antes** o **Hacerlo sola** y pulsa **Activar**.
 
 Las tareas que esperan tu sí están en **Por aprobar**. Las respuestas se preparan y las envías tú. Funciona mientras la aplicación está abierta.
+
+## Leer un correo adjunto · En revisión
+
+En **Adjuntos**, pulsa **Ver correo** en un archivo `.eml` para consultar el mensaje sin guardarlo manualmente. Puedes alternar entre el formato protegido y texto simple. La flecha descarga el original. La vista previa admite hasta 8 MiB y mantiene bloqueadas las imágenes externas.
 
 ## Escritorio 0.35.0 · Incluido en la beta 0.36.0
 

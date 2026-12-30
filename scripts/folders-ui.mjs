@@ -614,6 +614,7 @@ try {
     await account(1).locator(".railTitle").click();
     // A focused message needs two clicks, including creating its destination.
     await row("Presupuesto").click();
+    await page.locator(".conversationList summary").click();
     await page.locator(".threadItem", { hasText: "Contrato" }).waitFor();
     await tool("Mover").last().click();
     await page.locator(".destination input").fill("Temporal");
@@ -742,6 +743,11 @@ try {
     // Spam back to the inbox, keyboard delete, then empty the trash.
     await open(0, "Spam");
     await row("Gana ya").click();
+    await tool("Eliminar definitivamente").last().click();
+    await page.locator(".deleteReview .eraseMail:enabled").waitFor();
+    await shot("eliminar-spam");
+    await page.locator(".deleteReview").getByText("Cancelar").click();
+    assert.ok(titles("alex@example.test", "Spam").includes("Gana ya"));
     await tool("No es spam").click();
     await until(
       () => titles("alex@example.test", "INBOX").includes("Gana ya"),
@@ -757,6 +763,7 @@ try {
     await open(0, "Papelera");
     await row("Viejo").waitFor();
     await page.getByRole("button", { name: "Vaciar" }).click();
+    await page.locator(".deleteReview .eraseMail").click();
     await page.getByText("Esta carpeta está vacía").waitFor();
     assert.deepEqual(titles("alex@example.test", "Papelera"), []);
     await page.getByLabel("Modo oscuro").click();

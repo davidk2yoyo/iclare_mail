@@ -69,6 +69,11 @@ export function reason(e: unknown, tr: Tr) {
         "This account or server does not allow this action.",
         "Esta cuenta o su servidor no permiten esta acción.",
       );
+    case "eml":
+      return tr(
+        "Cannot preview this message. You can still download the original.",
+        "No se pudo abrir este mensaje. Puedes descargar el original.",
+      );
     case "size":
       return tr(
         "Exceeds the local size limit.",
