@@ -31,6 +31,51 @@ const server = createServer(async (req, res) => {
   }
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
+// What search engines and assistants read, without running any script.
+const site = "https://iclaremail-public.vercel.app/";
+const file = (name) => readFile(new URL("public/" + name, import.meta.url));
+for (const [name, lang, url] of [
+  ["index.html", "es", site],
+  ["en.html", "en", site + "en.html"],
+]) {
+  const html = String(await file(name));
+  const one = (re) => {
+    const all = [...html.matchAll(re)];
+    assert.equal(all.length, 1, name + " " + re);
+    return all[0][1];
+  };
+  assert.ok(one(/<title>([^<]+)</g).length <= 65);
+  const about = one(/<meta name="description" content="([^"]+)"/g);
+  assert.ok(
+    about.length >= 70 && about.length <= 160,
+    about.length + " " + name,
+  );
+  assert.equal(one(/<link rel="canonical" href="([^"]+)"/g), url);
+  one(/<(h1)>/g);
+  for (const l of ["es", "en", "x-default"])
+    assert.ok(html.includes(`hreflang="${l}" href="${site}`));
+  const card = one(/<meta property="og:image" content="([^"]+)"/g);
+  assert.ok((await file(card.slice(site.length))).length < 300000);
+  const data = JSON.parse(
+    one(/<script type="application\/ld\+json">([^]*?)<\/script>/g),
+  )["@graph"];
+  const app = data.find((x) => x["@type"] === "SoftwareApplication");
+  for (const x of app.screenshot) await file(x.slice(site.length));
+  // An answer that is not on the page must not be announced.
+  const visible = html.replace(/<script[^]*?<\/script>/g, "");
+  const questions = data.find((x) => x["@type"] === "FAQPage").mainEntity;
+  assert.ok(questions.length > 5);
+  for (const q of questions) {
+    assert.ok(visible.includes(q.name), q.name);
+    assert.ok(visible.includes(q.acceptedAnswer.text), q.name);
+  }
+  assert.ok(String(await file("sitemap.xml")).includes(`<loc>${url}</loc>`));
+  assert.ok(
+    String(await file("llms.txt")).includes(questions[0].acceptedAnswer.text),
+  );
+  assert.equal(app.inLanguage, lang);
+}
+assert.match(String(await file("robots.txt")), /Sitemap: https:.*sitemap\.xml/);
 const root = "http://127.0.0.1:" + server.address().port + "/iclare_mail/";
 let browser;
 try {
@@ -91,6 +136,18 @@ try {
     await p.goto(root + "index.html");
     const click = (s) => p.locator(s).first().click();
     await p.evaluate(() => document.fonts.ready);
+    // The pictures of the app load as they come near.
+    await p.evaluate(async () => {
+      for (const i of document.images) {
+        i.loading = "eager";
+        await i.decode();
+      }
+    });
+    assert.equal(await p.locator(".automations picture img[alt]").count(), 3);
+    assert.match(
+      await p.locator(".shot img").evaluate((i) => i.currentSrc),
+      width === 390 ? /flow-small-es-dark/ : /shot-flow-es-light/,
+    );
     assert.ok(
       await p.evaluate(
         () =>

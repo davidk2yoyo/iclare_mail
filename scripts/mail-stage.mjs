@@ -10,6 +10,7 @@ import { connectionPool } from "../server/mail/pool.mjs";
 import { imapServer } from "../tests/helpers/imap.mjs";
 import { gateway } from "../tests/helpers/gateway.mjs";
 import { aiRequest } from "../server/api.ts";
+import { scene } from "./web-scene.mjs";
 
 const day = 86400000,
   hour = 3600000;
@@ -127,9 +128,11 @@ const few = (n, from) =>
     date: Date.now() - (n - i) * 6 * day,
     body: text(from.split("@")[0], "el avance"),
   }));
+// The website needs its own mail, in the language of the page.
+const web = process.env.WEB_LANG && scene(process.env.WEB_LANG);
 export const servers = {
   "alex@example.test": await imapServer({
-    folders: {
+    folders: web || {
       INBOX: { messages },
       Borradores: { use: "\\Drafts", messages: few(1, "alex@example.test") },
       Enviados: { use: "\\Sent", messages: few(4, "alex@example.test") },
@@ -221,22 +224,24 @@ const browser = await chromium.launch({
       ? String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`
       : undefined),
 });
-export async function openWindow(theme, failures) {
+export async function openWindow(theme, failures, options = {}) {
   const context = await browser.newContext({
     locale: "es-CO",
     viewport: { width: 1360, height: 860 },
+    ...options,
   });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on("pageerror", (e) => failures.push(theme + " " + e.message));
   page.on("dialog", (d) => d.accept());
   await page.addInitScript(
-    ([launch, t]) => {
+    ([launch, t, lang]) => {
       window.__iclareLaunch = launch;
       localStorage.theme = t;
+      if (lang) localStorage.lang = lang;
       localStorage.autoRead = "off";
     },
-    [randomBytes(32).toString("hex"), theme],
+    [randomBytes(32).toString("hex"), theme, process.env.WEB_LANG],
   );
   await context.route("**/*", async (route) => {
     const r = route.request(),
