@@ -1,5 +1,9 @@
 # iClare Mail · Estado del producto y prioridades
 
+## 0.36.1 · En revisión
+
+Probar con proveedores reales autorizados el cambio rápido de cuentas y los mensajes reenviados como archivo. Queda pendiente abrir archivos EML directamente desde el sistema operativo y admitir adjuntos internos del mensaje reenviado. Medir el arranque completo en Windows con el almacén protegido. Validar la firma local con Developer ID en Apple Silicon, notarizar y probar la instalación en otro Mac antes de preparar una etapa de publicación protegida.
+
 ## 0.36.0 · En revisión
 
 Comprobar con personas si el dibujo se entiende sin ayuda, y con cuentas y modelos reales el orden de los pasos, las preguntas de Clara y la conversión de automatizaciones anteriores. Queda fuera ejecutar con la aplicación cerrada, conectar con otros servicios y arrastrar bloques con el ratón. Los pasos se ordenan con botones.

@@ -330,3 +330,127 @@
   padding: 10px 0;
   border-top: 1px solid var(--line);
 }
+
+.mailMetadata {
+  margin: 10px 0;
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: normal;
+}
+.mailMetadata summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.mailMetadata code {
+  display: block;
+  overflow-wrap: anywhere;
+  max-height: 10em;
+  overflow: auto;
+  margin-top: 8px;
+}
+.emlFile {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  background: var(--nav);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 3px;
+}
+.emlFile button:first-child {
+  flex: 1;
+  min-width: 0;
+  padding: 7px;
+  text-align: start;
+  justify-content: start;
+}
+.emlFile button:first-child svg {
+  flex: none;
+  color: var(--accent);
+}
+.emlFile button:last-child {
+  color: var(--mid);
+  padding: 9px;
+}
+.emlFile span {
+  min-width: 0;
+}
+.emlFile bdi,
+.emlFile small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.emlFile bdi {
+  font-size: 13px;
+}
+.emlFile small {
+  font-size: 12px;
+  color: var(--accent);
+  margin-top: 3px;
+}
+.nativeMail .mailPanel.emlPreview,
+.mailPanel.emlPreview {
+  width: min(740px, calc(100vw - 24px));
+  color: var(--text);
+  padding: clamp(14px, 3vw, 26px);
+  overflow-wrap: anywhere;
+}
+.emlPreview .emlHeader {
+  display: flex;
+  gap: 14px;
+  padding: 10px 0 14px;
+  color: var(--mid);
+  line-height: 1.7;
+  font-size: 13px;
+}
+.emlHeader > svg {
+  flex: none;
+  color: var(--accent);
+}
+.emlHeader h2 {
+  color: var(--text);
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  font-size: 20px;
+  margin: 0 0 6px;
+}
+.emlTools {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--mid);
+  font-size: 13px;
+  padding: 6px 0;
+  border-block: 1px solid var(--line);
+}
+.emlPreview .emlContent button:not(.icon) {
+  width: auto;
+  color: var(--accent);
+}
+.emlPreview .liveBody {
+  max-width: none;
+}
+
+.emlPreview .emlContent .blockedMedia {
+  flex-wrap: nowrap;
+  align-items: center;
+  padding: 10px 12px;
+  gap: 8px;
+  line-height: 1.45;
+}
+.emlPreview .emlContent .mailDocument {
+  padding: clamp(14px, 2vw, 22px);
+}
+.emlPreview .emlContent .mailDocument > :first-child {
+  margin-top: 0;
+}
+.emlPreview .emlContent .mailDocument > :last-child {
+  margin-bottom: 0;
+}
+.emlPreview .emlHeader > div {
+  min-width: 0;
+}

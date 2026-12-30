@@ -1,5 +1,15 @@
 # Verification
 
+## Desktop 0.36.1
+
+With Node 24 and a free port 4198, run `npm run build:desktop`, then `node scripts/desktop-startup.mjs`. Nine fresh Node processes restore four synthetic accounts with 100 encrypted headers each. The medians measure process start through service readiness and through the authenticated inbox response. This excludes native launch, DPAPI, rendering and live providers. For comparison run the same script in a separate build of 395a731 with `--status-first` to include the former session request. Avoid concurrent workloads. These are diagnostics, not CI timing thresholds.
+
+Run `npm run check:mail` with CHROME configured. The EML journey checks for one inbox request at startup. The copy suite verifies that a restart preserves the sync timestamp. The staged runtime smoke test checks dynamically imported providers and the authenticated startup handshake. The macOS shell tests use stand-ins for Apple tools. Validate the real signed package and launch on an Apple Silicon Mac using [the checklist](distribution/FIRMA_MACOS.md).
+
+## Desktop account switching and EML
+
+After `npm run build:desktop`, run `CHROME=/usr/bin/chromium node scripts/desktop-eml.mjs`. The test holds back the inbox response while switching between two local IMAP accounts, checks for cross-account rows and verifies that the attached message loads only on request. It also checks collapsed Vercel metadata, inert HTML, text fallback and responsive layout. Run `node --test tests/eml.mjs` for MIME and malformed input cases.
+
 ## Desktop 0.36.0
 
 `tests/flow.mjs` runs the engine over a fictional inbox: both ways of a question, several changes in the drawn order, conversion of earlier jobs, the exact list on approval, stopping at the first doubtful write and an unreadable PDF. After `npm run build:desktop`, `node scripts/flow-ui.mjs` draws an automation from an idea, creates its missing folder, adds a second way, takes a change back, tests two messages, approves one, switches the job off and on, and draws from a sentence without a model. It captures light, dark and narrow windows in `screens/flow`. `scripts/ai-ui.mjs` covers the drawing proposed by a fictional model. Real accounts and models remain a manual check.

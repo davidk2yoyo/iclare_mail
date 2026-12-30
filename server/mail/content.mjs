@@ -53,9 +53,12 @@ export function safeBody(value, html = false) {
   parser.end(value);
   return runs;
 }
-function file(id, name, size) {
+function file(id, name, size, type = "") {
+  const attachedMessage = /^message\/(rfc822|global)(?:;|$)/i.test(type);
+  if (attachedMessage && !name) name = "message.eml";
   return {
     id: String(id),
+    ...(attachedMessage ? { eml: true } : {}),
     name: String(name || "attachment")
       .replace(/[\x00-\x1f\x7f<>:"/\\|?*\u202a-\u202e\u2066-\u2069]/g, "_")
       .replace(/^\.+/, "_")
@@ -65,7 +68,11 @@ function file(id, name, size) {
 }
 function content(f, buf) {
   if (buf.length > max) throw Error("size");
-  return { name: f.name, data: buf.toString("base64") };
+  return {
+    name: f.name,
+    ...(f.eml ? { eml: true } : {}),
+    data: buf.toString("base64"),
+  };
 }
 // Only suggest a single unambiguous address. Never pick an address out of a display name.
 function email(value) {
@@ -128,6 +135,7 @@ export async function messageContent(client, m, part, cap = Infinity) {
     const name = p.dispositionParameters?.filename || p.parameters?.name;
     if (
       p.childNodes?.length &&
+      !/^message\/(rfc822|global)$/i.test(p.type) &&
       !name &&
       p.disposition?.toLowerCase() !== "attachment"
     )
@@ -138,7 +146,7 @@ export async function messageContent(client, m, part, cap = Infinity) {
       /^text\/(html|plain)$/i.test(p.type)
     )
       texts.push(p);
-    else files.push(file(p.part || "1", name, p.size));
+    else files.push(file(p.part || "1", name, p.size, p.type));
   }
   visit(m.bodyStructure);
   if (texts.some((p) => p.size > cap)) throw Error("size");
@@ -189,9 +197,11 @@ export async function popContent(client, { message, part }) {
     const [index, length] = await client.LIST(i);
     if (Number(index) !== i || !(Number(length) > 0 && Number(length) <= max))
       throw Error("size");
-    const m = await PostalMime.parse(await bytes(await client.RETR(i)));
+    const m = await PostalMime.parse(await bytes(await client.RETR(i)), {
+      forceRfc822Attachments: true,
+    });
     const files = m.attachments.map((a, j) =>
-      file(j, a.filename, a.content.byteLength),
+      file(j, a.filename, a.content.byteLength, a.mimeType),
     );
     if (part) {
       const f = files.find((x) => x.id === part);
@@ -239,7 +249,7 @@ export async function webContent(a, { message, part }, send) {
       : [];
     const files = items
       .filter((x) => x["@odata.type"] === "#microsoft.graph.fileAttachment")
-      .map((x) => file(x.id, x.name, x.size));
+      .map((x) => file(x.id, x.name, x.size, x.contentType));
     if (part) {
       const f = files.find((x) => x.id === part);
       if (!f || part === "." || part === ".." || f.size > max)
@@ -270,12 +280,19 @@ export async function webContent(a, { message, part }, send) {
   const texts = [],
     items = [];
   function visit(p) {
-    if (p.parts?.length && !p.filename) return p.parts.forEach(visit);
+    if (
+      p.parts?.length &&
+      !p.filename &&
+      !/^message\/(rfc822|global)$/i.test(p.mimeType)
+    )
+      return p.parts.forEach(visit);
     if (!p.filename && /^text\/(html|plain)$/.test(p.mimeType)) texts.push(p);
     else items.push(p);
   }
   visit(m.payload);
-  const files = items.map((p, i) => file(i, p.filename, p.body?.size));
+  const files = items.map((p, i) =>
+    file(i, p.filename, p.body?.size, p.mimeType),
+  );
   async function load(p) {
     const key = p.body.attachmentId;
     if (key && !/^[A-Za-z0-9_-]+$/.test(key)) throw Error("invalid");

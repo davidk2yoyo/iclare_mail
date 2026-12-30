@@ -1,5 +1,9 @@
 # Design references
 
+## Lectura de mensajes adjuntos
+
+En [Front](https://mobbin.com/screens/e76813b4-e441-4d4b-baa4-5b10369db353?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) vimos el nombre y el tamaño del adjunto junto a una acción de descarga separada. La tarjeta de correo de iClare muestra «Ver correo» y reserva la flecha para descargar. El lector protegido se cierra con Escape para regresar al mensaje que lo contiene.
+
 ## 0.35 · Actualizaciones
 
 En Mobbin revisamos [Cal.com](https://mobbin.com/screens/2784accd-f985-4750-ae43-d0950ac9b362?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) para agrupar opciones en una columna de lectura y [incident.io](https://mobbin.com/screens/6a3bbfdf-6105-4efc-a20e-2d06fb0428fd?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) para asociar el interruptor a su explicación. La versión y su acción aparecen primero. El historial se expande bajo el canal y el diagnóstico se revisa antes de copiarlo.

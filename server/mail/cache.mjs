@@ -32,10 +32,14 @@ export function checkpoints(path, secret) {
     "CREATE TABLE IF NOT EXISTS inbox_window_v1 (id TEXT PRIMARY KEY, payload BLOB NOT NULL, expires INTEGER NOT NULL)",
   );
   // Zero is reserved for an explicitly saved connection with no local expiry.
-  const purge = () =>
-    db
-      .prepare("DELETE FROM inbox_window_v1 WHERE expires <> 0 AND expires<=?")
-      .run(Date.now());
+  db.exec(
+    "CREATE INDEX IF NOT EXISTS inbox_expiry ON inbox_window_v1(expires) WHERE expires <> 0",
+  );
+  const expire = db.prepare(
+    "DELETE FROM inbox_window_v1 WHERE expires <> 0 AND expires<=?",
+  );
+  const purge = () => expire.run(Date.now());
+  const fetchRow = db.prepare("SELECT payload FROM inbox_window_v1 WHERE id=?");
   const featureKey = (id) =>
     id.startsWith("v2:")
       ? hkdfSync("sha256", key, "iClare", id.split(":")[1], 32)
@@ -105,9 +109,7 @@ export function checkpoints(path, secret) {
     drop: (id) => db.prepare("DELETE FROM inbox_window_v1 WHERE id=?").run(id),
     load(id) {
       purge();
-      const row = db
-        .prepare("SELECT payload FROM inbox_window_v1 WHERE id=?")
-        .get(id);
+      const row = fetchRow.get(id);
       if (!row) return;
       const data = Buffer.from(row.payload);
       const cipher = createDecipheriv(
@@ -124,7 +126,8 @@ export function checkpoints(path, secret) {
         ]).toString(),
       );
     },
-    commit(id, before, next) {
+    // Restoring a saved list is not a new provider sync.
+    commit(id, before, next, at = Date.now()) {
       if (
         next.rows.length > limit ||
         new Set(next.rows.map((r) => r.id)).size !== next.rows.length
@@ -134,7 +137,7 @@ export function checkpoints(path, secret) {
         before?.epoch === next.epoch ? before.rows.map((r) => r.id) : [],
       );
       const delta = next.rows.filter((r) => !known.has(r.id)).length;
-      const snapshot = { ...next, delta, at: Date.now() };
+      const snapshot = { ...next, delta, at };
       save(id, snapshot, Date.now() + 86400000);
       return snapshot;
     },
