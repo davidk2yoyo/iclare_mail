@@ -165,4 +165,4 @@ A configured provider can interpret your instruction after a one-request review.
 
 ## Product website
 
-The bilingual [website](website/README.md) links to stable GitHub Releases. Deploy only website/public. See [release instructions](distribution/README.md) and [contributing](CONTRIBUTING.md).
+The bilingual [website](website/README.md) shows the newest public beta or stable GitHub Release with platform-specific downloads. Deploy only website/public. See [release instructions](distribution/README.md) and [contributing](CONTRIBUTING.md).

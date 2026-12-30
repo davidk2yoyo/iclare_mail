@@ -265,3 +265,7 @@ The inbox and the non-modal Clara panel share a flex container. Collapsing the p
 ClaraAnswer renders an allowlist of text, strong emphasis, inline code, headings and lists. It never interprets raw HTML, external links or images. The plain draft and tool proposal are separate from the presentation. Inbox rows are derived once per data change, and chat range counts are reused across keystrokes within a minute.
 
 The desktop reads the existing account color and blends it with theme surfaces. A user-selected PNG, JPEG or WebP is decoded locally and drawn proportionally into an 80 × 80 transparent canvas. Only the resulting PNG is stored in localStorage under the account ID. No remote logo service, provider change or new dependency is involved.
+
+## Web · Beta pública
+
+The website resolves one GitHub release for the version, notes, checksums and all desktop downloads. The beta publisher promotes selected CI artifacts by commit and digest. No GitHub credentials are sent to visitors.

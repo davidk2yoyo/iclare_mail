@@ -1,0 +1,8 @@
+{
+  "version": "0.34.0",
+  "run": 52636981124,
+  "commit": "60db016e989ed8e5634358dd125b6363f52a0fe0",
+  "platforms": ["windows", "linux"],
+  "es": "Retoma las conversaciones de Clara por cuenta, mejora tu firma con IA y elige carpetas o etiquetas al configurar tus agentes. La bandeja recupera fechas de IMAP y el lector se adapta mejor a los recibos.",
+  "en": "Resume Clara conversations per account, improve your signature with AI and choose folders or labels when setting up agents. The inbox recovers missing IMAP dates and the reader adapts to receipts."
+}

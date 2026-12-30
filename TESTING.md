@@ -173,3 +173,7 @@ Con la compilación de escritorio lista, ejecuta `node scripts/mail-gallery.mjs`
 tests/mail-copy.mjs prueba el almacén y la copia contra el servidor IMAP en memoria: cifrado, orden, altas y bajas, límite de espacio, pausa, borrado y que ninguna lectura marque un mensaje.
 
 Con la compilación de escritorio lista, `node scripts/copy-ui.mjs` abre la aplicación con un servidor que tarda 2,5 segundos y después sin conexión. Comprueba que carpetas, mensajes y búsqueda responden desde lo guardado, que un correo nuevo aparece solo, el aviso al llegar al máximo, la pausa y el borrado. `node scripts/mail-tour.mjs` guarda capturas de todas las pantallas en claro y oscuro en `screens/tour`. Ambos usan scripts/mail-stage.mjs y datos ficticios.
+
+## Web · Beta pública
+
+Run `node website/build.mjs` and `CHROME=/usr/bin/chromium node website/check.mjs`. The bilingual tests cover beta and stable ordering, missing assets, drafts, safe rendering of release notes and recovery after a GitHub API error. The publishing job verifies public file downloads against their hashes.

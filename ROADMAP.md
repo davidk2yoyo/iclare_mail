@@ -98,3 +98,7 @@ La interfaz de Clara, los fondos de cuenta y las carpetas plegables están en la
 ### Después de 0.27.0
 
 Queda comprobar la primera descarga con una cuenta real y grande, y extender el correo guardado a POP, Gmail y Outlook con acceso autorizado.
+
+## Web · Beta pública
+
+Para cada beta, revisar los paquetes seleccionados y las notas de `distribution/beta.json`. Quedan pendientes la firma de editor, la notarización de macOS y las actualizaciones desde el cliente instalado.
