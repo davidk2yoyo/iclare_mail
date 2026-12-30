@@ -21,7 +21,7 @@ Las imágenes `shot-*.webp` y `og-*.jpg` salen de la ventana real con correos in
 
 ### Buscadores y asistentes de IA
 
-`build.mjs` escribe el título, la descripción, la dirección canónica, los idiomas, los datos estructurados, `robots.txt`, `sitemap.xml` y `llms.txt` a partir de los mismos textos de la página. Cambia `updated` cuando cambie el contenido. Al publicar la beta 0.36.0, quita de `build.mjs` los dos avisos de que el dibujo con bloques está por llegar. Con un dominio propio cambia `site` en `build.mjs` y la dirección en `site.js`. No añadas valoraciones, cifras ni respuestas que no estén a la vista: `check.mjs` lo comprueba con las preguntas frecuentes. Los buscadores deciden cuándo leer la página. Para pedirlo, registra la dirección en Google Search Console y Bing Webmaster Tools y envía `sitemap.xml`.
+`build.mjs` escribe el título, la descripción, la dirección canónica, los idiomas, los datos estructurados, `robots.txt`, `sitemap.xml` y `llms.txt` a partir de los mismos textos de la página. Cambia `updated` cuando cambie el contenido. Nombra solo los sistemas que se pueden descargar: al publicar el paquete de macOS, añádelo a la descripción, a las preguntas y a `operatingSystem`. Con un dominio propio cambia `site` en `build.mjs` y la dirección en `site.js`. No añadas valoraciones, cifras ni respuestas que no estén a la vista: `check.mjs` lo comprueba con las preguntas frecuentes. Los buscadores deciden cuándo leer la página. Para pedirlo, registra la dirección en Google Search Console y Bing Webmaster Tools y envía `sitemap.xml`.
 
 ## Publicación independiente
 
