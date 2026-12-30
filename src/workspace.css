@@ -290,35 +290,12 @@
   border-top: 1px solid var(--line);
   border-radius: 0;
 }
-.agentHub .spaceCards {
-  display: block;
-  margin: 0;
-}
-.agentHub .spaceCards section {
-  padding: 24px;
-}
-.agentHub h2,
 .spaceStudio h2 {
   margin: 0 0 8px;
   letter-spacing: -0.045em;
 }
-.agentHub .agentTemplates {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
-  gap: 12px;
-  margin-top: 24px;
-}
-.agentHub .spaceRow {
-  background: var(--solid);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 22px 16px;
-}
-.agentHub .spaceRow small {
-  white-space: normal;
-}
 .spaceStudio {
-  max-width: 860px;
+  max-width: 1080px;
   margin: 32px auto;
   padding: 26px;
   width: 94%;
@@ -410,41 +387,6 @@
 }
 .nativeMail .spaceCanvas .spaceStats {
   color: var(--text);
-}
-.flowIdentity {
-  display: grid;
-  grid-template-columns: 40px 1fr auto;
-  align-items: center;
-  gap: 12px;
-  overflow-wrap: anywhere;
-}
-.flowIdentity img {
-  width: 40px;
-}
-.flowIdentity input {
-  min-width: 0;
-}
-.flowIdentity label {
-  min-width: 0;
-}
-.desk .flowIdentity select {
-  width: auto;
-  max-width: 108px;
-}
-.spaceStudio .flowEditor > label:not(.deskAi) {
-  border-inline-start: 2px solid var(--line);
-  padding-inline-start: 12px;
-}
-.spaceStudio .deskLine button[aria-pressed="true"] {
-  font-weight: 650;
-}
-.scheduleFields {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
-.scheduleFields label {
-  min-width: 0;
 }
 .historyChange {
   display: flex;

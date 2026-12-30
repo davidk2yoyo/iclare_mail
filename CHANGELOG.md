@@ -1,5 +1,16 @@
 # iClare Mail
 
+## 0.36.0 · En revisión
+
+- **Automatizaciones** reúne en una sola pantalla lo que antes eran Agentes y Automatizaciones. Cada una muestra su frase, un interruptor y lo que hizo hoy.
+- El formulario deja paso a un dibujo por bloques. Toca un bloque para cambiarlo con botones y **+** para añadir un paso. Las preguntas abren dos caminos, **Sí** y **No**, y cada uno puede tener sus propios pasos.
+- El motor sigue el dibujo en su orden y admite varios cambios por correo. Las automatizaciones anteriores se convierten solas.
+- Escribe o dicta lo que quieres y aparece dibujado. Si falta un dato, Clara lo pregunta. Sin IA se entienden las peticiones habituales, con su día y su hora.
+- **Probar con un correo** ilumina el camino que seguiría sin cambiar nada. **Actividad** enseña ese mismo camino para cada correo tratado.
+- Las plantillas se llaman por su resultado, como **Que no se me pase una factura**. La app avisa antes de activar algo que afecte a todos los correos.
+- Aprobar una tarea hace todos los cambios que se ven en el botón. Las respuestas nunca se envían solas.
+- Un PDF dañado o protegido ya no detiene la automatización. Se usa el texto del correo y se indica.
+
 ## 0.35.0 · En revisión
 
 - Ajustes incorpora un historial de versiones, canales Beta y Estable y avisos diarios opcionales que puedes aplazar.

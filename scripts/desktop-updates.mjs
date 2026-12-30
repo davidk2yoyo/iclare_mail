@@ -12,8 +12,8 @@ try {
   });
   const calls = [];
   const offer = {
-    tag: "beta-0.35.1",
-    version: "0.35.1",
+    tag: "beta-0.36.1",
+    version: "0.36.1",
     beta: true,
     es: "Actualización simulada para verificar el aviso y la descarga.",
     en: "Simulated release to test the download.",
@@ -35,7 +35,7 @@ try {
             : { history: [offer], offer, missing: false },
       });
     if (data.action === "download")
-      return route.fulfill({ json: { folder: "iClare-Mail-0.35.1-test" } });
+      return route.fulfill({ json: { folder: "iClare-Mail-0.36.1-test" } });
     return route.fulfill({ json: { opened: true } });
   });
   const button = (name) =>
@@ -68,7 +68,9 @@ try {
   assert.match(text, /SMTP · 1/);
   await button("Copiar resumen").click();
   await button("Copiado").waitFor();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text);
+  // Windows gives its own line endings back.
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(copied.replaceAll("\r\n", "\n"), text);
   await button("Reportar un error").click();
   await button("Proponer una idea").click();
   await page.locator(".updatesPage select").selectOption("stable");

@@ -528,8 +528,8 @@ export function AiCenter({
                         "Clara y lo que hace sola",
                       )
                     : tr(
-                        "Rule suggestions and agent commands",
-                        "Sugerencias de reglas y órdenes del agente",
+                        "Automations, filters and requests to Clara",
+                        "Automatizaciones, filtros y órdenes a Clara",
                       )}
                 <select
                   disabled={busy}

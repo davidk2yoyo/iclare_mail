@@ -330,12 +330,14 @@ try {
   await button("Bandeja").click();
   await page.locator(".liveRow").waitFor();
   await button("Clara").click();
-  await button("Automático").click();
-  await button("Facturas").click();
-  await button("Probar ahora").click();
-  await page.getByText("Vista previa · sin cambios").waitFor();
+  const dock = page.locator("#claraDock");
+  await dock.getByRole("button", { name: "Automatizaciones" }).click();
+  await dock.locator(".flowIdeas button").first().click();
+  await button("Probar con un correo").click();
+  await button("Probar").click();
+  await dock.locator(".flowResult").waitFor();
   await page.keyboard.press("Escape");
-  assert.equal(await button("Automatizaciones").count(), 0);
+  assert.equal(await dock.isVisible(), false);
   // A rule made with an earlier version keeps working and is managed in Filters.
   const rules = (body) =>
     page.evaluate(

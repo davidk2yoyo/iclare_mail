@@ -22,6 +22,14 @@ Desktop sync stages a page of configured IMAP arrival jobs before local filters 
 
 This coordination applies to automatic local filter sync. A manually approved retrospective batch, legacy rules, remote filters, and moves from other mail clients remain separate operations. A reviewed draft is never sent by this queue.
 
+## Desktop 0.36 · Automations as drawings
+
+`src/flow.ts` is the one model of an automation, shared by the window and the server. A flow has a start (`when`) and a list of steps. A step is an action or a question with two lists, `yes` and `no`. A question is always the last item of its list, so the ways never join again. Each way has at most one destination. `checked` rebuilds a plan from known keys on the server, `troubles` names what is missing on screen and `upgrade` turns a job of an earlier version into blocks.
+
+`server/mail/workflows.mjs` walks the drawing and records a `trail` with the blocks each message went through. The same trail paints the test in the editor and the path in Activity. Local changes are listed in `changes`. An approval must repeat that list exactly, and execution stops at the first uncertain write. Moving goes last because it gives the message a new number.
+
+`src/Flows.tsx` holds the list, the proposals and the activity. `src/FlowEditor.tsx` draws and edits. `src/flow-ideas.ts` has the templates, the sentence of each flow and the reading of a request without a model. A model proposal is read tolerantly by `readProposal` and never activates anything.
+
 ## Desktop 0.28–0.32 · Per-mailbox workspace
 
 `LiveMail` selects one receiving identity from the gateway. The local preference stores an opaque identity or an explicit unified selection. Switching remounts the mailbox so folder state, reading buffers, queued replies and the Clara dock cannot be reused by the next account. The all-mail view has no agent authority. The same profile can still synchronize several accounts in the background. The desktop account picker is a context selector within an authenticated device, not an authorization boundary between different people.

@@ -21,8 +21,8 @@ if (!isMainThread && workerData?.readInvoice) {
 }
 let readers = 0;
 export async function pdfText(file) {
-  if (readers >= 2 || !file.data || file.data.length > 8 * 1024 * 1024)
-    throw Error("size");
+  if (!file.data || file.data.length > 8 * 1024 * 1024) throw Error("size");
+  if (readers >= 2) throw Error("busy");
   const bytes = Buffer.from(file.data, "base64");
   if (bytes.subarray(0, 5).toString() !== "%PDF-") throw Error("invalid");
   const w = new Worker(new URL(import.meta.url), {

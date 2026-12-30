@@ -217,6 +217,7 @@ export function workflows(
     let text = row.subject,
       body,
       pdf = false,
+      unread = false,
       file,
       digest,
       shelves = [];
@@ -227,11 +228,15 @@ export function workflows(
       text += "\n" + body.runs.map((r) => r.text).join("");
       if (file && all.some((x) => x.do === "extract")) {
         check(accounts.get(id) === a);
-        text =
-          (await pdfText(await socket(a, null, { ...op, part: file.id }))) +
-          "\n" +
-          text;
-        pdf = true;
+        const part = await socket(a, null, { ...op, part: file.id });
+        try {
+          text = (await pdfText(part)) + "\n" + text;
+          pdf = true;
+        } catch (e) {
+          if (e.message === "busy") throw e;
+          // Damaged, locked or too large: the message itself still counts.
+          unread = true;
+        }
       }
     }
     const style = (type) =>
@@ -395,6 +400,7 @@ export function workflows(
       ...(digest ? { summary: digest.summary, request: digest.request } : {}),
       engine: digest ? "ai" : "local",
       pdf,
+      ...(unread ? { unread } : {}),
       draft,
       at,
       issuer: proof.issuer || row.from,

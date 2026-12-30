@@ -577,3 +577,24 @@ test("A proposal is read with care and drawn with its schedule", () => {
   );
   assert.equal(both.flow[0].no[0].do, "read");
 });
+test("A PDF that cannot be read does not stop the automation: the message is used and it is said", async () => {
+  const e = engine([{ id: "5", subject: "Factura", from: "pagos" }], {
+    body: "Total: 100 EUR. Vence: 2030-02-01",
+    files: [{ id: "f", name: "factura.pdf" }],
+  });
+  const seen = await e.run("preview", {
+    plan: {
+      es: true,
+      when: arrival,
+      flow: [ask("q", ["factura"], [{ id: "x", do: "extract" }])],
+    },
+    message: "5",
+    epoch: "1",
+  });
+  assert.equal(seen.unread, true, String(seen));
+  assert.equal(seen.pdf, false);
+  assert.deepEqual(
+    seen.trail.map((m) => m.id),
+    ["q", "x"],
+  );
+});
