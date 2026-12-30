@@ -1,5 +1,11 @@
 # Architecture and storage decision
 
+## Desktop 0.36.1 · Reading and destructive actions
+
+The conversation list follows message identifiers and references within the active account and loaded result set. Prefix stripping only changes display text. Snippets are plain text and respect list privacy. HTML mail remains a bounded tree projected onto supported elements, with constrained numeric dimensions and remote images gated by the existing policy. Clara uses the same account-scoped reply and approval path.
+
+Spam and Trash distinguish selected UIDs from emptying the folder. Selected UIDs must still be present in the same account, folder and UID validity epoch. A read flag change may replace the local page without invalidating these targets. Emptying requires the original server view and count. The server bounds that operation by the newest UID in the reviewed view.
+
 ## Desktop 0.36 · Startup
 
 The authenticated inbox response includes accounts and headers, so the main window hands that response to the first mailbox mount once. Leaving the mailbox releases its snapshot. A provider sync is independent of this first render. The selected stale account goes first and its results are shown before waiting on another account. Saved recent headers retain their provider sync time. A list reconstructed from the offline copy uses a zero timestamp and remains excluded from automation baselines.

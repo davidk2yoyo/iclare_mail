@@ -26,12 +26,14 @@ try {
     sessionStorage.setItem("mail.view." + id, "mail");
   }, selected.id);
   const calls = [];
+  const started = [Promise.withResolvers(), Promise.withResolvers()];
   await page.route("**/api/mail/inbox", (route) =>
     route.fulfill({ json: snapshot }),
   );
   await page.route("**/api/mail/sync", async (route) => {
     const { id } = route.request().postDataJSON();
     calls.push(id);
+    started[calls.length - 1]?.resolve();
     await (id === selected.id ? first.promise : second.promise);
     if (id === selected.id)
       stored.subject = "Propuesta de colaboración aprobada";
@@ -40,6 +42,7 @@ try {
   const syncing = page.waitForRequest("**/api/mail/sync");
   await page.goto(origin);
   await syncing;
+  await started[0].promise;
   assert.deepEqual(calls, [selected.id]);
   await page
     .getByText("Propuesta de colaboración", { exact: true })
@@ -61,6 +64,7 @@ try {
   const next = page.waitForRequest("**/api/mail/sync");
   first.resolve();
   await next;
+  await started[1].promise;
   assert.deepEqual(calls, [selected.id, other.id]);
   await page
     .getByText("Propuesta de colaboración aprobada", { exact: true })

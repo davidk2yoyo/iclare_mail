@@ -6,6 +6,10 @@ Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redact
 
 Al abrir iClare Mail, las cuentas guardadas en Windows muestran la última lista local disponible mientras se sincroniza el correo pendiente. La cuenta seleccionada tiene prioridad. Si nunca se guardaron mensajes en el equipo, la primera sincronización requiere conexión.
 
+Abre **Conversación** bajo el asunto para ver los mensajes relacionados que ya están cargados en esa cuenta. **Responder con Clara** prepara un texto que puedes revisar y editar antes de enviarlo. En el panel lateral, **Resumir correos** explica los contadores. **Por revisar** incluye los últimos siete días y añade los mensajes sin leer de los últimos 30 días que no sean automáticos. Los grupos pueden solaparse. **Cargados** cuenta los mensajes disponibles para Clara en esa vista.
+
+En **Ajustes → Cuentas**, selecciona una dirección para ver su última sincronización y configurar su aspecto, firma y envío. En Spam y Papelera revisa la cuenta y la cantidad antes de confirmar el borrado permanente.
+
 Para probar la firma de la aplicación y del instalador para Apple Silicon, consulta la [guía de macOS](distribution/FIRMA_MACOS.md). Esta rama no publica instaladores.
 
 ## Escritorio 0.36.0 · Beta pública

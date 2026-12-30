@@ -31,6 +31,7 @@ import { DraftList, LocalDrafts } from "./LiveOutbox";
 import {
   FolderRail,
   MoveMail,
+  DeleteReview,
   MailTools,
   Commands,
   useFolders,
@@ -64,7 +65,10 @@ type WindowData = {
   epoch: string;
   rows: Header[];
 };
-export type Inbox = { accounts: Account[]; windows: Record<string, WindowData> };
+export type Inbox = {
+  accounts: Account[];
+  windows: Record<string, WindowData>;
+};
 
 import { ClaraConnect } from "./ClaraConnect";
 import { retainChats } from "./MailChat";
@@ -457,7 +461,10 @@ function Mailbox({
     let sources = saved?.accounts;
     try {
       if (opening && restore) {
-        const initial = startup && startup === saved ? startup : await request<Inbox>("inbox");
+        const initial =
+          startup && startup === saved
+            ? startup
+            : await request<Inbox>("inbox");
         if (!mounted.current) return;
         set(initial);
         sources = initial.accounts;
@@ -470,7 +477,9 @@ function Mailbox({
           )
           .map((a) => a.id);
         // Give the selected account priority over other slow providers.
-        const preferred = initial.accounts.find((a) => a.id === chosen && a.kind !== "smtp") ?? initial.accounts.find((a) => a.kind !== "smtp");
+        const preferred =
+          initial.accounts.find((a) => a.id === chosen && a.kind !== "smtp") ??
+          initial.accounts.find((a) => a.kind !== "smtp");
         const position = preferred ? ids.indexOf(preferred.id) : -1;
         if (position > 0) ids.unshift(...ids.splice(position, 1));
         enable(
@@ -1347,6 +1356,7 @@ function Mailbox({
         open={() => storage?.()}
       />
       <MoveMail s={folders} tr={tr} />
+      <DeleteReview state={folders} tr={tr} />
       {filtersFor && (
         <MailFilters
           {...filtersFor}
@@ -1610,17 +1620,11 @@ function Mailbox({
                             !Object.keys(folders.page.filters).length && (
                               <button
                                 disabled={folders.working}
-                                onClick={() => {
-                                  if (
-                                    confirm(
-                                      tr(
-                                        "Permanently delete every message here? This cannot be undone. ",
-                                        "¿Eliminar definitivamente todos los mensajes? No se puede deshacer. ",
-                                      ) + folders.page!.total,
-                                    )
-                                  )
-                                    void folders.whole("empty");
-                                }}
+                                onClick={() =>
+                                  folders.reviewDeletion({
+                                    page: folders.page!,
+                                  })
+                                }
                               >
                                 {tr("Empty", "Vaciar")}
                               </button>
@@ -2036,6 +2040,7 @@ function Mailbox({
                       )}
                       <MailboxAi mailbox={restore ? selected.a.id : undefined}>
                         <LiveReader
+                          privateList={privateList}
                           previewFile={
                             local
                               ? (part, onOpen) =>

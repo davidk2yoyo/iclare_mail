@@ -34,6 +34,7 @@ import { usePreferenceChange } from "./preferences";
 import "./shell.css";
 import "./workspace.css";
 import "./refinements.css";
+import "./mail-polish.css";
 import { WindowFrame } from "./WindowFrame";
 import { Updates, UpdateNotice, useUpdates } from "./Updates";
 import { version } from "./desktop-version";

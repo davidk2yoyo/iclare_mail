@@ -12,10 +12,14 @@ const omit = new Set(
 );
 const color =
   /^(?:#[\da-f]{3}|#[\da-f]{6}|white|black|navy|blue|green|red|gray|grey|transparent|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/i;
-function appearance(attrs) {
+function appearance(attrs, tag) {
   const s = {};
   const rules = (
-    "background-color:" +
+    "width:" +
+    (attrs.width || "") +
+    ";vertical-align:" +
+    (attrs.valign || "") +
+    ";background-color:" +
     (attrs.bgcolor || "") +
     ";text-align:" +
     (attrs.align || "") +
@@ -33,6 +37,31 @@ function appearance(attrs) {
         .trim()
         .replace(/\s*!important$/, "")
         .trim();
+    if (k === "vertical-align" && /^(top|middle|bottom)$/.test(v))
+      s.verticalAlign = v;
+    if (k === "line-height" && /^\d{2}px$/.test(v))
+      s.lineHeight = Math.max(16, Math.min(60, parseInt(v))) + "px";
+    if (
+      ["table", "img", "td", "th", "div"].includes(tag) &&
+      ["width", "max-width"].includes(k)
+    ) {
+      const percent = /^([1-9]\d?|100)%$/.test(v);
+      if (percent || /^\d{1,4}(px)?$/.test(v)) {
+        const size = percent ? v : Math.min(900, parseInt(v)) + "px";
+        if (k === "max-width" || (tag === "table" && !percent))
+          s.maxWidth = "min(100%, " + size + ")";
+        else s.width = size;
+      }
+    }
+    if (/^padding-(left|right|top|bottom)$/.test(k) && /^\d{1,3}px$/.test(v))
+      s[
+        {
+          "padding-left": "paddingLeft",
+          "padding-right": "paddingRight",
+          "padding-top": "paddingTop",
+          "padding-bottom": "paddingBottom",
+        }[k]
+      ] = Math.min(32, parseInt(v)) + "px";
     if (k === "color" && color.test(v)) s.color = v;
     if ((k === "background" || k === "background-color") && color.test(v))
       s.backgroundColor = v;
@@ -97,10 +126,15 @@ export function mailLayout(value) {
           a.height !== "1" &&
           urls.length < 10
         ) {
-          add({ tag: "remote", index: urls.length, children: [], style: {} });
+          add({
+            tag: "remote",
+            index: urls.length,
+            children: [],
+            style: appearance(a, tag),
+            alt: a.alt?.trim().slice(0, 140),
+          });
           urls.push(a.src);
-        }
-        if (a.alt?.trim() && a.width !== "1" && a.height !== "1")
+        } else if (a.alt?.trim() && a.width !== "1" && a.height !== "1")
           add(a.alt.trim().slice(0, 140));
         stack.push(null);
         return;
@@ -109,7 +143,7 @@ export function mailLayout(value) {
         stack.push(stack.at(-1));
         return;
       }
-      const item = { tag, style: appearance(a), children: [] };
+      const item = { tag, style: appearance(a, tag), children: [] };
       if (tag === "a" && a.href?.length <= 2048) {
         try {
           const u = new URL(a.href);

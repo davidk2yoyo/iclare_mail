@@ -92,3 +92,17 @@ test("A remembered account can resume its encrypted transcript after restart", (
   vault = checkpoints(path, secret);
   assert.deepEqual(chatArchive(vault, { id, op: "list" }).items, []);
 });
+
+test("Newsletter keeps bounded sizes and one alternative per remote logo", async () => {
+  const { mailLayout } = await import("../server/mail/layout.mjs");
+  const layout = mailLayout('<table width="600"><tr><td width="30%" valign="top"><img src="https://example.test/logo" width="80" alt="Brand" style="position:fixed; background:url(bad)"></td></tr></table>');
+  const table = layout.tree[0];
+  assert.equal(table.style.maxWidth,"min(100%, 600px)");
+  const cell = table.children[0].children[0];
+  assert.equal(cell.style.width,"30%");
+  assert.equal(cell.style.verticalAlign,"top");
+  assert.equal(cell.children.length,1);
+  assert.equal(cell.children[0].alt,"Brand");
+  assert.equal(cell.children[0].style.width,"80px");
+  assert.doesNotMatch(JSON.stringify(layout), /fixed|example.test|bad/);
+});

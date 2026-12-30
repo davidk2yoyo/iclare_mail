@@ -14,6 +14,7 @@ export type MailNode =
   | {
       tag: string;
       index?: number;
+      alt?: string;
       style: CSSProperties;
       link?: string;
       children: MailNode[];
@@ -75,7 +76,20 @@ export function MailLayout({
     if (tag === "remote") {
       const src = images[item.index ?? -1];
       return src ? (
-        <img key={key} src={src} alt="" style={{ maxWidth: "100%" }} />
+        <img
+          key={key}
+          src={src}
+          alt={item.alt || ""}
+          style={{
+            ...style,
+            height: "auto",
+            maxWidth: style.maxWidth || "100%",
+          }}
+        />
+      ) : item.alt ? (
+        <span className="imageLabel" key={key}>
+          {item.alt}
+        </span>
       ) : null;
     }
     if (tag === "br" || tag === "hr") return createElement(tag, { key });

@@ -71,6 +71,10 @@ export function useFolders(
     applied: (keys: string[], change: Patch) => void;
   },
 ) {
+  const [deletion, reviewDeletion] = useState<{
+    page: FolderPage;
+    rows?: Row[];
+  }>();
   const live = useRef(hooks);
   live.current = hooks;
   const mounted = useRef(true);
@@ -575,6 +579,8 @@ export function useFolders(
     showError,
     send,
     whole,
+    deletion,
+    reviewDeletion,
     toast,
     dismiss: () => tell(undefined),
     reverse,
@@ -1077,18 +1083,108 @@ export function perform(
     s.edit(rows, rows.some((r) => !r.flagged) ? "star" : "unstar");
   else if (what === "inbox") s.edit(rows, "move", { target: "INBOX" });
   else if (what === "trash" && ["trash", "junk"].includes(s.role)) {
-    if (
-      confirm(
-        tr(
-          "Delete permanently? This cannot be undone. ",
-          "¿Eliminar definitivamente? No se puede deshacer. ",
-        ) + rows.length,
-      )
-    )
-      s.edit(rows, "delete");
+    if (s.page) s.reviewDeletion({ page: s.page, rows: [...rows] });
   } else if (what === "archive" && !canArchive(s.role)) return;
   else if (what === "junk" && s.role === "junk") return;
   else s.edit(rows, "move", { role: what });
+}
+export function DeleteReview({ state: s, tr }: { state: FolderState; tr: Tr }) {
+  const review = s.deletion;
+  if (!review) return null;
+  const { page, rows } = review;
+  const total = rows?.length ?? page.total ?? 0;
+  const account = s.accounts.find((a) => a.id === page.id);
+  const current = s.page;
+  // A read receipt can replace the page object without changing the targets.
+  // A whole-folder action must still refer to the original server view.
+  const matches =
+    !!account &&
+    !!current &&
+    current.id === page.id &&
+    current.folder === page.folder &&
+    current.epoch === page.epoch &&
+    total > 0 &&
+    ["trash", "junk"].includes(s.role) &&
+    (rows
+      ? rows.every(
+          (row) =>
+            row.a.id === page.id &&
+            row.epoch === page.epoch &&
+            current.rows.some((m) => m.id === row.id) &&
+            page.rows.some((m) => m.id === row.id),
+        )
+      : current.view === page.view && current.total === page.total);
+  const valid =
+    matches && !s.working && !s.checking && !s.busy && !current.local;
+  const close = () => s.reviewDeletion(undefined);
+  const folder = page.folder;
+  const title = rows
+    ? tr("Delete permanently?", "¿Eliminar definitivamente?")
+    : tr("Empty folder?", "¿Vaciar la carpeta?");
+  return (
+    <Panel title={title} close={close} cls="deleteReview">
+      <div className="deleteScope">
+        <div>
+          <Trash2 size={21} />
+        </div>
+        <section>
+          <strong>
+            {total}{" "}
+            {total === 1 ? tr("message", "correo") : tr("messages", "correos")}
+          </strong>
+          <small>
+            {rows
+              ? tr("Selection in ", "Selección en ")
+              : tr("Entire folder · ", "Carpeta completa · ")}
+            {folder}
+          </small>
+          <small>{account?.address}</small>
+        </section>
+      </div>
+      <p>
+        {total === 1
+          ? tr(
+              "This message will be deleted from the mail server. You can’t undo this.",
+              "Se eliminará del servidor de correo. Esta acción no se puede deshacer.",
+            )
+          : tr(
+              "These messages will be deleted from the mail server. You can’t undo this.",
+              "Se eliminarán del servidor de correo. Esta acción no se puede deshacer.",
+            )}
+      </p>
+      {matches && !valid && (
+        <p role="status">
+          {tr("Checking messages…", "Verificando los correos…")}
+        </p>
+      )}
+      {!matches && (
+        <p role="alert">
+          {tr(
+            "The folder changed or is syncing. Cancel and review the selection again.",
+            "La carpeta cambió o se está actualizando. Cancela y revisa la selección.",
+          )}
+        </p>
+      )}
+      <div className="reviewButtons">
+        <button className="outline" onClick={close}>
+          {tr("Cancel", "Cancelar")}
+        </button>
+        <button
+          className="eraseMail"
+          disabled={!valid}
+          onClick={() => {
+            if (!valid) return;
+            close();
+            if (rows) s.edit(rows, "delete");
+            else void s.whole("empty");
+          }}
+        >
+          <Trash2 size={16} />
+          {tr("Delete", "Eliminar")} {total}
+        </button>
+      </div>
+    </Panel>
+  );
 }
 const canArchive = (role: string) => ["inbox", "custom"].includes(role);
 export function MailTools({

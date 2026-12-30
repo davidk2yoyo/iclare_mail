@@ -36,7 +36,7 @@ jobs:
         run: |
           export CHROME="$(command -v google-chrome)"
           # The reason of a failure appears in the summary of the run.
-          for journey in desktop-updates desktop-restore desktop-eml desktop-mail folders-ui flow-ui copy-ui ai-ui; do
+          for journey in desktop-updates desktop-restore desktop-eml reader-review desktop-mail folders-ui flow-ui copy-ui ai-ui; do
             node scripts/$journey.mjs 2>&1 | tee journey.log || {
               echo "::error title=$journey::$(grep -v '^ *$' journey.log | tail -n 25 | cut -c1-200 | tr '\n' '|')"
               exit 1

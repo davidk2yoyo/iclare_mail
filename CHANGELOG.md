@@ -9,6 +9,12 @@
 - Los archivos .eml se pueden leer en vista protegida o descargar por separado.
 - El lector permite desplegar las referencias largas de Vercel sin modificar el mensaje.
 
+- Conversaciones plegables bajo el asunto, con remitentes, fechas y fragmentos de texto cuando están disponibles.
+- Clara distingue los correos cargados de los grupos de resumen y permite preparar una respuesta editable desde el lector.
+- Las cuentas tienen una lista propia junto a los datos de conexión, la apariencia y la firma de la cuenta elegida.
+- Spam y Papelera muestran la selección o la carpeta completa antes de borrar del servidor.
+- El lector conserva más dimensiones de boletines y evita repetir el texto alternativo al mostrar imágenes autorizadas.
+
 ## 0.36.0 · Beta pública
 
 - **Automatizaciones** reúne en una sola pantalla lo que antes eran Agentes y Automatizaciones. Cada una muestra su frase, un interruptor y lo que hizo hoy.

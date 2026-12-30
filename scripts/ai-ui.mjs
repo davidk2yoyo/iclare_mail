@@ -215,7 +215,7 @@ try {
   await button("Preguntar").click();
   await allow();
   await page.getByText(answers.ask, { exact: true }).waitFor();
-  await button("Sugerir respuesta").click();
+  await button("Responder con Clara").click();
   await allow();
   await page
     .locator(".readAssist .readerText")
@@ -456,7 +456,7 @@ try {
     .last()
     .waitFor();
   await button("Leerlos").click();
-  await chat.getByText(inbox + " correos · Toda la bandeja").waitFor();
+  await chat.getByText(inbox + " correos · Cargados").waitFor();
   assert.equal(provider.calls.filter((c) => c.task === "digest").length, 4);
   const full = chat.locator(".chatTurn").last();
   assert.deepEqual(
@@ -501,7 +501,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 860 });
   // The same overview again costs nothing.
   before = provider.calls.length;
-  await chat.getByRole("button", { name: /^Toda la bandeja/ }).click();
+  await chat.getByRole("button", { name: /^Cargados/ }).click();
   await page.waitForFunction(
     () => document.querySelectorAll('.chatTurn[data-who="user"]').length === 2,
   );

@@ -7,12 +7,15 @@ import { Attention } from "./Attention";
 import { Avatar } from "./ui";
 import { SymbolIcon as Icon } from "./Icons";
 import { ReadingAssistant } from "./WritingAssistant";
-import { request, type Account, type Header } from "./MailConnections";
+import { request, type Account } from "./MailConnections";
 import type { Tr } from "./AiSession";
-import type { useFolders } from "./MailFolders";
+import type { Row, useFolders } from "./MailFolders";
+import { snippetPreview } from "./MailRow";
 import { thread } from "./mail-tools";
 import { readMailbox } from "./mail-read";
 import {
+  MessagesSquare,
+  ChevronDown,
   MailOpen,
   Sparkles,
   ReplyAll,
@@ -22,7 +25,6 @@ import {
   PanelsTopLeft,
 } from "lucide-react";
 import { MailLayout, type MailNode } from "./MailLayout";
-type Row = Header & { a: Account; epoch: string };
 export type Content = {
   imageKey?: string;
   trusted?: boolean;
@@ -39,6 +41,7 @@ export type Content = {
 const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
 
 export function LiveReader({
+  privateList,
   actions,
   viewButton,
   visible,
@@ -63,6 +66,7 @@ export function LiveReader({
   active,
 }: {
   /** Star, archive, move and the rest, in the same bar as the replies. */
+  privateList: boolean;
   actions?: ReactNode;
   viewButton: ReactNode;
   visible: Row[];
@@ -93,6 +97,22 @@ export function LiveReader({
   tr: Tr;
   active: string;
 }) {
+  const related = thread(
+    visible.filter((r) => r.a.id === selected.a.id && key(r) !== key(selected)),
+    selected,
+  );
+  function contextLine(m: Row) {
+    if (m === selected) return tr("Reading now", "En lectura");
+    if (privateList) return tr("Preview hidden", "Vista previa oculta");
+    const title = (subject: string) =>
+      subject
+        .replace(/^(?:(?:re|fw|fwd|回复|答复|自动答复|rv)\s*[:：]\s*)+/i, "")
+        .trim();
+    const topic = title(m.subject);
+    if (topic === title(selected.subject) && m.snippet?.trim())
+      return snippetPreview(m.snippet);
+    return topic || tr("No subject", "Sin asunto");
+  }
   const [eml, openEml] = useState<AttachedMessage>();
   const [plain, plainView] = useState(false),
     [attachment, extract] = useState<{
@@ -119,14 +139,6 @@ export function LiveReader({
         />
       )}
       {problem && <p role="alert">{problem}</p>}{" "}
-      {thread(
-        visible.filter((r) => r.a.id === selected.a.id),
-        selected,
-      ).map((m) => (
-        <button key={key(m)} className="threadItem" onClick={() => load(m)}>
-          {m.from} · {date(m.date)} · {m.subject}
-        </button>
-      ))}
       <div className="readerCommands">
         <button className="liveBack" onClick={clear}>
           <Icon name="chevron-right" />
@@ -223,6 +235,36 @@ export function LiveReader({
       </div>
       {!restore && (
         <h2 dir="auto">{selected.subject || tr("No subject", "Sin asunto")}</h2>
+      )}
+      {!!related.length && (
+        <details className="conversationList">
+          <summary>
+            <MessagesSquare size={16} />
+            {tr("Conversation", "Conversación")}
+            <span>
+              {related.length + 1} {tr("messages", "mensajes")}
+            </span>
+            <ChevronDown size={16} />
+          </summary>
+          {[selected, ...related]
+            .sort((a, b) => (b.date ?? 0) - (a.date ?? 0))
+            .map((m) => (
+              <button
+                key={key(m)}
+                className="threadItem"
+                aria-current={m === selected ? "true" : undefined}
+                disabled={m === selected}
+                onClick={() => load(m)}
+              >
+                <Avatar name={m.from || "?"} />
+                <span>
+                  <b dir="auto">{m.from}</b>
+                  <small dir="auto">{contextLine(m)}</small>
+                </span>
+                <time title={date(m.date, true)}>{date(m.date)}</time>
+              </button>
+            ))}
+        </details>
       )}
       <div className="liveSender">
         <Avatar name={selected.from || "?"} />
@@ -414,20 +456,13 @@ export function LiveReader({
           <details key={attachment?.id} className="readerExtras" open>
             <summary>
               <Sparkles size={17} aria-hidden /> Clara{" "}
-              <span>{tr("Email assistant", "Asistente de correo")}</span>
+              <span>
+                {attachment
+                  ? tr("Selected document", "Documento seleccionado")
+                  : tr("This email", "Este correo")}
+              </span>
+              <ChevronDown size={16} />
             </summary>{" "}
-            {restore && (
-              <ReplyIdeas
-                key={"idea" + active}
-                row={selected}
-                sent={
-                  !!folders.page && ["sent", "drafts"].includes(folders.role)
-                }
-                body={body.runs.map((r) => r.text).join("")}
-                tr={tr}
-                reply={(text, p) => compose("reply", text, p)}
-              />
-            )}
             {restore ? (
               <Attention
                 key={JSON.stringify([active, attachment?.id])}
@@ -452,18 +487,11 @@ export function LiveReader({
                   !attachment &&
                   !folders.page &&
                   selected.a.kind === "imap" &&
-                  thread(
-                    visible.filter((r) => r.a.id === selected.a.id),
-                    selected,
-                  ).length
+                  related.length
                     ? async () => {
-                        const items = [
-                          selected,
-                          ...thread(
-                            visible.filter((r) => r.a.id === selected.a.id),
-                            selected,
-                          ).slice(0, 7),
-                        ].sort((a, b) => (a.date ?? 0) - (b.date ?? 0));
+                        const items = [selected, ...related.slice(0, 7)].sort(
+                          (a, b) => (a.date ?? 0) - (b.date ?? 0),
+                        );
                         const lines: string[] = [];
                         for (const r of items) {
                           const data =
@@ -489,6 +517,7 @@ export function LiveReader({
               />
             ) : (
               <ReadingAssistant
+                live
                 key={active}
                 tr={tr}
                 message={{
@@ -496,6 +525,18 @@ export function LiveReader({
                   body: body.runs.map((r) => r.text).join(""),
                 }}
                 reply={(text) => compose("reply", text)}
+              />
+            )}
+            {restore && (
+              <ReplyIdeas
+                key={"idea" + active}
+                row={selected}
+                sent={
+                  !!folders.page && ["sent", "drafts"].includes(folders.role)
+                }
+                body={body.runs.map((r) => r.text).join("")}
+                tr={tr}
+                reply={(text, p) => compose("reply", text, p)}
               />
             )}
           </details>

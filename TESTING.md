@@ -6,6 +6,8 @@ With Node 24 and a free port 4198, run `npm run build:desktop`, then `node scrip
 
 Run `npm run check:mail` with CHROME configured. The EML journey checks for one inbox request at startup. The copy suite verifies that a restart preserves the sync timestamp. The staged runtime smoke test checks dynamically imported providers and the authenticated startup handshake. The macOS shell tests use stand-ins for Apple tools. Validate the real signed package and launch on an Apple Silicon Mac using [the checklist](distribution/FIRMA_MACOS.md).
 
+Run `CHROME=/usr/bin/chromium node scripts/reader-review.mjs` after the desktop build. Check `screens/reader/after` for five related messages, repeated reply prefixes, an HTML newsletter with remote images blocked, the reply action before templates, and account settings in light, dark and narrow views. `scripts/folders-ui.mjs` checks that canceling permanent deletion in Spam leaves the server untouched and confirms emptying Trash. `scripts/ai-ui.mjs` exercises the draft action with a fictional provider and explicit permission.
+
 ## Desktop account switching and EML
 
 After `npm run build:desktop`, run `CHROME=/usr/bin/chromium node scripts/desktop-eml.mjs`. The test holds back the inbox response while switching between two local IMAP accounts, checks for cross-account rows and verifies that the attached message loads only on request. It also checks collapsed Vercel metadata, inert HTML, text fallback and responsive layout. Run `node --test tests/eml.mjs` for MIME and malformed input cases.

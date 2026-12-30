@@ -1,5 +1,9 @@
 # Design references
 
+## 0.36.1 · Lector y cuentas
+
+En [Superhuman Mail](https://mobbin.com/screens/924681d4-6798-4199-8f93-7abe8f17b0bc?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) observamos cómo mantener las respuestas junto al mensaje y distinguir a cada participante. En iClare el historial se despliega bajo el asunto y Clara propone un borrador editable. [Mailchimp](https://mobbin.com/screens/28e8de1d-d7cc-4059-b4ce-bfc226084bdd?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) sirvió de referencia para separar bloques del mensaje. De [Bonsai](https://mobbin.com/screens/e7a8c6c9-efdd-474c-a749-c0fd9695acfb?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) tomamos la separación entre identidad de la conexión, estado y acciones. Las imágenes de validación usan datos de prueba propios.
+
 ## Lectura de mensajes adjuntos
 
 En [Front](https://mobbin.com/screens/e76813b4-e441-4d4b-baa4-5b10369db353?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) vimos el nombre y el tamaño del adjunto junto a una acción de descarga separada. La tarjeta de correo de iClare muestra «Ver correo» y reserva la flecha para descargar. El lector protegido se cierra con Escape para regresar al mensaje que lo contiene.
