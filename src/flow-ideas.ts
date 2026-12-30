@@ -1,0 +1,454 @@
+// SPDX-License-Identifier: Apache-2.0
+import {
+  acts,
+  drawn,
+  fresh,
+  isFork,
+  type Act,
+  type Ask,
+  type Flow,
+  type Step,
+  type When,
+  type Do,
+} from "./flow.ts";
+type Say = (en: string, es: string) => string;
+
+export const days = (t: Say) => [
+  t("Sunday", "domingo"),
+  t("Monday", "lunes"),
+  t("Tuesday", "martes"),
+  t("Wednesday", "miércoles"),
+  t("Thursday", "jueves"),
+  t("Friday", "viernes"),
+  t("Saturday", "sábado"),
+];
+const join = (list: string[], last: string) =>
+  list.length < 2
+    ? (list[0] ?? "")
+    : list.slice(0, -1).join(", ") + " " + last + " " + list.at(-1);
+/** The start of an automation, in words. */
+export function whenText(w: When, t: Say): string {
+  if (w.on === "arrival")
+    return t("When a message arrives", "Cuando llegue un correo");
+  if (w.on === "delay")
+    return w.days === 1
+      ? t(
+          "When I go 1 day without answering",
+          "Cuando lleve 1 día sin responder",
+        )
+      : t(
+          "When I go " + w.days + " days without answering",
+          "Cuando lleve " + w.days + " días sin responder",
+        );
+  const chosen = w.weekdays ?? [];
+  const names = days(t),
+    work = [1, 2, 3, 4, 5];
+  const which =
+    chosen.length === 7
+      ? t("Every day", "Cada día")
+      : chosen.length === 5 && work.every((d) => chosen.includes(d))
+        ? t("Monday to Friday", "De lunes a viernes")
+        : t("Every ", "Cada ") +
+          join(
+            // The week starts on Monday when it is read aloud.
+            [...chosen]
+              .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+              .map((d) => names[d]),
+            t("and", "y"),
+          );
+  return which + t(" at ", " a las ") + w.time;
+}
+/** The heading of a question block. */
+export function askText(a: Ask, t: Say): string {
+  if (a.look === "ai")
+    return (
+      a.question?.trim() || t("Ask Clara something", "Pregúntale algo a Clara")
+    );
+  if (a.look === "pdf") return t("Does it have a PDF?", "¿Trae un PDF?");
+  const words = join(a.words, t("or", "o"));
+  const not = a.not?.length
+    ? t(" but not ", " pero no ") + join(a.not, t("or", "o"))
+    : "";
+  if (!words && !not)
+    return a.look === "sender"
+      ? t("From whom?", "¿De quién?")
+      : t("Which messages?", "¿Qué correos?");
+  if (!words) return t("Without ", "Sin ") + join(a.not!, t("or", "o")) + "?";
+  const said = {
+    sender: t("Is it from ", "¿Es de "),
+    subject: t("Does the subject say ", "¿El asunto dice "),
+    text: t("Does the message say ", "¿El correo dice "),
+    either: t("Does it say ", "¿Dice "),
+  }[a.look];
+  return said + words + not + "?";
+}
+export function actText(s: Act, t: Say): string {
+  const names: Record<Do, string> = {
+    summary: t("Summarize it", "Resumirlo"),
+    extract: t("Read total and due date", "Leer total y vencimiento"),
+    sort: t("Clara picks the folder", "Clara elige la carpeta"),
+    move: s.to
+      ? t("Move to ", "Mover a ") + s.to
+      : t("Move to a folder", "Mover a una carpeta"),
+    archive: t("Archive it", "Archivarlo"),
+    label: s.to
+      ? t("Label ", "Etiquetar ") + s.to
+      : t("Label it", "Etiquetarlo"),
+    star: t("Star it", "Destacarlo"),
+    read: t("Mark as read", "Marcar como leído"),
+    remind: remindText(s, t),
+    reply: t("Prepare a reply", "Preparar una respuesta"),
+    report: t("Write me one summary", "Hacerme un resumen"),
+  };
+  return names[s.do];
+}
+function remindText(s: Act, t: Say) {
+  const n = s.days ?? 0;
+  if (s.when === "due")
+    return n
+      ? t(
+          "Remind me " + n + (n === 1 ? " day" : " days") + " before it is due",
+          "Avisarme " + n + (n === 1 ? " día" : " días") + " antes de vencer",
+        )
+      : t("Remind me when it is due", "Avisarme el día que vence");
+  return n
+    ? n === 1
+      ? t("Remind me tomorrow", "Avisarme mañana")
+      : t("Remind me in " + n + " days", "Avisarme en " + n + " días")
+    : t("Remind me now", "Avisarme en el momento");
+}
+/** The whole automation in one sentence, for the list. */
+export function sentence(p: Flow, t: Say): string {
+  const low = (s: string) => s[0].toLowerCase() + s.slice(1);
+  const plain = (s: string) => low(s.replace(/[¿?]/g, ""));
+  const tell = (list: Step[], top: boolean): string => {
+    const done = list.filter((s): s is Act => !isFork(s)),
+      fork = list.find(isFork);
+    const parts = [
+      join(
+        done.map((s) => low(actText(s, t))),
+        t("and", "y"),
+      ),
+    ];
+    if (fork) {
+      const yes = tell(fork.yes, false),
+        no = tell(fork.no, false);
+      const asked =
+        fork.ask.look === "ai"
+          ? t("if “", "si «") + fork.ask.question + t("”", "»")
+          : t("if it matches: ", "si ") + plain(askText(fork.ask, t));
+      parts.push(
+        asked +
+          (yes ? ", " + yes : "") +
+          (no ? t("; otherwise, ", "; si no, ") + no : ""),
+      );
+    }
+    return parts.filter(Boolean).join(top ? ", " : "; ");
+  };
+  const rest = tell(p.flow, true);
+  return whenText(p.when, t) + (rest ? ", " + rest : "") + ".";
+}
+
+/** A name from what it does, when the person did not write one. */
+export const named = (p: Flow, t: Say) =>
+  p.name?.trim() ||
+  (acts(p.flow)[0]
+    ? actText(acts(p.flow)[0], t)
+    : t("New automation", "Nueva automatización"));
+
+export type Idea = {
+  key: string;
+  icon: string;
+  title: string;
+  note: string;
+  /** It cannot work without a model. */
+  ai?: boolean;
+  make: () => Flow;
+};
+/** Starting points named after the result, not after the machinery. */
+export function ideas(t: Say): Idea[] {
+  const es = t("en", "es") === "es";
+  const act = (d: Do, more: Partial<Act> = {}): Act => ({
+    id: fresh(),
+    do: d,
+    ...more,
+  });
+  const when = (ask: Ask, yes: Step[]): Step[] => [
+    { id: fresh(), ask, yes, no: [] },
+  ];
+  const make = (
+    key: string,
+    icon: string,
+    title: string,
+    note: string,
+    build: () => Partial<Flow>,
+    ai?: boolean,
+  ): Idea => ({
+    key,
+    icon,
+    title,
+    note,
+    ai,
+    make: () => ({
+      es,
+      name: title,
+      icon,
+      when: { on: "arrival" },
+      flow: [],
+      ...build(),
+    }),
+  });
+  return [
+    make(
+      "invoices",
+      "finance",
+      t("Never miss an invoice", "Que no se me pase una factura"),
+      t(
+        "Reads the total and reminds me before it is due",
+        "Lee el total y me avisa antes de que venza",
+      ),
+      () => ({
+        flow: when({ look: "either", words: ["factura", "invoice"] }, [
+          act("extract"),
+          act("label", { to: t("Invoices", "Facturas") }),
+          act("remind", { when: "due", days: 3 }),
+        ]),
+      }),
+    ),
+    make(
+      "people",
+      "inbox",
+      t("My customers first", "Mis clientes, primero"),
+      t(
+        "Stars their mail and prepares a reply",
+        "Destaca sus correos y prepara la respuesta",
+      ),
+      () => ({
+        flow: when({ look: "sender", words: [] }, [act("star"), act("reply")]),
+      }),
+    ),
+    make(
+      "waiting",
+      "follow",
+      t("Nobody left without an answer", "Que nadie se quede sin respuesta"),
+      t(
+        "Reminds me after 5 days without answering",
+        "Me avisa si llevo 5 días sin responder",
+      ),
+      () => ({
+        when: { on: "delay", days: 5 },
+        flow: [act("remind", { when: "later", days: 0 })],
+      }),
+    ),
+    make(
+      "news",
+      "inbox",
+      t("Newsletters out of sight", "Boletines fuera de la vista"),
+      t("Marks them read and archives them", "Los marca leídos y los archiva"),
+      () => ({
+        flow: when(
+          { look: "either", words: ["newsletter", "boletín", "novedades"] },
+          [act("read"), act("archive")],
+        ),
+      }),
+    ),
+    make(
+      "digest",
+      "orbit",
+      t("My summary of the week", "Mi resumen de la semana"),
+      t(
+        "Every Friday, one text with what arrived",
+        "Cada viernes, un texto con lo que llegó",
+      ),
+      () => ({
+        when: { on: "schedule", weekdays: [5], time: "16:00" },
+        flow: [act("report")],
+      }),
+    ),
+    make(
+      "sort",
+      "orbit",
+      t("Clara keeps my inbox tidy", "Que Clara ordene lo que llega"),
+      t(
+        "Puts each message in the folder where it fits",
+        "Pone cada correo en la carpeta que le toca",
+      ),
+      () => ({ flow: [act("sort")] }),
+      true,
+    ),
+    make(
+      "sales",
+      "finance",
+      t("Do not lose a sale", "Que no se escape una venta"),
+      t(
+        "Finds who asks for a price and prepares the reply",
+        "Detecta a quien pide precio y prepara la respuesta",
+      ),
+      () => ({
+        flow: when(
+          {
+            look: "ai",
+            words: [],
+            question: t(
+              "Does it ask for a price or a proposal?",
+              "¿Pide un precio o una propuesta?",
+            ),
+          },
+          [act("star"), act("reply")],
+        ),
+      }),
+      true,
+    ),
+    make(
+      "support",
+      "follow",
+      t("Help requests answered", "Peticiones de ayuda al día"),
+      t(
+        "Summarizes the problem and prepares the reply",
+        "Resume el problema y prepara la respuesta",
+      ),
+      () => ({
+        flow: when(
+          {
+            look: "ai",
+            words: [],
+            question: t(
+              "Does it ask for help with a problem?",
+              "¿Pide ayuda con un problema?",
+            ),
+          },
+          [act("summary"), act("reply")],
+        ),
+      }),
+      true,
+    ),
+  ];
+}
+
+const strip = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+/**
+ * Without a model: recognise the usual requests and leave the rest open.
+ * What is not understood stays empty on screen. It never means "every message".
+ */
+export function guess(
+  request: string,
+  t: Say,
+): { flow: Flow; missing: string } {
+  const es = t("en", "es") === "es",
+    s = strip(request);
+  const steps: { do: Do; to: string; days: number; note: string }[] = [];
+  const add = (d: Do, to = "", n = 0) => {
+    if (!steps.some((x) => x.do === d))
+      steps.push({ do: d, to, days: n, note: "" });
+  };
+  const invoice = /factura|invoice|recibo|receipt/.test(s),
+    news = /bolet|newsletter|publicidad|promocion/.test(s);
+  // Longer names first, and never the start of another word.
+  const named = [
+    ["domingos?|sundays?", 0],
+    ["lunes|mondays?", 1],
+    ["martes|tuesdays?", 2],
+    ["miercoles|wednesdays?", 3],
+    ["jueves|thursdays?", 4],
+    ["viernes|fridays?", 5],
+    ["sabados?|saturdays?", 6],
+  ] as const;
+  let weekdays: number[] = named
+    .filter(([r]) => new RegExp("\\b(?:" + r + ")\\b").test(s))
+    .map(([, d]) => d);
+  if (/lunes a viernes|monday to friday|weekdays|dias laborables/.test(s))
+    weekdays = [1, 2, 3, 4, 5];
+  else if (/\b(?:cada dia|todos los dias|every day|a diario|daily)\b/.test(s))
+    weekdays = [0, 1, 2, 3, 4, 5, 6];
+  const clock = s.match(
+    /\b(?:a las?|at)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm|de la (?:tarde|noche))?/,
+  );
+  let hour = Number(clock?.[1] ?? 9);
+  if (hour < 12 && /pm|tarde|noche/.test(clock?.[3] ?? "")) hour += 12;
+  const time =
+    hour < 24
+      ? String(hour).padStart(2, "0") + ":" + (clock?.[2] ?? "00")
+      : "09:00";
+  const silence =
+    /sin (?:responder|respuesta|contestar)|without (?:an )?(?:answer|reply)|unanswered/.test(
+      s,
+    );
+  const count = Number(s.match(/(\d{1,2})\s*(?:dias?|days?)/)?.[1] ?? 0);
+  if (
+    /orden|clasific|organiz|\bsort\b/.test(s) &&
+    !/carpeta de |folder /.test(s)
+  )
+    add("sort");
+  if (invoice && !/solo|only/.test(s)) add("extract");
+  if (/resum|summar|digest/.test(s)) add("summary");
+  if (/destac|estrella|\bstar\b|importante/.test(s)) add("star");
+  if (/leid|mark.*read/.test(s)) add("read");
+  const label = request.match(
+    /(?:etiqu[eé]t\w*|label)\s+(?:(?:como|con|as|with)\s+)?[«"“]?([^,.;»"”]{2,40}?)[»"”]?(?=\s+(?:y|and)\s|[,.;]|$)/i,
+  )?.[1];
+  if (label) add("label", label.trim());
+  if (/avis|recuerd|remind|notif/.test(s))
+    add("remind", "", silence ? 0 : count);
+  if (/respuesta|responde|contesta|draft|reply/.test(s) && !silence)
+    add("reply");
+  if (/archiv/.test(s)) add("archive");
+  const folder = request.match(
+    /(?:mu[eé]v\w*|ponl\w*|gu[aá]rda\w*|move\w*|put\w*)\b.*?(?:carpeta(?: de)?|folder|\ba\b|\ben\b|\bto\b|\bin\b)\s+(?:la carpeta\s+(?:de\s+)?)?[«"“]?([^,.;»"”]{2,60}?)[»"”]?(?=\s+(?:y|and)\s|[,.;]|$)/i,
+  )?.[1];
+  if (folder && !steps.some((x) => ["archive", "sort"].includes(x.do)))
+    add("move", folder.trim());
+  const addresses = request.match(/[\w.+-]+@[\w.-]+\w/g) ?? [];
+  const quoted = [...request.matchAll(/[«"“]([^»"”]{2,60})[»"”]/g)]
+    .map((m) => m[1])
+    .filter((x) => x !== folder && x !== label);
+  const words = addresses.length
+    ? addresses
+    : quoted.length
+      ? quoted
+      : invoice
+        ? ["factura", "invoice"]
+        : news
+          ? ["newsletter", "boletín"]
+          : [];
+  const schedule = weekdays.length > 0 && !silence;
+  if (schedule && !steps.length) add("summary");
+  if (!steps.length) add(silence ? "remind" : "summary");
+  const wide = schedule || silence || steps.some((x) => x.do === "sort");
+  const flow = drawn(
+    {
+      name: "",
+      when: silence ? "delay" : schedule ? "schedule" : "arrival",
+      days: count,
+      weekdays,
+      time,
+      look: addresses.length ? "sender" : "either",
+      words,
+      except: [],
+      question: "",
+      steps,
+      otherwise: [],
+      missing: "",
+    },
+    es,
+  );
+  if (!words.length && !wide)
+    flow.flow = [
+      {
+        id: fresh(),
+        ask: { look: "either", words: [] },
+        yes: flow.flow,
+        no: [],
+      },
+    ];
+  return {
+    flow,
+    missing:
+      !words.length && !wide
+        ? t("Which messages is it for?", "¿Para qué correos es?")
+        : "",
+  };
+}

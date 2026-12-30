@@ -393,10 +393,10 @@ export function mailGateway(
                   (e) =>
                     e.message === row.id &&
                     e.epoch === snap.epoch &&
-                    e.steps.includes("label") &&
+                    e.labels &&
                     ["pending", "done"].includes(e.status),
                 )
-                .map((e) => e.target);
+                .flatMap((e) => e.labels);
               if (labels.length)
                 row.automationLabels = [
                   ...new Set([...(row.automationLabels ?? []), ...labels]),

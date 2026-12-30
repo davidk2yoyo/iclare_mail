@@ -22,6 +22,7 @@ export const answers = {
     due: "",
     draft: "Hola, Ana: te enviaré el contrato. El lunes: [PENDIENTE]",
     folder: "",
+    yes: [],
   }),
   digest: JSON.stringify({
     items: [{ id: "1", group: "urgent", summary: "Pide el contrato", due: "" }],
@@ -36,14 +37,25 @@ export const answers = {
     digest: "",
   }),
   workflow: JSON.stringify({
-    trigger: "arrival",
-    match: "contrato",
-    target: "",
-    steps: ["summary", "reply"],
+    name: "Contratos",
+    when: "arrival",
+    days: 0,
+    weekdays: [],
+    time: "",
+    look: "either",
+    words: ["contrato"],
+    except: [],
+    question: "",
+    steps: [
+      { do: "summary", to: "", days: 0, note: "" },
+      { do: "reply", to: "", days: 0, note: "" },
+    ],
+    otherwise: [],
+    missing: "",
   }),
 };
 const marks = [
-  ["agent", "seis claves de texto"],
+  ["agent", "Lee este correo para su destinatario"],
   ["digest", "La publicidad nunca es urgente"],
   ["chat", "Eres Clara, la asistente"],
   ["ask", "Cita entre comillas"],
@@ -58,7 +70,7 @@ const marks = [
   ["subject", "solo un asunto"],
   ["summary", "Resume para alguien"],
   ["translate", "Traduce el texto"],
-  ["workflow", "Propose an incoming email workflow"],
+  ["workflow", "Dibuja una automatización"],
 ];
 export const taskOf = (prompt) =>
   marks.find(([, m]) => prompt.includes(m))?.[0];

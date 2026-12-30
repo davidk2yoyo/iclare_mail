@@ -150,8 +150,7 @@ test("Pausing and replacing an agent revokes its pending approvals, without affe
       id,
       op: "approve",
       key: old.key,
-      action: "star",
-      target: "",
+      changes: [{ do: "star" }],
       confirm: true,
     }),
   );

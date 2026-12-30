@@ -608,8 +608,9 @@ test("A reviewed workflow affects one UID and records undo through scoped mail t
   await assert.rejects(
     run("locate", { epoch: "11111", message: event.message }),
   );
-  const args = { key: event.key, action: "star", target: "", confirm: true };
-  await assert.rejects(run("approve", { ...args, action: "read" }));
+  const args = { key: event.key, changes: [{ do: "star" }], confirm: true };
+  await assert.rejects(run("approve", { ...args, changes: [{ do: "read" }] }));
+  await assert.rejects(run("approve", { ...args, changes: [] }));
   const result = await run("approve", args);
   assert.equal(result.events[0].status, "done");
   await assert.rejects(run("approve", args));

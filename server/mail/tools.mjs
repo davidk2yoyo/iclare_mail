@@ -173,6 +173,17 @@ export function mailTools({
     ...(e.subjects?.length ? { subjects: e.subjects } : {}),
     status: e.status,
     can_undo: e.status === "done" && e.undo.length > 0,
+    // One moved message: its identifier in the new folder.
+    ...(e.did === "move" && e.undo.length === 1 && e.undo[0].ids.length === 1
+      ? {
+          new_id: encodeId(
+            id,
+            e.undo[0].epoch,
+            e.undo[0].ids[0],
+            e.undo[0].folder,
+          ),
+        }
+      : {}),
   });
   /** Keep the inbox on screen in step with what was just done. */
   function trim(id, epoch, folder, uids, patch) {

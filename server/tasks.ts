@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
-  allowedSteps,
   deeds,
   groups,
   ranges,
@@ -9,8 +8,8 @@ import {
   readDigest,
   readItems,
   readTurn,
-  validProposal,
 } from "../src/agent-contract.ts";
+import { deedsOf, looks, readProposal } from "../src/flow.ts";
 import { cleanAnswer } from "../src/assistant.ts";
 const text = { type: "string" };
 const object = (properties: Record<string, object>) => ({
@@ -19,6 +18,15 @@ const object = (properties: Record<string, object>) => ({
   required: Object.keys(properties),
   additionalProperties: false,
 });
+const steps = {
+  type: "array",
+  items: object({
+    do: { type: "string", enum: [...deedsOf] },
+    to: text,
+    days: { type: "integer" },
+    note: text,
+  }),
+};
 /** Shapes requested from providers that support structured output. */
 export const schemas: Record<string, object> = {
   plan: object({ command: text }),
@@ -32,13 +40,18 @@ export const schemas: Record<string, object> = {
     target: text,
   }),
   workflow: object({
-    trigger: { type: "string", enum: ["arrival", "delay", "friday"] },
-    match: text,
-    target: text,
-    steps: {
-      type: "array",
-      items: { type: "string", enum: [...allowedSteps] },
-    },
+    name: text,
+    when: { type: "string", enum: ["arrival", "delay", "schedule"] },
+    days: { type: "integer" },
+    weekdays: { type: "array", items: { type: "integer" } },
+    time: text,
+    look: { type: "string", enum: [...looks] },
+    words: { type: "array", items: text },
+    except: { type: "array", items: text },
+    question: text,
+    steps,
+    otherwise: steps,
+    missing: text,
   }),
   agent: object({
     type: {
@@ -50,6 +63,7 @@ export const schemas: Record<string, object> = {
     due: text,
     draft: text,
     folder: text,
+    yes: { type: "array", items: text },
   }),
   digest: object({
     items: {
@@ -94,7 +108,6 @@ export const schemas: Record<string, object> = {
 const fields: Record<string, string[]> = {
   plan: ["command"],
   rule: ["from", "subject", "action", "target"],
-  workflow: ["trigger", "match", "target", "steps"],
 };
 const unsafe = /[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/;
 /** Returns the accepted object as JSON, or nothing. Unknown keys are dropped. */
@@ -116,24 +129,26 @@ export function structured(task: string) {
       }
       if (raw && typeof raw === "object" && !Object.keys(raw).length)
         return "{}";
+      if (task === "workflow") {
+        const plan = readProposal(raw);
+        return plan && JSON.stringify(plan);
+      }
       const v = pick(raw, fields[task]);
       if (!v || Object.keys(v).length !== fields[task].length) return;
       const ok =
-        task === "workflow"
-          ? validProposal(v)
-          : fields[task].every((k) => {
-              const s = v[k];
-              return (
-                typeof s === "string" &&
-                s.length <= (task === "plan" ? 600 : 120) &&
-                !unsafe.test(s)
-              );
-            }) &&
-            (task === "plan"
-              ? !!String(v.command).trim()
-              : ["follow", "label", "star", "read", "move"].includes(
-                  String(v.action),
-                ) && !!String(v.from || v.subject).trim());
+        fields[task].every((k) => {
+          const s = v[k];
+          return (
+            typeof s === "string" &&
+            s.length <= (task === "plan" ? 600 : 120) &&
+            !unsafe.test(s)
+          );
+        }) &&
+        (task === "plan"
+          ? !!String(v.command).trim()
+          : ["follow", "label", "star", "read", "move"].includes(
+              String(v.action),
+            ) && !!String(v.from || v.subject).trim());
       return ok ? JSON.stringify(v) : undefined;
     } catch {
       return;

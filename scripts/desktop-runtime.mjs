@@ -116,6 +116,7 @@ export const serverFiles = [
   "server/mail/pdf.mjs",
   "server/mail/workflows.mjs",
   "src/evidence.ts",
+  "src/flow.ts",
   "src/agent-contract.ts",
   "server/mail/permissions.mjs",
   "server/mail/chats.mjs",
