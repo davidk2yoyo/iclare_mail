@@ -1,6 +1,6 @@
 # iClare Mail
 
-> Free, open-source email app for Windows, macOS and Linux. Bring your accounts together and draw your automations, with the AI you choose.
+> Free, open-source email app for Windows and Linux. Bring your accounts together and draw your automations, with the AI you choose.
 
 - Website: https://iclaremail-public.vercel.app/en.html (English), https://iclaremail-public.vercel.app/ (Spanish)
 - Source code: https://github.com/davidk2yoyo/iclare_mail (Apache 2.0)
@@ -9,11 +9,11 @@
 
 ## What is iClare Mail?
 
-It is a free, open-source email app for Windows, macOS and Linux. It brings several accounts into one window, helps you write and summarize with the AI you choose, and automates tasks with your permission.
+It is a free, open-source email app for Windows and Linux. It brings several accounts into one window, helps you write and summarize with the AI you choose, and automates tasks with your permission. The macOS version is not available to download yet.
 
 ## What can I automate?
 
-Move, archive, label or star messages, read the total and due date of an invoice, get a reminder, prepare a reply or receive a weekly summary. You need an account connected through IMAP and the app open. Drawing with blocks arrives in beta 0.36.0.
+Move, archive, label or star messages, read the total and due date of an invoice, get a reminder, prepare a reply or receive a weekly summary. You need an account connected through IMAP and the app open.
 
 ## Does it send email without asking?
 
@@ -41,15 +41,15 @@ Mail’s original code uses Apache 2.0. The license excludes iClare 360 and Heal
 
 # iClare Mail en español
 
-> Aplicación de correo gratuita y de código abierto para Windows, macOS y Linux. Une tus cuentas y automatiza tareas dibujándolas, con la IA que elijas.
+> Aplicación de correo gratuita y de código abierto para Windows y Linux. Une tus cuentas y automatiza tareas dibujándolas, con la IA que elijas.
 
 ## ¿Qué es iClare Mail?
 
-Es una aplicación de correo gratuita y de código abierto para Windows, macOS y Linux. Reúne varias cuentas en una sola ventana, ayuda a redactar y resumir con la IA que elijas y automatiza tareas con tu permiso.
+Es una aplicación de correo gratuita y de código abierto para Windows y Linux. Reúne varias cuentas en una sola ventana, ayuda a redactar y resumir con la IA que elijas y automatiza tareas con tu permiso. La versión para macOS todavía no se puede descargar.
 
 ## ¿Qué puedo automatizar?
 
-Mover, archivar, etiquetar o destacar correos, leer el total y el vencimiento de una factura, recibir un aviso, preparar una respuesta o tener un resumen semanal. Necesitas una cuenta conectada por IMAP y la aplicación abierta. El dibujo con bloques llega con la beta 0.36.0.
+Mover, archivar, etiquetar o destacar correos, leer el total y el vencimiento de una factura, recibir un aviso, preparar una respuesta o tener un resumen semanal. Necesitas una cuenta conectada por IMAP y la aplicación abierta.
 
 ## ¿Envía correos sin preguntarme?
 

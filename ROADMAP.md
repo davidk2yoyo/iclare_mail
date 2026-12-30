@@ -1,10 +1,10 @@
 # iClare Mail · Estado del producto y prioridades
 
-## 0.36.0 · En revisión
+## 0.36.0 · Beta pública
 
 Comprobar con personas si el dibujo se entiende sin ayuda, y con cuentas y modelos reales el orden de los pasos, las preguntas de Clara y la conversión de automatizaciones anteriores. Queda fuera ejecutar con la aplicación cerrada, conectar con otros servicios y arrastrar bloques con el ratón. Los pasos se ordenan con botones.
 
-## 0.35.0 · En revisión
+## 0.35.0 · Incluida en la beta 0.36.0
 
 Validar la descarga desde una versión anterior con un paquete de prueba, la apertura de la carpeta en cada sistema y la conservación de las advertencias de seguridad. Comprobar la actualización sobre una instalación con datos ficticios guardados. Resolver la disponibilidad del ejecutor ARM de macOS. La instalación desatendida queda pendiente de la firma de editor y de una verificación independiente de GitHub.
 

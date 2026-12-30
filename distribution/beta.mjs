@@ -146,7 +146,11 @@ if (!draft) {
     "--notes-file",
     "notes.md",
   );
-  draft = api("releases?per_page=100").find((r) => r.tag_name === tag);
+  // GitHub can take a few seconds to list a new draft.
+  for (let i = 0; i < 10 && !draft; i++) {
+    if (i) await new Promise((done) => setTimeout(done, 3000));
+    draft = api("releases?per_page=100").find((r) => r.tag_name === tag);
+  }
 }
 assert.ok(
   draft?.draft && draft.prerelease && draft.target_commitish === commit,

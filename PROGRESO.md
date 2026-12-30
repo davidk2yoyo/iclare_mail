@@ -185,7 +185,7 @@ La revisión encontró y corrigió un fallo al leer facturas en PDF, texto oscur
 
 ## 21 · Automatizaciones dibujadas · 0.36.0
 
-La rama `fix/desktop-visual-automations` parte de `origin/fix/desktop-035` en 15d154b, que todavía no está en `main`.
+La rama `fix/desktop-visual-automations` partió de `fix/desktop-035` en 15d154b. Las dos están en `main` y se publicaron en la beta 0.36.0 para Windows y Linux, compilada en e299df6.
 
 El formulario de agentes tenía tres problemas: no respetaba el orden que mostraba, una plantilla se aplicaba a todos los correos sin decirlo y al crear desde una frase se perdían el día y la hora. Ahora hay una sola pantalla y el motor ejecuta lo que se dibuja.
 
