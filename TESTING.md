@@ -1,5 +1,9 @@
 # Verification
 
+## Desktop 0.35.0
+
+Run `node --test tests/desktop-updates.mjs` for channel, architecture, digest, redirect, request scope and privacy checks. After `npm run build:desktop`, run `CHROME=/usr/bin/chromium node scripts/desktop-updates.mjs`. The UI journey uses a fictional later release, simulated downloads and local mail sessions. Check the screenshots under `screens/updates`. On native hardware verify that the file manager opens Downloads, operating-system protections remain active and the browser opens the fixed public issue URL. Never use real credentials in CI.
+
 ## Desktop 0.34.0
 
 Use `tests/chat-and-dates.mjs` for date fallback, charset handling and transcript limits. The desktop browser journeys cover draft attachments, suggested signatures, chat switching, quick dates, account navigation and Finance actions. With a disposable remembered mailbox on Windows, restart and reopen a chat, check account isolation, remove the chat and restart again. Verify dragging, minimize, restore and close with unsaved text on both windows. Use a nested HTML receipt with remote images disabled. Check the amount at narrow and wide widths. Browser emulation cannot validate native Windows controls.

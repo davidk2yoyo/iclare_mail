@@ -1,3 +1,4 @@
+import { updater } from "./updates.mjs";
 import { mailFilters } from "./filters.mjs";
 import { savedSearches } from "./searches.mjs";
 import { workflows } from "./workflows.mjs";
@@ -67,6 +68,7 @@ export function mailGateway(
     throw Error("Invalid ICLARE_MAIL_HOSTS");
   // An operator-supplied host list always takes priority, including on desktop.
   const manual = config.ICLARE_DESKTOP === "1" && !hosts.length;
+  const updates = updater({ send, dir: config.ICLARE_DOWNLOAD_DIR });
   const sessions = desktopVault ?? cache;
   const copy = mailCopy({
     settings: sessions,
@@ -428,6 +430,26 @@ export function mailGateway(
     )
       return result({ error: "invalid" }, 400);
     const b = await req.json();
+    if (u.pathname === "/api/mail/updates" && config.ICLARE_DESKTOP === "1") {
+      if (b.action === "diagnose") {
+        const active = [...accounts.values()].filter((a) => !expired(a));
+        const readers = active.filter((a) => a.kind !== "smtp");
+        return result({
+          system: process.platform + "-" + process.arch,
+          readers: readers.length,
+          smtp: active.length - readers.length,
+          synced: readers.filter((a) => a.at && Date.now() - a.at < 3600000)
+            .length,
+          busy: locks.size,
+          vault: !!desktopVault || remembered,
+        });
+      }
+      try {
+        return result(await updates(b, req.signal));
+      } catch {
+        return result({ error: "updates" }, 400);
+      }
+    }
     if (u.pathname === "/api/mail/chats" && manual) {
       const account = accounts.get(b.id);
       if (!sessions.persistent || !account?.remember || account.kind === "smtp")

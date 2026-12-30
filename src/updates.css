@@ -1,0 +1,214 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.updatesPage {
+  padding: 26px clamp(16px, 4vw, 48px) 52px;
+}
+.updatesBody {
+  max-width: 760px;
+  line-height: 1.45;
+}
+.updatesBody h2,
+.updatesBody h3 {
+  letter-spacing: -0.035em;
+  margin: 0 0 16px;
+  font-size: 23px;
+}
+.updatesBody h3 {
+  font-size: 18px;
+  margin: 27px 0 12px;
+}
+.updateGroup,
+.releaseCard,
+.releaseToast {
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--solid);
+  box-shadow: var(--shadow);
+}
+.releaseCard {
+  background: linear-gradient(115deg, #399dfb15, #1fd8d009), var(--solid);
+  padding: 22px;
+  margin-bottom: 16px;
+}
+.updateRow,
+.updateGroup summary,
+.releaseInfo > div,
+.updateFeedback,
+.releaseToast strong,
+.releaseToast > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.updateRow > div {
+  flex: 1 1 200px;
+}
+.updateRow strong {
+  display: block;
+  font-size: 17px;
+  letter-spacing: -0.025em;
+}
+.updatesBody span,
+.updatesBody p,
+.releaseInfo > div {
+  display: block;
+  font-size: 13px;
+  color: var(--mid);
+  margin: 3px 0 0;
+  overflow-wrap: anywhere;
+}
+.updatesBody p {
+  margin: 8px 0;
+}
+.releaseInfo {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 6px;
+}
+.releaseInfo p {
+  color: var(--text);
+  font-size: 14px;
+}
+.releaseInfo > div {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: start;
+  gap: 8px;
+  margin-top: 12px;
+}
+.releaseInfo svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.updateGroup > :not(:first-child) {
+  border-top: 1px solid var(--line);
+}
+.updateGroup > .updateRow,
+.updateFeedback,
+.diagnostic,
+.updateGroup details {
+  padding: 17px 21px;
+}
+.updatesBody select,
+.updateGroup button {
+  background: var(--solid);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-weight: 550;
+}
+.updatesBody select {
+  min-width: 112px;
+}
+.updateGroup button {
+  color: var(--accent);
+  font-size: 13px;
+}
+.updateGroup button:hover {
+  background: var(--hover);
+}
+.updateGroup input[role="switch"] {
+  appearance: none;
+  width: 38px;
+  height: 22px;
+  border: 1px solid var(--mid);
+  border-radius: 20px;
+  background: var(--mid);
+  padding: 2px;
+  cursor: pointer;
+  margin: 0;
+}
+.updateGroup input[role="switch"]:checked {
+  background: #155ce6;
+  border-color: #155ce6;
+}
+.updateGroup input[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+}
+.updateGroup input[role="switch"]:checked::before {
+  transform: translateX(16px);
+}
+.updateGroup summary {
+  gap: 9px;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+.updateGroup summary::-webkit-details-marker {
+  display: none;
+}
+.updatesBody svg {
+  width: 17px;
+  height: 17px;
+}
+.updateGroup summary svg:last-child {
+  margin-left: auto;
+}
+.updateGroup details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.releaseItem,
+.updateGroup details > button {
+  margin-top: 15px;
+}
+.releaseItem p {
+  white-space: pre-line;
+}
+.updateFeedback {
+  gap: 10px;
+}
+.updateFeedback span {
+  width: 100%;
+  margin: 0;
+}
+.diagnostic {
+  background: var(--bg);
+}
+.diagnostic pre {
+  white-space: pre-wrap;
+  user-select: text;
+  margin: 0 0 12px;
+}
+.releaseToast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 30;
+  max-width: calc(100% - 40px);
+  padding: 16px 18px 8px;
+  box-shadow: 0 8px 34px #142b5524;
+}
+.releaseToast strong {
+  gap: 8px;
+  margin-bottom: 7px;
+}
+.releaseToast > div {
+  gap: 6px;
+}
+.releaseToast button {
+  font-size: 13px;
+  padding: 7px;
+  color: var(--accent);
+}
+@media (max-width: 620px) {
+  .releaseCard {
+    padding: 16px;
+  }
+  .releaseCard button {
+    width: 100%;
+  }
+  .updateGroup > .updateRow,
+  .updateFeedback,
+  .diagnostic,
+  .updateGroup details {
+    padding: 14px;
+  }
+  .updateRow > div {
+    flex-basis: 170px;
+  }
+}

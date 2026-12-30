@@ -1,5 +1,9 @@
 # Security boundary
 
+## Desktop 0.35 · Update trust
+
+An automatic check is opt-in. GitHub receives a network request with the user's IP and an application user agent. No mailbox metadata, keys or diagnostic report are sent. Same-origin native requests require the launch capability and POST approval header. Download approval is limited to the channel, reviewed version, platform file, byte count and SHA-256 returned by GitHub. Changes during revalidation fail closed. Only a direct asset or one HTTPS redirect to release-assets.githubusercontent.com is accepted. Keep Windows zone metadata and macOS quarantine. The GitHub digest checks integrity but cannot protect against a compromised publishing account. Independent signing and publisher verification are still needed before unattended installation. Public issue links contain only a fixed category.
+
 ## Desktop 0.34 · Profile lifecycle
 
 Profiles are an isolation feature within one trusted local OS session. They do not authenticate separate people sharing that session. A mailbox ID alone cannot authorize AI. The native boundary validates the launch capability, the gateway requires an active incoming account and writes check the selected viewer and revision. Scope changes additionally require explicit confirmation. Changing scope revokes stored reading permissions and workflow grants for the selected account. Disconnect removes its independent row. Removal is logical and cannot erase old backups or recall data already sent. Shared credentials remain until removed separately.

@@ -2,7 +2,15 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas con agentes de IA bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
-## Escritorio 0.34.0 · En revisión
+## Escritorio 0.35.0 · En revisión
+
+En **Ajustes → Actualizaciones** puedes buscar paquetes en GitHub, cambiar entre Beta y Estable y activar el aviso diario. Beta incluye las versiones estables. Elige **Descargar** para obtener el archivo verificado en una subcarpeta de Descargas. Cierra la aplicación antes de instalarlo. Conserva las protecciones de tu sistema. Los paquetes todavía carecen de firma de editor.
+
+En **Ayuda y comentarios → Revisar** puedes ver un resumen local. Si necesitas probar un servidor usa **Ajustes → Cuentas → Probar conexión**. Los reportes de GitHub son públicos. Revisa el contenido antes de compartirlo y evita incluir datos privados.
+
+La [beta pública 0.34.0](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.34.0) requiere descarga manual. Esta rama no cambia los enlaces de la web.
+
+## Escritorio 0.34.0 · Beta pública
 
 En **Ajustes → IA** elige la cuenta que quieras configurar. **Crear perfil propio** separa sus claves, modelos, dictado y consumo de IA. Empieza sin proveedor configurado. Puedes seguir usando el correo sin IA. Consulta la [guía de perfiles y conexiones](CONEXIONES.md) antes de cambiar los permisos de Clara.
 

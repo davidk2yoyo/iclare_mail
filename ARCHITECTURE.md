@@ -1,5 +1,9 @@
 # Architecture and storage decision
 
+## Desktop 0.35 · Release checks
+
+The main window owns one update session across mailbox switches. Language and display choices remain local. The optional daily check starts after startup and uses a per-channel timestamp. No mail sync, AI or MCP tool triggers a download. The native server reads up to 50 GitHub releases and returns ten recent notes as text. Beta accepts both channels. Stable only accepts published vX.Y.Z tags. Semantic version comparison rejects downgrades and same-number replacements. A missing asset on one platform does not block another. The local service streams one package at a time to a private temporary name, checks size and SHA-256, then renames it. The UI receives a folder name only. No installer runs automatically. The diagnostics endpoint only counts local session state and recent sync activity.
+
 ## Desktop 0.34 · Continuity and message display
 
 Each incoming account has its own in-memory conversation list. For remembered accounts with the Windows vault, the manual gateway accepts list, save and remove through POST /api/mail/chats. It stores up to 20 local transcripts in the encrypted feature store keyed by account. Each has at most 32 turns of 4,000 characters each. The client also bounds the serialized turns. Draft text and generated summaries may be sensitive. Only text and speaker are restored, never approvals, tools, message objects or consent. Removing the account clears its features. A temporary connection keeps its conversations in memory.

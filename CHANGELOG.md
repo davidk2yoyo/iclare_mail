@@ -1,5 +1,11 @@
 # iClare Mail
 
+## 0.35.0 · En revisión
+
+- Ajustes incorpora un historial de versiones, canales Beta y Estable y avisos diarios opcionales que puedes aplazar.
+- Las descargas se verifican por tamaño y SHA-256 antes de guardar el paquete instalable.
+- Puedes revisar y copiar un diagnóstico local y abrir GitHub para informar de un error o sugerir una mejora.
+
 ## 0.34.0 · Perfiles de IA por buzón en escritorio
 
 - Clara mantiene pestañas e historial por cuenta. Integraciones se abre dentro del espacio de trabajo y ofrece regreso al correo.
