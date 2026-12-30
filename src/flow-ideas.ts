@@ -136,7 +136,13 @@ export function sentence(p: Flow, t: Say): string {
       const asked =
         fork.ask.look === "ai"
           ? t("if “", "si «") + fork.ask.question + t("”", "»")
-          : t("if it matches: ", "si ") + plain(askText(fork.ask, t));
+          : t("if ", "si ") +
+            // English turns the question around. Spanish keeps its order.
+            plain(askText(fork.ask, t))
+              .replace(/^does it say /, "it says ")
+              .replace(/^does the (subject|message) say /, "the $1 says ")
+              .replace(/^does it have /, "it has ")
+              .replace(/^is it /, "it is ");
       parts.push(
         asked +
           (yes ? ", " + yes : "") +
