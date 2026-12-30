@@ -877,7 +877,17 @@ export function workflows(
       // The same drawing twice is one automation, whatever its block numbers.
       const plain = (v) =>
         JSON.stringify(v, (k, x) => (k === "id" ? undefined : x));
-      if (!s.jobs.some(({ paused, cursor, ...j }) => plain(j) === plain(p)))
+      const twin = s.jobs.find(
+        ({ paused, cursor, ...j }) => plain(j) === plain(p),
+      );
+      if (twin) {
+        // Turning on what was already there, but switched off.
+        if (twin.paused && b.paused !== true) {
+          twin.paused = false;
+          if (!twin.when.catchUp && snap && twin.cursor)
+            twin.cursor = { epoch: snap.epoch, high: highest(snap) };
+        }
+      } else
         s.jobs.push({
           ...newJob(p),
           ...(b.paused === true ? { paused: true } : {}),

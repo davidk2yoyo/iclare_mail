@@ -9,6 +9,7 @@
 - **Probar con un correo** ilumina el camino que seguiría sin cambiar nada. **Actividad** enseña ese mismo camino para cada correo tratado.
 - Las plantillas se llaman por su resultado, como **Que no se me pase una factura**. La app avisa antes de activar algo que afecte a todos los correos.
 - Aprobar una tarea hace todos los cambios que se ven en el botón. Las respuestas nunca se envían solas.
+- **Todas las cuentas** se conserva al volver a abrir. A veces se perdía si cambiabas de vista durante una sincronización.
 - Un PDF dañado o protegido ya no detiene la automatización. Se usa el texto del correo y se indica.
 
 ## 0.35.0 · En revisión

@@ -598,3 +598,16 @@ test("A PDF that cannot be read does not stop the automation: the message is use
     ["q", "x"],
   );
 });
+test("Turning on a drawing that already exists switched off wakes it, without a copy", async () => {
+  const t = engine([row(1, "Hola")]);
+  const plan = () => ({
+    es: true,
+    when: arrival,
+    flow: [ask("q", ["factura"], [{ id: "s", do: "star" }])],
+  });
+  await t.create(plan(), { paused: true });
+  assert.equal(t.read().jobs[0].paused, true);
+  await t.create(plan());
+  assert.equal(t.read().jobs.length, 1);
+  assert.equal(!!t.read().jobs[0].paused, false);
+});

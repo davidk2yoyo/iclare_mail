@@ -603,6 +603,11 @@ try {
     );
     await row("Presupuesto").waitFor();
     await account(1).locator(".railTitle").click();
+    await account(1).locator(".railTitle[aria-expanded=false]").waitFor();
+    await until(
+      () => page.evaluate(() => localStorage["mail.folded"] !== "[]"),
+      "folded account",
+    );
     await page.reload();
     await row("Presupuesto").waitFor();
     await account(1).locator(".railTitle[aria-expanded=false]").waitFor();

@@ -128,7 +128,9 @@ export function Studio({
   const provider = isProvider(chosen) ? chosen : undefined;
   const model = provider ? profile?.models[provider] : undefined;
   const guide = useReplies(id)?.current.rules.rule;
-  const top = useRef<HTMLElement>(null);
+  const top = useRef<HTMLElement>(null),
+    /** The drawing as it was opened, to know if there is something to lose. */
+    opened = useRef(preset);
   const api = (op: string, extra: object = {}) =>
     request<View>("workflows", { id, op, ...extra });
   useEffect(() => {
@@ -174,6 +176,7 @@ export function Studio({
   const trial = list.find((r) => r.id === (uid || best));
 
   function edit(p?: Flow, job?: string) {
+    opened.current = p;
     draw(p);
     revise(job);
     display(undefined);
@@ -185,6 +188,18 @@ export function Studio({
     requestAnimationFrame(() =>
       top.current?.scrollIntoView({ block: "start" }),
     );
+  }
+  function leave() {
+    if (
+      JSON.stringify(plan) === JSON.stringify(opened.current) ||
+      confirm(
+        t(
+          "Leave without saving the changes?",
+          "¿Salir sin guardar los cambios?",
+        ),
+      )
+    )
+      edit();
   }
   function redraw(p: Flow) {
     draw(p);
@@ -377,7 +392,7 @@ export function Studio({
   const editor = plan && (
     <div className="flowEditor">
       <div className="flowTop">
-        <button type="button" className="flowBack" onClick={() => edit()}>
+        <button type="button" className="flowBack" onClick={leave}>
           <ArrowLeft />
           {t("Automations", "Automatizaciones")}
         </button>

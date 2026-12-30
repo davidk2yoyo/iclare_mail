@@ -88,6 +88,12 @@ export function LiveMail(props: LiveProps) {
   const [chosen, select] = useState(() =>
     props.restore ? (localStorage.getItem("mail.active") ?? "") : "",
   );
+  useEffect(() => {
+    // The mailbox being left may still note itself while it closes. The
+    // choice of all accounts is written after it, or the next start loses it.
+    if (props.restore && chosen === "*")
+      localStorage.setItem("mail.active", chosen);
+  }, [chosen, props.restore]);
   return (
     <Mailbox
       key={chosen}
