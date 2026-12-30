@@ -1,8 +1,8 @@
 {
-  "version": "0.34.0",
-  "run": 52636981124,
-  "commit": "60db016e989ed8e5634358dd125b6363f52a0fe0",
+  "version": "0.36.0",
+  "run": 52840705860,
+  "commit": "e299df67b3999e3be9f284fb440e276d15bea535",
   "platforms": ["windows", "linux"],
-  "es": "Retoma las conversaciones de Clara por cuenta, mejora tu firma con IA y elige carpetas o etiquetas al configurar tus agentes. La bandeja recupera fechas de IMAP y el lector se adapta mejor a los recibos.",
-  "en": "Resume Clara conversations per account, improve your signature with AI and choose folders or labels when setting up agents. The inbox recovers missing IMAP dates and the reader adapts to receipts."
+  "es": "Las automatizaciones ahora se dibujan con bloques. Elige qué pasa con cada correo, pruébalo sin cambiar nada y apruébalo cuando quieras. También puedes escribir o dictar lo que necesitas. Desde Ajustes puedes buscar versiones nuevas y descargar el instalador verificado.",
+  "en": "Automations are now drawn with blocks. Choose what happens to each message, test it without changing anything and approve it when you want. You can also type or say what you need. Settings can now check for new versions and download the verified installer."
 }

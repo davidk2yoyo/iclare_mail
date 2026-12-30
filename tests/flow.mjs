@@ -611,3 +611,18 @@ test("Turning on a drawing that already exists switched off wakes it, without a 
   assert.equal(t.read().jobs.length, 1);
   assert.equal(!!t.read().jobs[0].paused, false);
 });
+test("An English sentence states the condition instead of asking it", () => {
+  const told = (id, words, look) =>
+    sentence(
+      {
+        es: false,
+        when: arrival,
+        flow: [ask(id, words, [{ id: "s", do: "star" }], [], look)],
+      },
+      en,
+    );
+  assert.match(told("a", ["invoice"], "either"), /, if it says invoice, star/);
+  assert.match(told("b", ["ana"], "sender"), /, if it is from ana, star/);
+  assert.match(told("d", ["hi"], "subject"), /, if the subject says hi, star/);
+  assert.match(told("c", [], "pdf"), /, if it has a PDF, star/i);
+});
