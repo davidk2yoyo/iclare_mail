@@ -1401,3 +1401,39 @@ footer > span {
   .systems article:has(.package[aria-disabled]) .package { margin:0; padding:0; border:0; background:none; font-size:14px; }
   .package[aria-disabled] .icon{display:none}
 }
+
+/* Pictures of the app */
+.automations { padding-top: 10px; }
+.automations > p { max-width: 640px; margin-inline: auto; text-wrap: balance; }
+.automations figure { margin: 0; }
+.automations img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 24px 60px #12408a1f;
+}
+.shot { margin-top: 44px !important; }
+.shot figcaption, .automations .fine {
+  margin-top: 18px;
+  font-size: 14px;
+  color: var(--grey);
+}
+.shots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 60px;
+  text-align: left;
+}
+.shots p { margin: 8px 0 22px; }
+@media (max-width: 780px) {
+  .shots { grid-template-columns: 1fr; gap: 44px; margin-top: 44px; }
+  .automations img { border-radius: 14px; }
+}
+@media (max-width: 600px) {
+  .automations h2 { padding-inline: 10px; }
+  /* The tall drawing stops after the way that lights up. */
+  .shot img { aspect-ratio: 752 / 1235; object-fit: cover; object-position: top; }
+}

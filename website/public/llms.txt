@@ -1,0 +1,76 @@
+# iClare Mail
+
+> Free, open-source email app for Windows, macOS and Linux. Bring your accounts together and draw your automations, with the AI you choose.
+
+- Website: https://iclaremail-public.vercel.app/en.html (English), https://iclaremail-public.vercel.app/ (Spanish)
+- Source code: https://github.com/davidk2yoyo/iclare_mail (Apache 2.0)
+- Downloads: https://github.com/davidk2yoyo/iclare_mail/releases
+- Made by: INNOVALY BUSINESS, https://innovaly.solutions/
+
+## What is iClare Mail?
+
+It is a free, open-source email app for Windows, macOS and Linux. It brings several accounts into one window, helps you write and summarize with the AI you choose, and automates tasks with your permission.
+
+## What can I automate?
+
+Move, archive, label or star messages, read the total and due date of an invoice, get a reminder, prepare a reply or receive a weekly summary. You need an account connected through IMAP and the app open. Drawing with blocks arrives in beta 0.36.0.
+
+## Does it send email without asking?
+
+No. Automations prepare replies and you send them. For changes such as moving or archiving, you choose whether it asks first or acts alone. Those changes can be undone.
+
+## Is it free?
+
+Yes, for everyone. AI is optional. If you connect a paid model, the provider bills you for usage.
+
+## How can I get the app?
+
+Choose your platform under Downloads. You can download the app without a GitHub account. Beta versions are test builds and may contain bugs.
+
+## Can I keep my address?
+
+Yes. The desktop app supports Gmail, Microsoft 365 and compatible IMAP, POP3 and SMTP servers.
+
+## Who chooses the AI?
+
+You do. Run Ollama locally or bring your own API key. Whisper dictation needs an OpenAI key. You decide what to share.
+
+## What’s the license?
+
+Mail’s original code uses Apache 2.0. The license excludes iClare 360 and Health.
+
+# iClare Mail en español
+
+> Aplicación de correo gratuita y de código abierto para Windows, macOS y Linux. Une tus cuentas y automatiza tareas dibujándolas, con la IA que elijas.
+
+## ¿Qué es iClare Mail?
+
+Es una aplicación de correo gratuita y de código abierto para Windows, macOS y Linux. Reúne varias cuentas en una sola ventana, ayuda a redactar y resumir con la IA que elijas y automatiza tareas con tu permiso.
+
+## ¿Qué puedo automatizar?
+
+Mover, archivar, etiquetar o destacar correos, leer el total y el vencimiento de una factura, recibir un aviso, preparar una respuesta o tener un resumen semanal. Necesitas una cuenta conectada por IMAP y la aplicación abierta. El dibujo con bloques llega con la beta 0.36.0.
+
+## ¿Envía correos sin preguntarme?
+
+No. Las automatizaciones preparan las respuestas y tú las envías. Para cambios como mover o archivar eliges si te pregunta antes o lo hace sola. Esos cambios se pueden deshacer.
+
+## ¿Es gratis?
+
+Sí, para todos. La IA es opcional. Si conectas un modelo de pago, tu proveedor factura el consumo.
+
+## ¿Cómo consigo la aplicación?
+
+Elige tu sistema en Descargas. Puedes bajar la aplicación sin una cuenta de GitHub. Las versiones beta son de prueba y pueden contener errores.
+
+## ¿Puedo seguir usando mi correo?
+
+Sí. La app de escritorio admite Gmail, Microsoft 365 y servidores IMAP, POP3 y SMTP compatibles.
+
+## ¿Quién elige la IA?
+
+Tú. Usa Ollama en tu equipo o tu propia clave de API. Para dictar con Whisper necesitas una clave de OpenAI. Tú autorizas qué datos se comparten.
+
+## ¿Qué licencia tiene?
+
+El código original de Mail usa Apache 2.0. La licencia no cubre iClare 360 ni Health.

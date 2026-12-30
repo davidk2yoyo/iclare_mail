@@ -3,6 +3,11 @@ import { icons } from "@iconify-json/tabler";
 import fluent from "./fluent.json" with { type: "json" };
 import { writeFileSync } from "node:fs";
 import release from "./release.json" with { type: "json" };
+/** The public address. Change it here and in site.js for a domain of your own. */
+const site = "https://iclaremail-public.vercel.app/";
+/** Day of the last change in the content, for the search engines. */
+const updated = "2026-12-30";
+const facts = {};
 const names = new Set();
 const icon = (name) => {
   names.add(name);
@@ -27,7 +32,7 @@ for (const lang of ["es", "en"]) {
   const t = (a, b) => (en ? b : a);
   const logo = `<a class="wordmark" href="#top" aria-label="iClare Mail"><img src="assets/mark.svg" alt="" width="42" height="42">iClare<span>Mail</span></a>`;
   const links = [
-    ["features", t("Agentes de IA", "AI agents")],
+    ["automations", t("Automatizaciones", "Automations")],
     ["for-you", t("Para quién", "Who it’s for")],
     ["updates", t("Novedades", "Updates")],
     ["community", t("Comunidad", "Community")],
@@ -55,8 +60,8 @@ for (const lang of ["es", "en"]) {
       t("Empresas", "Businesses"),
       t("¿Qué cliente espera respuesta?", "Which client needs a reply?"),
       t(
-        "Encuentra los pendientes y revisa el borrador de tu agente.",
-        "Spot open requests and review your agent’s draft.",
+        "Encuentra los pendientes y revisa el borrador que prepara Clara.",
+        "Spot open requests and review the draft Clara prepares.",
       ),
     ],
     [
@@ -70,6 +75,30 @@ for (const lang of ["es", "en"]) {
     ],
   ];
   const faq = [
+    [
+      t("¿Qué es iClare Mail?", "What is iClare Mail?"),
+      t(
+        "Es una aplicación de correo gratuita y de código abierto para Windows, macOS y Linux. Reúne varias cuentas en una sola ventana, ayuda a redactar y resumir con la IA que elijas y automatiza tareas con tu permiso.",
+        "It is a free, open-source email app for Windows, macOS and Linux. It brings several accounts into one window, helps you write and summarize with the AI you choose, and automates tasks with your permission.",
+      ),
+    ],
+    [
+      t("¿Qué puedo automatizar?", "What can I automate?"),
+      t(
+        "Mover, archivar, etiquetar o destacar correos, leer el total y el vencimiento de una factura, recibir un aviso, preparar una respuesta o tener un resumen semanal. Necesitas una cuenta conectada por IMAP y la aplicación abierta. El dibujo con bloques llega con la beta 0.36.0.",
+        "Move, archive, label or star messages, read the total and due date of an invoice, get a reminder, prepare a reply or receive a weekly summary. You need an account connected through IMAP and the app open. Drawing with blocks arrives in beta 0.36.0.",
+      ),
+    ],
+    [
+      t(
+        "¿Envía correos sin preguntarme?",
+        "Does it send email without asking?",
+      ),
+      t(
+        "No. Las automatizaciones preparan las respuestas y tú las envías. Para cambios como mover o archivar eliges si te pregunta antes o lo hace sola. Esos cambios se pueden deshacer.",
+        "No. Automations prepare replies and you send them. For changes such as moving or archiving, you choose whether it asks first or acts alone. Those changes can be undone.",
+      ),
+    ],
     [
       t("¿Es gratis?", "Is it free?"),
       t(
@@ -129,6 +158,77 @@ for (const lang of ["es", "en"]) {
       t("Citas y seguimiento clínico", "Appointments and clinical care"),
     ],
   ];
+  /** A picture of the app that follows the theme of the visitor. */
+  const shot = (name, alt, w, h, small) => {
+    const file = (kind, theme) => `assets/shot-${kind}-${lang}-${theme}.webp`;
+    const phone = small
+      ? `<source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="${file(small, "dark")}"><source media="(max-width: 600px)" srcset="${file(small, "light")}">`
+      : "";
+    return `<picture>${phone}<source media="(prefers-color-scheme: dark)" srcset="${file(name, "dark")}"><img src="${file(name, "light")}" alt="${alt}" width="${w}" height="${h}" loading="lazy" decoding="async"></picture>`;
+  };
+  const title = t(
+    "iClare Mail · Correo gratis con IA y automatizaciones",
+    "iClare Mail · Free email app with AI and automations",
+  );
+  const summary = t(
+    "Aplicación de correo gratuita y de código abierto para Windows, macOS y Linux. Une tus cuentas y automatiza tareas dibujándolas, con la IA que elijas.",
+    "Free, open-source email app for Windows, macOS and Linux. Bring your accounts together and draw your automations, with the AI you choose.",
+  );
+  const page = en ? "en.html" : "";
+  const org = {
+    "@type": "Organization",
+    "@id": site + "#org",
+    name: "INNOVALY BUSINESS",
+    url: "https://innovaly.solutions/",
+  };
+  // Only what is also written on the page.
+  const graph = {
+    "@context": "https://schema.org",
+    "@graph": [
+      org,
+      {
+        "@type": "WebSite",
+        "@id": site + "#site",
+        name: "iClare Mail",
+        url: site,
+        inLanguage: ["es", "en"],
+        publisher: { "@id": org["@id"] },
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": site + "#app",
+        name: "iClare Mail",
+        url: site + page,
+        description: summary,
+        inLanguage: lang,
+        applicationCategory: "CommunicationApplication",
+        operatingSystem: "Windows 10, Windows 11, macOS, Ubuntu 24.04",
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+        license: "https://www.apache.org/licenses/LICENSE-2.0",
+        downloadUrl: `https://github.com/${release.repository}/releases`,
+        sameAs: `https://github.com/${release.repository}`,
+        screenshot: ["flow", "list", "activity"].map(
+          (x) => `${site}assets/shot-${x}-${lang}-light.webp`,
+        ),
+        publisher: { "@id": org["@id"] },
+      },
+      {
+        "@type": "FAQPage",
+        "@id": site + page + "#faq",
+        inLanguage: lang,
+        mainEntity: faq.map(([name, text]) => ({
+          "@type": "Question",
+          name,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: text.replace(/<a .*<\/a>/, "").trim(),
+          },
+        })),
+      },
+    ],
+  };
+  facts[lang] = { summary, faq: graph["@graph"][3].mainEntity };
   const nav = links
     .map(([id, label]) => `<a href="#${id}">${label}</a>`)
     .join("");
@@ -139,20 +239,33 @@ for (const lang of ["es", "en"]) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="${intro}">
-<meta property="og:title" content="iClare Mail · ${heading} ${twist}">
-<meta property="og:description" content="${intro}">
+<title>${title}</title>
+<meta name="description" content="${summary}">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="${site}${page}">
+<link rel="alternate" hreflang="es" href="${site}">
+<link rel="alternate" hreflang="en" href="${site}en.html">
+<link rel="alternate" hreflang="x-default" href="${site}">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="iClare Mail">
+<meta property="og:url" content="${site}${page}">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${summary}">
+<meta property="og:locale" content="${en ? "en_US" : "es_ES"}">
+<meta property="og:locale:alternate" content="${en ? "es_ES" : "en_US"}">
+<meta property="og:image" content="${site}assets/og-${lang}.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${t("Una automatización de iClare Mail dibujada con bloques", "An iClare Mail automation drawn with blocks")}">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#eaf5ff">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com/repos/${release.repository}/; object-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data:; font-src 'self' data:">
-<link rel="alternate" hreflang="es" href="index.html">
-<link rel="alternate" hreflang="en" href="en.html">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/serif.woff2" as="font" type="font/woff2" crossorigin>
-<title>iClare Mail · ${heading} ${twist}</title>
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">${JSON.stringify(graph).replaceAll("<", "\\u003c")}</script>
 <script defer src="site.js"></script>
 </head>
 <body id="top">
@@ -179,7 +292,7 @@ for (const lang of ["es", "en"]) {
     <a class="button glass" href="#updates">${t("Novedades", "What’s new")} ${icon("arrow-right")}</a>
   </div>
  </section>
- <section class="features wrap block" id="features" aria-label="${t("Agentes de IA", "AI agents")}">
+ <section class="features wrap block" id="features" aria-label="${t("Funciones", "Features")}">
   <div class="benefits">
   ${[
     [
@@ -194,8 +307,8 @@ for (const lang of ["es", "en"]) {
       "color-mail-multiple",
       t("Organización", "Inbox cleanup"),
       t(
-        "Revisa qué va a archivar tu agente y dale el visto bueno.",
-        "Review and approve what your agent archives.",
+        "Revisa qué va a archivar Clara y dale el visto bueno.",
+        "Review and approve what Clara archives.",
       ),
     ],
     [
@@ -231,6 +344,26 @@ for (const lang of ["es", "en"]) {
      )
      .join("")}</ul>
   </div>
+ </section>
+ <section id="automations" class="automations wrap block">
+  <div class="eyebrow">${t("Automatizaciones", "Automations")}</div>
+  <h2>${t("Dibújalo y", "Draw it and")} <em>${t("se hace solo.", "it’s done.")}</em></h2>
+  <p>${t("Une bloques para decidir qué pasa con cada correo. También puedes escribirlo o dictarlo y aparece dibujado. No hace falta programar.", "Join blocks to decide what happens to each message. You can also type it or say it and see it drawn. No coding needed.")}</p>
+  <figure class="shot">${shot(
+    "flow",
+    t(
+      "Dibujo de una automatización de iClare Mail: cuando llega una factura, lee el total y el vencimiento, la etiqueta, avisa tres días antes y la mueve a Pagos",
+      "Drawing of an iClare Mail automation: when an invoice arrives, it reads the total and due date, labels it, reminds you three days before and moves it to Payments",
+    ),
+    1640,
+    1140,
+    "flow-small",
+  )}<figcaption>${t("Pruébala con un correo tuyo. Se ilumina el camino que seguiría y no cambia nada.", "Test it with a message of yours. The way it would follow lights up and nothing changes.")}</figcaption></figure>
+  <div class="shots">
+   <figure><h3>${t("Todo en una lista", "All in one list")}</h3><p>${t("Cada una se explica en una frase. La enciendes o la apagas con un interruptor.", "Each one is explained in a sentence. Turn it on or off with a switch.")}</p>${shot("list", t("Lista de automatizaciones de iClare Mail con su interruptor y lo que hicieron hoy", "List of iClare Mail automations with their switch and what they did today"), 1200, 772)}</figure>
+   <figure><h3>${t("Tú das el sí", "You say yes")}</h3><p>${t("Ves qué pasó con cada correo y apruebas los cambios. Las respuestas las envías tú.", "See what happened to each message and approve the changes. You send the replies.")}</p>${shot("activity", t("Una factura leída por iClare Mail, con su total, su vencimiento y el botón para aprobar moverla a Pagos", "An invoice read by iClare Mail, with its total, due date and the button to approve moving it to Payments"), 1200, 608)}</figure>
+  </div>
+  <p class="fine">${t("Llega con la próxima beta, la 0.36.0. Requiere una cuenta conectada por IMAP y la aplicación abierta. Correos inventados.", "Coming in the next beta, 0.36.0. Requires an account connected through IMAP and the app open. Fictional messages.")}</p>
  </section>
  <section id="for-you" class="audience wrap block">
   <div class="eyebrow">${t("Para quién", "Who it’s for")}</div>
@@ -361,3 +494,39 @@ ${sprite()}
     doc,
   );
 }
+const write = (name, text) =>
+  writeFileSync(new URL("./public/" + name, import.meta.url), text);
+write("robots.txt", `User-agent: *\nAllow: /\n\nSitemap: ${site}sitemap.xml\n`);
+const other = ["es", "en", "x-default"]
+  .map(
+    (l) =>
+      `<xhtml:link rel="alternate" hreflang="${l}" href="${site}${l === "en" ? "en.html" : ""}"/>`,
+  )
+  .join("");
+write(
+  "sitemap.xml",
+  `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${["", "en.html"].map((p) => `<url><loc>${site}${p}</loc><lastmod>${updated}</lastmod>${other}</url>`).join("\n")}
+</urlset>
+`,
+);
+// The same facts as the page, in plain text, for assistants that read it.
+write(
+  "llms.txt",
+  `# iClare Mail
+
+> ${facts.en.summary}
+
+- Website: ${site}en.html (English), ${site} (Spanish)
+- Source code: https://github.com/${release.repository} (Apache 2.0)
+- Downloads: https://github.com/${release.repository}/releases
+- Made by: INNOVALY BUSINESS, https://innovaly.solutions/
+
+${facts.en.faq.map((q) => `## ${q.name}\n\n${q.acceptedAnswer.text}\n`).join("\n")}
+# iClare Mail en español
+
+> ${facts.es.summary}
+
+${facts.es.faq.map((q) => `## ${q.name}\n\n${q.acceptedAnswer.text}\n`).join("\n")}`,
+);

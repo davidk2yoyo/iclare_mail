@@ -3,20 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Bring your accounts together. Ask AI to sort your mail, sum up what matters or draft a reply.">
-<meta property="og:title" content="iClare Mail · Your email, your agents.">
-<meta property="og:description" content="Bring your accounts together. Ask AI to sort your mail, sum up what matters or draft a reply.">
+<title>iClare Mail · Free email app with AI and automations</title>
+<meta name="description" content="Free, open-source email app for Windows, macOS and Linux. Bring your accounts together and draw your automations, with the AI you choose.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://iclaremail-public.vercel.app/en.html">
+<link rel="alternate" hreflang="es" href="https://iclaremail-public.vercel.app/">
+<link rel="alternate" hreflang="en" href="https://iclaremail-public.vercel.app/en.html">
+<link rel="alternate" hreflang="x-default" href="https://iclaremail-public.vercel.app/">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="iClare Mail">
+<meta property="og:url" content="https://iclaremail-public.vercel.app/en.html">
+<meta property="og:title" content="iClare Mail · Free email app with AI and automations">
+<meta property="og:description" content="Free, open-source email app for Windows, macOS and Linux. Bring your accounts together and draw your automations, with the AI you choose.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:image" content="https://iclaremail-public.vercel.app/assets/og-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="An iClare Mail automation drawn with blocks">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#eaf5ff">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://api.github.com/repos/davidk2yoyo/iclare_mail/; object-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data:; font-src 'self' data:">
-<link rel="alternate" hreflang="es" href="index.html">
-<link rel="alternate" hreflang="en" href="en.html">
 <link rel="icon" href="assets/mark.svg">
 <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/serif.woff2" as="font" type="font/woff2" crossorigin>
-<title>iClare Mail · Your email, your agents.</title>
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://iclaremail-public.vercel.app/#org","name":"INNOVALY BUSINESS","url":"https://innovaly.solutions/"},{"@type":"WebSite","@id":"https://iclaremail-public.vercel.app/#site","name":"iClare Mail","url":"https://iclaremail-public.vercel.app/","inLanguage":["es","en"],"publisher":{"@id":"https://iclaremail-public.vercel.app/#org"}},{"@type":"SoftwareApplication","@id":"https://iclaremail-public.vercel.app/#app","name":"iClare Mail","url":"https://iclaremail-public.vercel.app/en.html","description":"Free, open-source email app for Windows, macOS and Linux. Bring your accounts together and draw your automations, with the AI you choose.","inLanguage":"en","applicationCategory":"CommunicationApplication","operatingSystem":"Windows 10, Windows 11, macOS, Ubuntu 24.04","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"license":"https://www.apache.org/licenses/LICENSE-2.0","downloadUrl":"https://github.com/davidk2yoyo/iclare_mail/releases","sameAs":"https://github.com/davidk2yoyo/iclare_mail","screenshot":["https://iclaremail-public.vercel.app/assets/shot-flow-en-light.webp","https://iclaremail-public.vercel.app/assets/shot-list-en-light.webp","https://iclaremail-public.vercel.app/assets/shot-activity-en-light.webp"],"publisher":{"@id":"https://iclaremail-public.vercel.app/#org"}},{"@type":"FAQPage","@id":"https://iclaremail-public.vercel.app/en.html#faq","inLanguage":"en","mainEntity":[{"@type":"Question","name":"What is iClare Mail?","acceptedAnswer":{"@type":"Answer","text":"It is a free, open-source email app for Windows, macOS and Linux. It brings several accounts into one window, helps you write and summarize with the AI you choose, and automates tasks with your permission."}},{"@type":"Question","name":"What can I automate?","acceptedAnswer":{"@type":"Answer","text":"Move, archive, label or star messages, read the total and due date of an invoice, get a reminder, prepare a reply or receive a weekly summary. You need an account connected through IMAP and the app open. Drawing with blocks arrives in beta 0.36.0."}},{"@type":"Question","name":"Does it send email without asking?","acceptedAnswer":{"@type":"Answer","text":"No. Automations prepare replies and you send them. For changes such as moving or archiving, you choose whether it asks first or acts alone. Those changes can be undone."}},{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"Yes, for everyone. AI is optional. If you connect a paid model, the provider bills you for usage."}},{"@type":"Question","name":"How can I get the app?","acceptedAnswer":{"@type":"Answer","text":"Choose your platform under Downloads. You can download the app without a GitHub account. Beta versions are test builds and may contain bugs."}},{"@type":"Question","name":"Can I keep my address?","acceptedAnswer":{"@type":"Answer","text":"Yes. The desktop app supports Gmail, Microsoft 365 and compatible IMAP, POP3 and SMTP servers."}},{"@type":"Question","name":"Who chooses the AI?","acceptedAnswer":{"@type":"Answer","text":"You do. Run Ollama locally or bring your own API key. Whisper dictation needs an OpenAI key. You decide what to share."}},{"@type":"Question","name":"What’s the license?","acceptedAnswer":{"@type":"Answer","text":"Mail’s original code uses Apache 2.0. The license excludes iClare 360 and Health."}}]}]}</script>
 <script defer src="site.js"></script>
 </head>
 <body id="top">
@@ -24,7 +37,7 @@
 <div class="sky" aria-hidden="true"></div>
 <header class="topbar wrap">
  <a class="wordmark" href="#top" aria-label="iClare Mail"><img src="assets/mark.svg" alt="" width="42" height="42">iClare<span>Mail</span></a>
- <nav id="navigation" aria-label="Main"><a href="#features">AI agents</a><a href="#for-you">Who it’s for</a><a href="#updates">Updates</a><a href="#community">Community</a></nav>
+ <nav id="navigation" aria-label="Main"><a href="#automations">Automations</a><a href="#for-you">Who it’s for</a><a href="#updates">Updates</a><a href="#community">Community</a></nav>
  <div class="topActions"><a class="gitMark" href="https://github.com/davidk2yoyo/iclare_mail" title="davidk2yoyo/iclare_mail"><img src="assets/github.svg" width="24" height="24" alt="GitHub"><span>View project</span></a>
   <a class="lang" href="index.html" aria-label="Switch to Spanish" title="Switch to Spanish"><svg class="icon" aria-hidden="true"><use href="#i-world"/></svg>EN<svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></a>
   <a class="button dark get" aria-label="Download" href="#downloads"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>Download</span></a>
@@ -43,14 +56,25 @@
     <a class="button glass" href="#updates">What’s new <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
   </div>
  </section>
- <section class="features wrap block" id="features" aria-label="AI agents">
+ <section class="features wrap block" id="features" aria-label="Features">
   <div class="benefits">
-  <article><svg class="icon" aria-hidden="true"><use href="#i-color-text-bullet-list-square-sparkle"/></svg><div><h3>Daily briefing</h3><p>See which messages need a reply.</p></div></article><article><svg class="icon" aria-hidden="true"><use href="#i-color-mail-multiple"/></svg><div><h3>Inbox cleanup</h3><p>Review and approve what your agent archives.</p></div></article><article><svg class="icon" aria-hidden="true"><use href="#i-color-mic"/></svg><div><h3>Whisper dictation</h3><p>Dictate a reply and fine-tune its tone before sending.</p></div></article>
+  <article><svg class="icon" aria-hidden="true"><use href="#i-color-text-bullet-list-square-sparkle"/></svg><div><h3>Daily briefing</h3><p>See which messages need a reply.</p></div></article><article><svg class="icon" aria-hidden="true"><use href="#i-color-mail-multiple"/></svg><div><h3>Inbox cleanup</h3><p>Review and approve what Clara archives.</p></div></article><article><svg class="icon" aria-hidden="true"><use href="#i-color-mic"/></svg><div><h3>Whisper dictation</h3><p>Dictate a reply and fine-tune its tone before sending.</p></div></article>
   </div>
   <div class="providerLine">
    <h3>Your accounts and models in the desktop app</h3>
    <ul class="providers"><li><img src="assets/gmail.svg" alt="" width="44" height="44" class="gmail">Gmail</li><li><img src="assets/microsoft.svg" alt="" width="44" height="44" class="microsoft">Microsoft 365</li><li><img src="assets/openai.svg" alt="" width="44" height="44" class="openai">OpenAI</li><li><img src="assets/claude.svg" alt="" width="44" height="44" class="claude">Claude</li><li><img src="assets/gemini.svg" alt="" width="44" height="44" class="gemini">Gemini</li><li><img src="assets/ollama.svg" alt="" width="44" height="44" class="ollama">Ollama</li><li><img src="assets/openrouter.svg" alt="" width="44" height="44" class="openrouter">OpenRouter</li><li><img src="assets/nebius.svg" alt="" width="44" height="44" class="nebius">Nebius</li></ul>
   </div>
+ </section>
+ <section id="automations" class="automations wrap block">
+  <div class="eyebrow">Automations</div>
+  <h2>Draw it and <em>it’s done.</em></h2>
+  <p>Join blocks to decide what happens to each message. You can also type it or say it and see it drawn. No coding needed.</p>
+  <figure class="shot"><picture><source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="assets/shot-flow-small-en-dark.webp"><source media="(max-width: 600px)" srcset="assets/shot-flow-small-en-light.webp"><source media="(prefers-color-scheme: dark)" srcset="assets/shot-flow-en-dark.webp"><img src="assets/shot-flow-en-light.webp" alt="Drawing of an iClare Mail automation: when an invoice arrives, it reads the total and due date, labels it, reminds you three days before and moves it to Payments" width="1640" height="1140" loading="lazy" decoding="async"></picture><figcaption>Test it with a message of yours. The way it would follow lights up and nothing changes.</figcaption></figure>
+  <div class="shots">
+   <figure><h3>All in one list</h3><p>Each one is explained in a sentence. Turn it on or off with a switch.</p><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shot-list-en-dark.webp"><img src="assets/shot-list-en-light.webp" alt="List of iClare Mail automations with their switch and what they did today" width="1200" height="772" loading="lazy" decoding="async"></picture></figure>
+   <figure><h3>You say yes</h3><p>See what happened to each message and approve the changes. You send the replies.</p><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shot-activity-en-dark.webp"><img src="assets/shot-activity-en-light.webp" alt="An invoice read by iClare Mail, with its total, due date and the button to approve moving it to Payments" width="1200" height="608" loading="lazy" decoding="async"></picture></figure>
+  </div>
+  <p class="fine">Coming in the next beta, 0.36.0. Requires an account connected through IMAP and the app open. Fictional messages.</p>
  </section>
  <section id="for-you" class="audience wrap block">
   <div class="eyebrow">Who it’s for</div>
@@ -62,7 +86,7 @@
     <div class="scene scene0" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-color-mail-multiple"/></svg>
     <span><svg class="icon" aria-hidden="true"><use href="#i-color-person"/></svg> Personal</span><span><svg class="icon" aria-hidden="true"><use href="#i-color-building"/></svg> Work</span><span><svg class="icon" aria-hidden="true"><use href="#i-color-people-home"/></svg> Family</span></div>
   </article><article class="story" hidden>
-    <div class="storyCopy"><h3>Which client needs a reply?</h3><p>Spot open requests and review your agent’s draft.</p></div>
+    <div class="storyCopy"><h3>Which client needs a reply?</h3><p>Spot open requests and review the draft Clara prepares.</p></div>
     <div class="scene scene1" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-color-briefcase"/></svg>
     <span><svg class="icon" aria-hidden="true"><use href="#i-color-checkmark-circle"/></svg> Proposal sent</span><span><svg class="icon" aria-hidden="true"><use href="#i-color-clock"/></svg> Follow-up due</span><span><svg class="icon" aria-hidden="true"><use href="#i-color-document-edit"/></svg> Draft ready</span></div>
   </article><article class="story" hidden>
@@ -115,7 +139,7 @@
  </section>
  <section class="questions wrap block" id="faq">
    <div><div class="eyebrow">FAQ</div><h2>Any <em>questions?</em></h2></div>
-   <div class="faqList"><details><summary>Is it free?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Yes, for everyone. AI is optional. If you connect a paid model, the provider bills you for usage.</p></details><details><summary>How can I get the app?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Choose your platform under Downloads. You can download the app without a GitHub account. Beta versions are test builds and may contain bugs.</p></details><details><summary>Can I keep my address?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Yes. The desktop app supports Gmail, Microsoft 365 and compatible IMAP, POP3 and SMTP servers.</p></details><details><summary>Who chooses the AI?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>You do. Run Ollama locally or bring your own API key. Whisper dictation needs an OpenAI key. You decide what to share.</p></details><details><summary>What’s the license?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Mail’s original code uses Apache 2.0. The license excludes iClare 360 and Health. <a href="Apache-2.0.txt">Read license</a></p></details></div>
+   <div class="faqList"><details><summary>What is iClare Mail?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>It is a free, open-source email app for Windows, macOS and Linux. It brings several accounts into one window, helps you write and summarize with the AI you choose, and automates tasks with your permission.</p></details><details><summary>What can I automate?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Move, archive, label or star messages, read the total and due date of an invoice, get a reminder, prepare a reply or receive a weekly summary. You need an account connected through IMAP and the app open. Drawing with blocks arrives in beta 0.36.0.</p></details><details><summary>Does it send email without asking?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>No. Automations prepare replies and you send them. For changes such as moving or archiving, you choose whether it asks first or acts alone. Those changes can be undone.</p></details><details><summary>Is it free?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Yes, for everyone. AI is optional. If you connect a paid model, the provider bills you for usage.</p></details><details><summary>How can I get the app?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Choose your platform under Downloads. You can download the app without a GitHub account. Beta versions are test builds and may contain bugs.</p></details><details><summary>Can I keep my address?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Yes. The desktop app supports Gmail, Microsoft 365 and compatible IMAP, POP3 and SMTP servers.</p></details><details><summary>Who chooses the AI?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>You do. Run Ollama locally or bring your own API key. Whisper dictation needs an OpenAI key. You decide what to share.</p></details><details><summary>What’s the license?<svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Mail’s original code uses Apache 2.0. The license excludes iClare 360 and Health. <a href="Apache-2.0.txt">Read license</a></p></details></div>
  </section>
  <section class="end block"><img src="assets/mark.svg" width="86" height="86" alt=""><h2>Make email <em>yours.</em></h2>
   <a class="button blue" href="#downloads">Download free <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>

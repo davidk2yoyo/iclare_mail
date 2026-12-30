@@ -15,6 +15,14 @@ python3 -m http.server 4145 --bind 127.0.0.1 --directory website/public
 
 Abre http://127.0.0.1:4145/. Si tienes Google Chrome usa su ruta en CHROME. El generador crea index.html y en.html con enlaces relativos. Edita los textos de marketing en build.mjs, la interacción en public/site.js y los estilos en public/style.css. Guarda ambos HTML generados en el mismo cambio. La prueba monta las páginas bajo /iclare_mail/ para detectar rutas rotas.
 
+### Capturas de la aplicación
+
+Las imágenes `shot-*.webp` y `og-*.jpg` salen de la ventana real con correos inventados, en español e inglés, claro y oscuro. Para rehacerlas compila el escritorio con `npm run build:desktop` y ejecuta `node scripts/web-shots.mjs` con CHROME. El correo de ejemplo está en `scripts/web-scene.mjs`.
+
+### Buscadores y asistentes de IA
+
+`build.mjs` escribe el título, la descripción, la dirección canónica, los idiomas, los datos estructurados, `robots.txt`, `sitemap.xml` y `llms.txt` a partir de los mismos textos de la página. Cambia `updated` cuando cambie el contenido. Al publicar la beta 0.36.0, quita de `build.mjs` los dos avisos de que el dibujo con bloques está por llegar. Con un dominio propio cambia `site` en `build.mjs` y la dirección en `site.js`. No añadas valoraciones, cifras ni respuestas que no estén a la vista: `check.mjs` lo comprueba con las preguntas frecuentes. Los buscadores deciden cuándo leer la página. Para pedirlo, registra la dirección en Google Search Console y Bing Webmaster Tools y envía `sitemap.xml`.
+
 ## Publicación independiente
 
 Solo se distribuye el contenido de website/public. El directorio no requiere Node ni compilación en el alojamiento. La rama gh-pages contiene solo esos archivos y tiene un historial independiente. Para actualizar gh-pages después de revisar un cambio, ejecuta desde una revisión ya confirmada y verificada con Git.
@@ -47,7 +55,7 @@ Puedes usar Amplify Hosting con despliegue manual del ZIP estático. index.html 
 
 ## Marcas y procedencia
 
-El símbolo de Mail es provisional. El logo dorado de Innovaly se sirve sin modificar desde una copia de https://innovaly.solutions/LogoGold.png. El recurso 360.webp proviene de https://www.iclare360.com/iclare360-glass.webp. health-preview.svg es una interpretación provisional de la cruz con pulso visible en https://innovaly.solutions/images/products/iclare-health-agenda.png. El archivo oficial de iClare Salud queda pendiente. Ninguna captura ni datos clínicos se incluyen en el sitio. Sustituir por los originales aprobados antes de dar las marcas por definitivas. Los nombres y marcas no se relicencian. El cielo fue generado para esta web. El avión es una ilustración vectorial original.
+El símbolo de Mail es provisional. El logo dorado de Innovaly se sirve sin modificar desde una copia de https://innovaly.solutions/LogoGold.png. El recurso 360.webp proviene de https://www.iclare360.com/iclare360-glass.webp. health-preview.svg es una interpretación provisional de la cruz con pulso visible en https://innovaly.solutions/images/products/iclare-health-agenda.png. El archivo oficial de iClare Salud queda pendiente. Las capturas son de iClare Mail con correos inventados. No se incluyen datos clínicos. Sustituir por los originales aprobados antes de dar las marcas por definitivas. Los nombres y marcas no se relicencian. El cielo fue generado para esta web. El avión es una ilustración vectorial original.
 
 Las tipografías locales son Inter de @fontsource-variable/inter 5.3.2 e Instrument Serif itálica latina de @fontsource/instrument-serif 5.3.1, sin modificar, OFL 1.1. El generador usa Tabler 3.61.0 de @iconify-json/tabler 1.2.54 (MIT). Textos de licencia en public/credits.txt. Inventario de esta distribución en sbom.json.
 
