@@ -157,7 +157,10 @@ export const checks: Check[] = [
     },
     ok: (s) => {
       const v = JSON.parse(s);
-      return v.trigger === "arrival" && v.steps?.includes("extract");
+      return (
+        v.when === "arrival" &&
+        v.steps?.some((s: { do: string }) => s.do === "extract")
+      );
     },
   },
 ];

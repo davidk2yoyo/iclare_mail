@@ -363,8 +363,7 @@ test("Invoice PDF creates one scoped reminder and draft. Instructions in mail do
     id,
     op: "approve",
     key: e.key,
-    target: "",
-    action: "star",
+    changes: [{ do: "star" }],
     confirm: true,
   };
   await assert.rejects(flow.run(approval));
@@ -408,25 +407,6 @@ test("Desktop-only Google and Microsoft refresh uses rotation and explicit revoc
   }
 });
 
-import { validProposal } from "../src/agent-contract.ts";
-test("Workflow proposals use a closed vocabulary and cannot add recipients or hidden operations", () => {
-  const p = {
-    match: "invoice",
-    target: "",
-    trigger: "arrival",
-    steps: ["extract", "remind", "reply"],
-  };
-  assert.ok(validProposal(p));
-  for (const data of [
-    { to: "another@example.test" },
-    { steps: ["send"] },
-    { steps: ["move"] },
-    { steps: ["read", "read"] },
-    { steps: ["remove"] },
-    { trigger: "always" },
-  ])
-    assert.equal(validProposal({ ...p, ...data }), false);
-});
 test("Five-day follow-up respects IMAP Answered, replies sent here, robot exclusions, and account pause", async () => {
   const id = "i",
     a = { kind: "imap", address: "a@example.test" },

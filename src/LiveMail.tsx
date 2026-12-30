@@ -21,9 +21,10 @@ import {
   WorkspaceHome,
   titles,
   type Space,
-  type AgentPreset,
 } from "./Workspace";
-import { AgentDesk, Studio } from "./AgentDesk";
+import { AgentDesk } from "./AgentDesk";
+import { Studio } from "./Flows";
+import type { Flow } from "./flow";
 import type { AiPart } from "./AiCenter";
 import { readMailbox, reason } from "./mail-read";
 import { DraftList, LocalDrafts } from "./LiveOutbox";
@@ -87,6 +88,12 @@ export function LiveMail(props: LiveProps) {
   const [chosen, select] = useState(() =>
     props.restore ? (localStorage.getItem("mail.active") ?? "") : "",
   );
+  useEffect(() => {
+    // The mailbox being left may still note itself while it closes. The
+    // choice of all accounts is written after it, or the next start loses it.
+    if (props.restore && chosen === "*")
+      localStorage.setItem("mail.active", chosen);
+  }, [chosen, props.restore]);
   return (
     <Mailbox
       key={chosen}
@@ -239,7 +246,7 @@ function Mailbox({
     sessionStorage.getItem("mail.view." + chosen) === "mail" ? "mail" : "home",
   );
   const [launch, start] = useState({ text: "", n: 0 });
-  const [preset, template] = useState<Omit<AgentPreset, "description">>();
+  const [preset, template] = useState<Flow>();
   const view = owner ? space : "mail";
   const outside = view !== "mail";
   const hasRail = !!owner || accounts.some((a) => restore && a.kind === "imap");
@@ -1402,7 +1409,7 @@ function Mailbox({
                     </Panel>
                   ))}
             {outside && nav ? (
-              view === "home" || view === "agents" ? (
+              view === "home" ? (
                 <CommandCenter
                   {...nav}
                   rows={rows}
@@ -1418,8 +1425,7 @@ function Mailbox({
                   }}
                   create={(p) => {
                     go("automation");
-                    const { description, ...fields } = p;
-                    template(fields);
+                    template(p);
                   }}
                 />
               ) : (

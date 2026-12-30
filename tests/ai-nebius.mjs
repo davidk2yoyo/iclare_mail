@@ -124,8 +124,7 @@ test("A stream without the final mark and JSON inside a sentence are understood"
   const { write, calls } = await connect((task) =>
     task === "workflow"
       ? {
-          text:
-            "Claro:\n" + answers.workflow.replace("}", ',"name":"Contratos"}'),
+          text: "Claro:\n" + answers.workflow.replace("{", '{"send":true,'),
         }
       : { done: false },
   );
@@ -133,7 +132,7 @@ test("A stream without the final mark and JSON inside a sentence are understood"
   assert.equal((await write({ task: "workflow" })).text, answers.workflow);
   assert.equal(calls.length, 2);
   const evil = await connect(() => ({
-    text: '{"trigger":"arrival","match":"","target":"","steps":["send"]}',
+    text: '{"when":"arrival","look":"either","words":[],"steps":[{"do":"send"}]}',
   }));
   assert.ok((await evil.write({ task: "workflow" })).error);
 });

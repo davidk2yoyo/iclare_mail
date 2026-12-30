@@ -3,6 +3,7 @@ import { Backup } from "./Backup";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Download,
   Moon,
   Sun,
   Inbox,
@@ -34,9 +35,13 @@ import "./shell.css";
 import "./workspace.css";
 import "./refinements.css";
 import { WindowFrame } from "./WindowFrame";
-type Page = "replies" | "inbox" | "accounts" | "settings" | "ai" | "copy";
+import { Updates, UpdateNotice, useUpdates } from "./Updates";
+import { version } from "./desktop-version";
+type Page =
+  "updates" | "replies" | "inbox" | "accounts" | "settings" | "ai" | "copy";
 
 function Desktop() {
+  const updates = useUpdates();
   const [lang, language] = useState(localStorage.lang === "en" ? "en" : "es");
   const [dark, theme] = useState(localStorage.theme === "dark");
   const [privacy, hide] = useState(localStorage.privateList === "yes");
@@ -101,6 +106,19 @@ function Desktop() {
     focus(undefined);
     show(next);
   }
+  useEffect(() => {
+    if (!page || page === "inbox") return;
+    const narrow = matchMedia("(max-width: 760px)");
+    const reveal = () => {
+      if (narrow.matches)
+        document
+          .querySelector('.settingsTabs [aria-pressed="true"]')
+          ?.scrollIntoView({ block: "nearest", inline: "center" });
+    };
+    reveal();
+    narrow.addEventListener("change", reveal);
+    return () => narrow.removeEventListener("change", reveal);
+  }, [page]);
   const tabs = [
     ["accounts", MailPlus, tr("Accounts", "Cuentas")],
     ["copy", HardDrive, tr("Saved mail", "Correo guardado")],
@@ -111,6 +129,7 @@ function Desktop() {
       ShieldCheck,
       tr("General and privacy", "General y privacidad"),
     ],
+    ["updates", Download, tr("Updates", "Actualizaciones")],
   ] as const;
   const brand = (
     <div className="nativeBrand">
@@ -243,8 +262,9 @@ function Desktop() {
                 <ListFilter size={17} />
                 {tr("Filters", "Filtros")}
               </button>
-              <small>iClare Mail · 0.34.0</small>
+              <small>iClare Mail · {version}</small>
             </div>
+            {page === "updates" && <Updates tr={tr} u={updates} />}
             {page === "accounts" && (
               <div className="history studio nativeAccounts">
                 <MailConnections
@@ -334,6 +354,9 @@ function Desktop() {
               />
             )}
           </div>
+        )}
+        {page === "inbox" && !filters && !busy && (
+          <UpdateNotice u={updates} tr={tr} view={() => go("updates")} />
         )}
         {filters && (
           <MailFilters

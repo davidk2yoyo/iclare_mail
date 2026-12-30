@@ -280,44 +280,42 @@ try {
   assert.ok(await page.locator("input[name=since]").inputValue());
   await shot("date-filter");
   await page.getByRole("button", { name: "Búsqueda avanzada" }).click();
-  await rail.getByText("Agentes", { exact: true }).click();
-  await page.locator(".agentTemplates .spaceRow").nth(1).click();
-  await page.locator(".spaceStudio .deskCard").first().waitFor();
+  await rail.getByText("Automatizaciones", { exact: true }).click();
+  await page.locator(".flowIdeas button").first().click();
+  await page.locator(".flowBlock").first().waitFor();
   await shot("studio");
   const studio = page.locator(".spaceStudio");
   const studioButton = (name) =>
     studio.getByRole("button", { name, exact: true }).first();
   await studio
-    .getByText("Etiqueta local", { exact: true })
-    .scrollIntoViewIfNeeded();
-  await shot("finance");
-  await studioButton("Mover").click();
-  await studio
-    .locator("select option[value='Clientes/Norte']")
-    .waitFor({ state: "attached" });
-  await studio.getByLabel("Carpeta de destino").selectOption("Clientes/Norte");
-  await shot("finance-folder");
-  await studioButton("Etiquetar").click();
-  await studio
-    .locator(".actionField")
-    .getByRole("button", { name: "Facturas", exact: true })
+    .locator('.flowLane[aria-label$="Sí"] .flowWire[data-last] button')
     .click();
-  await studio.getByLabel("Nombre del agente").fill("Solo Alex");
+  await studioButton("Mover a una carpeta").click();
+  await studio
+    .locator("select option", { hasText: "Clientes/Norte" })
+    .waitFor({ state: "attached" });
+  await studio.locator(".flowPanel select").selectOption("Clientes/Norte");
+  await studio
+    .locator(".flowBlock", { hasText: "Mover a Clientes/Norte" })
+    .waitFor();
+  await shot("finance-folder");
+  await studio.getByLabel("Nombre de la automatización").fill("Solo Alex");
   await studioButton("Activar").click();
-  await studio.locator(".savedAgent").getByText("Solo Alex").waitFor();
-  await studioButton("Pausar").click();
-  await studioButton("Reanudar").waitFor();
+  await studio.locator(".flowCard").getByText("Solo Alex").waitFor();
+  const toggle = studio.locator(".flowCard").getByRole("switch");
+  await toggle.click();
+  await studio.locator('[role=switch][aria-checked="false"]').waitFor();
   await picker.selectOption({ label: "ventas@example.test" });
   await page.locator(".spacePrompt").waitFor();
   await rail.getByText("Automatizaciones", { exact: true }).click();
   await studio.getByText("ventas@example.test").waitFor();
-  assert.equal(await studio.locator(".savedAgent").count(), 0);
+  assert.equal(await studio.locator(".flowCard").count(), 0);
   await picker.selectOption({ label: "alex@example.test" });
   await page.locator(".spacePrompt").waitFor();
   await rail.getByText("Automatizaciones", { exact: true }).click();
-  await studioButton("Reanudar").waitFor();
+  await studio.locator('[role=switch][aria-checked="false"]').waitFor();
   await studioButton("Quitar").click();
-  await studio.locator(".savedAgent").waitFor({ state: "detached" });
+  await studio.locator(".flowCard").waitFor({ state: "detached" });
   await picker.selectOption("*");
   await row("Presupuesto").waitFor();
   // Both accounts show their folders in the unified view.
@@ -605,6 +603,11 @@ try {
     );
     await row("Presupuesto").waitFor();
     await account(1).locator(".railTitle").click();
+    await account(1).locator(".railTitle[aria-expanded=false]").waitFor();
+    await until(
+      () => page.evaluate(() => localStorage["mail.folded"] !== "[]"),
+      "folded account",
+    );
     await page.reload();
     await row("Presupuesto").waitFor();
     await account(1).locator(".railTitle[aria-expanded=false]").waitFor();

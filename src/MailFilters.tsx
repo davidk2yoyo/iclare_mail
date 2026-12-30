@@ -525,8 +525,11 @@ function Editor({ id, tr: t, sender, privateList }: Props & { id: string }) {
                     <p>{actions(r.input)}</p>
                     {!!r.waiting?.length && (
                       <p role="status">
-                        {t("Waiting for agents", "En espera de los agentes")} ·{" "}
-                        {r.waiting.length}.{" "}
+                        {t(
+                          "Waiting for automations",
+                          "En espera de las automatizaciones",
+                        )}{" "}
+                        · {r.waiting.length}.{" "}
                         {t(
                           "Review Approvals and Activity. The filter checks again at the next sync.",
                           "Revisa Aprobaciones y Actividad. El filtro se volverá a comprobar al sincronizar.",

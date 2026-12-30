@@ -430,14 +430,25 @@ try {
           // Escape closes Clara only while the keyboard is inside the panel.
           if (!(await page.locator("#claraDock").isVisible()))
             await button("Clara").click();
-          await button(lang === "es" ? "Automático" : "Automatic").click();
+          await page
+            .locator("#claraDock")
+            .getByRole("button", {
+              name: lang === "es" ? "Automatizaciones" : "Automations",
+            })
+            .first()
+            .click();
+          // A drawing left open by the previous language or theme.
+          const back = page.locator(".flowBack");
+          if (await back.isVisible()) await back.click();
           if (dest === "agents" && lang === "es" && theme === "dark") {
-            await button("Facturas").click();
-            await button("Ejecutar una vez").click();
-            await button("Revisar respuesta").waitFor();
+            await page.locator(".flowIdeas button").first().click();
+            await button("Probar con un correo").click();
+            await button("Probar").click();
+            await button("Hacerlo ya con este correo").click();
+            await page.locator(".flowTask").first().waitFor();
           } else if (dest === "agents")
-            await button(lang === "es" ? "Actividad" : "Activity").click();
-          else await button(lang === "es" ? "Facturas" : "Invoices").click();
+            await page.locator(".flowViews button").last().click();
+          else await page.locator(".flowIdeas button").first().click();
         }
         for (const width of [390, 820, 1280, 1600]) {
           await page.setViewportSize({

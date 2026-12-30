@@ -182,3 +182,11 @@ La rama `fix/desktop-local-mail` parte de `fix/desktop-clara-panel` en 6d34908 e
 Las listas y los textos recientes de las cuentas IMAP guardadas se copian cifrados en el equipo. Con un servidor simulado que tarda 2,5 segundos, una carpeta apareció en menos de 0,3 segundos y un mensaje en menos de 0,2. Con 5.000 mensajes guardados, leer la lista tardó 4 ms y buscar en todos los textos 285 ms. Son medidas con datos ficticios en un equipo.
 
 La revisión encontró y corrigió un fallo al leer facturas en PDF, texto oscuro en botones azules y nombres de carpeta superpuestos. Se verificaron 152 pruebas automatizadas, los recorridos de cuentas, carpetas, correo guardado e IA, y las galerías en español e inglés, claro y oscuro, de 390 a 1600 px. Queda fuera la comprobación con cuentas reales.
+
+## 21 · Automatizaciones dibujadas · 0.36.0
+
+La rama `fix/desktop-visual-automations` parte de `origin/fix/desktop-035` en 15d154b, que todavía no está en `main`.
+
+El formulario de agentes tenía tres problemas: no respetaba el orden que mostraba, una plantilla se aplicaba a todos los correos sin decirlo y al crear desde una frase se perdían el día y la hora. Ahora hay una sola pantalla y el motor ejecuta lo que se dibuja.
+
+El recorrido nuevo encontró que un PDF dañado detenía la automatización completa. Se corrigió. Se comprobaron las pruebas automáticas y los recorridos de ventana con datos ficticios, en claro, oscuro y ventana estrecha. Queda fuera la comprobación con cuentas y modelos reales.

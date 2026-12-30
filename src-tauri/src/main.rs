@@ -56,6 +56,10 @@ fn main() {
                 cmd.creation_flags(0x08000000);
             }
             cmd.env_remove("ICLARE_WINDOWS_SESSIONS");
+            cmd.env_remove("ICLARE_DOWNLOAD_DIR");
+            if let Ok(downloads) = app.path().download_dir() {
+                cmd.env("ICLARE_DOWNLOAD_DIR", downloads);
+            }
             #[cfg(windows)]
             let vault_key = app.path().app_local_data_dir().ok().and_then(|dir| {
                 let key = vault::open(&dir).ok()?;

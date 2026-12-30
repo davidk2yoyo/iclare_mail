@@ -648,7 +648,7 @@ function Settings({ id, tr }: { id: string; tr: Tr }) {
                       tr("Reply", "Responder"),
                       tr("Write", "Redactar"),
                       tr("Extract", "Extraer"),
-                      tr("Create agents", "Crear agentes"),
+                      tr("Create automations", "Crear automatizaciones"),
                     ][i]
                   }
                   <textarea

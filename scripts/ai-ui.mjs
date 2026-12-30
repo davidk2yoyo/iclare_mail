@@ -625,9 +625,9 @@ try {
   await button("Bandeja").click();
   await page.locator(".liveRow").first().waitFor();
   await button("Clara").click();
-  await button("Automático").click();
-  await button("Clara ordena lo que llega").click();
-  await desk.getByText("Hacerlo sin preguntarme. Lo puedo deshacer.").waitFor();
+  await desk.getByRole("button", { name: "Automatizaciones" }).click();
+  await desk.getByRole("button", { name: /Que Clara ordene/ }).click();
+  await desk.getByText("Lo puedo deshacer").waitFor();
   await shot("automatico");
   await button("Conversar").click();
   // Closing the panel keeps the conversation.
@@ -669,10 +669,13 @@ try {
 
   // A repeated task becomes an agent that is reviewed before it runs.
   await say("Cada vez que llegue un contrato, resume y prepara una respuesta");
-  await button("Ejecutar una vez").waitFor();
-  await desk.getByText(/Leer con/).waitFor();
+  await button("Probar con un correo").click();
+  await desk.getByText(/se envía a Nebius/).waitFor();
   await shot("agente-plan");
-  await button("Ejecutar una vez").click();
+  await button("Probar").click();
+  await desk.getByText("Esto es lo que pasaría").waitFor();
+  await shot("agente-prueba");
+  await button("Hacerlo ya con este correo").click();
   await button("Revisar respuesta").first().waitFor();
   await desk
     .getByText(/Con IA/)

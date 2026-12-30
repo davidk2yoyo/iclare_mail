@@ -19,6 +19,11 @@ function download(part, file) {
     "=https",
     "--retry",
     "3",
+    // A truncated model (curl 18) is not retried by --retry alone.
+    // curl rewrites the output file on retry. The pinned hash below is mandatory.
+    "--retry-all-errors",
+    "--retry-max-time",
+    "720",
     "--silent",
     "--show-error",
     "--max-time",

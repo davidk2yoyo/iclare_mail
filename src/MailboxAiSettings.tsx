@@ -98,12 +98,12 @@ function Editor({
           "\n" +
           (own
             ? t(
-                "Remove this mailbox’s independent keys and settings and use the shared profile? Review agent permissions again.",
-                "¿Eliminar las claves y ajustes propios de este buzón y usar el perfil compartido? Revisa de nuevo los permisos de los agentes.",
+                "Remove this mailbox’s independent keys and settings and use the shared profile? Review automation permissions again.",
+                "¿Eliminar las claves y ajustes propios de este buzón y usar el perfil compartido? Revisa de nuevo los permisos de las automatizaciones.",
               )
             : t(
-                "Start with AI off and no keys for this mailbox? Review agent permissions again.",
-                "¿Empezar sin IA ni claves en este buzón? Revisa de nuevo los permisos de los agentes.",
+                "Start with AI off and no keys for this mailbox? Review automation permissions again.",
+                "¿Empezar sin IA ni claves en este buzón? Revisa de nuevo los permisos de las automatizaciones.",
               )),
       )
     )

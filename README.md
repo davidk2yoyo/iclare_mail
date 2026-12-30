@@ -1,8 +1,22 @@
 # iClare Mail
 
-Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas con agentes de IA bajo tu control. Desarrollado por INNOVALY BUSINESS.
+Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
-## Escritorio 0.34.0 · En revisión
+## Escritorio 0.36.0 · En revisión
+
+Elige una cuenta IMAP y abre **Automatizaciones**. Empieza con una idea o escribe qué quieres que se haga solo. Aparece un dibujo por bloques: toca uno para cambiarlo y **+** para añadir un paso. Con **Probar con un correo** ves el camino que seguiría sin cambiar nada. Después elige **Preguntarme antes** o **Hacerlo sola** y pulsa **Activar**.
+
+Las tareas que esperan tu sí están en **Por aprobar**. Las respuestas se preparan y las envías tú. Funciona mientras la aplicación está abierta.
+
+## Escritorio 0.35.0 · En revisión
+
+En **Ajustes → Actualizaciones** puedes buscar paquetes en GitHub, cambiar entre Beta y Estable y activar el aviso diario. Beta incluye las versiones estables. Elige **Descargar** para obtener el archivo verificado en una subcarpeta de Descargas. Cierra la aplicación antes de instalarlo. Conserva las protecciones de tu sistema. Los paquetes todavía carecen de firma de editor.
+
+En **Ayuda y comentarios → Revisar** puedes ver un resumen local. Si necesitas probar un servidor usa **Ajustes → Cuentas → Probar conexión**. Los reportes de GitHub son públicos. Revisa el contenido antes de compartirlo y evita incluir datos privados.
+
+La [beta pública 0.34.0](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.34.0) requiere descarga manual. Esta rama no cambia los enlaces de la web.
+
+## Escritorio 0.34.0 · Beta pública
 
 En **Ajustes → IA** elige la cuenta que quieras configurar. **Crear perfil propio** separa sus claves, modelos, dictado y consumo de IA. Empieza sin proveedor configurado. Puedes seguir usando el correo sin IA. Consulta la [guía de perfiles y conexiones](CONEXIONES.md) antes de cambiar los permisos de Clara.
 
@@ -16,7 +30,7 @@ Inicia sesión en GitHub, abre la [compilación de prueba 0.33.0](https://github
 
 En la rama de revisión, usa Node 24 y ejecuta `npm ci`, `npm run build:desktop` y `npm test`. Para comprobar la interfaz sin credenciales, ejecuta `CHROME=/ruta/a/chromium npm run check:mail` en Linux. La aplicación empaquetada se genera aparte mediante el flujo Desktop. Consulta [Conexiones](CONEXIONES.md) para configurar un buzón de prueba.
 
-Elige una cuenta en la barra superior y abre **Centro de comandos**. **Correo unificado** es opcional. Vuelve a una cuenta concreta para conversar con Clara. Con IMAP, entra en **Agentes**, selecciona una plantilla, revisa las condiciones y prueba un correo antes de activar. Comprueba el resultado en **Aprobaciones** y **Actividad**. El proveedor de IA y las claves se configuran para el perfil del dispositivo. Cada agente conserva la autorización de proveedor, modelo y límite diario con la que se activó.
+Elige una cuenta en la barra superior y abre **Centro de comandos**. **Correo unificado** es opcional. Vuelve a una cuenta concreta para conversar con Clara. Con IMAP, entra en **Automatizaciones**, elige una idea, revisa los bloques y prueba un correo antes de activar. Comprueba el resultado en **Aprobaciones** y **Actividad**. El proveedor de IA y las claves se configuran para el perfil del dispositivo. Cada automatización con IA conserva la autorización de proveedor, modelo y límite diario con la que se activó.
 
 El motor funciona mientras la aplicación está abierta. La recuperación al volver a abrirla requiere una cuenta guardada, almacenamiento persistente y activar expresamente la recuperación de llegadas. Las versiones intermedias son hitos de esta rama. El historial de cambios está en [CHANGELOG.md](CHANGELOG.md).
 
@@ -27,7 +41,7 @@ En GitHub Actions abre la ejecución **Desktop** de la rama `main`, baja **deskt
 1. En **Ajustes → Cuentas** escribe la dirección, pulsa **Detectar proveedor** y revisa los servidores. Activa el envío solo si quieres responder desde esa cuenta.
 2. Abre la bandeja y usa **Búsqueda avanzada** (el botón junto al buscador) para buscar fuera de la lista reciente. Pulsa **V** para mover el mensaje abierto o crear su carpeta de destino. En **Filtros** revisa las coincidencias y elige si quieres incluir los mensajes que ya tienes. Los filtros actúan en la cuenta IMAP elegida mientras la aplicación está abierta.
 3. En **Ajustes → Mis respuestas** configura el estilo, las plantillas y las ausencias. **Responder** abre el editor dentro del hilo. **Redactar** abre una ventana aparte. Al enviar dispones de diez segundos para deshacer de forma predeterminada.
-4. Pulsa **Clara** para conversar al lado del correo. Pulsa **Minimizar Clara** para ganar espacio y vuelve a pulsar **Clara** para recuperar la conversación y el texto que estabas escribiendo. Puedes pedirle, por ejemplo, «¿Qué tengo pendiente?», «Organízame la bandeja en carpetas», «Busca la factura de la luz» o «Los boletines, siempre a su carpeta». Propone los cambios, quitas lo que no quieras y pulsas **Hacerlo**. **Deshacer** los revierte y **Hacerlo siempre** los convierte en filtros. En **Automático** puedes activar **Clara ordena lo que llega**. Funciona con la aplicación abierta. El icono junto al reloj permite ocultar la ventana sin salir.
+4. Pulsa **Clara** para conversar al lado del correo. Pulsa **Minimizar Clara** para ganar espacio y vuelve a pulsar **Clara** para recuperar la conversación y el texto que estabas escribiendo. Puedes pedirle, por ejemplo, «¿Qué tengo pendiente?», «Organízame la bandeja en carpetas», «Busca la factura de la luz» o «Los boletines, siempre a su carpeta». Propone los cambios, quitas lo que no quieras y pulsas **Hacerlo**. **Deshacer** los revierte y **Hacerlo siempre** los convierte en filtros. En **Automatizaciones** puedes activar **Que Clara ordene lo que llega**. Funciona con la aplicación abierta. El icono junto al reloj permite ocultar la ventana sin salir.
    En **Ajustes → IA → Otras IA** se activa la conexión para Claude, Codex, Cursor y otras aplicaciones compatibles con MCP. Copia la configuración y pégala en la aplicación elegida.
 5. **Mis carpetas** está debajo de **Entrada** en cada cuenta IMAP. Pulsa el título para plegar el grupo y el icono de carpeta con + para crear una. En **Ajustes → Cuentas** elige el color y añade un logo PNG, JPEG o WebP de hasta 2 MB y 16 megapíxeles. También puedes hacerlo desde la bandeja de la cuenta, con el botón junto al título de la lista. El logo se guarda en este equipo. Pulsa el primer botón de la barra superior para ocultar o mostrar carpetas. Las flechas de **Ampliar lectura** ocultan también la lista. Pulsa **Esc** para volver. Usa **Sincronizar correo**, junto a **Clara**, para actualizar.
 6. Abre **Adjuntos** y pulsa un archivo. En Windows espera **Archivo guardado** y comprueba la ruta. Si solo aparece **Descarga iniciada**, revisa Descargas. Puedes plegar tanto los adjuntos como el asistente pulsando su título.

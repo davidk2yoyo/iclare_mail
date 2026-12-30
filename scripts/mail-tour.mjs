@@ -23,6 +23,7 @@ async function tour(theme) {
     page.getByRole("button", { name, exact: true }).first();
   const row = (t) => page.locator(".liveRow", { hasText: t }).first();
   await page.goto(origin);
+  await page.locator(".accountPicker select").selectOption("*");
   await row("Presupuesto").waitFor();
   await page.locator(".folderRail").getByText("Facturas").waitFor();
   await page.getByText("Guardado en tu PC").waitFor({ timeout: 30000 });
@@ -55,9 +56,15 @@ async function tour(theme) {
   await button("Búsqueda avanzada").click();
   await shot("09-busqueda-avanzada");
   await button("Quitar búsqueda").click();
+  // Clara works in one mailbox at a time.
+  const picker = page.locator(".accountPicker select");
+  await picker.selectOption({ label: "alex@example.test" });
+  await page.locator(".spacePrompt").waitFor();
   await button("Clara").click();
   await shot("10-clara");
   await button("Clara").click();
+  await picker.selectOption("*");
+  await row("Presupuesto").waitFor();
   await page.locator("#liveWrite").click();
   await page.locator(".liveEditor").waitFor();
   await shot("11-redactar");

@@ -8,97 +8,27 @@ import {
 } from "../../src/replies.ts";
 import { evidence } from "../../src/evidence.ts";
 import { pdfText } from "./pdf.mjs";
-import { validProposal } from "../../src/agent-contract.ts";
-import { encodeId, ToolError } from "./tools.mjs";
-const changes = ["star", "read", "move"];
+import {
+  acts,
+  blocks,
+  checked,
+  isFork,
+  reaches,
+  passes,
+  replyAhead,
+  says,
+  upgrade,
+} from "../../src/flow.ts";
+import { decodeId, encodeId, ToolError } from "./tools.mjs";
 const day = 86400000;
 function check(x) {
   if (!x) throw Error("invalid");
 }
-function validate(p) {
-  check(p && typeof p.es === "boolean");
-  const {
-    es,
-    ai,
-    auto,
-    name,
-    icon,
-    instructions,
-    field,
-    exclude,
-    weekday,
-    time,
-    branch,
-    catchUp,
-    ...proposal
-  } = p;
-  const safe = (s, max) =>
-    s === undefined ||
-    (typeof s === "string" &&
-      s.length <= max &&
-      !/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(s));
-  check(safe(name, 80) && safe(instructions, 600));
-  check(
-    !icon || ["mark", "orbit", "inbox", "finance", "follow"].includes(icon),
-  );
-  check(validProposal(proposal));
-  check(field === undefined || ["either", "sender", "subject"].includes(field));
-  check(safe(exclude, 120) && safe(branch, 120));
-  check(
-    weekday === undefined ||
-      (Number.isInteger(weekday) && weekday >= 0 && weekday <= 6),
-  );
-  check(
-    time === undefined ||
-      (typeof time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(time)),
-  );
-  check(catchUp === undefined || typeof catchUp === "boolean");
-  check(auto === undefined || typeof auto === "boolean");
-  check(!p.steps.includes("sort") || (ai && !p.steps.includes("move")));
-  return {
-    ...proposal,
-    ...(field ? { field } : {}),
-    ...(exclude?.trim() ? { exclude: exclude.trim() } : {}),
-    ...(p.trigger === "arrival" && branch?.trim()
-      ? { branch: branch.trim() }
-      : {}),
-    ...(p.trigger === "arrival" && catchUp ? { catchUp } : {}),
-    ...(p.trigger === "friday"
-      ? { weekday: weekday ?? 5, time: time ?? "00:00" }
-      : {}),
-    ...(name?.trim() ? { name: name.trim() } : {}),
-    ...(icon ? { icon } : {}),
-    ...(instructions?.trim() ? { instructions: instructions.trim() } : {}),
-    match: p.match.trim(),
-    target: p.target.trim(),
-    es,
-    ...(auto ? { auto: true } : {}),
-    ...(ai ? { ai: grant(ai) } : {}),
-  };
-}
-// The user allows one provider, one model and a daily maximum per agent.
-function grant(v) {
-  check(
-    typeof v.provider === "string" &&
-      v.provider.length <= 40 &&
-      typeof v.model === "string" &&
-      v.model.length <= 120 &&
-      Number.isInteger(v.daily) &&
-      v.daily >= 1 &&
-      v.daily <= 100,
-  );
-  check(
-    v.revision === undefined ||
-      (typeof v.revision === "string" && /^[a-f0-9-]{36}$/.test(v.revision)),
-  );
-  return {
-    provider: v.provider,
-    model: v.model,
-    daily: v.daily,
-    ...(v.revision ? { revision: v.revision } : {}),
-  };
-}
-const smart = ["classify", "summary", "extract", "reply", "sort"];
+/** Forms from earlier versions are read as the blocks they stand for. */
+const validate = (p) => {
+  check(p && typeof p === "object");
+  return checked(upgrade(p));
+};
 const reasons = [
   "credential",
   "missing",
@@ -115,31 +45,38 @@ const reasons = [
 const utcDay = () => new Date().toISOString().slice(0, 10);
 const tomorrow = () => Date.parse(utcDay()) + day + 60000;
 class AiError extends Error {}
-function matches(p, row) {
-  const from = row.from + " " + (row.sender ?? "");
-  const both = (from + " " + row.subject).toLowerCase();
-  if (p.exclude && both.includes(p.exclude.toLowerCase())) return false;
-  const s =
-    p.field === "sender"
-      ? from.toLowerCase()
-      : p.field === "subject"
-        ? row.subject.toLowerCase()
-        : both;
-  return (
-    !p.match ||
-    p.match
-      .toLowerCase()
-      .split("|")
-      .some((x) => x.trim() && s.includes(x.trim()))
-  );
+const matches = (p, row) => reaches(p.flow, row);
+const onArrival = (p) => p.when.on === "arrival";
+const reports = (p) => acts(p.flow).some((x) => x.do === "report");
+/** Days covered by a schedule: since the previous chosen weekday. */
+function span(when, today) {
+  for (let n = 1; n < 7; n++)
+    if (when.weekdays.includes((today + 7 - n) % 7)) return n;
+  return 7;
 }
-// An optional second path can only add a local reminder, never a write.
-function route(p, row) {
-  return p.branch &&
-    row.subject.toLowerCase().includes(p.branch.toLowerCase()) &&
-    !p.steps.includes("remind")
-    ? { ...p, steps: [...p.steps, "remind"] }
-    : p;
+/** Tasks recorded by earlier versions, shown with today's blocks. */
+function renew(e) {
+  if (e.plan) e.plan = upgrade(e.plan);
+  if (!Array.isArray(e.steps)) return e;
+  const { steps, target, ...rest } = e;
+  return {
+    ...rest,
+    trail: steps.map((x, i) => ({
+      id: "e" + i,
+      do: x === "classify" ? "summary" : x,
+      ...(["move", "label"].includes(x) && target ? { to: target } : {}),
+    })),
+    ...(steps.includes("label") ? { labels: [target] } : {}),
+    ...(e.changes
+      ? {
+          changes: e.changes.map((x) =>
+            typeof x === "string"
+              ? { do: x, ...(x === "move" ? { to: target } : {}) }
+              : x,
+          ),
+        }
+      : {}),
+  };
 }
 const highest = (snap) =>
   Math.max(0, ...(snap?.rows ?? []).map((r) => Number(r.id)));
@@ -154,8 +91,16 @@ export function workflows(
   ai,
   box,
 ) {
-  const get = (id) =>
-    store.feature("workflows", id) ?? { jobs: [], events: [], paused: false };
+  const get = (id) => {
+    const s = store.feature("workflows", id) ?? {
+      jobs: [],
+      events: [],
+      paused: false,
+    };
+    s.jobs = s.jobs.map(upgrade);
+    s.events = s.events.map(renew);
+    return s;
+  };
   const save = (id, state) => store.writeFeature("workflows", id, state);
   const running = new Set();
   const paused = (id) => get(id).paused;
@@ -217,7 +162,6 @@ export function workflows(
       message: row.id,
       subject: row.subject,
       status: "queued",
-      steps: p.steps,
       job: p.id,
       name: p.name,
       plan: p.id ? undefined : p,
@@ -265,118 +209,208 @@ export function workflows(
     s.spent.jobs[name] = used + 1;
     save(id, s);
   }
+  /** Follow the drawing for one message. This only reads and prepares. */
   async function inspect(id, a, snap, row, p, live = true) {
     const op = { epoch: snap.epoch, message: row.id };
+    const all = blocks(p.flow);
+    const questions = all.filter((x) => isFork(x) && x.ask.look === "ai");
     let text = row.subject,
-      pdf = false;
-    const wanted = p.ai && p.steps.some((x) => smart.includes(x));
-    if (wanted || p.steps.some((x) => ["summary", "extract"].includes(x))) {
-      const body = await socket(a, null, op);
+      body,
+      pdf = false,
+      unread = false,
+      file,
+      digest,
+      shelves = [];
+    async function open() {
+      if (body) return;
+      body = await socket(a, null, op);
+      file = body.files?.find((f) => /\.pdf$/i.test(f.name));
       text += "\n" + body.runs.map((r) => r.text).join("");
-      const file =
-        p.steps.includes("extract") &&
-        body.files?.find((f) => /\.pdf$/i.test(f.name));
-      if (file) {
+      if (file && all.some((x) => x.do === "extract")) {
         check(accounts.get(id) === a);
-        text =
-          (await pdfText(await socket(a, null, { ...op, part: file.id }))) +
-          "\n" +
-          text;
-        pdf = true;
+        const part = await socket(a, null, { ...op, part: file.id });
+        try {
+          text = (await pdfText(part)) + "\n" + text;
+          pdf = true;
+        } catch (e) {
+          if (e.message === "busy") throw e;
+          // Damaged, locked or too large: the message itself still counts.
+          unread = true;
+        }
       }
     }
-    // Clara may only choose among folders the person already has.
-    const shelves =
-      wanted && p.steps.includes("sort")
-        ? (await socket(a, null, { kind: "folders", folderOp: true }))
-            .filter((f) => f.role === "custom" && !f.closed)
-            .slice(0, 60)
-            .map((f) => f.path)
-        : [];
-    const proof = evidence(text);
-    let type = category(text);
-    const style = choose(
-      replies.get(id).current.profiles,
-      row.sender || row.from,
-      type,
-      a.address,
-    );
-    const answer = wanted
-      ? await think(
-          id,
-          p,
-          {
-            task: "agent",
-            text:
-              (p.steps.includes("reply")
-                ? p.es
+    const style = (type) =>
+      choose(
+        replies.get(id).current.profiles,
+        row.sender || row.from,
+        type,
+        a.address,
+      );
+    /** One reading answers the questions, the summary and the folder. */
+    async function consult(reply) {
+      if (!p.ai || !ai) return;
+      await open();
+      const first = !digest;
+      if (first && all.some((x) => x.do === "sort"))
+        // Clara may only choose among folders the person already has.
+        shelves = (await socket(a, null, { kind: "folders", folderOp: true }))
+          .filter((f) => f.role === "custom" && !f.closed)
+          .slice(0, 60)
+          .map((f) => f.path);
+      const es = p.es;
+      const answer = await think(
+        id,
+        p,
+        {
+          task: "agent",
+          text:
+            (reply
+              ? (es
                   ? "Prepara también una respuesta completa."
-                  : "Also write a complete reply."
-                : p.es
-                  ? "No hace falta respuesta."
-                  : "No reply needed.") +
-              (shelves.length
-                ? (p.es ? " Carpetas: " : " Folders: ") +
-                  JSON.stringify(shelves)
-                : ""),
-            context: [
-              (p.es ? "De: " : "From: ") + row.from,
-              (p.es ? "Asunto: " : "Subject: ") + row.subject,
-              "",
-              text,
-            ]
-              .join("\n")
-              .slice(0, 24000),
-            guide: p.steps.includes("reply")
-              ? stylePrompt(style, replies.get(id).current.rules?.reply, p.es)
-              : undefined,
-          },
-          () => {
-            check(accounts.get(id) === a);
-            if (live) spend(id, p);
-          },
-        )
-      : undefined;
-    const digest = answer === undefined ? undefined : JSON.parse(answer);
-    // Without the AI nobody can choose a folder. Say so instead of "done".
-    if (!digest && p.steps.includes("sort")) throw new AiError("model");
-    if (digest) type = digest.type;
-    const draft = !p.steps.includes("reply")
-      ? undefined
-      : digest
-        ? digest.draft || undefined
-        : renderReply(
-            style,
-            p.es
-              ? "Gracias por tu mensaje. Voy a revisarlo y te responderé pronto."
-              : "Thank you for your email. I’ll review it and get back to you.",
-            p.es,
-          );
-    const shelf = shelves.find((f) => f === digest?.folder);
+                  : "Also write a complete reply.") +
+                (reply.note
+                  ? (es ? " La respuesta debe decir: " : " It should say: ") +
+                    reply.note
+                  : "")
+              : es
+                ? "No hace falta respuesta."
+                : "No reply needed.") +
+            (shelves.length && first
+              ? (es ? " Carpetas: " : " Folders: ") + JSON.stringify(shelves)
+              : "") +
+            (questions.length && first
+              ? (es ? " Preguntas: " : " Questions: ") +
+                questions.map((x, i) => i + 1 + ". " + x.ask.question).join(" ")
+              : ""),
+          context: [
+            (es ? "De: " : "From: ") + row.from,
+            (es ? "Asunto: " : "Subject: ") + row.subject,
+            "",
+            text,
+          ]
+            .join("\n")
+            .slice(0, 24000),
+          guide: reply
+            ? stylePrompt(
+                style(digest?.type ?? category(text)),
+                replies.get(id).current.rules?.reply,
+                es,
+              )
+            : undefined,
+        },
+        () => {
+          check(accounts.get(id) === a);
+          if (live) spend(id, p);
+        },
+      );
+      if (answer === undefined) return;
+      const said = JSON.parse(answer);
+      if (first) digest = said;
+      if (reply) digest.reply = { id: reply.id, text: said.draft };
+      return digest;
+    }
+    // Without the AI nobody can answer or choose. Say so instead of "done".
+    const must = async (reply) => {
+      if (!digest && !(await consult(reply))) throw new AiError("model");
+    };
+    const trail = [],
+      changes = [],
+      labels = [],
+      reminders = [];
+    let draft,
+      list = p.flow;
+    while (list) {
+      let next;
+      for (const [i, step] of list.entries()) {
+        if (isFork(step)) {
+          const { ask } = step;
+          let yes = passes(ask, row);
+          if (yes === undefined) {
+            await open();
+            if (ask.look === "pdf") yes = !!file;
+            else if (ask.look === "text") yes = says(ask, text);
+            else {
+              await must();
+              yes = digest.yes.includes(String(questions.indexOf(step) + 1));
+            }
+          }
+          trail.push({ id: step.id, ask, went: yes ? "yes" : "no" });
+          next = yes ? step.yes : step.no;
+          break;
+        }
+        const mark = { id: step.id, do: step.do };
+        if (step.to) mark.to = step.to;
+        if (["summary", "extract", "sort"].includes(step.do)) {
+          await open();
+          const ahead = replyAhead(list.slice(i), row);
+          if (step.do === "sort") {
+            await must(ahead);
+            const shelf = shelves.find((f) => f === digest.folder);
+            // What fits nowhere stays in the inbox.
+            if (shelf) {
+              mark.to = shelf;
+              changes.push({ id: step.id, do: "move", to: shelf });
+            } else mark.none = true;
+          } else if (!digest) await consult(ahead);
+        } else if (step.do === "reply") {
+          if (digest?.reply?.id !== step.id) await consult(step);
+          draft = digest
+            ? digest.reply?.text || undefined
+            : renderReply(
+                style(category(text)),
+                p.es
+                  ? "Gracias por tu mensaje. Voy a revisarlo y te responderé pronto."
+                  : "Thank you for your email. I’ll review it and get back to you.",
+                p.es,
+              );
+          if (!draft) mark.none = true;
+        } else if (step.do === "remind") reminders.push([step, mark]);
+        else if (step.do === "label") labels.push(step.to);
+        else if (step.do !== "report")
+          changes.push({
+            id: step.id,
+            do: step.do,
+            ...(step.do === "move" ? { to: step.to } : {}),
+          });
+        trail.push(mark);
+      }
+      list = next;
+    }
+    const { summary, ...proof } = evidence(text);
     const until = proof.due || digest?.due || "";
-    const due = until ? new Date(until + "T09:00:00").getTime() : 0;
-    const at = p.steps.includes("remind")
-      ? due
-        ? Math.max(Date.now() + 30000, due)
-        : Date.now() + day
-      : undefined;
+    let at;
+    for (const [step, mark] of reminders) {
+      const due = until && new Date(until + "T09:00:00").getTime();
+      const time =
+        step.when === "due" && due
+          ? due - step.days * day
+          : // Without a date it asks tomorrow instead of keeping quiet.
+            Date.now() + (step.when === "due" ? 1 : step.days) * day;
+      mark.at = Math.max(Date.now() + 30000, time);
+      if (step.when === "due" && !due) mark.none = true;
+      at = Math.min(at ?? Infinity, mark.at);
+    }
+    // Moving goes last: it gives the message a new number.
+    const places = (x) => ["move", "archive"].includes(x.do);
     return {
-      type,
+      type: digest?.type ?? category(text),
       ...proof,
+      ...(body ? { summary } : {}),
       due: until,
       ...(digest ? { summary: digest.summary, request: digest.request } : {}),
       engine: digest ? "ai" : "local",
       pdf,
+      ...(unread ? { unread } : {}),
       draft,
       at,
       issuer: proof.issuer || row.from,
       subject: row.subject,
-      steps: p.steps,
-      target: shelf ?? p.target,
-      // Moving goes last: it gives the message a new number.
+      trail,
+      ...(labels.length ? { labels } : {}),
+      ...(trail.some((x) => x.do) ? {} : { idle: true }),
       changes: [
-        ...changes.filter((x) => x !== "move" && p.steps.includes(x)),
-        ...(shelf || p.steps.includes("move") ? ["move"] : []),
+        ...changes.filter((x) => !places(x)),
+        ...changes.filter(places),
       ],
     };
   }
@@ -410,7 +444,11 @@ export function workflows(
     const job = e.job ?? key.split(":")[0];
     const p =
       job === "auto"
-        ? { steps: ["reply"], target: "", es: true, match: "" }
+        ? {
+            flow: [{ id: "auto", do: "reply" }],
+            when: { on: "arrival" },
+            es: true,
+          }
         : job === "once"
           ? e.plan
           : s.jobs.find((j) => j.id === job);
@@ -423,7 +461,7 @@ export function workflows(
       (job === "auto" &&
         (row.robot ||
           replies.get(id).current.levels[category(row.subject)] !== "draft")) ||
-      (p.trigger === "delay" && row.answered)
+      (p.when.on === "delay" && row.answered)
     ) {
       e.status = "failed";
       save(id, s);
@@ -437,7 +475,7 @@ export function workflows(
     try {
       const info = e.digest
         ? await weekly(id, a, snap, e, p)
-        : await inspect(id, a, snap, row, route(p, row));
+        : await inspect(id, a, snap, row, p);
       if (accounts.get(id) !== a) return;
       const next = get(id),
         event = next.events.find((x) => x.key === key);
@@ -452,7 +490,7 @@ export function workflows(
             },
       );
       save(id, next);
-      if (p.auto && event.status === "pending") await settle(id, key);
+      if (p.auto && event.status === "pending") await settle(id, a, key);
     } catch (error) {
       if (accounts.get(id) === a) {
         const next = get(id),
@@ -475,35 +513,48 @@ export function workflows(
       running.delete(lock);
     }
   }
-  /** The person allowed this agent to act alone. Each change can be undone. */
-  async function settle(id, key) {
-    while (box) {
+  const stopped = (s, e) =>
+    s.paused || s.jobs.some((j) => j.id === e.job && j.paused);
+  /**
+   * Make the prepared changes, one by one. Either the person allowed this
+   * automation to act alone, or has just approved this exact list.
+   */
+  async function settle(id, a, key, approved) {
+    while (box || approved) {
       const s = get(id),
         e = s.events.find((x) => x.key === key),
         change = e?.changes?.[0];
+      if (!change || stopped(s, e) || e.status !== "pending") return;
+      const place = ["move", "archive"].includes(change.do);
       // A message with a reply to review stays in the inbox.
-      if (
-        !change ||
-        s.paused ||
-        s.jobs.some((j) => j.id === e.job && j.paused) ||
-        e.status !== "pending" ||
-        (change === "move" && e.draft)
-      )
-        return;
+      if (place && e.draft && !approved) return;
       e.status = "uncertain";
       save(id, s);
       const ids = [encodeId(id, e.epoch, e.message, "INBOX")];
-      const result = await box
-        .call(
-          change === "move" ? "move_mail" : "mark_mail",
-          change === "move" ? { ids, folder: e.target } : { ids, as: change },
-          id,
-        )
-        .catch((error) => ({ error }));
+      const result = await (
+        box?.call
+          ? box.call(
+              place ? "move_mail" : "mark_mail",
+              place
+                ? {
+                    ids,
+                    folder: change.do === "archive" ? "archive" : change.to,
+                  }
+                : { ids, as: change.do },
+              id,
+            )
+          : write(a, {
+              change: change.do,
+              target: change.to ?? "",
+              epoch: e.epoch,
+              message: e.message,
+            })
+      ).catch((error) => ({ error }));
+      if (accounts.get(id) !== a) throw Error("expired");
       const now = get(id),
         item = now.events.find((x) => x.key === key);
       if (!item) return;
-      if (result.error) {
+      if (result?.error) {
         // Nothing happened: leave it for the person. Otherwise do not repeat it.
         // A transport error can hide an applied change. Never offer a replay.
         if (
@@ -512,18 +563,32 @@ export function workflows(
         )
           item.status = "pending";
         save(id, now);
+        if (approved) throw result.error;
+        return;
+      }
+      const made = result?.actions ?? [];
+      if (
+        box?.call &&
+        !(made.length === 1 && made[0].status === "done" && made[0].count === 1)
+      ) {
+        if (approved) throw Error("uncertain");
         return;
       }
       item.changes.shift();
       item.actions = [
         ...(item.actions ?? []),
-        ...result.actions.filter((x) => x.can_undo).map((x) => x.action),
+        ...made.filter((x) => x.can_undo).map((x) => x.action),
       ];
+      // Where to find it from now on, so that its reply can still be opened.
+      if (place && made[0]?.new_id) {
+        const { epoch, uid, folder } = decodeId(made[0].new_id);
+        item.place = { epoch, message: uid, folder };
+      }
       item.status = item.changes.length || item.draft ? "pending" : "done";
       save(id, now);
     }
   }
-  /** Friday digest: senders and subjects only. Bodies are never sent. */
+  /** Scheduled digest: senders and subjects only. Bodies are never sent. */
   async function weekly(id, a, snap, e, p) {
     const lines = e.sources
       .map((x) => snap.rows.find((r) => r.id === x.id))
@@ -541,8 +606,12 @@ export function workflows(
         task: "summary",
         text:
           (p.es
-            ? "Correos recibidos esta semana. Agrupa por tema y señala lo pendiente:\n"
-            : "Mail received this week. Group by topic and point out what is pending:\n") +
+            ? "Correos recibidos en los últimos " +
+              (e.days ?? 7) +
+              " días. Agrupa por tema y señala lo pendiente:\n"
+            : "Mail received in the last " +
+              (e.days ?? 7) +
+              " days. Group by topic and point out what is pending:\n") +
           lines.join("\n"),
       },
       () => {
@@ -566,14 +635,13 @@ export function workflows(
     let s = list(id);
     const starts = new Map();
     for (const job of s.jobs) {
-      if (phase === "drain" || job.trigger !== "arrival" || job.paused)
-        continue;
+      if (phase === "drain" || !onArrival(job) || job.paused) continue;
       const cursor = job.cursor;
       // Without consent, a cold start is a baseline only.
       const start =
         cursor && cursor.epoch !== snap.epoch
           ? high
-          : !continuous && !job.catchUp
+          : !continuous && !job.when.catchUp
             ? high
             : (cursor?.high ?? latest);
       starts.set(job.id, start);
@@ -593,7 +661,7 @@ export function workflows(
       if (accounts.get(id) !== a || s.paused) return;
     }
     const replied = new Set(
-      s.jobs.some((p) => p.trigger === "delay")
+      s.jobs.some((p) => p.when.on === "delay")
         ? [...accounts.entries()]
             .filter(([, v]) => v.kind === "smtp" && v.address === a.address)
             .flatMap(([key]) =>
@@ -607,16 +675,14 @@ export function workflows(
       ...s.jobs,
       {
         id: "auto",
-        trigger: "arrival",
-        steps: ["reply"],
-        match: "",
-        target: "",
+        when: { on: "arrival" },
+        flow: [{ id: "auto", do: "reply" }],
         es: true,
       },
     ];
     for (const p of jobs) {
       if (p.paused) continue;
-      if (p.trigger === "arrival" && p.id !== "auto") {
+      if (onArrival(p) && p.id !== "auto") {
         if (!starts.has(p.id)) continue;
         const start = starts.get(p.id);
         if (p.cursor?.epoch === snap.epoch && p.cursor.high > start) continue;
@@ -650,22 +716,20 @@ export function workflows(
         continue;
       }
       if (phase === "stage" || !continuous) continue;
+      const timed = p.when.on === "schedule";
       if (
-        p.trigger === "friday" &&
-        (date.getDay() !== (p.weekday ?? 5) ||
-          date.toTimeString().slice(0, 5) < (p.time ?? "00:00"))
+        timed &&
+        (!p.when.weekdays.includes(date.getDay()) ||
+          date.toTimeString().slice(0, 5) < p.when.time)
       )
         continue;
-      if (
-        p.trigger === "friday" &&
-        p.steps.includes("report") &&
-        p.steps.every((x) => ["summary", "report", "classify"].includes(x))
-      ) {
+      const days = timed ? span(p.when, date.getDay()) : 0;
+      if (timed && reports(p)) {
         const state = s,
           key = p.id + ":" + date.toDateString();
         const selected = snap.rows
           .filter(
-            (r) => matches(p, r) && r.date && Date.now() - r.date < 7 * day,
+            (r) => matches(p, r) && r.date && Date.now() - r.date < days * day,
           )
           .slice(0, 100);
         if (
@@ -689,8 +753,9 @@ export function workflows(
             created: Date.now(),
             epoch: snap.epoch,
             message: selected[0].id,
-            subject: p.name || (p.es ? "Resumen semanal" : "Weekly digest"),
-            steps: p.steps,
+            subject: p.name || (p.es ? "Resumen" : "Digest"),
+            days,
+            trail: [{ id: acts(p.flow)[0].id, do: "report" }],
             summary: p.es
               ? selected.length +
                 " mensajes · " +
@@ -717,15 +782,16 @@ export function workflows(
         (r) =>
           matches(p, r) &&
           !box?.restored(id, snap.epoch, r.id) &&
-          (p.trigger === "friday" ||
-            (p.trigger === "delay"
+          (timed
+            ? r.date && Date.now() - r.date < days * day
+            : p.when.on === "delay"
               ? !r.robot &&
                 !r.answered &&
                 !replied.has(r.messageId) &&
                 r.date &&
-                Date.now() - r.date >= day * 5 &&
-                Date.now() - r.date <= day * 14
-              : Number(r.id) > latest)),
+                Date.now() - r.date >= day * p.when.days &&
+                Date.now() - r.date <= day * (p.when.days + 9)
+              : Number(r.id) > latest),
       );
       for (const row of rows) {
         if (accounts.get(id) !== a || s.paused) return;
@@ -739,7 +805,7 @@ export function workflows(
           p.id,
           snap.epoch,
           row.id,
-          p.trigger === "friday" ? date.toDateString() : "",
+          timed ? date.toDateString() : "",
         ].join(":");
         enqueue(s, snap, row, p, key);
       }
@@ -762,7 +828,7 @@ export function workflows(
     const newJob = (p) => ({
       ...p,
       id: randomUUID(),
-      ...(p.trigger === "arrival" && box?.page && snap
+      ...(onArrival(p) && box?.page && snap
         ? { cursor: { epoch: snap.epoch, high: highest(snap) } }
         : {}),
     });
@@ -774,7 +840,7 @@ export function workflows(
     } else if (op === "resume") {
       s.paused = false;
       for (const job of s.jobs)
-        if (!job.catchUp && snap && job.cursor)
+        if (!job.when.catchUp && snap && job.cursor)
           job.cursor = { epoch: snap.epoch, high: highest(snap) };
       save(id, s);
     } else if (["remove", "update", "disable", "enable"].includes(op)) {
@@ -783,7 +849,7 @@ export function workflows(
       if (op === "disable" || op === "enable") {
         const job = s.jobs[index];
         job.paused = op === "disable";
-        if (!job.paused && !job.catchUp && snap && job.cursor)
+        if (!job.paused && !job.when.catchUp && snap && job.cursor)
           job.cursor = { epoch: snap.epoch, high: highest(snap) };
       } else {
         // A new revision never inherits queued operations or their approvals.
@@ -808,13 +874,24 @@ export function workflows(
     } else if (op === "create") {
       const p = validate(b.plan);
       check(s.jobs.length < 30 && b.confirm === true);
-      if (
-        !s.jobs.some(
-          ({ id, paused, cursor, ...j }) =>
-            JSON.stringify(j) === JSON.stringify(p),
-        )
-      )
-        s.jobs.push(newJob(p));
+      // The same drawing twice is one automation, whatever its block numbers.
+      const plain = (v) =>
+        JSON.stringify(v, (k, x) => (k === "id" ? undefined : x));
+      const twin = s.jobs.find(
+        ({ paused, cursor, ...j }) => plain(j) === plain(p),
+      );
+      if (twin) {
+        // Turning on what was already there, but switched off.
+        if (twin.paused && b.paused !== true) {
+          twin.paused = false;
+          if (!twin.when.catchUp && snap && twin.cursor)
+            twin.cursor = { epoch: snap.epoch, high: highest(snap) };
+        }
+      } else
+        s.jobs.push({
+          ...newJob(p),
+          ...(b.paused === true ? { paused: true } : {}),
+        });
       save(id, s);
     } else if (op === "preview" || op === "once") {
       const p = validate(b.plan);
@@ -823,11 +900,9 @@ export function workflows(
       if (op === "preview")
         return {
           matches: matches(p, row),
-          ...(await inspect(id, a, snap, row, route(p, row), false).catch(
-            (e) => {
-              throw e instanceof AiError ? Error("ai:" + e.message) : e;
-            },
-          )),
+          ...(await inspect(id, a, snap, row, p, false).catch((e) => {
+            throw e instanceof AiError ? Error("ai:" + e.message) : e;
+          })),
         };
       check(!s.paused && b.confirm === true && matches(p, row));
       const key = "once:" + snap.epoch + ":" + row.id + ":" + JSON.stringify(p);
@@ -870,56 +945,23 @@ export function workflows(
         e.notified = true;
         save(id, s);
       } else if (op === "approve") {
+        // The approval names exactly what was on screen, in that order.
         check(
           !s.paused &&
             e.status === "pending" &&
             e.epoch === snap?.epoch &&
             (box?.page || snap.rows.some((r) => r.id === e.message)) &&
-            e.changes[0] === b.action &&
-            e.target === b.target &&
+            e.changes?.length &&
+            Array.isArray(b.changes) &&
+            JSON.stringify(b.changes.map((x) => [x?.do, x?.to ?? ""])) ===
+              JSON.stringify(e.changes.map((x) => [x.do, x.to ?? ""])) &&
             b.confirm === true,
         );
-        e.status = "uncertain";
-        save(id, s);
         const lock = id + "|" + e.key;
+        check(!running.has(lock));
         running.add(lock);
         try {
-          let receipt;
-          if (box?.call) {
-            const ids = [encodeId(id, e.epoch, e.message, "INBOX")];
-            receipt = await box.call(
-              b.action === "move" ? "move_mail" : "mark_mail",
-              b.action === "move"
-                ? { ids, folder: e.target }
-                : { ids, as: b.action },
-              id,
-            );
-            check(
-              receipt.actions.length === 1 &&
-                receipt.actions[0].status === "done" &&
-                receipt.actions[0].count === 1,
-            );
-          } else
-            await write(a, {
-              change: b.action,
-              target: e.target,
-              epoch: e.epoch,
-              message: e.message,
-            });
-          if (accounts.get(id) !== a) throw Error("expired");
-          const state = get(id),
-            item = state.events.find((x) => x.key === b.key);
-          if (item) {
-            item.changes.shift();
-            if (receipt?.actions[0].can_undo)
-              item.actions = [
-                ...(item.actions ?? []),
-                receipt.actions[0].action,
-              ];
-            item.status =
-              item.changes.length || item.draft ? "pending" : "done";
-            save(id, state);
-          }
+          await settle(id, a, e.key, true);
         } finally {
           running.delete(lock);
         }
@@ -931,7 +973,7 @@ export function workflows(
     await receive(id, a, before, snap, "stage");
     check(accounts.get(id) === a);
     const s = list(id);
-    const arrivals = s.jobs.filter((p) => !p.paused && p.trigger === "arrival");
+    const arrivals = s.jobs.filter((p) => !p.paused && onArrival(p));
     const held = new Set(
       s.events
         .filter(

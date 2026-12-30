@@ -4,9 +4,6 @@ import {
   Activity,
   ArrowRight,
   ArrowUp,
-  Bot,
-  BotMessageSquare,
-  ChevronDown,
   CircleCheck,
   Inbox,
   Mails,
@@ -25,20 +22,15 @@ import type { Row } from "./MailFolders";
 import { pendingChats } from "./MailChat";
 import { Dictation } from "./Dictation";
 import type { AiPart } from "./AiCenter";
+import type { Flow } from "./flow";
+import { ideas } from "./flow-ideas";
 
 export type Space =
-  | "home"
-  | "mail"
-  | "agents"
-  | "automation"
-  | "activity"
-  | "approval"
-  | "integrations";
+  "home" | "mail" | "automation" | "activity" | "approval" | "integrations";
 export function titles(t: Tr) {
   return {
     home: t("Command Center", "Centro de comandos"),
     mail: t("Mail", "Correo"),
-    agents: t("Agents", "Agentes"),
     automation: t("Automations", "Automatizaciones"),
     integrations: t("Integrations", "Integraciones"),
     activity: t("Activity", "Actividad"),
@@ -77,7 +69,7 @@ export function WorkspaceLinks({ go, t, settings, account, view }: Navigation) {
       clearInterval(timer);
     };
   }, [account.id, view]);
-  function link(k: Space, Icon: typeof Bot) {
+  function link(k: Space, Icon: typeof Orbit) {
     return (
       <button aria-pressed={view === k} onClick={() => go(k)}>
         <Icon size={17} />
@@ -89,7 +81,6 @@ export function WorkspaceLinks({ go, t, settings, account, view }: Navigation) {
   return (
     <>
       <h3 className="spaceTitle">{t("Workspace", "Espacio de trabajo")}</h3>
-      {link("agents", Bot)}
       {link("automation", Workflow)}
       {link("approval", CircleCheck)}
       <button onClick={() => settings("clara")}>
@@ -132,91 +123,6 @@ export function WorkspaceHome({
     </>
   );
 }
-export function agents(t: Tr) {
-  return [
-    [
-      t("Inbox Agent", "Agente de entrada"),
-      "inbox",
-      t(
-        "Classify and summarize incoming mail",
-        "Clasifica y resume el correo entrante",
-      ),
-      "",
-      "classify,summary",
-    ],
-    [
-      t("Finance Agent", "Agente de finanzas"),
-      "finance",
-      t(
-        "Extract invoice details and remind me",
-        "Extrae datos de facturas y crea recordatorios",
-      ),
-      "factura|invoice",
-      "extract,remind,label",
-    ],
-    [
-      t("Follow-up Agent", "Agente de seguimiento"),
-      "follow",
-      t(
-        "Remind me of unanswered messages",
-        "Recuérdame los correos sin respuesta",
-      ),
-      "",
-      "remind",
-    ],
-    [
-      t("Sales Agent", "Agente de ventas"),
-      "finance",
-      t(
-        "Flag new leads and draft replies",
-        "Destaca oportunidades y prepara respuestas",
-      ),
-      "proposal|quote|propuesta|cotización",
-      "star,reply",
-    ],
-    [
-      t("Support Agent", "Agente de soporte"),
-      "inbox",
-      t(
-        "Prepare replies to support requests",
-        "Prepara respuestas a consultas de soporte",
-      ),
-      "support|soporte|ayuda|help",
-      "reply",
-    ],
-    [
-      t("Executive Agent", "Agente ejecutivo"),
-      "orbit",
-      t("Prepare a weekly digest", "Prepara un resumen semanal"),
-      "",
-      "summary,report",
-    ],
-    [
-      t("Research Agent", "Agente de investigación"),
-      "follow",
-      t("Summarize research updates", "Resume novedades de investigación"),
-      "research|investigación",
-      "summary",
-    ],
-    [
-      t("Custom agent", "Agente personalizado"),
-      "mark",
-      t("Choose conditions and actions", "Elige condiciones y acciones"),
-      "",
-      "star",
-    ],
-  ].map(([name, icon, description, match, steps], i) => ({
-    name,
-    icon,
-    description,
-    match,
-    steps: steps.split(","),
-    trigger: i === 2 ? "delay" : i === 5 ? "friday" : "arrival",
-    target: steps.split(",").includes("label") ? t("Invoices", "Facturas") : "",
-    es: t("en", "es") === "es",
-  }));
-}
-export type AgentPreset = ReturnType<typeof agents>[number];
 const wave = (
   <svg
     className="spaceWave"
@@ -264,12 +170,10 @@ export function CommandCenter({
   rows: Row[];
   open: (row: Row) => void;
   ask: (text: string) => void;
-  create: (p: AgentPreset) => void;
+  create: (p: Flow) => void;
   privateList: boolean;
 }) {
-  const [text, type] = useState(""),
-    [role, setRole] = useState(0);
-  const list = agents(t);
+  const [text, type] = useState("");
   const address = account.address.split("@")[0].replace(/[._-]/g, " ");
   const priority = rows.filter((r) => r.flagged || r.follow);
   const unread = rows.filter((r) => r.unread);
@@ -287,179 +191,139 @@ export function CommandCenter({
   ] as const;
   const submit = (v: string) => {
     if (v.trim()) {
-      ask(
-        (role ? list[role].name + " · " + list[role].description + ". " : "") +
-          v.trim(),
-      );
+      ask(v.trim());
       type("");
     }
   };
-  const hub = view === "agents";
   return (
-    <div className={"spaceCanvas" + (hub ? " agentHub" : "")}>
-      {!hub && wave}
+    <div className="spaceCanvas">
+      {wave}
       <div className="spaceBody">
-        {!hub && (
-          <>
-            <img className="spaceOrbit" alt="" src="/brand/orbit.svg" />
-            <h1>
-              {hello},{" "}
-              <span>{address[0]?.toUpperCase() + address.slice(1)}</span>
-            </h1>
-            <div className="spaceStats">
-              <b>{unread.length}</b> {t("unread", "sin leer")} <span>·</span>{" "}
-              <b>{priority.length}</b> {t("priority", "prioritarios")}
-            </div>
-            <form
-              className="spacePrompt"
-              onSubmit={(e) => {
+        <img className="spaceOrbit" alt="" src="/brand/orbit.svg" />
+        <h1>
+          {hello}, <span>{address[0]?.toUpperCase() + address.slice(1)}</span>
+        </h1>
+        <div className="spaceStats">
+          <b>{unread.length}</b> {t("unread", "sin leer")} <span>·</span>{" "}
+          <b>{priority.length}</b> {t("priority", "prioritarios")}
+        </div>
+        <form
+          className="spacePrompt"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit(text);
+          }}
+        >
+          <textarea
+            value={text}
+            aria-label={t("Ask Clara", "Pregúntale a Clara")}
+            placeholder={t(
+              "Ask Clara to find, summarize or organize your mail…",
+              "Pídele a Clara que busque, resuma u organice tu correo…",
+            )}
+            onChange={(e) => type(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
                 e.preventDefault();
                 submit(text);
-              }}
+              }
+            }}
+          />
+          <div className="spaceToolbar">
+            <button
+              type="button"
+              title={t("New automation", "Nueva automatización")}
+              onClick={() => go("automation")}
             >
-              <textarea
-                value={text}
-                aria-label={t("Ask Clara", "Pregúntale a Clara")}
-                placeholder={t(
-                  "Ask Clara to find, summarize or organize your mail…",
-                  "Pídele a Clara que busque, resuma u organice tu correo…",
-                )}
-                onChange={(e) => type(e.target.value)}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === "Enter" &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing
-                  ) {
-                    e.preventDefault();
-                    submit(text);
-                  }
-                }}
-              />
-              <div className="spaceToolbar">
-                <button
-                  type="button"
-                  title={t("New automation", "Nueva automatización")}
-                  onClick={() => go("automation")}
-                >
-                  <Plus />
-                </button>
-                <label>
-                  <BotMessageSquare />
-                  <select
-                    value={role}
-                    aria-label={t("Assistant profile", "Perfil del asistente")}
-                    onChange={(e) => setRole(Number(e.target.value))}
-                  >
-                    {list.slice(0, -1).map((a, i) => (
-                      <option key={i} value={i}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown />
-                </label>
-                <button
-                  className="aiShortcut"
-                  type="button"
-                  onClick={() => settings("clara")}
-                  title={t("AI settings", "Ajustes de IA")}
-                >
-                  <Settings2 />
-                  <span>{t("AI settings", "Ajustes de IA")}</span>
-                </button>
-                <Dictation
-                  tr={t}
-                  insert={(s) => type((v) => [v, s].filter(Boolean).join(" "))}
-                />
-                <button
-                  type="submit"
-                  className="spaceSend"
-                  aria-label={t("Ask", "Consultar")}
-                >
-                  <ArrowUp />
-                </button>
-              </div>
-            </form>
-            <div className="spaceChips">
-              {shortcuts.map(([Icon, label]) => (
-                <button key={label} onClick={() => submit(label)}>
-                  <Icon />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+              <Plus />
+            </button>
+            <button
+              className="aiShortcut"
+              type="button"
+              onClick={() => settings("clara")}
+              title={t("AI settings", "Ajustes de IA")}
+            >
+              <Settings2 />
+              <span>{t("AI settings", "Ajustes de IA")}</span>
+            </button>
+            <Dictation
+              tr={t}
+              insert={(s) => type((v) => [v, s].filter(Boolean).join(" "))}
+            />
+            <button
+              type="submit"
+              className="spaceSend"
+              aria-label={t("Ask", "Consultar")}
+            >
+              <ArrowUp />
+            </button>
+          </div>
+        </form>
+        <div className="spaceChips">
+          {shortcuts.map(([Icon, label]) => (
+            <button key={label} onClick={() => submit(label)}>
+              <Icon />
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="spaceCards">
-          {!hub && (
-            <section>
-              <button className="spaceHeading" onClick={() => go("mail")}>
-                {priority.length
-                  ? t("Priority inbox", "Prioritarios")
-                  : t("Recent mail", "Correo reciente")}
-                <ArrowRight />
-              </button>
-              {(priority.length ? priority : rows).slice(0, 3).map((r) => (
-                <button className="spaceRow" key={r.id} onClick={() => open(r)}>
-                  <i>{privateList ? "•" : r.from.slice(0, 1).toUpperCase()}</i>
-                  <span>
-                    <b>
-                      {privateList
-                        ? t("Private message", "Correo privado")
-                        : r.from}
-                    </b>
-                    <small>{privateList ? "••••" : r.subject}</small>
-                  </span>
-                  <time>
-                    {r.date
-                      ? new Date(r.date).toLocaleDateString(t("en", "es"), {
-                          month: "short",
-                          day: "numeric",
-                        })
-                      : ""}
-                  </time>
-                </button>
-              ))}
-              {!rows.length && (
-                <p>{t("No recent messages", "Sin correos recientes")}</p>
-              )}
-            </section>
-          )}
           <section>
-            {hub ? (
-              <>
-                <h2>{titles(t).agents}</h2>
-                <p>
-                  {t(
-                    "Choose a template to configure it for",
-                    "Elige una plantilla para configurarla en",
-                  )}{" "}
-                  {account.address}
-                </p>
-              </>
-            ) : (
-              <button className="spaceHeading" onClick={() => go("agents")}>
-                {t("Your agents", "Tus agentes")}
-                <ArrowRight />
+            <button className="spaceHeading" onClick={() => go("mail")}>
+              {priority.length
+                ? t("Priority inbox", "Prioritarios")
+                : t("Recent mail", "Correo reciente")}
+              <ArrowRight />
+            </button>
+            {(priority.length ? priority : rows).slice(0, 3).map((r) => (
+              <button className="spaceRow" key={r.id} onClick={() => open(r)}>
+                <i>{privateList ? "•" : r.from.slice(0, 1).toUpperCase()}</i>
+                <span>
+                  <b>
+                    {privateList
+                      ? t("Private message", "Correo privado")
+                      : r.from}
+                  </b>
+                  <small>{privateList ? "••••" : r.subject}</small>
+                </span>
+                <time>
+                  {r.date
+                    ? new Date(r.date).toLocaleDateString(t("en", "es"), {
+                        month: "short",
+                        day: "numeric",
+                      })
+                    : ""}
+                </time>
               </button>
+            ))}
+            {!rows.length && (
+              <p>{t("No recent messages", "Sin correos recientes")}</p>
             )}
-            <div className="agentTemplates">
-              {list.slice(0, hub ? list.length : 3).map((a) => (
+          </section>
+          <section>
+            <button className="spaceHeading" onClick={() => go("automation")}>
+              {t("Let it happen by itself", "Que se haga solo")}
+              <ArrowRight />
+            </button>
+            {ideas(t)
+              .slice(0, 3)
+              .map((x) => (
                 <button
-                  key={a.name}
+                  key={x.key}
                   className="spaceRow"
-                  onClick={() => create(a)}
+                  onClick={() => create(x.make())}
                 >
-                  <img src={"/brand/" + a.icon + ".svg"} alt="" />
+                  <img src={"/brand/" + x.icon + ".svg"} alt="" />
                   <span>
-                    <b>{a.name}</b>
-                    <small>{a.description}</small>
+                    <b>{x.title}</b>
+                    <small>{x.note}</small>
                   </span>
-                  {hub && <ArrowRight />}
                 </button>
               ))}
-            </div>
           </section>
         </div>
       </div>

@@ -1,5 +1,13 @@
 # Verification
 
+## Desktop 0.36.0
+
+`tests/flow.mjs` runs the engine over a fictional inbox: both ways of a question, several changes in the drawn order, conversion of earlier jobs, the exact list on approval, stopping at the first doubtful write and an unreadable PDF. After `npm run build:desktop`, `node scripts/flow-ui.mjs` draws an automation from an idea, creates its missing folder, adds a second way, takes a change back, tests two messages, approves one, switches the job off and on, and draws from a sentence without a model. It captures light, dark and narrow windows in `screens/flow`. `scripts/ai-ui.mjs` covers the drawing proposed by a fictional model. Real accounts and models remain a manual check.
+
+## Desktop 0.35.0
+
+Run `node --test tests/desktop-updates.mjs` for channel, architecture, digest, redirect, request scope and privacy checks. After `npm run build:desktop`, run `CHROME=/usr/bin/chromium node scripts/desktop-updates.mjs`. The UI journey uses a fictional later release, simulated downloads and local mail sessions. Check the screenshots under `screens/updates`. On native hardware verify that the file manager opens Downloads, operating-system protections remain active and the browser opens the fixed public issue URL. Never use real credentials in CI.
+
 ## Desktop 0.34.0
 
 Use `tests/chat-and-dates.mjs` for date fallback, charset handling and transcript limits. The desktop browser journeys cover draft attachments, suggested signatures, chat switching, quick dates, account navigation and Finance actions. With a disposable remembered mailbox on Windows, restart and reopen a chat, check account isolation, remove the chat and restart again. Verify dragging, minimize, restore and close with unsaved text on both windows. Use a nested HTML receipt with remote images disabled. Check the amount at narrow and wide widths. Browser emulation cannot validate native Windows controls.
@@ -16,7 +24,7 @@ Run `npm test` and `CHROME=/usr/bin/chromium npm run check:mail` with Node 24. U
 
 - `tests/clara.mjs` verifies scoped tools, changed and equal-sized UID sets, single-use approvals, a local protocol server with 101 new deliveries and undo of an approved flag.
 - `tests/agent-recovery.mjs` restarts a workflow against a 105-arrival backlog, checks excluded messages and verifies that replacing an agent cancels its prior approvals.
-- `scripts/folders-ui.mjs` captures light, dark, tablet and phone home screens, activates a named agent, changes accounts and checks that its paused state belongs only to its owner. `scripts/ai-ui.mjs` exercises the model consent reset.
+- `scripts/folders-ui.mjs` captures light, dark, tablet and phone home screens, activates a named automation, changes accounts and checks that its paused state belongs only to its owner. `scripts/ai-ui.mjs` exercises the model consent reset.
 - Before distribution test IMAP UIDVALIDITY rollover, moving filters that overlap an agent, a real provider's UIDPLUS support, microphone permissions and the signed Windows artifact with authorized test data.
 
 ## Desktop 0.25.0
