@@ -78,8 +78,8 @@ for (const lang of ["es", "en"]) {
     [
       t("¿Qué es iClare Mail?", "What is iClare Mail?"),
       t(
-        "Es una aplicación de correo gratuita y de código abierto para Windows y Linux. Reúne varias cuentas en una sola ventana, ayuda a redactar y resumir con la IA que elijas y automatiza tareas con tu permiso. La versión para macOS todavía no se puede descargar.",
-        "It is a free, open-source email app for Windows and Linux. It brings several accounts into one window, helps you write and summarize with the AI you choose, and automates tasks with your permission. The macOS version is not available to download yet.",
+        "Es una aplicación de correo gratuita y de código abierto para Windows, Mac y Linux. Reúne varias cuentas en una sola ventana, ayuda a redactar y resumir con la IA que elijas y automatiza tareas con tu permiso.",
+        "It is a free, open-source email app for Windows, Mac and Linux. It brings several accounts into one window, helps you write and summarize with the AI you choose, and automates tasks with your permission.",
       ),
     ],
     [
@@ -111,6 +111,20 @@ for (const lang of ["es", "en"]) {
       t(
         "Elige tu sistema en Descargas. Puedes bajar la aplicación sin una cuenta de GitHub. Las versiones beta son de prueba y pueden contener errores.",
         "Choose your platform under Downloads. You can download the app without a GitHub account. Beta versions are test builds and may contain bugs.",
+      ),
+    ],
+    [
+      t("¿Funciona en mi Mac?", "Does it work on my Mac?"),
+      t(
+        "Sí, si tiene chip Apple (M1 o posterior) y macOS 13.5 o una versión más nueva. El instalador está firmado y verificado por Apple, e incluye todo lo necesario. Los Mac con procesador Intel no son compatibles.",
+        "Yes, if it has an Apple chip (M1 or later) and macOS 13.5 or newer. The installer is signed and checked by Apple, and includes everything it needs. Macs with Intel processors are not supported.",
+      ),
+    ],
+    [
+      t("¿Dónde se guardan mis cuentas?", "Where are my accounts stored?"),
+      t(
+        "Cifradas en tu equipo. La clave la protege tu sistema: Windows, el Llavero de Mac o el llavero de Linux. Siguen ahí al cerrar la aplicación, hasta que las desconectes.",
+        "Encrypted on your computer. Your system protects the key: Windows, the Mac Keychain or the Linux keyring. They are still there after you close the app, until you disconnect them.",
       ),
     ],
     [
@@ -171,8 +185,8 @@ for (const lang of ["es", "en"]) {
     "iClare Mail · Free email app with AI and automations",
   );
   const summary = t(
-    "Aplicación de correo gratuita y de código abierto para Windows y Linux. Une tus cuentas y automatiza tareas dibujándolas, con la IA que elijas.",
-    "Free, open-source email app for Windows and Linux. Bring your accounts together and draw your automations, with the AI you choose.",
+    "Aplicación de correo gratuita y de código abierto para Windows, Mac y Linux. Une tus cuentas y automatiza tareas dibujándolas, con la IA que elijas.",
+    "Free, open-source email app for Windows, Mac and Linux. Bring your accounts together and draw your automations, with the AI you choose.",
   );
   const page = en ? "en.html" : "";
   const org = {
@@ -202,7 +216,7 @@ for (const lang of ["es", "en"]) {
         description: summary,
         inLanguage: lang,
         applicationCategory: "CommunicationApplication",
-        operatingSystem: "Windows 10, Windows 11, Ubuntu 24.04",
+        operatingSystem: "Windows 10, Windows 11, macOS 13.5, Ubuntu 24.04",
         isAccessibleForFree: true,
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         license: "https://www.apache.org/licenses/LICENSE-2.0",
@@ -419,8 +433,8 @@ for (const lang of ["es", "en"]) {
        "macOS",
        "Apple Silicon · .pkg",
        t(
-         "Instala Node.js 24 y abre el paquete .pkg.",
-         "Install Node.js 24 and open the .pkg file.",
+         "Chip Apple (M1 o posterior) y macOS 13.5. Incluye Node.js 24.",
+         "Apple chip (M1 or later) and macOS 13.5. Includes Node.js 24.",
        ),
      ],
      [
@@ -443,7 +457,7 @@ for (const lang of ["es", "en"]) {
    <a class="package" data-file="${release.packages[id]}" aria-disabled="true"><span><span class="action">${t("Sin verificar", "Not verified")}</span><small>${format}<span class="fileSize"></span></small></span>${icon("download")}</a><p class="requirements">${note}</p></article>`,
      )
      .join("")}</div>
-   <p id="testWarning" hidden>${t("Versión de prueba sin firma de editor. Verifica el archivo antes de instalar y mantén activas las protecciones de tu equipo.", "Unsigned test build. Verify the file before installing and keep your device protections on.")}</p>
+   <p id="testWarning" hidden>${t("Versión de prueba. El instalador de Mac está firmado y verificado por Apple. Los de Windows y Linux no tienen firma de editor. Verifica el archivo antes de instalar y mantén activas las protecciones de tu equipo.", "Test build. The Mac installer is signed and checked by Apple. The Windows and Linux ones have no publisher signature. Verify the file before installing and keep your device protections on.")}</p>
    <div class="releaseLinks">
     <a id="releaseNotes" href="https://github.com/${release.repository}/releases">${icon("history")}${t("Versiones en GitHub", "GitHub releases")}</a>
     <a id="checksums" hidden>${icon("shield-check")}SHA-256</a>
