@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { request, type Account } from "./MailConnections";
+import type { Contact } from "./contacts";
 import type { Draft } from "./LiveComposer";
 import type { Tr } from "./AiSession";
 import { Paperclip, Clock, FilePen } from "lucide-react";
@@ -64,12 +65,14 @@ export function useOutbox(
   close: (s?: string) => void,
   include: boolean,
   signature?: string,
+  expectedSignatureRevision?: string,
 ) {
   const [contacts, list] = useState<string[]>([]),
     [when, set] = useState(""),
     [at, queue] = useState(0),
     [seconds, count] = useState(0),
     [saved, status] = useState(false);
+  const [book, showBook] = useState<Contact[]>([]);
   const input = useRef<HTMLInputElement>(null),
     freeze = useRef(false),
     pending = useRef(Promise.resolve());
@@ -77,14 +80,29 @@ export function useOutbox(
   const value = {
     ...form,
     composeId: key,
-    includeSignature: !!signature && include,
+    includeSignature: !!(signature || expectedSignatureRevision) && include,
+    expectedSignatureRevision: include ? expectedSignatureRevision : undefined,
     expectedSignature: include ? signature : undefined,
   };
   useEffect(() => {
-    if (enabled && id)
+    let live = true;
+    list([]);
+    showBook([]);
+    if (enabled && id) {
       void call<Box>(id, "list")
-        .then((v) => list(v.contacts))
+        .then((v) => {
+          if (live) list(v.contacts);
+        })
         .catch(() => {});
+      void request<Contact[]>("contacts", { id, op: "list" })
+        .then((v) => {
+          if (live) showBook(v);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      live = false;
+    };
   }, [id, enabled]);
   useEffect(() => {
     if (!enabled || !id || at || freeze.current) return;
@@ -106,7 +124,7 @@ export function useOutbox(
       });
     }, 500);
     return () => clearTimeout(timer);
-  }, [enabled, id, form, at, include]);
+  }, [enabled, id, form, at, include, signature, expectedSignatureRevision]);
   useEffect(() => {
     if (!at) return;
     let live = true;
@@ -251,9 +269,21 @@ export function useOutbox(
     fields: (
       <>
         <datalist id={"people" + key}>
-          {contacts.map((c) => (
-            <option key={c}>{c}</option>
+          {book.map((c) => (
+            <option
+              key={c.address}
+              value={c.address}
+              label={c.name || c.company || c.address}
+            />
           ))}
+          {contacts
+            .filter(
+              (address) =>
+                !book.some((c) => c.address === address.toLowerCase()),
+            )
+            .map((c) => (
+              <option key={c}>{c}</option>
+            ))}
         </datalist>
         {form.quote && (
           <details className="quote">

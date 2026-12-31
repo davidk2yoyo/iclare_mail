@@ -1,5 +1,11 @@
 # iClare Mail · Estado del producto y prioridades
 
+## Etapas 0.38 a 0.42 · En revisión conjunta
+
+La 0.42 reúne el registro de filtros, los avisos, sincronización automática de IMAP guardado, temas por cuenta, firmas enriquecidas y contactos. Antes de promoverla, verificar con dos cuentas reales autorizadas el flujo de llegada en primer y segundo plano, los permisos de avisos en cada sistema y el resultado de la firma en otros lectores de correo.
+
+Quedan pendientes las acciones nativas desde el aviso, funcionamiento tras salir de la aplicación, sincronización con libretas externas, búsqueda de conversaciones completas en varias carpetas y calendario integrado.
+
 ## 0.37.0 · Beta pública
 
 GitHub instala y abre el paquete firmado en cada versión. Falta probarlo en un Mac de uso diario: aviso de Gatekeeper, cuenta guardada tras reiniciar, micrófono y actualización sin que el Llavero pida la contraseña. En Linux, probar el llavero de un escritorio KDE y valorar incluir Node. Quedan fuera los Mac con Intel y la Mac App Store.

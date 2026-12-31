@@ -1,4 +1,6 @@
 import { MailFilters } from "./MailFilters";
+import { Contacts } from "./Contacts";
+import { BookUser } from "lucide-react";
 import { Backup } from "./Backup";
 import { useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -22,6 +24,7 @@ import { MailboxAiSettings } from "./MailboxAiSettings";
 import { MailConnections, request, type Status } from "./MailConnections";
 import { LiveMail, type Inbox as InboxSnapshot } from "./LiveMail";
 import "./desktop.css";
+import { ArrivalCenter, type Arrival } from "./ArrivalCenter";
 import { AlertSettings } from "./MailAlerts";
 import "./super.css";
 import { DraftWindow, detached } from "./DraftWindow";
@@ -35,11 +38,18 @@ import "./shell.css";
 import "./workspace.css";
 import "./refinements.css";
 import "./mail-polish.css";
-import { WindowFrame } from "./WindowFrame";
+import { framed, WindowFrame } from "./WindowFrame";
 import { Updates, UpdateNotice, useUpdates } from "./Updates";
 import { version } from "./desktop-version";
 type Page =
-  "updates" | "replies" | "inbox" | "accounts" | "settings" | "ai" | "copy";
+  | "contacts"
+  | "updates"
+  | "replies"
+  | "inbox"
+  | "accounts"
+  | "settings"
+  | "ai"
+  | "copy";
 
 function Desktop() {
   const updates = useUpdates();
@@ -50,6 +60,7 @@ function Desktop() {
   const [part, focus] = useState<AiPart>();
   const [adding, add] = useState(false);
   const [page, show] = useState<Page>();
+  const [arrival, selectArrival] = useState<Arrival>();
   const [startup, setStartup] = useState<InboxSnapshot>();
   const [failed, error] = useState(false);
   const [attempt, retry] = useState(0);
@@ -127,6 +138,7 @@ function Desktop() {
   const tabs = [
     ["accounts", MailPlus, tr("Accounts", "Cuentas")],
     ["copy", HardDrive, tr("Saved mail", "Correo guardado")],
+    ["contacts", BookUser, tr("Contacts", "Contactos")],
     ["replies", MessagesSquare, tr("My replies", "Mis respuestas")],
     ["ai", Sparkles, tr("AI", "IA")],
     [
@@ -179,6 +191,7 @@ function Desktop() {
               brand
             )}
             <div className="nativeOptions">
+              <span id="settingsNotifications" />
               <select
                 aria-label={tr("Language", "Idioma")}
                 value={lang}
@@ -214,6 +227,8 @@ function Desktop() {
         {page === "inbox" && (
           <LiveMail
             startup={startup}
+            arrival={arrival}
+            arrivalOpened={() => selectArrival(undefined)}
             local
             restore
             tr={tr}
@@ -222,6 +237,7 @@ function Desktop() {
             brand={brand}
             controls={
               <span className="nativeOptions">
+                <span id="mailNotifications" />
                 <button
                   title={tr("Settings", "Ajustes")}
                   aria-label={tr("Settings", "Ajustes")}
@@ -338,6 +354,34 @@ function Desktop() {
                     />
                   </label>
                   <AlertSettings tr={tr} />
+                  {framed && (
+                    <label className="settingRow">
+                      <span>
+                        <b>
+                          {tr(
+                            "Keep mail running when closing the window",
+                            "Seguir recibiendo correo al cerrar la ventana",
+                          )}
+                        </b>
+                        <small>
+                          {tr(
+                            "Choose Quit from the tray icon to stop the app.",
+                            "Usa Salir en el icono junto al reloj para cerrar la aplicación.",
+                          )}
+                        </small>
+                      </span>
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        defaultChecked={localStorage.keepWindow === "yes"}
+                        onChange={(e) => {
+                          localStorage.keepWindow = e.target.checked
+                            ? "yes"
+                            : "no";
+                        }}
+                      />
+                    </label>
+                  )}
                   <Backup tr={tr} />
                   <p>
                     {tr(
@@ -348,6 +392,7 @@ function Desktop() {
                 </section>
               </div>
             )}
+            {page === "contacts" && <Contacts tr={tr} />}
             {page === "replies" && <MyReplies tr={tr} />}
             {page === "ai" && (
               <MailboxAiSettings
@@ -361,12 +406,27 @@ function Desktop() {
             )}
           </div>
         )}
+        <ArrivalCenter
+          tr={tr}
+          privateList={privacy}
+          open={(item) => {
+            if (busy || dirty) return;
+            selectArrival(item);
+            go("inbox");
+          }}
+        />
         {page === "inbox" && !filters && !busy && (
           <UpdateNotice u={updates} tr={tr} view={() => go("updates")} />
         )}
         {filters && (
           <MailFilters
             tr={tr}
+            automations={(id) => {
+              localStorage.setItem("mail.active", id);
+              sessionStorage.setItem("mail.view." + id, "automation");
+              filter(false);
+              go("inbox");
+            }}
             close={() => filter(false)}
             privateList={privacy}
           />

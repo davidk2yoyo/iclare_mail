@@ -1,3 +1,4 @@
+import { AttachmentImage } from "./AttachmentImage";
 import { MailboxLogo, MailboxMark } from "./MailboxLogo";
 import { useDownloads } from "./Downloads";
 import {
@@ -40,11 +41,16 @@ import {
   type Row,
 } from "./MailFolders";
 import { dayGroup, humanDate } from "./mail-tools";
+import type { Arrival } from "./ArrivalCenter";
 import { Reminder, useMailAlerts } from "./MailAlerts";
 
 import type { AttachedMessage } from "./AttachedMessage";
 import { LiveReader, type Content } from "./LiveReader";
-import { MailboxColor, useMailboxColors } from "./MailboxColor";
+import {
+  mailboxAppearance,
+  MailboxColor,
+  useMailboxColors,
+} from "./MailboxColor";
 import { inboxAgent } from "./inbox-agent";
 import { Automations } from "./Automations";
 import { MailAgent } from "./MailAgent";
@@ -74,6 +80,8 @@ import { ClaraConnect } from "./ClaraConnect";
 import { retainChats } from "./MailChat";
 type LiveProps = {
   startup?: Inbox;
+  arrival?: Arrival;
+  arrivalOpened?: () => void;
   /** The desktop app has a single bar, so its logo and options live here. */
   brand?: React.ReactNode;
   controls?: React.ReactNode;
@@ -94,8 +102,10 @@ export function LiveMail(props: LiveProps) {
   // Only recent headers live across account changes. Closing LiveMail (e.g.
   // to disconnect in Settings) drops this reference, including all windows.
   const recent = useRef<Inbox | undefined>(props.startup);
-  const [chosen, select] = useState(() =>
-    props.restore ? (localStorage.getItem("mail.active") ?? "") : "",
+  const [chosen, select] = useState(
+    () =>
+      props.arrival?.id ??
+      (props.restore ? (localStorage.getItem("mail.active") ?? "") : ""),
   );
   useEffect(() => {
     // The mailbox being left may still note itself while it closes. The
@@ -103,6 +113,9 @@ export function LiveMail(props: LiveProps) {
     if (props.restore && chosen === "*")
       localStorage.setItem("mail.active", chosen);
   }, [chosen, props.restore]);
+  useEffect(() => {
+    if (props.arrival) select(props.arrival.id);
+  }, [props.arrival]);
   return (
     <Mailbox
       key={chosen}
@@ -119,6 +132,8 @@ export function LiveMail(props: LiveProps) {
 function Mailbox({
   startup,
   recentInbox,
+  arrival,
+  arrivalOpened,
   chosen,
   choose,
   privateList,
@@ -140,6 +155,7 @@ function Mailbox({
 }) {
   const [page, browse] = useState<Omit<WindowData, "at"> & { id: string }>();
   const [paging, fetching] = useState(false);
+  const [image, showImage] = useState<{ blob: Blob; name: string }>();
   const [source, original] = useState<string>();
   const [now, clock] = useState(Date.now),
     [saved, set] = useState<Inbox | undefined>(() => {
@@ -172,6 +188,7 @@ function Mailbox({
   const [filtersFor, filterFor] = useState<{
     initial?: string;
     sender?: string;
+    rule?: string;
   }>();
   const filterLabel = tr(
     "Create filter from messages like this",
@@ -272,7 +289,11 @@ function Mailbox({
   const account = accounts.find((a) => a.id === scope);
   const single = account ?? (accounts.length === 1 ? accounts[0] : undefined);
   const [space, navigate] = useState<Space>(() =>
-    sessionStorage.getItem("mail.view." + chosen) === "mail" ? "mail" : "home",
+    sessionStorage.getItem("mail.view." + chosen) === "automation"
+      ? "automation"
+      : sessionStorage.getItem("mail.view." + chosen) === "mail"
+        ? "mail"
+        : "home",
   );
   const [launch, start] = useState({ text: "", n: 0 });
   const [preset, template] = useState<Flow>();
@@ -487,10 +508,26 @@ function Mailbox({
             .filter(
               (a) =>
                 a.kind === "imap" &&
+                a.backgroundSync !== false &&
                 localStorage.getItem("manualSync:" + a.id) !== "1",
             )
             .map((a) => a.id),
         );
+        for (const account of initial.accounts) {
+          const oldPreference = "manualSync:" + account.id;
+          if (
+            account.kind !== "imap" ||
+            account.backgroundSync === undefined ||
+            localStorage.getItem(oldPreference) !== "1"
+          )
+            continue;
+          if (account.backgroundSync === false)
+            localStorage.removeItem(oldPreference);
+          else
+            void request("sync-preference", { id: account.id, enabled: false })
+              .then(() => localStorage.removeItem(oldPreference))
+              .catch(() => {});
+        }
         if (!ids.length) return;
       }
       for (const id of ids) {
@@ -554,6 +591,7 @@ function Mailbox({
     part?: string,
     inboxOnly = false,
     previewEml?: (value: AttachedMessage) => void,
+    previewImage = false,
   ) {
     go("mail");
     const attachment = part && body?.files.find((file) => file.id === part);
@@ -606,6 +644,7 @@ function Mailbox({
           show(data);
           if (
             row.unread &&
+            (!inboxOnly || !folders.page) &&
             restore &&
             row.a.kind === "imap" &&
             localStorage.autoRead !== "off"
@@ -639,7 +678,8 @@ function Mailbox({
             ? await request<{ name: string; data: string }>("file", args)
             : undefined;
         if (seq !== generation.current) {
-          if (attachment && !previewEml) downloads.interrupted(attachment.name);
+          if (attachment && !previewEml && !previewImage)
+            downloads.interrupted(attachment.name);
           return;
         }
         const blob = file
@@ -648,10 +688,29 @@ function Mailbox({
               { type: "application/octet-stream" },
             )
           : new Blob([body!.runs.at(-1)!.text]);
-        downloads.save(blob, file?.name ?? body!.files[0].name);
+        const name = file?.name ?? body!.files[0].name;
+        if (previewImage) {
+          const header = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+          if (seq !== generation.current) return;
+          const kind =
+            header[0] === 0x89 &&
+            header[1] === 0x50 &&
+            header[2] === 0x4e &&
+            header[3] === 0x47
+              ? "png"
+              : header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff
+                ? "jpeg"
+                : String.fromCharCode(...header.slice(0, 4)) === "RIFF" &&
+                    String.fromCharCode(...header.slice(8, 12)) === "WEBP"
+                  ? "webp"
+                  : "";
+          if (!kind) throw Error("invalid");
+          showImage({ name, blob: blob.slice(0, blob.size, "image/" + kind) });
+        } else downloads.save(blob, name);
       }
     } catch (e) {
-      if (attachment && !previewEml) downloads.interrupted(attachment.name);
+      if (attachment && !previewEml && !previewImage)
+        downloads.interrupted(attachment.name);
       if (seq === generation.current) warn(reason(e, tr));
     } finally {
       if (seq === generation.current) wait(false);
@@ -767,13 +826,22 @@ function Mailbox({
           initial,
           source: context,
           accounts: senders.map(
-            ({ id, kind, address, host, signature, aiInbox }) => ({
+            ({
+              id,
+              kind,
+              address,
+              host,
+              signature,
+              signatureStyle,
+              aiInbox,
+            }) => ({
               aiInbox,
               id,
               kind,
               address,
               host,
               signature,
+              signatureStyle,
             }),
           ),
         },
@@ -923,7 +991,28 @@ function Mailbox({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [folders.toast]);
+  useEffect(() => {
+    if (!arrival || !saved || chosen !== arrival.id || draft || syncing) return;
+    const row = rows.find(
+      (item) =>
+        item.a.id === arrival.id &&
+        item.id === arrival.message &&
+        item.epoch === arrival.epoch,
+    );
+    go("mail");
+    folders.home();
+    if (row) void load(row, undefined, true);
+    else
+      note(
+        tr(
+          "The message is no longer in this inbox. Use Search to find it.",
+          "El correo ya no está en esta bandeja. Usa el buscador para encontrarlo.",
+        ),
+      );
+    arrivalOpened?.();
+  }, [arrival, chosen, saved, !!draft, syncing]);
   const deskProps: React.ComponentProps<typeof AgentDesk> = {
+    filters: (id, rule) => filterFor({ initial: id, rule }),
     minimize: minimizeClara,
     minimized,
     accounts,
@@ -1176,6 +1265,7 @@ function Mailbox({
         (selected ? " liveReading" : "") +
         (single ? " tintedMail" : "")
       }
+      data-look={single ? mailboxAppearance(single.id) : undefined}
       style={
         single
           ? ({ "--mailbox": color(single) } as React.CSSProperties)
@@ -1183,6 +1273,14 @@ function Mailbox({
       }
     >
       {downloads.messages}
+      {image && (
+        <AttachmentImage
+          tr={tr}
+          file={image}
+          close={() => showImage(undefined)}
+          save={() => downloads.save(image.blob, image.name)}
+        />
+      )}
       <div className="liveBar">
         {!railDrawer && hasRail && !reading && (
           <button
@@ -1360,6 +1458,14 @@ function Mailbox({
       {filtersFor && (
         <MailFilters
           {...filtersFor}
+          automations={(id) => {
+            filterFor(undefined);
+            if (owner?.id === id) go("automation");
+            else {
+              sessionStorage.setItem("mail.view." + id, "automation");
+              choose(id);
+            }
+          }}
           locked={owner?.id}
           privateList={privateList}
           tr={tr}
@@ -1669,29 +1775,30 @@ function Mailbox({
                           <input
                             type="checkbox"
                             checked={auto.includes(tuned.id)}
-                            onChange={(e) => {
+                            onChange={async (e) => {
+                              const enabled = e.target.checked;
                               if (restore && tuned.kind === "imap") {
-                                if (e.target.checked)
-                                  localStorage.removeItem(
-                                    "manualSync:" + tuned.id,
-                                  );
-                                else
-                                  localStorage.setItem(
-                                    "manualSync:" + tuned.id,
-                                    "1",
-                                  );
+                                try {
+                                  await request("sync-preference", {
+                                    id: tuned.id,
+                                    enabled,
+                                  });
+                                } catch (error) {
+                                  note(reason(error, tr));
+                                  return;
+                                }
+                                localStorage.removeItem(
+                                  "manualSync:" + tuned.id,
+                                );
                               }
                               enable(
-                                e.target.checked
+                                enabled
                                   ? [...auto, tuned.id]
                                   : auto.filter((x) => x !== tuned.id),
                               );
                             }}
                           />
-                          {tr(
-                            "Sync every 2 min while visible",
-                            "Cada 2 min en esta vista",
-                          )}
+                          {tr("Automatic sync", "Sincronización automática")}
                         </label>
                       )}
                     </div>
@@ -2041,6 +2148,18 @@ function Mailbox({
                       <MailboxAi mailbox={restore ? selected.a.id : undefined}>
                         <LiveReader
                           privateList={privateList}
+                          previewImage={
+                            local
+                              ? (part) =>
+                                  void load(
+                                    selected,
+                                    part,
+                                    false,
+                                    undefined,
+                                    true,
+                                  )
+                              : undefined
+                          }
                           previewFile={
                             local
                               ? (part, onOpen) =>

@@ -37,6 +37,7 @@ export type Step = {
   ticket?: string;
   examples?: { from: string; subject: string }[];
   existing?: boolean;
+  savedFilter?: string;
   off?: boolean;
 };
 export type Plan = {

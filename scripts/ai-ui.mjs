@@ -561,6 +561,14 @@ try {
   await shot("chat-siempre");
   await always.getByRole("button", { name: "Hacerlo", exact: true }).click();
   await always.getByText("Hecho", { exact: true }).waitFor();
+  await always
+    .getByRole("button", { name: "Gestionar filtros guardados" })
+    .click();
+  const rules = page.locator(".filterCenter");
+  await rules.getByText("Creado por Clara", { exact: false }).first().waitFor();
+  await rules.getByRole("button", { name: "Historial", exact: true }).click();
+  await rules.getByText("Cambios en las reglas").waitFor();
+  await page.keyboard.press("Escape");
   assert.equal(imap.boxes.get("INBOX").messages.length, 2);
   // Searching reaches the messages that are not in the inbox.
   await say("busca el registro 781");

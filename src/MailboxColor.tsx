@@ -86,3 +86,66 @@ export function MailboxColor({
     </>
   );
 }
+
+const appearances = ["soft", "plain", "gradient"] as const;
+type Appearance = (typeof appearances)[number];
+export function mailboxAppearance(id: string): Appearance {
+  const saved = localStorage.getItem("mail.appearance." + id);
+  return appearances.find((item) => item === saved) ?? "soft";
+}
+
+export function AppearancePicker({
+  id,
+  color,
+  tr,
+}: {
+  id: string;
+  color: string;
+  tr: Tr;
+}) {
+  const [look, select] = useState(() => mailboxAppearance(id));
+  const [problem, report] = useState(false);
+  const names = {
+    soft: tr("Soft tint", "Tinte suave"),
+    plain: tr("Neutral", "Neutro"),
+    gradient: tr("Gradient", "Degradado"),
+  };
+  return (
+    <div
+      className="accountLooks"
+      role="group"
+      aria-label={tr("Account theme", "Tema de la cuenta")}
+    >
+      {appearances.map((style) => (
+        <button
+          key={style}
+          type="button"
+          className="accountLook"
+          data-look={style}
+          aria-pressed={look === style}
+          onClick={() => {
+            try {
+              localStorage.setItem("mail.appearance." + id, style);
+              select(style);
+              report(false);
+            } catch {
+              report(true);
+            }
+          }}
+          style={{ "--mailbox": color } as React.CSSProperties}
+        >
+          <span aria-hidden />
+          {names[style]}
+        </button>
+      ))}
+      {problem && (
+        <p role="alert">
+          {tr(
+            "Appearance could not be saved.",
+            "No se pudo guardar la apariencia.",
+          )}
+        </p>
+      )}
+    </div>
+  );
+}

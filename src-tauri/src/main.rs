@@ -22,13 +22,15 @@ impl Drop for Backend {
         let _ = self.0.wait();
     }
 }
-// Four fixed window actions. No IPC capability or arbitrary URL is exposed.
+// Fixed window actions. No IPC capability or arbitrary URL is exposed.
 fn frame(handle: &tauri::AppHandle, label: &str, url: &str) -> bool {
     let action = match url {
         "http://127.0.0.1:4198/?frame=drag" => "drag",
         "http://127.0.0.1:4198/?frame=minimize" => "minimize",
         "http://127.0.0.1:4198/?frame=maximize" => "maximize",
         "http://127.0.0.1:4198/?frame=close" => "close",
+        "http://127.0.0.1:4198/?frame=hide" if label == "main" && cfg!(windows) => "hide",
+        "http://127.0.0.1:4198/?frame=show" if label == "main" && cfg!(windows) => "show",
         _ => return false,
     };
     if let Some(window) = handle.get_webview_window(label) {
@@ -39,6 +41,11 @@ fn frame(handle: &tauri::AppHandle, label: &str, url: &str) -> bool {
                 "minimize" => window.minimize(),
                 "maximize" if window.is_maximized().unwrap_or(false) => window.unmaximize(),
                 "maximize" => window.maximize(),
+                "hide" => window.hide(),
+                "show" => window
+                    .show()
+                    .and_then(|_| window.unminimize())
+                    .and_then(|_| window.set_focus()),
                 _ => window.close(),
             };
         });

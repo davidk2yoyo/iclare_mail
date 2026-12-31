@@ -18,7 +18,7 @@ export function envelope(id, a, data) {
     data.personalSignature &&
       typeof data.personalSignature === "string" &&
       data.personalSignature.length <= 1000
-      ? { ...a, signature: data.personalSignature }
+      ? { ...a, signature: data.personalSignature, signatureStyle: undefined }
       : a,
     data,
   );
@@ -55,17 +55,20 @@ export function envelope(id, a, data) {
   const files = data.attachments ?? [];
   requireValid(Array.isArray(files) && files.length <= 15);
   let bytes = 0;
-  draft.attachments = files.map((f) => {
-    requireValid(
-      typeof f.name === "string" &&
-        /^[^\\/\x00-\x1f]{1,180}$/.test(f.name) &&
-        typeof f.data === "string" &&
-        /^[A-Za-z0-9+/]*={0,2}$/.test(f.data),
-    );
-    bytes += Buffer.byteLength(f.data, "base64");
-    requireValid(bytes <= 12 * 1024 * 1024);
-    return { filename: f.name, content: f.data, encoding: "base64" };
-  });
+  draft.attachments = [
+    ...(draft.attachments ?? []),
+    ...files.map((f) => {
+      requireValid(
+        typeof f.name === "string" &&
+          /^[^\\/\x00-\x1f]{1,180}$/.test(f.name) &&
+          typeof f.data === "string" &&
+          /^[A-Za-z0-9+/]*={0,2}$/.test(f.data),
+      );
+      bytes += Buffer.byteLength(f.data, "base64");
+      requireValid(bytes <= 12 * 1024 * 1024);
+      return { filename: f.name, content: f.data, encoding: "base64" };
+    }),
+  ];
   return draft;
 }
 export function outgoing(store, accounts, socket) {

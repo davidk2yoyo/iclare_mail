@@ -22,6 +22,7 @@ type Props = {
     place?: { folder: string; subject: string },
   ) => void;
   changed: () => void;
+  filters?: (id: string, rule?: string) => void;
   /** Opens the AI settings, the only place where they are changed. */
   settings: (part?: AiPart) => void;
 };
@@ -106,6 +107,7 @@ export function AgentDesk(
             open={props.open}
             mailbox={accounts.find((a) => a.id === id)!}
             changed={props.changed}
+            filters={props.filters}
             initial={handed?.text}
             automate={(text) => pass("agents", text)}
             settings={props.settings}

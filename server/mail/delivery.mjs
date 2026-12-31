@@ -1,4 +1,5 @@
 import { formatMail } from "../../src/mail-format.ts";
+import { addSignature } from "./signature.mjs";
 import { randomBytes } from "node:crypto";
 export function mailbox(value) {
   if (
@@ -72,18 +73,30 @@ export function delivery() {
         draft.inReplyTo = data.inReplyTo;
         draft.references = data.inReplyTo;
       }
-      let lines;
+      let lines, signaturePreview;
       if (data.lines !== undefined || data.includeSignature) {
-        const signature = data.includeSignature ? account.signature : "";
+        const signature = data.includeSignature
+          ? (account.signature ?? "")
+          : "";
+        const style = data.includeSignature
+          ? account.signatureStyle
+          : undefined;
         if (
           data.includeSignature &&
-          (!signature || signature !== data.expectedSignature)
+          ((!signature && !style) ||
+            signature !== (data.expectedSignature ?? "") ||
+            style?.revision !== data.expectedSignatureRevision)
         )
           throw Error("invalid");
-        const rich = formatMail(draft.text, data.lines, signature);
+        const rich = formatMail(draft.text, data.lines, style ? "" : signature);
         draft.text = rich.text;
         draft.html = rich.html;
         lines = rich.lines;
+        if (style) {
+          draft.text += signature ? "\n\n" + signature : "";
+          addSignature(draft, style);
+          signaturePreview = { text: signature, style };
+        }
       }
       const scope = data.composeId;
       if (
@@ -94,7 +107,14 @@ export function delivery() {
       const slot = scope ? id + ":" + scope : id;
       if (!pending.has(slot) && pending.size >= 128) throw Error("invalid");
       pending.set(slot, { id, account, draft, ticket, until });
-      return { from: mailbox(account.address), draft, lines, ticket, until };
+      return {
+        from: mailbox(account.address),
+        draft,
+        lines,
+        signaturePreview,
+        ticket,
+        until,
+      };
     },
     async deliver(id, account, body, socket) {
       const entry = [...pending.entries()].find(

@@ -77,6 +77,7 @@ type Props = {
   settings: (part?: AiPart) => void;
   chat: (text: string) => void;
   initialTab?: number;
+  filters?: (id: string) => void;
   /** A drawing to start from, chosen on another screen. */
   preset?: Flow;
   /** Words to turn into a drawing, said in the conversation. */
@@ -96,6 +97,7 @@ const renumber = (list: Step[]): Step[] =>
 /** Everything that happens by itself in one mailbox, in one place. */
 export function Studio({
   initialTab = 0,
+  filters,
   preset,
   tr: t,
   rows,
@@ -1024,6 +1026,11 @@ export function Studio({
     tab === 1 ? pending : view.events.filter((e) => !idle.includes(e));
   return (
     <section ref={top} className="flows">
+      {!plan && filters && (
+        <button className="outline" onClick={() => filters(id)}>
+          {t("Manage mailbox filters", "Gestionar filtros de correo")}
+        </button>
+      )}
       {!plan && (
         <div className="flowViews">
           {[

@@ -1,5 +1,15 @@
 # iClare Mail
 
+## 0.42.0 · En revisión
+
+- Avisos de llegada por cuenta y bandeja de avisos de esta sesión. La sincronización en segundo plano de cuentas IMAP guardadas usa el servicio local mientras la aplicación está abierta. En Windows se puede configurar el botón Cerrar para ocultar la ventana.
+- Cada cuenta puede usar un tema neutro, un tinte suave o un degradado, con vista previa al elegirlo.
+- Firmas HTML por remitente, con vista previa y logotipo incrustado en el mensaje. Las firmas de texto anteriores siguen disponibles.
+- Ajustes de Mis respuestas con desplazamiento y guardado accesibles, incluso en ventanas bajas.
+- Clara enlaza al filtro que guardó. Filtros muestra el origen e historial de cambios y da acceso a Automatizaciones.
+- Vista previa de imágenes adjuntas PNG, JPEG y WebP bajo demanda.
+- Libreta local por cuenta con favoritos, grupos, vCard y sugerencias en el redactor.
+
 ## 0.37.0 · Beta pública
 
 - En Mac y Linux las cuentas guardadas siguen ahí al volver a abrir la aplicación. La clave está en el Llavero de macOS o en el llavero de Linux.

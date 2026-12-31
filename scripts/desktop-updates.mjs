@@ -12,8 +12,8 @@ try {
   });
   const calls = [];
   const offer = {
-    tag: "beta-0.36.2",
-    version: "0.36.2",
+    tag: "beta-0.42.1",
+    version: "0.42.1",
     beta: true,
     es: "Actualización simulada para verificar el aviso y la descarga.",
     en: "Simulated release to test the download.",
@@ -35,7 +35,7 @@ try {
             : { history: [offer], offer, missing: false },
       });
     if (data.action === "download")
-      return route.fulfill({ json: { folder: "iClare-Mail-0.36.2-test" } });
+      return route.fulfill({ json: { folder: "iClare-Mail-0.42.1-test" } });
     return route.fulfill({ json: { opened: true } });
   });
   const button = (name) =>
