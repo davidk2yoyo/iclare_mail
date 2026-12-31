@@ -710,3 +710,32 @@ dialog.mailPanel.attachmentImage {
   border-radius: 8px;
   border: 1px solid var(--line);
 }
+
+.signatureUpload,
+.contactsPage .contactTools label:has(input[type="file"]) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.signatureUpload:focus-within,
+.contactsPage .contactTools label:has(input[type="file"]):focus-within {
+  outline: 2px solid var(--accent);
+}
+.signatureUpload input[type="file"],
+.contactsPage .contactTools input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.nativeMail .accountSyncPreference input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
