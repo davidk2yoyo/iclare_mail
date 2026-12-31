@@ -1,6 +1,6 @@
 # iClare Mail
 
-## Próxima beta
+## 0.38.0 · En preparación
 
 - Pídele un correo a Claude, Codex, Cursor o Clara. Encuentra a la persona en tu correo, pregunta si hay varias con ese nombre y te deja el mensaje listo en iClare Mail con **Enviar** y **Editar**. Nada sale sin tu clic.
 - **Ajustes → IA → Herramientas** conecta otros servicios a Clara, como Notion, Todoist, Linear, Jira, Canva, Airtable o Zapier. También cualquier servicio compatible con MCP, con su dirección y su clave, o un programa de tu equipo.
