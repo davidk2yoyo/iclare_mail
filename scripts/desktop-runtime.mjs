@@ -131,6 +131,7 @@ export const serverFiles = [
   "server/mail/tools.mjs",
   "server/mail/tool-list.mjs",
   "server/mail/mcp.mjs",
+  "server/mail/links.mjs",
   "server/mail/updates.mjs",
   "src/desktop-version.ts",
   "server/clara.mjs",

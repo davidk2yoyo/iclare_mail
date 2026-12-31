@@ -10,6 +10,8 @@ import {
   excerpt,
   history,
   inRange,
+  kitOf,
+  kitText,
   mailKey,
   mailList,
   newTalk,
@@ -261,4 +263,71 @@ test("Only the chosen account can supply an IMAP identifier, even when UIDs over
       [id + ":1:1:INBOX"],
     );
   }
+});
+test("Clara can write a new message and ask for an outside tool", () => {
+  const turn = readTurn({
+    answer: "Listo",
+    write: {
+      to: "Ricardo",
+      cc: "",
+      subject: "Reunión\ndel jueves",
+      text: "Hola, Ricardo:\n\n¿Te va bien?",
+      bcc: "otro@example.test",
+    },
+    tool: { name: "notas.find_note", input: '{"words":"vuelo"}' },
+  });
+  assert.deepEqual(turn.write, {
+    to: "Ricardo",
+    cc: "",
+    subject: "Reunión del jueves",
+    text: "Hola, Ricardo:\n\n¿Te va bien?",
+  });
+  assert.deepEqual(turn.tool, {
+    name: "notas.find_note",
+    input: { words: "vuelo" },
+  });
+  const empty = readTurn({
+    answer: "Hola",
+    write: { to: "", cc: "", subject: "", text: "" },
+    tool: { name: "", input: "" },
+  });
+  assert.equal("write" in empty || "tool" in empty, false);
+  assert.equal(
+    readTurn({ answer: "x", tool: { name: "a", input: "[1" } }).tool,
+    undefined,
+  );
+});
+test("Connected tools are listed without repeating names or hiding any", () => {
+  const link = (name, extra) => ({
+    id: name,
+    name,
+    kind: "web",
+    where: "notas.test",
+    on: true,
+    uses: [],
+    tools: ["find", "add", "wipe"].map((n) => ({
+      name: n,
+      title: n,
+      description: "Una descripción bastante larga de " + n,
+      input: "words*: string",
+      reads: n === "find",
+      use: n === "wipe" ? "off" : "ask",
+    })),
+    ...extra,
+  });
+  const kit = kitOf([
+    link("Mis Notas"),
+    link("mis notas"),
+    link("Apagada", { on: false }),
+    link("Sin entrar", { needs: "sign" }),
+  ]);
+  assert.deepEqual(
+    kit.map((x) => x.key),
+    ["mis_notas.find", "mis_notas.add", "mis_notas2.find", "mis_notas2.add"],
+  );
+  assert.match(kitText(kit, 4000, true), /find\(words\*: string\): Una/);
+  const tight = kitText(kit, 190, true);
+  assert.ok(tight.length <= 190);
+  for (const x of kit) assert.ok(tight.includes(x.key));
+  assert.equal(kitText([], 100, true), "");
 });

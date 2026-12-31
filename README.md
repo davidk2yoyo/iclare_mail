@@ -2,7 +2,11 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
-## Escritorio 0.37.0 · Beta pública
+## Escritorio 0.38.0 · Beta pública
+
+Descarga la [beta 0.38.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.38.0) o búscala en **Ajustes → Actualizaciones** con el canal Beta. Pide un correo a Claude, Codex, Cursor o Clara y te lo deja listo con **Enviar** y **Editar**. En **Ajustes → IA → Herramientas** conectas a Clara otros servicios compatibles con MCP. Falta probar cada servicio con una cuenta real. El instalador de Mac está firmado y notarizado por Apple. Los de Windows y Linux no tienen firma de editor.
+
+## Escritorio 0.37.0 · Beta anterior
 
 Descarga la [beta 0.37.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.37.0). En Mac necesitas chip Apple y macOS 13.5 o posterior. El instalador de Mac está firmado y notarizado por Apple. Los de Windows y Linux no tienen firma de editor. En Mac y Linux las cuentas guardadas siguen ahí al volver a abrir la aplicación.
 
@@ -60,7 +64,8 @@ En GitHub Actions abre la ejecución **Desktop** de la rama `main`, baja **deskt
 2. Abre la bandeja y usa **Búsqueda avanzada** (el botón junto al buscador) para buscar fuera de la lista reciente. Pulsa **V** para mover el mensaje abierto o crear su carpeta de destino. En **Filtros** revisa las coincidencias y elige si quieres incluir los mensajes que ya tienes. Los filtros actúan en la cuenta IMAP elegida mientras la aplicación está abierta.
 3. En **Ajustes → Mis respuestas** configura el estilo, las plantillas y las ausencias. **Responder** abre el editor dentro del hilo. **Redactar** abre una ventana aparte. Al enviar dispones de diez segundos para deshacer de forma predeterminada.
 4. Pulsa **Clara** para conversar al lado del correo. Pulsa **Minimizar Clara** para ganar espacio y vuelve a pulsar **Clara** para recuperar la conversación y el texto que estabas escribiendo. Puedes pedirle, por ejemplo, «¿Qué tengo pendiente?», «Organízame la bandeja en carpetas», «Busca la factura de la luz» o «Los boletines, siempre a su carpeta». Propone los cambios, quitas lo que no quieras y pulsas **Hacerlo**. **Deshacer** los revierte y **Hacerlo siempre** los convierte en filtros. En **Automatizaciones** puedes activar **Que Clara ordene lo que llega**. Funciona con la aplicación abierta. El icono junto al reloj permite ocultar la ventana sin salir.
-   En **Ajustes → IA → Otras IA** se activa la conexión para Claude, Codex, Cursor y otras aplicaciones compatibles con MCP. Copia la configuración y pégala en la aplicación elegida.
+   En **Ajustes → IA → Otras IA** se activa la conexión para Claude, Codex, Cursor y otras aplicaciones compatibles con MCP. Copia la configuración y pégala en la aplicación elegida. Después puedes pedirle, por ejemplo, «escríbele a Ricardo que confirmo el jueves». El correo aparece en iClare Mail con **Enviar** y **Editar**, y solo sale con tu clic.
+   En **Ajustes → IA → Herramientas** conectas otros servicios a Clara, como Notion, Todoist o Zapier. Clara te enseña lo que va a enviar antes de usar cada herramienta.
 5. **Mis carpetas** está debajo de **Entrada** en cada cuenta IMAP. Pulsa el título para plegar el grupo y el icono de carpeta con + para crear una. En **Ajustes → Cuentas** elige el color y añade un logo PNG, JPEG o WebP de hasta 2 MB y 16 megapíxeles. También puedes hacerlo desde la bandeja de la cuenta, con el botón junto al título de la lista. El logo se guarda en este equipo. Pulsa el primer botón de la barra superior para ocultar o mostrar carpetas. Las flechas de **Ampliar lectura** ocultan también la lista. Pulsa **Esc** para volver. Usa **Sincronizar correo**, junto a **Clara**, para actualizar.
 6. Abre **Adjuntos** y pulsa un archivo. En Windows espera **Archivo guardado** y comprueba la ruta. Si solo aparece **Descarga iniciada**, revisa Descargas. Puedes plegar tanto los adjuntos como el asistente pulsando su título.
 7. En **Ajustes → IA** está toda la configuración de IA. En **Modelo de IA** guarda tu proveedor y pulsa **Probar todas las funciones**. Si algo falla, **Copiar informe** reúne la causa sin incluir tu clave ni tus correos.

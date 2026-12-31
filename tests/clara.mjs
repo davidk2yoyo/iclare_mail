@@ -718,3 +718,113 @@ test("Desktop probe checks the selected endpoint without fetching messages or re
     [s.id],
   );
 });
+
+test("A message written by an assistant waits for the person's click", async (t) => {
+  const s = await setup(t, {
+    folders: {
+      INBOX: {
+        messages: [
+          { from: "Ricardo Pérez <ricardo@norte.test>", subject: "Reunión" },
+          { from: "Ricardo Gil <rgil@sur.test>", subject: "Presupuesto" },
+          { from: "Avisos <no-reply@ricardo.test>", subject: "Tu cuenta" },
+          { from: "Ana <ana@example.test>", subject: "Contrato" },
+        ],
+      },
+    },
+  });
+  const { token } = await s.call("mcp", { op: "on" });
+  const ask = async (name, args) => {
+    const r = await rpc(
+      s.mail,
+      token,
+      { method: "tools/call", params: { name, arguments: args } },
+      { "x-iclare-client": "Claude" },
+    );
+    const { result } = await r.json();
+    return result.isError ? result.content[0].text : result.structuredContent;
+  };
+  // Two people share the name. An automatic sender is not one of them.
+  const both = await ask("find_people", { name: "ricardo" });
+  assert.deepEqual(both.people.map((p) => p.address).sort(), [
+    "rgil@sur.test",
+    "ricardo@norte.test",
+  ]);
+  assert.match(both.note, /Ask the user/);
+  const [one] = (await ask("find_people", { name: "Perez" })).people;
+  assert.equal(one.address, "ricardo@norte.test");
+  assert.equal(one.name, "Ricardo Pérez");
+  assert.equal((await ask("find_people", { name: "Nadie" })).people.length, 0);
+
+  const message = {
+    to: one.address,
+    subject: "Reunión del jueves",
+    text: "Hola, Ricardo. ¿Te va bien el jueves a las 10?",
+    ready: true,
+  };
+  assert.match(
+    await ask("create_draft", { ...message, text: "Nos vemos [PENDIENTE]" }),
+    /gaps/,
+  );
+  const draft = await ask("create_draft", message);
+  assert.match(draft.status, /not been sent/);
+  let { items } = await s.call("outgoing", { op: "waiting" });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].by, "Claude");
+  assert.equal(items[0].subject, message.subject);
+  // The assistant may improve its own text, still without sending.
+  await ask("create_draft", { ...message, draft: draft.draft, text: "Mejor." });
+  ({ items } = await s.call("outgoing", { op: "waiting" }));
+  assert.equal(items.length, 1);
+  const { id, key } = items[0];
+  const form = await s.call("outgoing", { id, op: "get", composeId: key });
+  assert.equal(form.text, "Mejor.");
+  assert.match(
+    (await ask("draft_status", { draft: key })).status,
+    /has not pressed Send/,
+  );
+  assert.equal(s.sent.length, 0);
+
+  // Send, change of mind, and the card is back.
+  const go = { id, op: "send", composeId: key, form, at: 0, card: true };
+  await s.call("outgoing", { ...go, delay: 60 });
+  assert.equal((await s.call("outgoing", { op: "waiting" })).items.length, 0);
+  assert.match((await ask("draft_status", { draft: key })).status, /scheduled/);
+  assert.match(
+    await ask("create_draft", { ...message, draft: key }),
+    /Do not replace/,
+  );
+  await s.call("outgoing", { id, op: "undo", composeId: key });
+  assert.equal((await s.call("outgoing", { op: "waiting" })).items.length, 1);
+  // Once the person edits it, it is theirs.
+  await s.call("outgoing", {
+    id,
+    op: "save",
+    composeId: key,
+    form: { ...form, text: "Lo cambio yo." },
+  });
+  assert.equal((await s.call("outgoing", { op: "waiting" })).items.length, 0);
+  assert.match(
+    await ask("create_draft", { ...message, draft: key }),
+    /edited by the person/,
+  );
+  // Another program cannot pass for Clara.
+  await rpc(
+    s.mail,
+    token,
+    {
+      method: "tools/call",
+      params: { name: "create_draft", arguments: message },
+    },
+    { "x-iclare-client": "Clara" },
+  );
+  ({ items } = await s.call("outgoing", { op: "waiting" }));
+  assert.equal(items[0].by, "Clara (MCP)");
+  // An assistant without that permission cannot leave anything ready.
+  await s.call("mcp", { op: "set", draft: false });
+  const refused = await rpc(s.mail, token, {
+    method: "tools/call",
+    params: { name: "create_draft", arguments: message },
+  });
+  assert.match(JSON.stringify(await refused.json()), /Unknown tool/);
+  assert.equal(s.sent.length, 0);
+});

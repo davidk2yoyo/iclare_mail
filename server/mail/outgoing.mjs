@@ -70,18 +70,37 @@ export function envelope(id, a, data) {
 }
 export function outgoing(store, accounts, socket) {
   const active = new Set(),
-    wake = new Map();
+    wake = new Map(),
+    ready = new Map();
   const nextTime = (s) =>
     Math.min(
       ...s.items.filter((i) => i.state === "scheduled").map((i) => i.at),
     );
   const load = (id) =>
     store.feature("outgoing", id) ?? { items: [], contacts: [] };
+  // What an assistant left ready. The text stays in the store until asked for.
+  const asked = (s) =>
+    s.items
+      .filter((i) => i.ask && i.state === "draft" && i.expires > Date.now())
+      .map(({ key, by, at, subject }) => ({ key, by, at, subject }));
   const save = (id, state) => {
     store.writeFeature("outgoing", id, state, 30 * day);
     wake.set(id, nextTime(state));
+    ready.set(id, asked(state));
   };
-  function run(b) {
+  /** Mail waiting for the person to press Send. */
+  function waiting() {
+    const items = [];
+    for (const [id, a] of accounts) {
+      if (a.kind !== "smtp") continue;
+      if (!ready.has(id)) ready.set(id, asked(load(id)));
+      for (const i of ready.get(id)) items.push({ ...i, id });
+    }
+    return { items: items.sort((x, y) => x.at - y.at) };
+  }
+  /** `by` is set only when an assistant writes. The person's own edits clear it. */
+  function run(b, by) {
+    if (b.op === "waiting") return waiting();
     const { id, op, composeId: key } = b,
       a = accounts.get(id);
     requireValid(a?.kind === "smtp");
@@ -91,17 +110,27 @@ export function outgoing(store, accounts, socket) {
     if (op === "list")
       return {
         contacts: s.contacts,
-        items: s.items.map(({ key, state, at, subject }) => ({
+        items: s.items.map(({ key, state, at, subject, by, ask }) => ({
           key,
           state,
           at,
           subject,
+          ...(by ? { by } : {}),
+          ...(ask ? { ask } : {}),
         })),
       };
     requireValid(typeof key === "string" && uid.test(key));
     if (op === "get") {
       requireValid(item?.state === "draft");
       return item.form;
+    }
+    // "Not now": it stays in Drafts and stops asking.
+    if (op === "later") {
+      if (item?.ask) {
+        delete item.ask;
+        save(id, s);
+      }
+      return {};
     }
     if (op === "undo") {
       requireValid(item?.state === "scheduled" && item.at > Date.now());
@@ -136,8 +165,12 @@ export function outgoing(store, accounts, socket) {
       at: Date.now(),
       form,
       expires: Date.now() + 14 * day,
+      ...(by && op === "save" ? { by, ask: b.ask === true } : {}),
     };
     if (op === "send") {
+      // Undoing brings the same card back.
+      if (item?.by && b.card === true)
+        Object.assign(next, { by: item.by, ask: true });
       requireValid(
         Number.isInteger(b.delay) &&
           b.delay >= 1 &&
@@ -176,6 +209,7 @@ export function outgoing(store, accounts, socket) {
       const draft = item.draft;
       // Persist the uncertain state BEFORE the first network write. Never replay it.
       item.state = "verify";
+      delete item.ask;
       delete item.draft;
       delete item.form;
       item.expires = now + 7 * day;
@@ -237,5 +271,7 @@ export function outgoing(store, accounts, socket) {
       }
     }
   }
-  return { run, tick };
+  /** Contacts and states, for the assistant. */
+  const peek = (id) => run({ id, op: "list" });
+  return { run, tick, peek, drop: (id) => ready.delete(id) };
 }

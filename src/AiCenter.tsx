@@ -19,11 +19,12 @@ import {
   type Tr,
 } from "./AiSession";
 import { ClaraConnect } from "./ClaraConnect";
+import { ClaraTools } from "./ClaraTools";
 import { ClaraSettings, claraAuto } from "./ClaraSettings";
 import { request, type Account, type Status } from "./MailConnections";
 import "./ai-center.css";
 /** Sections that only exist in the installed app. */
-export type AiPart = "clara" | "connect";
+export type AiPart = "clara" | "tools" | "connect";
 const links = {
   nebius: "https://tokenfactory.nebius.com/project/api-keys",
   ollama: "https://ollama.com/settings/keys",
@@ -416,6 +417,19 @@ export function AiCenter({
             {native && (
               <button
                 disabled={busy}
+                aria-pressed={part === "tools"}
+                onClick={() => visit("tools")}
+              >
+                <I name="plug-connected" />
+                <span>
+                  <b>{tr("Tools", "Herramientas")}</b>
+                  <span>Notion, Todoist, Zapier…</span>
+                </span>
+              </button>
+            )}
+            {native && (
+              <button
+                disabled={busy}
                 aria-pressed={part === "connect"}
                 onClick={() => visit("connect")}
               >
@@ -484,6 +498,10 @@ export function AiCenter({
             replies={replies}
             changed={() => setAuto(claraAuto(mailbox ?? ""))}
           />
+        ) : part === "tools" ? (
+          <div className="glass claraPane">
+            <ClaraTools tr={tr} />
+          </div>
         ) : part === "connect" ? (
           <div className="glass claraPane">
             <ClaraConnect tr={tr} accounts={accounts} />
