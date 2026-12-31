@@ -218,6 +218,7 @@ export async function imapWork(client, previous, operation, size = 20) {
   if (operation?.watch) {
     if (!client.capabilities.has("IDLE")) return { available: false };
     await client.mailboxOpen("INBOX", { readOnly: true });
+    if (operation.signal?.aborted) return { available: true, changed: false };
     return await new Promise((resolve) => {
       const done = (changed) => {
         clearTimeout(timer);

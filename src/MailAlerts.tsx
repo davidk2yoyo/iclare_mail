@@ -102,23 +102,32 @@ export function useMailAlerts(
   }, [items, time]);
   useEffect(() => {
     let stop = false;
-    const timers: number[] = [];
+    const controller = new AbortController();
+    const timers = new Set<number>();
     async function watch(id: string) {
       let delay = 15000;
       try {
         const res = await request<{ changed: boolean; available: boolean }>(
           "watch",
           { id },
+          controller.signal,
         );
         if (stop || !res.available) return;
         if (res.changed) await latest.current(id);
         delay = 1500;
       } catch {}
-      if (!stop) timers.push(window.setTimeout(() => void watch(id), delay));
+      if (!stop) {
+        const timer = window.setTimeout(() => {
+          timers.delete(timer);
+          void watch(id);
+        }, delay);
+        timers.add(timer);
+      }
     }
     auto.slice(0, 4).forEach((id) => void watch(id));
     return () => {
       stop = true;
+      controller.abort();
       timers.forEach(clearTimeout);
     };
   }, [auto.join(",")]);

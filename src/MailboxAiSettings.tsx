@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { preferred, readers } from "./desktop-memory";
 import { Mail, ShieldCheck } from "lucide-react";
 import { AiCenter, type AiPart } from "./AiCenter";
 import { AiSession, useAi, type Tr, errorText } from "./AiSession";
@@ -16,8 +17,11 @@ type Props = {
 };
 export function MailboxAiSettings(props: Props) {
   const { tr: t } = props;
-  const [accounts, set] = useState<Account[]>();
-  const [id, pick] = useState("");
+  const [accounts, set] = useState<Account[] | undefined>(readers);
+  const [id, pick] = useState(
+    () => (accounts && preferred(accounts)?.id) || "",
+  );
+  const selection = useRef(false);
   const [failed, fail] = useState(false);
   useEffect(() => {
     let live = true;
@@ -25,8 +29,11 @@ export function MailboxAiSettings(props: Props) {
       (s) => {
         if (!live) return;
         const list = s.accounts.filter((a) => a.kind !== "smtp");
-        const active = localStorage.getItem("mail.active");
-        pick(list.find((a) => a.id === active)?.id ?? list[0]?.id ?? "");
+        pick((current) =>
+          selection.current && (!current || list.some((a) => a.id === current))
+            ? current
+            : (preferred(list)?.id ?? ""),
+        );
         set(list);
       },
       () => {
@@ -49,7 +56,7 @@ export function MailboxAiSettings(props: Props) {
       </p>
     );
   return (
-    <AiSession key={id} mailbox={id || undefined}>
+    <AiSession key={id} mailbox={id || undefined} settings>
       <Editor
         {...props}
         accounts={accounts}
@@ -66,6 +73,7 @@ export function MailboxAiSettings(props: Props) {
           )
             return;
           props.onEdit(false, false);
+          selection.current = true;
           pick(v);
         }}
       />
@@ -132,7 +140,7 @@ function Editor({
           {t("Configure AI for", "Configurar IA para")}
           <select
             value={mailbox ?? ""}
-            disabled={busy || saving || pending}
+            disabled={busy || saving}
             onChange={(e) => pick(e.target.value)}
           >
             <option value="">{t("This device", "Este equipo")}</option>
@@ -187,6 +195,7 @@ function Editor({
     <AiCenter
       key={String(!!own)}
       native
+      mailboxes={accounts}
       {...rest}
       scopeControl={controls}
       tr={t}

@@ -1,3 +1,4 @@
+import { memory, preferred, readers } from "./desktop-memory";
 import { useState, useEffect } from "react";
 import { Plus, History, Save, Sparkles } from "lucide-react";
 import { request, type Status } from "./MailConnections";
@@ -58,18 +59,20 @@ export function exportSettings(value: Preferences) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function MyReplies({ tr }: { tr: Tr }) {
-  const [accounts, set] = useState<Status["accounts"]>([]),
-    [id, pick] = useState("");
+  const [accounts, set] = useState<Status["accounts"]>(() => readers() ?? []),
+    [id, pick] = useState(() => preferred(accounts)?.id ?? "");
   useEffect(() => {
-    void request<Status>("status").then((s) => {
-      const list = s.accounts.filter((a) => a.kind !== "smtp");
-      set(list);
-      pick(
-        list.find((a) => a.id === localStorage.getItem("mail.active"))?.id ??
-          list[0]?.id ??
-          "",
-      );
-    });
+    void request<Status>("status")
+      .then((s) => {
+        const list = s.accounts.filter((a) => a.kind !== "smtp");
+        set(list);
+        pick(
+          (current) =>
+            preferred(list, current || localStorage.getItem("mail.active"))
+              ?.id ?? "",
+        );
+      })
+      .catch(() => {});
   }, []);
   return (
     <div className="replySettings">
@@ -111,8 +114,10 @@ export const typeNames = (tr: Tr) => [
 ];
 function Settings({ id, tr }: { id: string; tr: Tr }) {
   const initial = useReplies(id),
-    [data, update] = useState<Saved>(),
-    [v, set] = useState(empty),
+    [data, update] = useState<Saved | undefined>(
+      () => memory.settings(id)?.replies,
+    ),
+    [v, set] = useState(() => data?.current ?? empty),
     [index, pick] = useState(0),
     [msg, note] = useState(""),
     [tab, select] = useState(0);
@@ -126,7 +131,10 @@ function Settings({ id, tr }: { id: string; tr: Tr }) {
     [task, taskSet] = useState<string>("reply");
   const { profile, invoke } = useAi();
   useEffect(() => {
-    if (initial) {
+    if (
+      initial &&
+      (!data || (v === data.current && initial.revision !== data.revision))
+    ) {
       update(initial);
       set(initial.current);
     }

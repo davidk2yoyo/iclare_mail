@@ -1,3 +1,4 @@
+import { memory } from "./desktop-memory";
 import { request } from "./MailConnections";
 import type { Tr } from "./AiSession";
 export async function readMailbox<T>(
@@ -95,4 +96,18 @@ export function reason(e: unknown, tr: Tr) {
         "No se pudo completar la solicitud. Revisa la conexión.",
       );
   }
+}
+
+// A switch of the selected mailbox must not start a second sync for the same
+// account. Never share sends, approvals, edits or connection attempts.
+const running = new Map<string, Promise<unknown>>();
+export function syncMailbox(id: string, current: () => boolean) {
+  const key = memory.generation + ":" + id;
+  const existing = running.get(key);
+  if (existing) return existing;
+  const result = readMailbox("sync", { id }, current).finally(() =>
+    running.delete(key),
+  );
+  running.set(key, result);
+  return result;
 }

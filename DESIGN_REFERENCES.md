@@ -1,6 +1,10 @@
 # Design references
 
 
+## 0.43 · Navegación sin conexión
+
+Se conserva el patrón de cuenta visible de la versión 0.42. Durante una actualización, la lista guardada y el selector se mantienen en pantalla. El indicador de sincronización permanece en la barra y la línea de correo guardado muestra el estado sin conexión. Las capturas de prueba usan cuentas ficticias.
+
 ## 0.42 · Firmas y cuentas
 
 [Plain](https://mobbin.com/screens/e69602bb-3325-4126-add6-392a3cb35636?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) muestra la firma y la acción de guardar en el mismo bloque. [GoDaddy](https://mobbin.com/screens/ad844b1b-8ba7-4310-91f9-192b8a8514e3?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) muestra cómo separar el contenido editable de una muestra. En iClare Mail, la vista previa se genera a partir del editor y conserva el contexto de la dirección remitente, siguiendo el patrón de cuenta de [Attio](https://mobbin.com/screens/2506b870-d047-46f9-b6b8-f3e88e4f1e54?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp).
