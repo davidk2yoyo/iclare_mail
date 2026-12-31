@@ -284,16 +284,16 @@ export function mailFilters(store, accounts, cache, socket) {
       }
     }
   }
-  async function run(b, inspect) {
+  async function run(b, inspect, source) {
     const { id, op } = b,
       s = get(id);
     if (op === "list" && s.rules.some((r) => r.target && !r.paused)) {
-      const all = await call(id, { kind: "folders" });
-      for (const r of s.rules)
+      const all = await call(id, { kind: "folders" }).catch(() => undefined);
+      for (const r of all ? s.rules : [])
         if (
           !r.paused &&
           r.target &&
-          !all.some((f) => f.path === r.target.path && !f.closed)
+          !all?.some((f) => f.path === r.target.path && !f.closed)
         ) {
           r.paused = true;
           r.error = "destination";
@@ -301,6 +301,23 @@ export function mailFilters(store, accounts, cache, socket) {
         }
     }
     const rule = s.rules.find((r) => r.id === b.rule);
+    function record(action, r) {
+      s.changes = [
+        {
+          id: randomUUID(),
+          at: Date.now(),
+          rule: r.id,
+          action,
+          name:
+            r.input.name ||
+            r.input.move ||
+            r.input.from ||
+            r.input.subject ||
+            "",
+        },
+        ...(s.changes ?? []),
+      ].slice(0, 150);
+    }
     if (op === "preview") {
       const input = validate(b.input);
       const target = await destination(id, input);
@@ -352,6 +369,8 @@ export function mailFilters(store, accounts, cache, socket) {
       );
       const r = {
         id: rule?.id ?? randomUUID(),
+        source: rule ? rule.source : source,
+        created: rule?.created ?? Date.now(),
         input,
         target,
         epoch: batch.epoch,
@@ -363,6 +382,7 @@ export function mailFilters(store, accounts, cache, socket) {
         assert(s.rules.length < 100, "quota");
         s.rules.push(r);
       }
+      record(rule ? "updated" : "created", r);
       if (b.apply === true && batch.ids.length) await apply(id, s, r, batch);
     } else if (op === "undo") {
       const e = s.events.find((e) => e.key === b.key);
@@ -403,11 +423,16 @@ export function mailFilters(store, accounts, cache, socket) {
         assert([1, -1].includes(b.step) && s.rules[j]);
         [s.rules[i], s.rules[j]] = [s.rules[j], s.rules[i]];
       } else throw Error("invalid");
+      record(op, rule);
     }
     if (op !== "list" && op !== "history") save(id, s);
+    return registry(id, s);
+  }
+  function registry(id, s = get(id)) {
     return {
       persistent: durable(id),
       rules: s.rules,
+      changes: s.changes ?? [],
       events: s.events.map(({ undo, ...e }) => e),
     };
   }
@@ -441,6 +466,7 @@ export function mailFilters(store, accounts, cache, socket) {
   }
   return {
     run,
+    registry,
     sync,
     restored,
     isRestored: (id, epoch, uid) =>

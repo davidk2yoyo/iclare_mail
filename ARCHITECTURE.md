@@ -1,5 +1,11 @@
 # Architecture and storage decision
 
+## Desktop 0.42 · Arrivals, signatures and address books
+
+The local gateway captures unread IMAP arrivals before filters move them. It compares UIDs within the same UID validity and keeps notices only for the running process. Saved IMAP accounts can sync in small parallel batches behind mailbox locks. The desktop webview checks the notices and requests system popups when permissions allow. Windows can hide the main window while leaving its service running.
+
+Signature HTML is projected onto an allowlist. PNG logos are attached by content ID, with a plain-text alternative and an exact signature revision checked during review. Contacts for saved accounts use the protected feature store and temporary accounts use memory. A sending identity uses the inbox's address book when the address matches one inbox.
+
 ## Desktop 0.36.1 · Reading and destructive actions
 
 The conversation list follows message identifiers and references within the active account and loaded result set. Prefix stripping only changes display text. Snippets are plain text and respect list privacy. HTML mail remains a bounded tree projected onto supported elements, with constrained numeric dimensions and remote images gated by the existing policy. Clara uses the same account-scoped reply and approval path.

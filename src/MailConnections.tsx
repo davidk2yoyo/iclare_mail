@@ -1,3 +1,11 @@
+import { SignaturePreview } from "./SignaturePreview";
+import {
+  logoLimit,
+  plainSignatureHTML,
+  signatureLimit,
+  signatureMarkup,
+  type SignatureStyle,
+} from "./signature";
 import { clearChats } from "./MailChat";
 import { MailboxLogo, MailboxMark } from "./MailboxLogo";
 import { useState, useEffect, useRef } from "react";
@@ -21,7 +29,11 @@ import {
 } from "./MailAccountForm";
 import "./mail-connections.css";
 import { nativeHeaders } from "./launch";
-import { MailboxColor, useMailboxColors } from "./MailboxColor";
+import {
+  AppearancePicker,
+  MailboxColor,
+  useMailboxColors,
+} from "./MailboxColor";
 
 const kinds = ["gmail", "microsoft", "imap", "pop", "smtp"] as const;
 type Kind = (typeof kinds)[number];
@@ -42,6 +54,9 @@ const methods = {
 export type Account = {
   aiInbox?: string;
   signature?: string;
+  signatureStyle?: SignatureStyle;
+  backgroundSync?: boolean;
+  syncErrorAt?: number;
   full?: boolean;
   remember?: boolean;
   until?: number;
@@ -772,6 +787,47 @@ export function MailConnections({
                   onChange={(hex) => change(account.id, hex)}
                 />
                 <MailboxLogo key={account.id} id={account.id} tr={tr} />
+                <AppearancePicker
+                  key={account.id}
+                  id={account.id}
+                  color={color(account.id, incoming.indexOf(account))}
+                  tr={tr}
+                />
+                {account.kind === "imap" && (
+                  <label className="accountSyncPreference">
+                    <input
+                      type="checkbox"
+                      checked={account.backgroundSync !== false}
+                      onChange={async (e) => {
+                        try {
+                          set(
+                            await request<Status>("sync-preference", {
+                              id: account.id,
+                              enabled: e.target.checked,
+                            }),
+                          );
+                          localStorage.removeItem("manualSync:" + account.id);
+                        } catch {
+                          warn(
+                            tr(
+                              "Could not change sync settings.",
+                              "No se pudo cambiar la sincronización.",
+                            ),
+                          );
+                        }
+                      }}
+                    />
+                    {tr("Automatic sync", "Sincronización automática")}
+                  </label>
+                )}
+                {!!account.syncErrorAt && (
+                  <p role="status">
+                    {tr(
+                      "The last background sync failed. Your saved mail is still available.",
+                      "La última sincronización en segundo plano falló. Tus correos guardados siguen disponibles.",
+                    )}
+                  </p>
+                )}
               </div>
             )}
             {native && (smtp || sender) && (
@@ -1039,7 +1095,68 @@ function SignatureSettings({
   tr: Tr;
   saved: (s: Status) => void;
 }) {
-  const [value, edit] = useState(account.signature ?? "");
+  const [html, format] = useState(!!account.signatureStyle?.html);
+  const [value, edit] = useState(
+    account.signatureStyle?.html || account.signature || "",
+  );
+  const [logo, setLogo] = useState(account.signatureStyle?.logo);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  function insert(tag: "strong" | "em" | "br") {
+    const field = editor.current;
+    if (!field) return;
+    const { selectionStart: start, selectionEnd: end } = field;
+    const snippet =
+      tag === "br"
+        ? "<br>"
+        : "<" + tag + ">" + value.slice(start, end) + "</" + tag + ">";
+    if (value.length + snippet.length - (end - start) > signatureLimit) return;
+    edit(value.slice(0, start) + snippet + value.slice(end));
+    requestAnimationFrame(() => {
+      field.focus();
+      const point =
+        tag !== "br" && start === end
+          ? start + tag.length + 2
+          : start + snippet.length;
+      field.setSelectionRange(point, point);
+    });
+  }
+  const plain = html ? signatureMarkup(value).text : value.trim();
+  const content = html ? value : plainSignatureHTML(value.trim());
+  const original = account.signatureStyle?.html || account.signature || "";
+  async function chooseLogo(file?: File) {
+    if (!file) return;
+    report("");
+    wait(true);
+    let image: ImageBitmap | undefined;
+    try {
+      if (
+        !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+        file.size > 2097152
+      )
+        throw Error();
+      image = await createImageBitmap(file);
+      const ratio = Math.min(1, 360 / image.width, 180 / image.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * ratio));
+      canvas.height = Math.max(1, Math.round(image.height * ratio));
+      canvas
+        .getContext("2d")!
+        .drawImage(image, 0, 0, canvas.width, canvas.height);
+      const encoded = canvas.toDataURL("image/png").split(",")[1];
+      if (!encoded || encoded.length > logoLimit) throw Error();
+      setLogo(encoded);
+    } catch {
+      report(
+        tr(
+          "Choose a smaller PNG, JPEG or WebP logo.",
+          "Elige un logo PNG, JPEG o WebP más pequeño.",
+        ),
+      );
+    } finally {
+      image?.close();
+      wait(false);
+    }
+  }
   const { profile, invoke } = useAi();
   const [idea, suggest] = useState("");
   async function improve() {
@@ -1074,7 +1191,7 @@ function SignatureSettings({
         await invoke("write", {
           task: "signature",
           language: tr("en", "es") as "en" | "es",
-          text: value,
+          text: plain,
         })
       ).trim();
       if (!next || next.length > 1500) throw Error("large");
@@ -1090,15 +1207,18 @@ function SignatureSettings({
   async function save() {
     wait(true);
     try {
-      saved(
-        await request<Status>("signature", {
-          id: account.id,
-          signature: value,
-        }),
-      );
-      edit(value.trim());
+      const response = await request<Status>("signature", {
+        id: account.id,
+        signature: plain,
+        style:
+          (html || logo) && (plain || logo) ? { html: content, logo } : null,
+      });
+      const current = response.accounts.find((a) => a.id === account.id);
+      saved(response);
+      format(!!current?.signatureStyle?.html);
+      edit(current?.signatureStyle?.html || current?.signature || "");
       report(
-        value.trim()
+        plain || logo
           ? tr("Signature saved.", "Firma guardada.")
           : tr("Signature removed.", "Firma eliminada."),
       );
@@ -1125,7 +1245,72 @@ function SignatureSettings({
               "Disponible hasta cerrar la aplicación.",
             )}
       </p>
+      <div className="signatureModes">
+        <button
+          type="button"
+          className="outline"
+          aria-pressed={!html}
+          onClick={() => {
+            if (html) {
+              edit(plain);
+              format(false);
+            }
+          }}
+        >
+          {tr("Text", "Texto")}
+        </button>
+        <button
+          type="button"
+          className="outline"
+          aria-pressed={html}
+          onClick={() => {
+            if (!html) {
+              edit(plainSignatureHTML(value));
+              format(true);
+            }
+          }}
+        >
+          HTML
+        </button>
+        <label className="signatureUpload">
+          {tr("Upload logo", "Subir logo")}
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              void chooseLogo(file);
+            }}
+          />
+        </label>
+        {logo && (
+          <button type="button" onClick={() => setLogo(undefined)}>
+            {tr("Remove logo", "Quitar logo")}
+          </button>
+        )}
+      </div>
+      {html && (
+        <div className="signatureModes">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => insert("strong")}
+          >
+            <b>{tr("Bold", "Negrita")}</b>
+          </button>
+          <button type="button" disabled={busy} onClick={() => insert("em")}>
+            <em>{tr("Italic", "Cursiva")}</em>
+          </button>
+          <button type="button" disabled={busy} onClick={() => insert("br")}>
+            {tr("Line break", "Salto de línea")}
+          </button>
+        </div>
+      )}
       <textarea
+        ref={editor}
+        spellCheck={!html}
         aria-label={tr("Signature", "Firma")}
         placeholder={tr(
           "Your name, role and contact information",
@@ -1133,7 +1318,7 @@ function SignatureSettings({
         )}
         rows={4}
         disabled={busy}
-        maxLength={1500}
+        maxLength={html ? signatureLimit : 1500}
         value={value}
         onChange={(e) => {
           edit(e.target.value);
@@ -1141,6 +1326,15 @@ function SignatureSettings({
           report("");
         }}
       />
+      {(plain || logo) && (
+        <div className="signatureReview">
+          <small>{tr("Preview", "Vista previa")}</small>
+          <SignaturePreview
+            text={plain}
+            style={{ html: content, logo, revision: "" }}
+          />
+        </div>
+      )}
       {idea && (
         <section className="signatureIdea">
           <b>{tr("Suggested signature", "Firma sugerida")}</b>
@@ -1149,7 +1343,7 @@ function SignatureSettings({
             type="button"
             className="primary"
             onClick={() => {
-              edit(idea);
+              edit(html ? plainSignatureHTML(idea) : idea);
               suggest("");
             }}
           >
@@ -1163,7 +1357,7 @@ function SignatureSettings({
       <button
         type="button"
         className="outline"
-        disabled={busy || !value.trim()}
+        disabled={busy || !plain}
         onClick={improve}
       >
         <Sparkles size={15} />
@@ -1171,10 +1365,16 @@ function SignatureSettings({
       </button>
       <button
         className="outline"
-        disabled={busy || !!idea || value.trim() === (account.signature ?? "")}
+        disabled={
+          busy ||
+          !!idea ||
+          (value.trim() === original &&
+            logo === account.signatureStyle?.logo &&
+            html === !!account.signatureStyle?.html)
+        }
         onClick={save}
       >
-        {value.trim()
+        {plain || logo
           ? tr("Save signature", "Guardar firma")
           : tr("Remove signature", "Eliminar firma")}
       </button>

@@ -445,3 +445,297 @@ dialog.mailPanel.deleteReview {
 .mailDocument :is(h1, h2, h3) {
   text-wrap: balance;
 }
+
+.signatureModes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 14px 0 9px;
+}
+.signatureModes [aria-pressed="true"] {
+  background: var(--hover);
+  color: var(--accent);
+}
+.signatureUpload {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.signatureUpload input {
+  max-width: min(230px, 100%);
+}
+.signatureReview {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--solid);
+}
+.signatureCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.signatureCard img {
+  max-width: min(180px, 100%);
+  max-height: 90px;
+  object-fit: contain;
+}
+
+.accountLooks {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 8px;
+}
+.accountLook {
+  display: grid;
+  gap: 6px;
+  text-align: start;
+  background: var(--solid);
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.accountLook[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.accountLook > span {
+  border-radius: 5px;
+  height: 26px;
+  background: color-mix(in srgb, var(--mailbox) 18%, var(--solid));
+}
+.accountLook[data-look="plain"] > span {
+  background: var(--hover);
+}
+.accountLook[data-look="gradient"] > span {
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--mailbox) 48%, var(--solid)),
+    var(--solid)
+  );
+}
+.nativeMail .liveMail.tintedMail[data-look="plain"] {
+  --tint: var(--solid);
+}
+.nativeMail .liveMail.tintedMail[data-look="gradient"] .liveBar {
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--mailbox) 16%, var(--solid)),
+    var(--solid) 75%
+  );
+}
+.accountSyncPreference {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.arrivalBell {
+  position: relative;
+}
+.arrivalBell sup {
+  position: absolute;
+  inset: 0 0 auto auto;
+  padding: 1px 4px;
+  border-radius: 10px;
+  color: white;
+  background: var(--accent);
+  font-size: 10px;
+}
+.arrivalCenter .arrivalItem {
+  display: flex;
+  width: 100%;
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
+  text-align: start;
+}
+.arrivalCenter .arrivalItem span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.arrivalCenter .arrivalItem small {
+  display: block;
+}
+
+.nativeMail .contactsPage {
+  padding: clamp(12px, 2.5vw, 32px);
+}
+.contactsPage h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.contactTools,
+.contactTools label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.contactTools {
+  margin-block: 12px;
+}
+.contactTools :is(button, input, select),
+.contactsPage select {
+  padding: 8px 10px;
+  border-radius: 9px;
+}
+.contactGrid {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 1.2fr);
+}
+.contactList,
+.contactForm,
+.contactImport {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--solid);
+}
+.contactList > button,
+.contactList details button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  border-radius: 9px;
+  padding: 9px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.contactList button[aria-pressed="true"],
+.contactList button:hover {
+  background: var(--hover);
+}
+.contactList small {
+  display: block;
+  color: var(--mid);
+}
+.contactForm,
+.contactForm label:has(input:not([type="checkbox"])) {
+  display: grid;
+  gap: 7px;
+}
+.contactForm input:not([type="checkbox"]),
+.contactTools input[type="search"] {
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.contactForm .contactTools {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .contactGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .contactGrid:has(.contactForm) .contactList {
+    max-height: 28dvh;
+    overflow: auto;
+  }
+}
+
+dialog.mailPanel.attachmentImage {
+  width: min(820px, 96vw);
+}
+.attachmentImage > img {
+  display: block;
+  max-width: 100%;
+  max-height: 65dvh;
+  margin: 12px auto;
+  object-fit: contain;
+}
+
+@media (max-width: 370px) {
+  .nativeMail .nativeHeader {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .nativeMail .nativeHeader .nativeOptions {
+    gap: 4px;
+  }
+  .nativeMail .nativeHeader :is(button, select) {
+    padding-inline: 6px;
+  }
+  .nativeMail .nativeHeader .nativeBrand {
+    font-size: 15px;
+  }
+  .nativeMail .nativeHeader .backToMail svg:nth-child(2) {
+    display: none;
+  }
+}
+
+.filterCenter .filterItem:has(.ruleActions) {
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.filterCenter :is(.ruleHeading, .ruleActions) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.filterCenter .ruleHeading {
+  justify-content: space-between;
+}
+.filterCenter .ruleStatus {
+  padding: 2px 8px;
+  border-radius: 100px;
+  color: var(--accent);
+  background: var(--hover);
+  font-size: 12px;
+}
+.filterCenter .ruleStatus[data-paused="true"] {
+  color: var(--mid);
+}
+.filterCenter .ruleActions {
+  margin-top: 8px;
+}
+.nativeMail .filterCenter .filterItem .ruleActions button {
+  margin: 0;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+
+.signatureUpload,
+.contactsPage .contactTools label:has(input[type="file"]) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+.signatureUpload:focus-within,
+.contactsPage .contactTools label:has(input[type="file"]):focus-within {
+  outline: 2px solid var(--accent);
+}
+.signatureUpload input[type="file"],
+.contactsPage .contactTools input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.nativeMail .accountSyncPreference input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}

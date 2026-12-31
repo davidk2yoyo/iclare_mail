@@ -1,5 +1,10 @@
 # Design references
 
+
+## 0.42 · Firmas y cuentas
+
+[Plain](https://mobbin.com/screens/e69602bb-3325-4126-add6-392a3cb35636?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) muestra la firma y la acción de guardar en el mismo bloque. [GoDaddy](https://mobbin.com/screens/ad844b1b-8ba7-4310-91f9-192b8a8514e3?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) muestra cómo separar el contenido editable de una muestra. En iClare Mail, la vista previa se genera a partir del editor y conserva el contexto de la dirección remitente, siguiendo el patrón de cuenta de [Attio](https://mobbin.com/screens/2506b870-d047-46f9-b6b8-f3e88e4f1e54?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp).
+
 ## 0.36.1 · Lector y cuentas
 
 En [Superhuman Mail](https://mobbin.com/screens/924681d4-6798-4199-8f93-7abe8f17b0bc?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) observamos cómo mantener las respuestas junto al mensaje y distinguir a cada participante. En iClare el historial se despliega bajo el asunto y Clara propone un borrador editable. [Mailchimp](https://mobbin.com/screens/28e8de1d-d7cc-4059-b4ce-bfc226084bdd?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) sirvió de referencia para separar bloques del mensaje. De [Bonsai](https://mobbin.com/screens/e7a8c6c9-efdd-474c-a749-c0fd9695acfb?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp) tomamos la separación entre identidad de la conexión, estado y acciones. Las imágenes de validación usan datos de prueba propios.

@@ -1,3 +1,5 @@
+import { SignaturePreview } from "./SignaturePreview";
+import type { SignatureStyle } from "./signature";
 import { WindowFrame, framed } from "./WindowFrame";
 import { useOutbox } from "./LiveOutbox";
 import { ExternalLink } from "lucide-react";
@@ -37,6 +39,7 @@ export type Draft = {
   text: string;
 };
 type Preview = {
+  signaturePreview?: { text: string; style: SignatureStyle };
   lines?: Run[][];
   ticket: string;
   from: string;
@@ -89,6 +92,9 @@ export function LiveComposer({
     : undefined;
   const signature =
     form.personalSignature || accounts.find((a) => a.id === form.id)?.signature;
+  const signatureStyle = form.personalSignature
+    ? undefined
+    : accounts.find((a) => a.id === form.id)?.signatureStyle;
   const out = useOutbox(
     native,
     form,
@@ -99,6 +105,7 @@ export function LiveComposer({
     close,
     include,
     signature,
+    signatureStyle?.revision,
   );
   const labels = {
     to: tr("To", "Para"),
@@ -159,7 +166,10 @@ export function LiveComposer({
             await request<Preview>("prepare", {
               ...form,
               composeId,
-              includeSignature: !!signature && include,
+              includeSignature: !!(signature || signatureStyle) && include,
+              expectedSignatureRevision: include
+                ? signatureStyle?.revision
+                : undefined,
               expectedSignature: include ? signature : undefined,
             }),
           );
@@ -407,6 +417,9 @@ export function LiveComposer({
                 value={{ lines: preview.lines, body: preview.draft.text }}
                 tr={tr}
               />
+              {preview.signaturePreview && (
+                <SignaturePreview {...preview.signaturePreview} />
+              )}
             </div>
           ) : (
             <>
@@ -438,7 +451,7 @@ export function LiveComposer({
                 }}
               />
               {native && out.fields}
-              {signature && (
+              {(signature || signatureStyle) && (
                 <div className="signaturePreview">
                   <button
                     type="button"
@@ -451,10 +464,10 @@ export function LiveComposer({
                       : tr("Insert signature", "Insertar firma")}
                   </button>
                   {include && (
-                    <div dir="auto">
-                      <strong>{signature.split("\n")[0]}</strong>
-                      {signature.slice(signature.split("\n")[0].length)}
-                    </div>
+                    <SignaturePreview
+                      text={signature ?? ""}
+                      style={signatureStyle}
+                    />
                   )}
                 </div>
               )}

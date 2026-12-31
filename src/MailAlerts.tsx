@@ -3,7 +3,7 @@ import { request, type Header, type Account } from "./MailConnections";
 import { quiet } from "./mail-tools";
 import type { Tr } from "./AiSession";
 type ReminderItem = { message: string; epoch: string; at: number };
-function notify(tr: Tr, description?: string) {
+function notify(tr: Tr) {
   if (
     typeof Notification === "undefined" ||
     Notification.permission !== "granted" ||
@@ -15,12 +15,13 @@ function notify(tr: Tr, description?: string) {
     )
   )
     return;
-  new Notification("iClare Mail", {
-    body:
-      description && localStorage.previewAlerts === "yes"
-        ? description
-        : tr("Check your inbox", "Revisa tu bandeja"),
-  });
+  try {
+    new Notification("iClare Mail", {
+      body: tr("You have a reminder", "Tienes un recordatorio"),
+    });
+  } catch {
+    /* The reminder remains available inside the app. */
+  }
 }
 export function useMailAlerts(
   auto: string[],
@@ -36,7 +37,6 @@ export function useMailAlerts(
   const latest = useRef(sync);
   latest.current = sync;
   const [time, tick] = useState(Date.now);
-  const last = useRef(new Map<string, string>());
   const accounts = [...new Set(rows.map((r) => r.a.id))].join(",");
   const imap = [
     ...new Set(rows.filter((r) => r.a.kind === "imap").map((r) => r.a.id)),
@@ -85,16 +85,6 @@ export function useMailAlerts(
         .catch(() => {});
     }
   }, [accounts]);
-  useEffect(() => {
-    for (const id of auto) {
-      const first = rows.find((m) => m.a.id === id);
-      if (!first) continue;
-      const prior = last.current.get(id);
-      if (prior && Number(first.id) > Number(prior) && first.unread)
-        notify(tr, first.subject);
-      last.current.set(id, first.id);
-    }
-  }, [rows, auto]);
   useEffect(() => {
     const t = setInterval(() => {
       const now = Date.now();
@@ -191,6 +181,26 @@ export function Reminder({
 }
 export function AlertSettings({ tr }: { tr: Tr }) {
   const [error, warn] = useState(false);
+  const [tested, status] = useState(false);
+  async function testNotice() {
+    status(false);
+    try {
+      if (
+        typeof Notification === "undefined" ||
+        (await Notification.requestPermission()) !== "granted"
+      ) {
+        warn(true);
+        return;
+      }
+      new Notification("iClare Mail", {
+        body: tr("Your notifications are ready.", "Tus avisos están listos."),
+      });
+      warn(false);
+      status(true);
+    } catch {
+      warn(true);
+    }
+  }
   return (
     <>
       {(
@@ -236,6 +246,21 @@ export function AlertSettings({ tr }: { tr: Tr }) {
           />
         </label>
       ))}
+      <button
+        type="button"
+        className="outline"
+        onClick={() => void testNotice()}
+      >
+        {tr("Test notification", "Probar notificación")}
+      </button>
+      {tested && (
+        <p role="status">
+          {tr(
+            "Test notification requested.",
+            "Se solicitó un aviso de prueba.",
+          )}
+        </p>
+      )}
       {error && (
         <p role="alert">
           {tr(

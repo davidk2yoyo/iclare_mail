@@ -12,7 +12,7 @@ import { request, type Account, type Status } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import { Panel, FolderPicker } from "./FolderPicker";
 import type { Folder } from "./mail-tools";
-import { reason } from "./mail-read";
+import { readMailbox, reason } from "./mail-read";
 import { Automations } from "./Automations";
 type Spec = {
   name?: string;
@@ -35,6 +35,8 @@ type Rule = {
   paused: boolean;
   waiting?: string[];
   input: Spec;
+  source?: string;
+  created?: number;
   error?: string;
   target?: { path: string };
 };
@@ -48,7 +50,13 @@ type Log = {
   folder?: string;
   label?: string;
 };
-type State = { persistent: boolean; rules: Rule[]; events: Log[] };
+type Change = { id: string; at: number; action: string; name: string };
+type State = {
+  persistent: boolean;
+  rules: Rule[];
+  events: Log[];
+  changes?: Change[];
+};
 type Preview = {
   count: number;
   rows: { subject: string; from: string; id: string }[];
@@ -59,6 +67,8 @@ type Props = {
   locked?: string;
   tr: Tr;
   initial?: string;
+  rule?: string;
+  automations?: (id: string) => void;
   sender?: string;
   close: () => void;
   privateList: boolean;
@@ -141,6 +151,11 @@ export function MailFilters(p: Props) {
                   </option>
                 ))}
               </select>
+              {p.automations && id && (
+                <button className="outline" onClick={() => p.automations?.(id)}>
+                  {t("Open automations", "Ver automatizaciones")}
+                </button>
+              )}
               {!!past && (
                 <button onClick={() => old(true)}>
                   {t("Previous rules", "Reglas anteriores")} · {past}
@@ -158,6 +173,7 @@ export function MailFilters(p: Props) {
               {...p}
               id={id}
               sender={id === p.initial ? p.sender : undefined}
+              rule={id === p.initial ? p.rule : undefined}
             />
             {legacy && (
               <Automations
@@ -177,7 +193,13 @@ export function MailFilters(p: Props) {
     </Panel>
   );
 }
-function Editor({ id, tr: t, sender, privateList }: Props & { id: string }) {
+function Editor({
+  id,
+  tr: t,
+  sender,
+  privateList,
+  rule: highlighted,
+}: Props & { id: string }) {
   const [state, show] = useState<State>(),
     [boxes, set] = useState<Folder[]>([]),
     [edit, change] = useState<Spec | undefined>(
@@ -218,13 +240,37 @@ function Editor({ id, tr: t, sender, privateList }: Props & { id: string }) {
     }
   }
   useEffect(() => {
-    void request<{ folders: Folder[] }>("folder", { id, kind: "folders" })
-      .then((r) => set(r.folders))
-      .catch((e) => warn(reason(e, t)));
-    void api<State>("list")
-      .then(show)
-      .catch((e) => warn(reason(e, t)));
+    let live = true;
+    void api<State>("registry")
+      .then((next) => {
+        if (!live) return;
+        show(next);
+        const target = next.rules.find((r) => r.id === highlighted);
+        if (target) start(target.input, target.id);
+      })
+      .catch((e) => {
+        if (live) warn(reason(e, t));
+      });
+    return () => {
+      live = false;
+    };
   }, [id]);
+  async function chooseFolder() {
+    warn("");
+    wait(true);
+    try {
+      const { folders } = await readMailbox<{ folders: Folder[] }>("folder", {
+        id,
+        kind: "folders",
+      });
+      set(folders);
+      choose(true);
+    } catch (e) {
+      warn(reason(e, t));
+    } finally {
+      wait(false);
+    }
+  }
   const hasConditions = !!(
     edit &&
     (edit.from?.trim() ||
@@ -356,7 +402,7 @@ function Editor({ id, tr: t, sender, privateList }: Props & { id: string }) {
                 <div className="filterTop">
                   <button
                     className="pickFilterFolder"
-                    onClick={() => choose(true)}
+                    onClick={() => void chooseFolder()}
                   >
                     <FolderInput size={16} />
                     {edit.move || t("Move to…", "Mover a…")}
@@ -492,6 +538,27 @@ function Editor({ id, tr: t, sender, privateList }: Props & { id: string }) {
                   : t("History", "Historial")}
               </button>
             </div>
+            {log && !!state?.changes?.length && (
+              <details className="filterChanges" open>
+                <summary>{t("Rule changes", "Cambios en las reglas")}</summary>
+                {state.changes.map((entry) => {
+                  const labels: Record<string, string> = {
+                    created: t("Created", "Creado"),
+                    updated: t("Updated", "Actualizado"),
+                    pause: t("Paused", "Pausado"),
+                    remove: t("Removed", "Eliminado"),
+                    order: t("Reordered", "Reordenado"),
+                  };
+                  return (
+                    <p key={entry.id}>
+                      {labels[entry.action]} ·{" "}
+                      {entry.name || t("Filter", "Filtro")} ·{" "}
+                      {new Date(entry.at).toLocaleString()}
+                    </p>
+                  );
+                })}
+              </details>
+            )}
             {log
               ? state?.events.map((e) => (
                   <div className="filterItem" key={e.key}>
@@ -520,9 +587,30 @@ function Editor({ id, tr: t, sender, privateList }: Props & { id: string }) {
                 ))
               : state?.rules.map((r, i) => (
                   <div className="filterItem" key={r.id}>
-                    <b>{summary(r.input)}</b> ·{" "}
-                    {r.paused ? t("Paused", "En pausa") : t("Active", "Activo")}
+                    <div className="ruleHeading">
+                      <b>{summary(r.input)}</b>
+                      <span className="ruleStatus" data-paused={r.paused}>
+                        {r.paused
+                          ? t("Paused", "En pausa")
+                          : t("Active", "Activo")}
+                      </span>
+                    </div>
                     <p>{actions(r.input)}</p>
+                    <small>
+                      {r.source === "clara"
+                        ? t("Created by Clara", "Creado por Clara")
+                        : r.source === "agent"
+                          ? t("Created by an agent", "Creado por un agente")
+                          : r.source === "integration"
+                            ? t(
+                                "Created by an integration",
+                                "Creado por una integración",
+                              )
+                            : t("Mailbox filter", "Filtro de correo")}
+                      {r.created
+                        ? " · " + new Date(r.created).toLocaleDateString()
+                        : ""}
+                    </small>
                     {!!r.waiting?.length && (
                       <p role="status">
                         {t(
@@ -549,62 +637,70 @@ function Editor({ id, tr: t, sender, privateList }: Props & { id: string }) {
                             )}
                       </p>
                     )}
-                    <button onClick={() => start(r.input, r.id)}>
-                      {t("Edit", "Editar")}
-                    </button>
-                    <button onClick={() => start({ ...r.input })}>
-                      {t("Duplicate", "Duplicar")}
-                    </button>
-                    <button
-                      onClick={() =>
-                        r.paused
-                          ? start(r.input, r.id)
-                          : run("pause", { rule: r.id })
-                      }
-                    >
-                      {r.paused
-                        ? t("Review and resume", "Revisar y reanudar")
-                        : t("Pause", "Pausar")}
-                    </button>
-                    {([-1, 1] as const).map((step) => (
-                      <button
-                        key={step}
-                        aria-label={
-                          step < 0
-                            ? t("Move up", "Subir")
-                            : t("Move down", "Bajar")
-                        }
-                        disabled={!state.rules[i + step]}
-                        onClick={() => run("order", { rule: r.id, step })}
-                      >
-                        {step < 0 ? (
-                          <ArrowUp size={15} />
-                        ) : (
-                          <ArrowDown size={15} />
-                        )}
+                    <div className="ruleActions">
+                      <button onClick={() => start(r.input, r.id)}>
+                        {t("Edit", "Editar")}
                       </button>
-                    ))}
-                    <button
-                      onClick={() => {
-                        if (
-                          confirm(
-                            t("Delete this filter?", "¿Eliminar este filtro?"),
+                      <button onClick={() => start({ ...r.input })}>
+                        {t("Duplicate", "Duplicar")}
+                      </button>
+                      <button
+                        onClick={() =>
+                          r.paused
+                            ? start(r.input, r.id)
+                            : run("pause", { rule: r.id })
+                        }
+                      >
+                        {r.paused
+                          ? t("Review and resume", "Revisar y reanudar")
+                          : t("Pause", "Pausar")}
+                      </button>
+                      {([-1, 1] as const).map((step) => (
+                        <button
+                          key={step}
+                          aria-label={
+                            step < 0
+                              ? t("Move up", "Subir")
+                              : t("Move down", "Bajar")
+                          }
+                          disabled={!state.rules[i + step]}
+                          onClick={() => run("order", { rule: r.id, step })}
+                        >
+                          {step < 0 ? (
+                            <ArrowUp size={15} />
+                          ) : (
+                            <ArrowDown size={15} />
+                          )}
+                        </button>
+                      ))}
+                      <button
+                        onClick={() => {
+                          if (
+                            confirm(
+                              t(
+                                "Delete this filter?",
+                                "¿Eliminar este filtro?",
+                              ),
+                            )
                           )
-                        )
-                          void run("remove", { rule: r.id });
-                      }}
-                    >
-                      {t("Delete", "Eliminar")}
-                    </button>
+                            void run("remove", { rule: r.id });
+                        }}
+                      >
+                        {t("Delete", "Eliminar")}
+                      </button>
+                    </div>
                   </div>
                 ))}
             {state && !(log ? state.events : state.rules).length && (
               <p>
                 {log
-                  ? t("No activity yet", "Todavía no hay actividad")
+                  ? t(
+                      "No processed messages yet",
+                      "Todavía no hay correos procesados",
+                    )
                   : t(
-                      "Create a filter to organize incoming mail.",
-                      "Crea un filtro para organizar los correos que recibas.",
+                      "No filters for this account. Saved Clara filters appear here. Agents are managed in Automations.",
+                      "Esta cuenta no tiene filtros. Los filtros guardados por Clara aparecen aquí. Los agentes se gestionan en Automatizaciones.",
                     )}
               </p>
             )}

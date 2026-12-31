@@ -177,3 +177,31 @@
 .replyColumns section {
   background: none;
 }
+
+/* The settings pane owns scrolling. Keep all fields and the save footer in it. */
+.nativeMail .settingsPage > .replySettings {
+  display: block;
+  margin-block: 0;
+  overscroll-behavior: contain;
+  scroll-padding-bottom: 72px;
+}
+.nativeMail .settingsPage .replyColumns {
+  overflow: visible;
+  padding-block: 18px;
+}
+.nativeMail .replySettings .replySave {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 12px 4px;
+  background: var(--solid);
+}
+.nativeMail .replyColumns .replyPreview {
+  max-height: 64dvh;
+  overflow: auto;
+}
+@media (max-width: 760px) {
+  .nativeMail .replyColumns .replyPreview {
+    max-height: none;
+  }
+}

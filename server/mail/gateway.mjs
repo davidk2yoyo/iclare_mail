@@ -1,3 +1,5 @@
+import { contactBook } from "./contacts.mjs";
+import { mailArrivals } from "./arrivals.mjs";
 import { updater } from "./updates.mjs";
 import { mailFilters } from "./filters.mjs";
 import { savedSearches } from "./searches.mjs";
@@ -15,6 +17,8 @@ import { mcpService } from "./mcp.mjs";
 import { toolLinks } from "./links.mjs";
 import { automations } from "./automations.mjs";
 import { inboxAgent } from "../../src/inbox-agent.ts";
+import { saveSignature } from "./signature.mjs";
+import { signatureMarkup } from "../../src/signature.ts";
 import { delivery, mailbox } from "./delivery.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -220,6 +224,11 @@ export function mailGateway(
     const snap = cache.load(id);
     return snap?.restored ? undefined : snap;
   };
+  const arrivals = mailArrivals();
+  const temporaryContacts = new Map();
+  const syncPreference = (id) =>
+    sessions.feature("sync-preference", id)?.enabled !== false;
+  const syncErrors = new Map();
   async function refreshRules(id, a) {
     await ensureToken(id, a);
     const previous = baseline(id);
@@ -228,6 +237,8 @@ export function mailGateway(
       : await socket(a, previous, undefined, 100);
     if (accounts.get(id) !== a || expired(a)) throw Error("expired");
     const snap = cache.commit(id, previous, data);
+    if (manual) arrivals.capture(id, a, previous, snap, syncPreference(id));
+    syncErrors.delete(id);
     a.at = snap.at;
     a.delta = snap.delta;
     let reservation;
@@ -257,25 +268,37 @@ export function mailGateway(
   }
   async function poll() {
     purge();
-    for (const [id, a] of accounts) {
-      if (
-        locks.has(id) ||
-        a.kind === "smtp" ||
-        (manual && flows.paused(id)) ||
-        (!rules.active(id, a) &&
-          !filters.active(id) &&
-          !replies.get(id).current.away.active &&
-          !(manual && flows.active(id)))
-      )
-        continue;
-      locks.add(id);
-      try {
-        await refreshRules(id, a);
-      } catch {
-        if (accounts.get(id) === a) rules.failure(id, a);
-      } finally {
-        locks.delete(id);
-      }
+    const due = [...accounts].filter(([id, a]) => {
+      if (locks.has(id) || a.kind === "smtp") return false;
+      const auto = !manual || !flows.paused(id);
+      const rulesDue =
+        auto &&
+        (rules.active(id, a) ||
+          filters.active(id) ||
+          replies.get(id).current.away.active ||
+          (manual && flows.active(id)));
+      const mailDue =
+        manual && a.kind === "imap" && a.remember && syncPreference(id);
+      return rulesDue || mailDue;
+    });
+    // Slow mail servers in one group cannot block every other inbox.
+    for (let i = 0; i < due.length; i += 3) {
+      await Promise.allSettled(
+        due.slice(i, i + 3).map(async ([id, a]) => {
+          if (locks.has(id) || accounts.get(id) !== a) return;
+          locks.add(id);
+          try {
+            await refreshRules(id, a);
+          } catch {
+            if (accounts.get(id) === a) {
+              syncErrors.set(id, Date.now());
+              rules.failure(id, a);
+            }
+          } finally {
+            locks.delete(id);
+          }
+        }),
+      );
     }
   }
   const scheduler = setInterval(() => {
@@ -321,6 +344,9 @@ export function mailGateway(
         ai?.drop?.(id);
         history.delete(id);
         accounts.delete(id);
+        arrivals.forget(id);
+        temporaryContacts.delete(id);
+        syncErrors.delete(id);
         agents.delete(id);
         rules.drop(id);
         sessions.forget(id);
@@ -351,6 +377,7 @@ export function mailGateway(
           remember,
           until,
           signature,
+          signatureStyle,
         },
       ]) => ({
         id,
@@ -360,11 +387,18 @@ export function mailGateway(
         port,
         login,
         signature,
+        signatureStyle,
         full,
         remember,
         until,
         at,
         delta,
+        ...(manual && kind === "imap"
+          ? {
+              backgroundSync: syncPreference(id),
+              syncErrorAt: syncErrors.get(id),
+            }
+          : {}),
       }),
     ),
   });
@@ -424,6 +458,8 @@ export function mailGateway(
       return result({ error: "origin" }, 403);
     if (req.method === "GET" && u.pathname === "/api/mail/status")
       return result(state());
+    if (manual && req.method === "GET" && u.pathname === "/api/mail/arrivals")
+      return result(arrivals.list(accounts));
     if (req.method === "GET" && u.pathname === "/api/mail/inbox") {
       const windows = {};
       for (const [id, a] of accounts) {
@@ -469,8 +505,10 @@ export function mailGateway(
               ? 200000
               : [
                     "/api/mail/prepare",
+                    "/api/mail/signature",
                     "/api/mail/tools",
                     "/api/mail/chats",
+                    "/api/mail/contacts",
                     "/api/mail/links",
                   ].includes(u.pathname)
                 ? 160000
@@ -588,6 +626,8 @@ export function mailGateway(
       return result(permission(sessions, b));
     if (u.pathname === "/api/mail/replies" && manual)
       return result(replies.run(b));
+    if (u.pathname === "/api/mail/contacts" && manual)
+      return result(contactBook(sessions, accounts, temporaryContacts, b));
     if (u.pathname === "/api/mail/outgoing" && manual)
       return result(queue.run(b));
     if (u.pathname === "/api/mail/authorize") {
@@ -597,6 +637,12 @@ export function mailGateway(
         return result({ opened: true });
       }
       return result({ url });
+    }
+    if (manual && u.pathname === "/api/mail/sync-preference") {
+      if (accounts.get(b.id)?.kind !== "imap" || typeof b.enabled !== "boolean")
+        throw Error("invalid");
+      sessions.writeFeature("sync-preference", b.id, { enabled: b.enabled });
+      return result(state());
     }
     if (u.pathname === "/api/mail/signature") {
       const account = accounts.get(b.id);
@@ -608,7 +654,11 @@ export function mailGateway(
         /[\x00-\x09\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(b.signature)
       )
         throw Error("invalid");
-      const updated = { ...account, signature: b.signature.trim() };
+      const signatureStyle = saveSignature(b.style);
+      const signature = signatureStyle?.html
+        ? signatureMarkup(signatureStyle.html).text
+        : b.signature.trim();
+      const updated = { ...account, signature, signatureStyle };
       if (updated.remember) sessions.remember(b.id, updated);
       outbox.forget(b.id);
       accounts.set(b.id, updated);
@@ -658,6 +708,9 @@ export function mailGateway(
       outbox.forget(b.id);
       history.delete(b.id);
       accounts.delete(b.id);
+      arrivals.forget(b.id);
+      temporaryContacts.delete(b.id);
+      syncErrors.delete(b.id);
       closeConnections();
       const revoked = prior.refresh
         ? await auth.revoke(prior).catch(() => false)
@@ -704,6 +757,7 @@ export function mailGateway(
       manual &&
       accounts.get(b.id)?.kind === "imap"
     ) {
+      if (b.op === "registry") return result(filters.registry(b.id));
       await turn(b.id);
       try {
         const state = await filters.run(b);
@@ -964,12 +1018,23 @@ export function mailGateway(
         account.kind === "smtp"
           ? { at: Date.now(), delta: 0, rows: [] }
           : cache.commit(id, previous, data);
+      if (manual)
+        arrivals.capture(
+          id,
+          account,
+          previous,
+          snap,
+          !!b.id && syncPreference(id),
+        );
+      syncErrors.delete(id);
       account.at = snap.at;
       account.delta = snap.delta;
       if (account.kind !== "smtp" || b.enable === true || b.id) {
         if (!b.id) {
-          if (account.kind === "smtp")
+          if (account.kind === "smtp") {
             account.signature = accounts.get(id)?.signature;
+            account.signatureStyle = accounts.get(id)?.signatureStyle;
+          }
           if (!account.remember || !accounts.get(id)?.remember) {
             rules.drop(id);
             filters.drop(id);

@@ -1,5 +1,9 @@
 # Verification
 
+## Desktop 0.42
+
+Run the full `npm run check:mail` suite with Node 24 and CHROME. The new tests cover IMAP UID validity, contact isolation, a signature with inline logo and stale signature review. The browser journey verifies cross-account notification navigation, editing a signature, scrolling to the last reply fields and switching address books. The AI journey verifies that a filter created from chat can be found in the filter registry. Native notification permission, Windows tray behavior and actual delivery formatting need installed clients.
+
 ## Desktop 0.37.0
 
 On the GitHub runners, `scripts/desktop-native.mjs` opens the real macOS and Linux applications three times. The first launch creates the key in the system store, the second finds it, and the third, with the key removed, must report session-only storage and leave the encrypted file byte for byte the same. On macOS PATH has no Node, so the bundled one is used. `sign-mac` repeats it with the installed, signed and notarized package. The microphone prompt, a real account and an update over a previous version need [a real Mac](distribution/FIRMA_MACOS.md).

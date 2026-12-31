@@ -3,7 +3,7 @@ import { Minus, Square, X } from "lucide-react";
 import type { Tr } from "./AiSession";
 export const framed = !!(window as Window & { __iclareFrame?: boolean })
   .__iclareFrame;
-function command(action: "drag" | "maximize" | "minimize" | "close") {
+function command(action: "drag" | "maximize" | "minimize" | "close" | "hide") {
   location.assign("/?frame=" + action);
 }
 export function WindowFrame({
@@ -56,7 +56,13 @@ export function WindowFrame({
         disabled={busy}
         aria-label={quit}
         title={quit}
-        onClick={close ?? (() => command("close"))}
+        onClick={
+          close ??
+          (() =>
+            command(
+              !title && localStorage.keepWindow === "yes" ? "hide" : "close",
+            ))
+        }
       >
         <X />
       </button>

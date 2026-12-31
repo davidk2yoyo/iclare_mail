@@ -48,6 +48,7 @@ export function LiveReader({
   selected,
   load,
   previewFile,
+  previewImage,
   date,
   clear,
   senders,
@@ -72,6 +73,7 @@ export function LiveReader({
   visible: Row[];
   selected: Row;
   load: (r: Row, part?: string) => void;
+  previewImage?: (part: string) => void;
   previewFile?: (
     part: string,
     onOpen: (value: AttachedMessage) => void,
@@ -361,6 +363,27 @@ export function LiveReader({
                         aria-label={tr("Download ", "Descargar ") + f.name}
                         title={tr("Download ", "Descargar ") + f.name}
                         onClick={() => load(selected, f.id)}
+                      >
+                        <Icon name="download" />
+                      </button>
+                    </div>
+                  ) : previewImage && /\.(png|jpe?g|webp)$/i.test(f.name) ? (
+                    <div className="emlFile" key={f.id}>
+                      <button
+                        disabled={loading}
+                        onClick={() => previewImage(f.id)}
+                        title={f.name}
+                      >
+                        <Icon name="file-text" />
+                        <span>
+                          <bdi>{f.name}</bdi>
+                          <small>{tr("Preview image", "Ver imagen")}</small>
+                        </span>
+                      </button>
+                      <button
+                        disabled={loading}
+                        onClick={() => load(selected, f.id)}
+                        aria-label={tr("Download ", "Descargar ") + f.name}
                       >
                         <Icon name="download" />
                       </button>

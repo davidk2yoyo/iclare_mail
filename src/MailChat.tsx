@@ -107,6 +107,7 @@ type Props = {
   changed: () => void;
   /** A repeated task is created and reviewed as an agent. */
   automate: (text: string) => void;
+  filters?: (id: string, rule?: string) => void;
   /** Opens the AI settings. */
   settings: (part?: AiPart) => void;
 };
@@ -244,6 +245,7 @@ export function linkTrouble(code: string, t: Tr) {
 const fatal = ["limit", "limited", "credential", "missing", "model", "stale"];
 class Stopped extends Error {}
 export function MailChat({
+  filters,
   tr: t,
   rows,
   initial,
@@ -1232,8 +1234,8 @@ export function MailChat({
         const ids = s.mails.filter((m) => !m.out).map((m) => m.ref);
         if (s.do === "folder")
           await tool("create_folder", { account: s.account, name: s.folder });
-        else if (s.do === "filter")
-          await tool("create_filter", {
+        else if (s.do === "filter") {
+          const saved = await tool<{ filter?: string }>("create_filter", {
             ticket: s.ticket,
             account: s.account,
             ...terms(s),
@@ -1241,7 +1243,8 @@ export function MailChat({
             create: true,
             apply_to_existing: !!s.existing && !!s.count,
           });
-        else if (!ids.length) continue;
+          s.savedFilter = saved.filter;
+        } else if (!ids.length) continue;
         else {
           const r = await tool<Done>(
             ["move", "archive", "trash"].includes(s.do)
@@ -1472,6 +1475,20 @@ export function MailChat({
                   ? t("Done", "Hecho")
                   : t("Partly done", "Hecho en parte")}
               </span>
+              {filters && plan.steps.some((s) => s.savedFilter) && (
+                <button
+                  onClick={() => {
+                    const saved = plan.steps.filter((s) => s.savedFilter);
+                    filters(
+                      main,
+                      saved.length === 1 ? saved[0].savedFilter : undefined,
+                    );
+                  }}
+                >
+                  <FolderInput />
+                  {t("Manage saved filters", "Gestionar filtros guardados")}
+                </button>
+              )}
               {!!plan.undo.length && (
                 <button onClick={() => void revert(plan)}>
                   <Undo2 />

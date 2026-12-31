@@ -376,7 +376,7 @@ export function mailTools({
     ]);
   const fingerprint = (batch) => JSON.stringify([batch.epoch, batch.ids]);
   const filterRun = (id, b, inspect) =>
-    filters.run({ id, ...b }, inspect).catch((e) => {
+    filters.run({ id, ...b }, inspect, b.source).catch((e) => {
       throw (
         {
           stale: new ToolError("The inbox changed meanwhile. Try again."),
@@ -795,6 +795,12 @@ export function mailTools({
         );
         const s = await filterRun(id, {
           op: "activate",
+          source:
+            ctx.by === "Clara"
+              ? "clara"
+              : ctx.by === "Agente"
+                ? "agent"
+                : "integration",
           ticket: p.ticket,
           confirm: true,
           apply: v.apply_to_existing === true,
