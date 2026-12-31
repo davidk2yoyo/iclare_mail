@@ -2,7 +2,11 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
-## Escritorio 0.37.0 · Beta pública
+## Escritorio 0.38.0 · Beta pública
+
+Descarga la [beta 0.38.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.38.0) o búscala en **Ajustes → Actualizaciones** con el canal Beta. Pide un correo a Claude, Codex, Cursor o Clara y te lo deja listo con **Enviar** y **Editar**. En **Ajustes → IA → Herramientas** conectas a Clara otros servicios compatibles con MCP. Falta probar cada servicio con una cuenta real. El instalador de Mac está firmado y notarizado por Apple. Los de Windows y Linux no tienen firma de editor.
+
+## Escritorio 0.37.0 · Beta anterior
 
 Descarga la [beta 0.37.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.37.0). En Mac necesitas chip Apple y macOS 13.5 o posterior. El instalador de Mac está firmado y notarizado por Apple. Los de Windows y Linux no tienen firma de editor. En Mac y Linux las cuentas guardadas siguen ahí al volver a abrir la aplicación.
 

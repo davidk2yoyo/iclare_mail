@@ -1,6 +1,6 @@
 # iClare Mail
 
-## 0.38.0 · En preparación
+## 0.38.0 · Beta pública
 
 - Pídele un correo a Claude, Codex, Cursor o Clara. Encuentra a la persona en tu correo, pregunta si hay varias con ese nombre y te deja el mensaje listo en iClare Mail con **Enviar** y **Editar**. Nada sale sin tu clic.
 - **Ajustes → IA → Herramientas** conecta otros servicios a Clara, como Notion, Todoist, Linear, Jira, Canva, Airtable o Zapier. También cualquier servicio compatible con MCP, con su dirección y su clave, o un programa de tu equipo.
@@ -8,7 +8,7 @@
 - Las respuestas que prepara Clara tienen **Revisar y enviar**, sin pasar por el editor.
 - Otras IA pueden saber si un correo que prepararon ya salió, si lo editaste o si lo descartaste.
 
-## 0.37.0 · Beta pública
+## 0.37.0 · Beta anterior
 
 - En Mac y Linux las cuentas guardadas siguen ahí al volver a abrir la aplicación. La clave está en el Llavero de macOS o en el llavero de Linux.
 - La aplicación para Mac incluye Node.js. No hay que instalar nada aparte.
