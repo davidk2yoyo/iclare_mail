@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
-import { app, closeStage, openWindow, origin } from "./mail-stage.mjs";
+import {
+  app,
+  ask,
+  network,
+  closeStage,
+  openWindow,
+  origin,
+} from "./mail-stage.mjs";
 
 const failures = [];
 const dir = "screens/042";
@@ -104,9 +111,40 @@ try {
   await page.locator(".contactList").getByText("Ana Gómez").waitFor();
   await page.getByRole("button", { name: /Ana Gómez/ }).click();
   await shot("contactos");
+  const input = {
+    mode: "all",
+    from: "lucia@example.test",
+    label: "Clientes",
+    name: "Etiquetar correos de Lucía",
+  };
+  const { ticket } = await ask("filters", {
+    id: alex.id,
+    op: "preview",
+    input,
+  });
+  const list = await ask("filters", {
+    id: alex.id,
+    op: "activate",
+    ticket,
+    confirm: true,
+  });
+  assert.ok(list.rules.some((rule) => rule.input.name === input.name));
+  network.down = true;
+  await page
+    .locator(".settingsTabs")
+    .getByRole("button", { name: "Filtros", exact: true })
+    .click();
+  const filters = page.locator("dialog.filterCenter");
+  await filters.getByText(input.name, { exact: true }).waitFor();
+  await filters.getByRole("button", { name: "Pausar", exact: true }).click();
+  await filters.getByText("En pausa", { exact: false }).first().waitFor();
+  await shot("filtros");
+  await filters.getByRole("button", { name: "Historial", exact: true }).click();
+  await filters.getByText("Cambios en las reglas", { exact: true }).waitFor();
+  network.down = false;
   assert.deepEqual(failures, []);
   console.log(
-    "Arrival routing, HTML signature with logo, replies scrolling and scoped address books passed.",
+    "Arrival routing, HTML signature with logo, replies scrolling scoped address books and offline filter registry passed.",
   );
 } catch (error) {
   console.error(failures);

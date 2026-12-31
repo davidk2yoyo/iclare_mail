@@ -656,3 +656,22 @@ dialog.mailPanel.attachmentImage {
   margin: 12px auto;
   object-fit: contain;
 }
+
+@media (max-width: 370px) {
+  .nativeMail .nativeHeader {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .nativeMail .nativeHeader .nativeOptions {
+    gap: 4px;
+  }
+  .nativeMail .nativeHeader :is(button, select) {
+    padding-inline: 6px;
+  }
+  .nativeMail .nativeHeader .nativeBrand {
+    font-size: 15px;
+  }
+  .nativeMail .nativeHeader .backToMail svg:nth-child(2) {
+    display: none;
+  }
+}
