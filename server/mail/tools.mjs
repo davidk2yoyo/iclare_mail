@@ -47,6 +47,7 @@ export function mailTools({
   filters,
   content,
   outgoing,
+  saved,
 }) {
   const inboxes = (ctx) =>
     [...accounts].filter(
@@ -387,6 +388,67 @@ export function mailTools({
         }[e.message] ?? e
       );
     });
+  // Automatic senders are not people someone wants to write to.
+  const machine =
+    /^(?:no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|bounces?|notifications?|notificaciones)[@+._-]/i;
+  /** People in one account, from what is already on this computer. */
+  function people(id, a, word) {
+    const found = new Map();
+    const add = (address, name, at, mine, robot) => {
+      const key = String(address ?? "")
+        .trim()
+        .toLowerCase();
+      try {
+        mailbox(key);
+      } catch {
+        return;
+      }
+      if (same(key, a.address) || machine.test(key)) return;
+      const p = found.get(key) ?? {
+        address: key,
+        name: "",
+        messages: 0,
+        written: 0,
+        last: 0,
+        robot: true,
+      };
+      const label = String(name ?? "")
+        .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, "")
+        .trim()
+        .slice(0, 120);
+      // The newest name wins, unless it only repeats the address.
+      if (label && !label.includes("@") && (!p.name || at >= p.last))
+        p.name = label;
+      if (at) p.messages++;
+      if (mine) p.written++;
+      if (!robot) p.robot = false;
+      p.last = Math.max(p.last, at || 0);
+      found.set(key, p);
+    };
+    const from = (m) =>
+      add(
+        m.sender || m.from,
+        m.sender ? m.from : "",
+        m.date || 1,
+        false,
+        m.robot,
+      );
+    const to = (m) =>
+      (m.rcpt ?? []).forEach((x) => add(x.address, x.name, m.date || 1, true));
+    // The newest ones, and everything kept here that mentions the name.
+    const kept = (folder) => [
+      ...(saved?.page(id, folder)?.rows ?? []),
+      ...(saved?.page(id, folder, { filters: { person: word } })?.rows ?? []),
+    ];
+    const once = (rows) => [...new Map(rows.map((m) => [m.id, m])).values()];
+    once([...kept("INBOX"), ...(cache.load(id)?.rows ?? [])]).forEach(from);
+    const sent = saved?.folders(id)?.folders.find((f) => f.role === "sent");
+    if (sent) once(kept(sent.path)).forEach(to);
+    const sender = smtp(a);
+    for (const c of sender ? outgoing.peek(sender[0]).contacts : [])
+      add(c, "", 0, true);
+    return [...found.values()];
+  }
   const list = (s) =>
     s
       ?.split(/[,;]/)
@@ -828,6 +890,116 @@ export function mailTools({
         return { undone: back };
       });
     },
+    async find_people(v, ctx) {
+      const fold = (s) =>
+        s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+      const words = fold(v.name)
+        .split(/[\s,<>"]+/)
+        .filter(Boolean);
+      need(words.length, "Say a name or part of an address.");
+      const fits = (name, address) => {
+        const all = fold(name + " " + address);
+        return words.every((w) => all.includes(w));
+      };
+      const chosen = v.account ? [locate(ctx, v.account, false)] : inboxes(ctx);
+      need(chosen.length, "No mail account is connected or shared.");
+      const merged = new Map();
+      const put = (p, account) => {
+        const old = merged.get(p.address);
+        if (!old) merged.set(p.address, { ...p, accounts: [account] });
+        else {
+          old.messages += p.messages;
+          old.written += p.written;
+          if (p.name && (!old.name || p.last > old.last)) old.name = p.name;
+          old.last = Math.max(old.last, p.last);
+          old.accounts.push(account);
+        }
+      };
+      for (const [id, a] of chosen)
+        for (const p of people(id, a, words[0]))
+          if (fits(p.name, p.address)) put(p, a.address);
+      // Not on this computer: ask the server, in every folder.
+      if (!merged.size)
+        for (const [id, a] of chosen) {
+          if (a.kind !== "imap") continue;
+          const r = await run
+            .search_mail(
+              { account: id, from: v.name, folder: "all", limit: 50 },
+              ctx,
+            )
+            .catch((e) => {
+              if (chosen.length === 1) throw e;
+              return { messages: [] };
+            });
+          for (const m of r.messages) {
+            const address = String(m.address ?? m.from).toLowerCase();
+            if (!fits(m.from, address) || same(address, a.address)) continue;
+            try {
+              mailbox(address);
+            } catch {
+              continue;
+            }
+            put(
+              {
+                address,
+                name: m.from.includes("@") ? "" : m.from,
+                messages: 1,
+                written: 0,
+                last: Date.parse(m.date) || 0,
+                robot: !!m.automatic,
+              },
+              a.address,
+            );
+          }
+        }
+      const score = (p) =>
+        (p.written ? 1000 : 0) + (p.robot && !p.written ? 0 : 500) + p.messages;
+      const found = [...merged.values()].sort(
+        (x, y) => score(y) - score(x) || y.last - x.last,
+      );
+      return {
+        people: found.slice(0, v.limit ?? 8).map((p) => ({
+          name: p.name,
+          address: p.address,
+          messages: p.messages,
+          you_have_written: p.written > 0,
+          last: p.last > 1 ? iso(p.last) : null,
+          accounts: [...new Set(p.accounts)],
+        })),
+        ...(found.length
+          ? found.length > 1
+            ? { note: "Several people fit. Ask the user which one." }
+            : {}
+          : { note: "Nobody fits. Ask the user for the address." }),
+      };
+    },
+    async draft_status(v, ctx) {
+      for (const [, a] of inboxes(ctx)) {
+        const sender = smtp(a);
+        const item =
+          sender &&
+          outgoing.peek(sender[0]).items.find((i) => i.key === v.draft);
+        if (!item) continue;
+        const status = {
+          draft: item.ask
+            ? "waiting: the person has not pressed Send yet"
+            : item.by
+              ? "saved in Drafts"
+              : "the person is editing it",
+          scheduled: "scheduled: it leaves at the given time",
+          sent: "sent",
+          copyFailed: "sent",
+          verify: "uncertain: the person must check the Sent folder",
+        }[item.state];
+        return {
+          draft: v.draft,
+          subject: item.subject,
+          status,
+          ...(item.state === "scheduled" ? { leaves: iso(item.at) } : {}),
+        };
+      }
+      return { draft: v.draft, status: "discarded or no longer kept" };
+    },
     async create_draft(v, ctx) {
       const r = v.reply_to ? owner(ctx, v.reply_to) : undefined;
       const [, a] = r ? [r.id, r.a] : locate(ctx, v.account, false);
@@ -868,29 +1040,58 @@ export function mailTools({
         );
       }
       need(to.length, "Say who receives it, or give reply_to.");
-      const composeId = randomBytes(16).toString("hex");
-      outgoing.run({
-        id: sender[0],
-        op: "save",
-        composeId,
-        form: {
-          ...form,
-          composeId,
+      const everyone = [...to, ...list(v.cc)].map((x) => x.toLowerCase());
+      need(
+        everyone.length <= 25 && new Set(everyone).size === everyone.length,
+        "Use up to 25 different recipients.",
+      );
+      if (v.ready) {
+        need(form.subject.trim(), "Give a subject.");
+        need(v.text.trim(), "Write the text of the message.");
+        need(
+          !/\{\{[^}]*\}\}|\[(?:PENDIENTE|PENDING|MISSING)/i.test(
+            v.text + form.subject,
+          ),
+          "The text still has gaps to fill. Ask the person for that data first.",
+        );
+      }
+      if (v.draft) {
+        const old = outgoing
+          .peek(sender[0])
+          .items.find((i) => i.key === v.draft);
+        need(
+          old?.state === "draft" && old.by === ctx.by,
+          "That draft was sent, discarded or edited by the person. Do not replace it: ask the person.",
+        );
+      }
+      const composeId = v.draft ?? randomBytes(16).toString("hex");
+      outgoing.run(
+        {
           id: sender[0],
-          account: a.address,
-          to: to.join(", "),
-          cc: list(v.cc).join(", "),
-          subject: form.subject.slice(0, 300),
-          text: v.text,
+          op: "save",
+          composeId,
+          ask: v.ready === true,
+          form: {
+            ...form,
+            composeId,
+            id: sender[0],
+            account: a.address,
+            to: to.join(", "),
+            cc: list(v.cc).join(", "),
+            subject: form.subject.slice(0, 300),
+            text: v.text,
+          },
         },
-      });
+        ctx.by,
+      );
       return {
         draft: composeId,
         from: a.address,
         to,
         subject: form.subject,
-        status:
-          "Saved in Drafts of iClare Mail. The person reviews and sends it.",
+        status: v.ready
+          ? "Shown in iClare Mail with a Send button. It has not been sent: the person decides."
+          : "Saved in Drafts of iClare Mail. The person reviews and sends it.",
       };
     },
   };

@@ -115,12 +115,12 @@ export async function imapServer({
       while (i < t.length) tests.push(one());
       return selected.messages.filter((m) => tests.every((f) => f(m)));
     }
-    const people = (s) =>
-      s
-        ? "((" +
-          [q(s.split("@")[0]), "NIL", ...s.split("@").map(q)].join(" ") +
-          "))"
-        : "NIL";
+    const people = (s) => {
+      if (!s) return "NIL";
+      const [, name, address = s] = /^(.*) <(.+)>$/.exec(s) ?? [];
+      const [box, host] = address.split("@");
+      return "((" + [q(name ?? box), "NIL", q(box), q(host)].join(" ") + "))";
+    };
     function item(m, i, want) {
       const out = ["UID " + m.uid];
       if (gmail && /X-GM-LABELS/i.test(want))

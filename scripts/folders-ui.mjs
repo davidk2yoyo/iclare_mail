@@ -272,7 +272,9 @@ try {
   await page.getByRole("button", { name: "Bandeja", exact: true }).click();
   await page.locator(".spacePrompt").waitFor();
   await rail.getByText("Integraciones", { exact: true }).click();
-  await page.locator(".integrationHub .claraConnect").waitFor();
+  await page
+    .locator(".integrationHub .claraConnect:not(.claraTools)")
+    .waitFor();
   await page.getByRole("button", { name: "Volver al correo" }).click();
   await row("Presupuesto").waitFor();
   await page.getByRole("button", { name: "Búsqueda avanzada" }).click();

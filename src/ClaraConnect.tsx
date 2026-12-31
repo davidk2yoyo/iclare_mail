@@ -34,7 +34,9 @@ const labels: Record<string, [string, string]> = {
   pause_filter: ["Paused a filter", "Pausó un filtro"],
   delete_filter: ["Deleted a filter", "Eliminó un filtro"],
   undo_action: ["Undid a change", "Deshizo un cambio"],
-  create_draft: ["Prepared a draft", "Preparó un borrador"],
+  create_draft: ["Prepared a message", "Preparó un correo"],
+  draft_status: ["Checked a message", "Miró si salió un correo"],
+  find_people: ["Looked for a person", "Buscó a una persona"],
 };
 const apps = ["claude", "code", "codex", "other"] as const;
 /** Lets other assistants on this computer use the mailbox. */
@@ -162,8 +164,8 @@ export function ClaraConnect({
                 onChange={(e) => void run("set", { draft: e.target.checked })}
               />
               {t(
-                "Prepare drafts for you to send",
-                "Preparar borradores para que tú los envíes",
+                "Prepare mail. It appears here and you press Send",
+                "Preparar correos. Aparecen aquí y tú pulsas Enviar",
               )}
             </label>
           </fieldset>

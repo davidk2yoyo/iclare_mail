@@ -315,6 +315,14 @@ const folderRow = (m) => ({
     .filter(Boolean)
     .join(", ")
     .slice(0, 320),
+  // Kept so a person can be found by name in what was sent.
+  rcpt: (m.envelope?.to ?? [])
+    .filter((x) => x.address)
+    .slice(0, 4)
+    .map((x) => ({
+      name: String(x.name ?? "").slice(0, 120),
+      address: x.address.slice(0, 254),
+    })),
   subject: m.envelope?.subject || "",
   date: receivedAt(m),
   unread: !m.flags.has("\\Seen"),
@@ -347,7 +355,8 @@ export async function folderOperation(client, op) {
   if (op.kind === "marks") return folderMarks(client, op.paths);
   if (["create", "rename", "remove"].includes(op.kind))
     return manageFolder(client, op);
-  if (op.kind === "body") return (await import("./content.mjs")).imapContent(client, op);
+  if (op.kind === "body")
+    return (await import("./content.mjs")).imapContent(client, op);
   const write = ["edit", "seen", "empty"].includes(op.kind);
   const box = await client.mailboxOpen(op.folder, { readOnly: !write });
   const epoch = String(box.uidValidity);

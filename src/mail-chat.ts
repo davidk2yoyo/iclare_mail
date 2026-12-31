@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Conversation about the inbox. No network here: the screen decides what is sent.
-import type { Deed, Item, Range } from "./agent-contract.ts";
+import type { Deed, Item, Letter, Range } from "./agent-contract.ts";
 export type Mail = {
   id: string;
   from: string;
@@ -54,7 +54,95 @@ export type Said = {
   draft?: { key: string; text: string; cut?: boolean };
   digest?: { range: Range; keys: string[]; more: number };
   plan?: Plan;
+  /** A new message, already waiting for the person's click. */
+  mail?: Letter & { draft: string };
+  /** Several people share the name: the person chooses. */
+  pick?: { name: string; people: Person[]; mail: Letter; done?: boolean };
+  /** Outside tools used for this answer. */
+  used?: string[];
 };
+export type Person = { name: string; address: string };
+/** A service connected to Clara, as the screen receives it. */
+export type Link = {
+  id: string;
+  name: string;
+  kind: "web" | "program";
+  where: string;
+  on: boolean;
+  needs?: "sign" | "client";
+  tools: {
+    name: string;
+    title: string;
+    description: string;
+    input: string;
+    reads: boolean;
+    use: "off" | "ask" | "auto";
+  }[];
+  uses: { tool: string; title: string; at: number; ok: boolean }[];
+};
+export type Tool = Link["tools"][number] & {
+  key: string;
+  link: string;
+  from: string;
+  where: string;
+};
+/** Every tool in use, with a name the assistant can write. */
+export function kitOf(links: Link[]): Tool[] {
+  const taken = new Set<string>();
+  return links
+    .filter((l) => l.on && !l.needs)
+    .flatMap((l) => {
+      const base =
+        l.name
+          .normalize("NFD")
+          .replace(/\p{M}/gu, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_")
+          .replace(/^_|_$/g, "") || "tool";
+      let slug = base;
+      for (let n = 2; taken.has(slug); n++) slug = base + n;
+      taken.add(slug);
+      return l.tools
+        .filter((x) => x.use !== "off")
+        .map((x) => ({
+          ...x,
+          key: slug + "." + x.name,
+          link: l.id,
+          from: l.name,
+          where: l.where,
+        }));
+    });
+}
+/** One line per tool. When they do not fit, only their names. */
+export function kitText(kit: Tool[], max: number, es: boolean) {
+  if (!kit.length) return "";
+  const head = es ? "Herramientas conectadas:" : "Connected tools:";
+  const full = kit.map(
+    (x) =>
+      "- " +
+      x.key +
+      "(" +
+      x.input +
+      ")" +
+      (x.description ? ": " + x.description.slice(0, 200) : ""),
+  );
+  const out: string[] = [];
+  let left = max - head.length;
+  // Names first, so that none disappears; details while there is room.
+  const names = kit.map((x) => "- " + x.key);
+  left -= names.reduce((n, s) => n + s.length + 1, 0);
+  kit.forEach((_, i) => {
+    const extra = full[i].length - names[i].length;
+    if (left - extra >= 0) {
+      left -= extra;
+      out.push(full[i]);
+    } else out.push(names[i]);
+  });
+  return (head + "\n" + out.join("\n")).slice(0, max);
+}
+/** The latest message Clara wrote here, to replace it instead of adding one. */
+export const lastMail = (talk: Talk) =>
+  [...talk.said].reverse().find((s) => s.mail)?.mail;
 export type Talk = {
   said: Said[];
   /** Numbers stay the same during a conversation even if new mail arrives. */
@@ -288,6 +376,18 @@ export function history(talk: Talk, es: boolean, max = 7000) {
           numberOf(talk, s.draft.key) +
           ": " +
           s.draft.text.slice(0, 1500)
+        : "",
+      s.mail
+        ? (es ? "Correo preparado para " : "Message prepared for ") +
+          s.mail.to +
+          (es ? ", asunto: " : ", subject: ") +
+          s.mail.subject +
+          "\n" +
+          s.mail.text.slice(0, 2500)
+        : "",
+      s.pick
+        ? (es ? "Hay varias personas: " : "Several people fit: ") +
+          s.pick.people.map((p) => p.name + " <" + p.address + ">").join(", ")
         : "",
     ]
       .filter(Boolean)

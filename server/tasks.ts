@@ -92,6 +92,9 @@ export const schemas: Record<string, object> = {
       folder: text,
       unread: { type: "boolean" },
     }),
+    write: object({ to: text, cc: text, subject: text, text }),
+    // The data goes as JSON text: every tool has its own shape.
+    tool: object({ name: text, input: text }),
     actions: {
       type: "array",
       items: object({

@@ -215,7 +215,12 @@ export function mcpService(store, tools, accounts) {
     );
     if (message?.method === "initialize" && who)
       names.set(req.headers.get("user-agent"), who);
-    const by = who || "MCP";
+    // Nobody outside can sign as the app's own assistant.
+    const by = !who
+      ? "MCP"
+      : /^(?:clara|agente|iclare\b.*)$/i.test(who)
+        ? who + " (MCP)"
+        : who;
     const ctx = { by, levels: allowed(), accounts: state.accounts };
     const reply = await answer(message, {
       levels: ctx.levels,

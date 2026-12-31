@@ -14,6 +14,7 @@ import { folderService } from "./folders.mjs";
 import { mailCopy } from "./copy.mjs";
 import { mailTools, ToolError } from "./tools.mjs";
 import { mcpService } from "./mcp.mjs";
+import { toolLinks } from "./links.mjs";
 import { automations } from "./automations.mjs";
 import { inboxAgent } from "../../src/inbox-agent.ts";
 import { saveSignature } from "./signature.mjs";
@@ -40,6 +41,14 @@ async function webContent(account, operation, send) {
 }
 const ports = { imap: 993, pop: 995, smtp: 465 };
 const origin = "http://127.0.0.1:4198";
+/** Sign-in pages open in the person's own browser. */
+async function browse(url) {
+  const [file, ...args] =
+    process.platform === "win32"
+      ? ["rundll32.exe", "url.dll,FileProtocolHandler", url]
+      : [process.platform === "darwin" ? "open" : "xdg-open", url];
+  await promisify(execFile)(file, args, { timeout: 10000 });
+}
 // OAuth and previously authorized timed sessions keep their original deadline.
 const expired = (a) =>
   a.until !== undefined && (!Number.isFinite(a.until) || a.until <= Date.now());
@@ -169,7 +178,11 @@ export function mailGateway(
     release: (id) => locks.delete(id),
     folders,
     filters,
-    outgoing: { run: (b) => queue.run(b) },
+    outgoing: {
+      run: (b, by) => queue.run(b, by),
+      peek: (id) => queue.peek(id),
+    },
+    saved: copy,
     async content(id, a, { folder, epoch, uid, part }) {
       const near = !part && copy.body(id, folder, epoch, uid);
       if (near) return near;
@@ -188,6 +201,12 @@ export function mailGateway(
     },
   });
   const mcp = mcpService(sessions, tools, accounts);
+  const links = toolLinks({
+    store: sessions,
+    send,
+    open: browse,
+    redirect: origin + "/api/mail/connected",
+  });
   async function ensureToken(id, a) {
     if (!a.refresh || a.renewAt > Date.now() + 60000) return;
     const value = await auth.renew(a);
@@ -410,6 +429,27 @@ export function mailGateway(
         );
       }
     }
+    // The same single-use challenge, for a service connected to Clara.
+    if (
+      manual &&
+      req.method === "GET" &&
+      u.pathname === "/api/mail/connected"
+    ) {
+      const type = { "content-type": "text/plain;charset=utf-8" };
+      try {
+        const name = await links.finish(u.searchParams);
+        return new Response(
+          name +
+            ": listo. Vuelve a iClare Mail. / Connected. Return to iClare Mail.",
+          { headers: { ...headers, ...type } },
+        );
+      } catch {
+        return new Response(
+          "No se pudo conectar. Vuelve a intentarlo desde iClare Mail. / Could not connect. Try again from iClare Mail.",
+          { status: 400, headers: { ...headers, ...type } },
+        );
+      }
+    }
     if (
       req.headers.get("x-iclare") !== "1" ||
       (req.headers.has("sec-fetch-site") &&
@@ -469,6 +509,7 @@ export function mailGateway(
                     "/api/mail/tools",
                     "/api/mail/chats",
                     "/api/mail/contacts",
+                    "/api/mail/links",
                   ].includes(u.pathname)
                 ? 160000
                 : 8192)
@@ -515,6 +556,8 @@ export function mailGateway(
       );
     }
     if (u.pathname === "/api/mail/mcp" && manual) return result(mcp.admin(b));
+    if (u.pathname === "/api/mail/links" && manual)
+      return result(await links.admin(b));
     if (
       u.pathname === "/api/mail/searches" &&
       manual &&
@@ -590,11 +633,7 @@ export function mailGateway(
     if (u.pathname === "/api/mail/authorize") {
       const url = auth.start(b.kind, b.full === true);
       if (config.ICLARE_DESKTOP === "1") {
-        const [file, ...args] =
-          process.platform === "win32"
-            ? ["rundll32.exe", "url.dll,FileProtocolHandler", url]
-            : [process.platform === "darwin" ? "open" : "xdg-open", url];
-        await promisify(execFile)(file, args, { timeout: 10000 });
+        await browse(url);
         return result({ opened: true });
       }
       return result({ url });
@@ -662,6 +701,7 @@ export function mailGateway(
       rules.drop(b.id);
       agents.delete(b.id);
       tools.drop(b.id);
+      queue.drop(b.id);
       cache.drop("agent:" + b.id);
       cache.drop(b.id);
       sessions.forget(b.id);
@@ -1081,6 +1121,7 @@ export function mailGateway(
       history.clear();
       ai?.close?.();
       copy.close();
+      links.close();
       accounts.clear();
       closeConnections();
       cache.close();
@@ -1117,7 +1158,8 @@ export function mailGateway(
                       "invalid",
                       "endpoint",
                       "config",
-                    ].includes(e.message) || /^ai:[a-z]{2,20}$/.test(e.message)
+                    ].includes(e.message) ||
+                    /^(?:ai|link):[a-z]{2,20}$/.test(e.message)
                   ? e.message
                   : "connection";
         return result({ error: code }, code === "limited" ? 429 : 400);

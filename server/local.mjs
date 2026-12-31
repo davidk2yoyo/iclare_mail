@@ -89,7 +89,10 @@ createServer(async (req, res) => {
     if (
       launch &&
       path.startsWith("/api/") &&
-      !(req.method === "GET" && path === "/api/mail/callback") &&
+      !(
+        req.method === "GET" &&
+        ["/api/mail/callback", "/api/mail/connected"].includes(path)
+      ) &&
       req.headers["x-iclare-launch"] !== launch
     ) {
       res.writeHead(403).end();
@@ -110,7 +113,11 @@ createServer(async (req, res) => {
       : path.startsWith("/api/ai/")
         ? await mail.requestAi(request)
         : await worker.fetch(request, env);
-    if ((path === "/api/mail/status" || path === "/api/mail/inbox") && response.ok) connected = true;
+    if (
+      (path === "/api/mail/status" || path === "/api/mail/inbox") &&
+      response.ok
+    )
+      connected = true;
     res.writeHead(response.status, {
       ...Object.fromEntries(response.headers),
       "x-frame-options": "DENY",

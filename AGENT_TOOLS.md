@@ -1,5 +1,11 @@
 # Agent contract
 
+## Mail ready to send and outside tools
+
+`find_people` (read) returns people by name or address, with whether the user has written to them. `create_draft` (draft) accepts `ready`, which shows the message with a Send button, and `draft`, which replaces one the same assistant wrote and the person has not touched. `draft_status` (draft) tells whether it waits, was edited, scheduled, sent or discarded. No tool sends.
+
+Clara's answer may include `write` (to, cc, subject, text) for a new message and `tool` (name, input as JSON text) for a connected service. The window resolves names to addresses, asks when several people fit, and asks before each tool unless the person allowed that reading tool. An unknown tool name returns an error to the model and calls nothing.
+
 ## Desktop 0.34 · Agent grants
 
 New AI grants bind the mailbox workflow to the current profile revision, provider, model and daily budget. The runtime rechecks before invoking the provider. A stale grant stops the AI step and needs explicit editing and authorization. Legacy grants without revisions only work on the shared profile until a scope change. Returning to the shared profile does not revive them. Pending mail operations retain their original target checks.

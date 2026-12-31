@@ -41,6 +41,7 @@ import "./mail-polish.css";
 import { framed, WindowFrame } from "./WindowFrame";
 import { Updates, UpdateNotice, useUpdates } from "./Updates";
 import { version } from "./desktop-version";
+import { ReadyMail } from "./ReadyMail";
 type Page =
   | "contacts"
   | "updates"
@@ -418,6 +419,7 @@ function Desktop() {
         {page === "inbox" && !filters && !busy && (
           <UpdateNotice u={updates} tr={tr} view={() => go("updates")} />
         )}
+        {!!page && <ReadyMail tr={tr} />}
         {filters && (
           <MailFilters
             tr={tr}

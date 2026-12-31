@@ -16,7 +16,9 @@ import {
   LoaderCircle,
   Plus,
   Reply,
+  Send,
   Square,
+  Wrench,
   Undo2,
 } from "lucide-react";
 import { useAi, errorText, type Tr } from "./AiSession";
@@ -25,6 +27,7 @@ import {
   readItems,
   readTurn,
   type Find,
+  type Letter,
   type Turn,
   type Group,
   type Range,
@@ -42,6 +45,9 @@ import {
   excerpt,
   history,
   inRange,
+  kitOf,
+  kitText,
+  lastMail,
   mailKey,
   mailList,
   newTalk,
@@ -49,12 +55,16 @@ import {
   mailRef,
   pairs,
   planOf,
+  type Link,
   type Mail,
+  type Person,
   type Plan,
   type Said,
   type Shelf,
   type Step,
+  type Tool,
 } from "./mail-chat";
+import { lookNow } from "./ReadyMail";
 import "./mail-chat.css";
 import { ClaraAnswer } from "./ClaraAnswer";
 type Row = Header & { a: Account; epoch: string; folder?: string };
@@ -162,6 +172,76 @@ export function clearChats(id: string) {
 }
 const perRequest = 10;
 const most = 100;
+/** What went wrong with another service, in the person's words. */
+export function linkTrouble(code: string, t: Tr) {
+  switch (code.slice(5)) {
+    case "sign":
+      return t(
+        "That service asks you to sign in again: Settings, AI, Tools.",
+        "Ese servicio pide que vuelvas a entrar: Ajustes, IA, Herramientas.",
+      );
+    case "key":
+      return t(
+        "The service did not accept the key.",
+        "El servicio no aceptó la clave.",
+      );
+    case "denied":
+      return t(
+        "The service did not allow it. Check your permissions there.",
+        "El servicio no lo permitió. Revisa tus permisos allí.",
+      );
+    case "auth":
+      return t(
+        "The service's sign-in is not safe or did not finish. Try again.",
+        "El inicio de sesión del servicio no es seguro o no terminó. Inténtalo de nuevo.",
+      );
+    case "address":
+      return t(
+        "Check the address. It must start with https://",
+        "Revisa la dirección. Debe empezar por https://",
+      );
+    case "missing":
+      return t(
+        "That program is not installed on this computer. Write its full path.",
+        "Ese programa no está instalado en este equipo. Escribe su ruta completa.",
+      );
+    case "signs":
+      return t(
+        "The command has signs that are not allowed.",
+        "El comando tiene signos que no se permiten.",
+      );
+    case "invalid":
+      return t("Check the data.", "Revisa los datos.");
+    case "many":
+      return t("You can connect up to 20.", "Puedes conectar hasta 20.");
+    case "busy":
+      return t(
+        "The service is busy. Try again in a moment.",
+        "El servicio está ocupado. Inténtalo en un momento.",
+      );
+    case "timeout":
+      return t(
+        "The service took too long. Check there before repeating.",
+        "El servicio tardó demasiado. Mira allí antes de repetirlo.",
+      );
+    case "unknown":
+      return t(
+        "That tool is no longer available.",
+        "Esa herramienta ya no está disponible.",
+      );
+    case "offline":
+    case "closed":
+      return t(
+        "The service does not answer. Check the address and your connection.",
+        "El servicio no responde. Revisa la dirección y tu conexión.",
+      );
+    default:
+      return t(
+        "That address does not answer like a tool service (MCP).",
+        "Esa dirección no responde como un servicio de herramientas (MCP).",
+      );
+  }
+}
 const fatal = ["limit", "limited", "credential", "missing", "model", "stale"];
 class Stopped extends Error {}
 export function MailChat({
@@ -324,7 +404,13 @@ export function MailChat({
   /** What went wrong in the mailbox, in the person's language. */
   function trouble(e: unknown) {
     const m = e instanceof Error ? e.message : "";
+    if (m.startsWith("link:")) return linkTrouble(m, t);
     if (!m.startsWith("tool:")) return errorText(e, t);
+    if (/Sending is not set up/.test(m))
+      return t(
+        "This account can only receive. Add its outgoing mail in Settings, Accounts.",
+        "Esta cuenta solo recibe. Añade su correo saliente en Ajustes, Cuentas.",
+      );
     if (/changed|no longer|moved since/.test(m))
       return t(
         "The mailbox changed. Sync it and try again.",
@@ -368,13 +454,24 @@ export function MailChat({
   }
   const kept = useRef(false);
   kept.current = remember;
-  async function permit() {
+  const links = useRef<{ at: number; kit: Tool[] }>(undefined);
+  /** What the person connected in Settings, AI, Tools. */
+  async function toolkit() {
+    if (links.current && Date.now() - links.current.at < 10000)
+      return links.current.kit;
+    const kit = await request<{ items: Link[] }>("links", { op: "list" })
+      .then((r) => kitOf(r.items))
+      .catch(() => []);
+    links.current = { at: Date.now(), kit };
+    return kit;
+  }
+  async function permit(kit: Tool[] = []) {
     const accounts = [main];
     const key = JSON.stringify([
       provider,
       model,
       profile!.revision,
-      "mailbox-chat",
+      kit.length ? "mailbox-chat-tools" : "mailbox-chat",
     ]);
     const mine = key + main;
     if (talk.allowed === mine) return;
@@ -393,15 +490,23 @@ export function MailChat({
         "It gets what you write here, your folder names, the account, sender, subject, date and summary of your recent messages and of the ones it searches for, and the full text of up to 5 when a question needs it. ",
         "Recibe lo que escribas aquí, los nombres de tus carpetas, la cuenta, el remitente, el asunto, la fecha y el resumen de tus correos recientes y de los que busque, y el texto completo de hasta 5 cuando la pregunta lo necesite. ",
       ) +
+        (kit.length
+          ? t(
+              "Also the tools you connected and what they answer. ",
+              "También las herramientas que conectaste y lo que contesten. ",
+            )
+          : "") +
         (free
           ? t(
               "Everything stays on this computer.",
               "Todo queda en este equipo.",
             )
           : t(
-              "Each message you send usually uses 1 to 4 paid requests, and never more than 10.",
-              "Cada mensaje tuyo suele usar de 1 a 4 solicitudes con coste, y nunca más de 10.",
-            )),
+              "Each message you send usually uses 1 to 4 paid requests, and never more than ",
+              "Cada mensaje tuyo suele usar de 1 a 4 solicitudes con coste, y nunca más de ",
+            ) +
+            (kit.length ? 14 : 10) +
+            "."),
       t("Allow in this conversation", "Permitir en esta conversación"),
       true,
     );
@@ -731,8 +836,151 @@ export function MailChat({
     }
     return { total: r.total, keys };
   }
+  /** Uses one tool of another service, with permission when it needs it. */
+  async function outside(x: Tool, input: Record<string, unknown>) {
+    const name = x.from + " · " + x.title;
+    if (x.use !== "auto")
+      await confirmed(
+        t("Use ", "¿Usar ") + name + "?",
+        (x.reads
+          ? t("It says it only reads. ", "Dice que solo consulta. ")
+          : t("It can make changes there. ", "Puede hacer cambios allí. ")) +
+          t("This is sent to ", "Esto se envía a ") +
+          x.where +
+          ":\n" +
+          (Object.entries(input)
+            .map(
+              ([k, v]) =>
+                k + ": " + (typeof v === "string" ? v : JSON.stringify(v)),
+            )
+            .join("\n")
+            .slice(0, 3000) || t("no data", "ningún dato")),
+        t("Use it", "Usarla"),
+      );
+    doing({ label: t("Using ", "Usando ") + name });
+    return request<{ ok: boolean; text: string }>("links", {
+      op: "call",
+      id: x.link,
+      tool: x.name,
+      args: input,
+      confirmed: true,
+    });
+  }
+  /** Leaves a new message ready. It appears with its Send button. */
+  async function letter(mail: Letter, text: string, used?: string[]) {
+    doing({ label: t("Preparing the message", "Preparando el correo") });
+    const split = (s: string) =>
+      s
+        .split(/[,;]/)
+        .map((x) => x.trim())
+        .filter(Boolean);
+    const full = { ...mail };
+    for (const field of ["to", "cc"] as const) {
+      const done: string[] = [];
+      for (const who of split(mail[field])) {
+        const address = /[^\s<>]+@[^\s<>]+/.exec(who)?.[0];
+        if (address) {
+          done.push(address);
+          continue;
+        }
+        const { people } = await tool<{ people: Person[] }>("find_people", {
+          account: mailbox.address,
+          name: who,
+          limit: 6,
+        });
+        if (people.length === 1) {
+          done.push(people[0].address);
+          continue;
+        }
+        if (!people.length) {
+          say({
+            who: "ai",
+            text:
+              t("I can't find ", "No encuentro a ") +
+              who +
+              t(
+                " in your mail. What is their address?",
+                " en tu correo. ¿Cuál es su dirección?",
+              ),
+            used,
+          });
+          return;
+        }
+        say({
+          who: "ai",
+          text: t("Which ", "¿A qué ") + who + "?",
+          pick: { name: who, people, mail },
+          used,
+        });
+        return;
+      }
+      full[field] = [...new Set(done)].join(", ");
+    }
+    if (!full.text) {
+      say({
+        who: "ai",
+        text: text || t("What should it say?", "¿Qué quieres decirle?"),
+        used,
+      });
+      return;
+    }
+    full.subject ||=
+      full.text
+        .split("\n")
+        .find((l) => l.trim().length > 12)
+        ?.trim()
+        .slice(0, 60) ?? t("Message", "Mensaje");
+    const args = {
+      account: mailbox.address,
+      to: full.to,
+      ...(full.cc ? { cc: full.cc } : {}),
+      subject: full.subject,
+      text: full.text,
+    };
+    const make = (more: object) =>
+      tool<{ draft: string }>("create_draft", { ...args, ...more });
+    let gaps = false;
+    const prior = lastMail(talk);
+    const old =
+      prior?.to.toLowerCase() === full.to.toLowerCase()
+        ? prior.draft
+        : undefined;
+    const add = (more: object) =>
+      make({ ...more, ready: true }).catch((e) => {
+        if (!/gaps/.test(e.message)) throw e;
+        gaps = true;
+        return make(more);
+      });
+    // A change replaces the earlier one, unless it already left or was edited.
+    const { draft } = await (old
+      ? add({ draft: old }).catch((e) => {
+          if (!/Do not replace/.test(e.message)) throw e;
+          return add({});
+        })
+      : add({}));
+    say({
+      who: "ai",
+      text: gaps
+        ? t(
+            "I saved it in Drafts. Tell me what goes in the gaps and I'll finish it.",
+            "Lo guardé en Borradores. Dime qué va en los huecos y lo termino.",
+          )
+        : text ||
+          t(
+            "It's ready. Review it and press Send.",
+            "Ya está listo. Revísalo y pulsa Enviar.",
+          ),
+      mail: { ...full, draft },
+      used,
+    });
+    lookNow();
+  }
   async function answer(said: string, before: string, c: AbortController) {
-    await permit();
+    const kit = await toolkit();
+    await permit(kit);
+    const tools = kitText(kit, free ? 900 : 6000, es);
+    const used: string[] = [];
+    const note = () => (used.length ? [...new Set(used)] : undefined);
     doing({ label: t("Thinking", "Pensando") });
     const places = await folders();
     const shelf = Object.entries(places)
@@ -752,9 +1000,11 @@ export function MailChat({
     const results: string[] = [];
     let hits: string[] = [];
     let turn: Turn | undefined;
-    for (let round = 0; round < 4; round++) {
+    const rounds = kit.length ? 6 : 4;
+    for (let round = 0; round < rounds; round++) {
       const found = results.join("\n\n").slice(-(free ? 2000 : 9000));
-      const room = (free ? 4500 : 23000) - shelf.length - found.length;
+      const room =
+        (free ? 4500 : 23000) - shelf.length - found.length - tools.length;
       const list = mailList(talk, latest.current, room, es);
       turn = readTurn(
         JSON.parse(
@@ -764,6 +1014,7 @@ export function MailChat({
               text: said,
               context: [
                 shelf,
+                tools,
                 found,
                 (es ? "Entrada, más recientes:\n" : "Inbox, newest:\n") +
                   (list.text || (es ? "(sin correos)" : "(no messages)")),
@@ -779,7 +1030,49 @@ export function MailChat({
       );
       if (!turn) throw Error("invalid");
       const q = turn.search && JSON.stringify(turn.search);
-      if (!turn.search || !q || asked.has(q) || round === 3) break;
+      const last = round === rounds - 1;
+      if (!(turn.search && q && !asked.has(q))) {
+        // Reading first, to write with what was said before.
+        const wanted = byNumbers(talk, everything(), turn.read);
+        const sheet = "read " + wanted.map(mailKey).join(" ");
+        if (turn.write && wanted.length && !asked.has(sheet) && !last) {
+          asked.add(sheet);
+          doing({ label: t("Reading your mail", "Leyendo tu correo") });
+          for (const m of wanted)
+            results.push(
+              (es ? "Texto del correo " : "Text of message ") +
+                numberOf(talk, mailKey(m)) +
+                ":\n" +
+                excerpt(await body(m), free ? 900 : 3000),
+            );
+          if (c.signal.aborted) throw new Stopped();
+          doing({ label: t("Thinking", "Pensando") });
+          continue;
+        }
+        const call = turn.tool && "tool " + JSON.stringify(turn.tool);
+        if (!turn.tool || !call || asked.has(call) || last) break;
+        asked.add(call);
+        const { name, input } = turn.tool;
+        const x = kit.find((k) => k.key === name);
+        const r = x
+          ? await outside(x, input)
+          : { ok: false, text: es ? "No existe." : "It does not exist." };
+        if (c.signal.aborted) throw new Stopped();
+        if (x) used.push(x.from + " · " + x.title);
+        results.push(
+          (es ? "Resultado de " : "Result of ") +
+            name +
+            " " +
+            JSON.stringify(input).slice(0, 400) +
+            (r.ok ? "" : es ? " (falló)" : " (failed)") +
+            ":\n" +
+            (r.text.slice(0, free ? 1500 : 6000) ||
+              (es ? "(sin texto)" : "(no text)")),
+        );
+        doing({ label: t("Thinking", "Pensando") });
+        continue;
+      }
+      if (last) break;
       asked.add(q);
       const words = [
         turn.search.text,
@@ -812,6 +1105,7 @@ export function MailChat({
     }
     if (!turn) return;
     const rows = everything();
+    if (turn.write) return letter(turn.write, turn.answer, note());
     if (turn.digest) return overview(turn.digest, c);
     if (turn.actions.length) {
       const steps = planOf(talk, rows, turn.actions, places, main);
@@ -847,6 +1141,7 @@ export function MailChat({
             ? ""
             : t("I found nothing about that.", "No encontré nada sobre eso.")),
         mails: show.map(mailKey),
+        used: note(),
       });
       return;
     }
@@ -1515,14 +1810,23 @@ export function MailChat({
                   "Organize my inbox into folders",
                   "Organízame la bandeja en carpetas",
                 ),
+                t("Write an email to ", "Escríbele un correo a "),
                 t("Find my invoices", "Busca mis facturas"),
                 t(
                   "Which newsletters could I archive?",
                   "¿Qué boletines puedo archivar?",
                 ),
               ].map((q) => (
-                <button key={q} onClick={() => void send(q)}>
-                  {q}
+                <button
+                  key={q}
+                  onClick={() => {
+                    // An unfinished sentence waits for the name.
+                    if (!q.endsWith(" ")) return void send(q);
+                    type(q);
+                    input.current?.focus();
+                  }}
+                >
+                  {q.trim() + (q.endsWith(" ") ? "…" : "")}
                 </button>
               ))}
             </div>
@@ -1547,17 +1851,82 @@ export function MailChat({
                   </small>
                 )}
                 <p dir="auto">{s.draft.text}</p>
-                <button
-                  className="primary"
-                  disabled={!find(s.draft.key)}
-                  onClick={() => {
-                    const m = find(s.draft!.key);
-                    if (m) go(m, s.draft!.text);
-                  }}
-                >
-                  {t("Open in the editor", "Abrir en el editor")}
-                </button>
+                <div>
+                  <button
+                    disabled={!find(s.draft.key)}
+                    onClick={() => {
+                      const m = find(s.draft!.key);
+                      if (m) go(m, s.draft!.text);
+                    }}
+                  >
+                    {t("Open in the editor", "Abrir en el editor")}
+                  </button>
+                  <button
+                    className="primary"
+                    disabled={!!work || !find(s.draft.key)}
+                    onClick={() => {
+                      const m = find(s.draft!.key);
+                      if (m)
+                        void busy(t("Preparing", "Preparando"), async () => {
+                          await tool("create_draft", {
+                            reply_to: mailRef(m),
+                            text: s.draft!.text,
+                            ready: true,
+                          });
+                          lookNow();
+                        });
+                    }}
+                  >
+                    <Send size={15} />
+                    {t("Review and send", "Revisar y enviar")}
+                  </button>
+                </div>
               </div>
+            )}
+            {s.mail && (
+              <div className="chatDraft">
+                <small>
+                  {t("To ", "Para ")}
+                  {[s.mail.to, s.mail.cc].filter(Boolean).join(", ")}
+                </small>
+                <b>{s.mail.subject}</b>
+                <p dir="auto">{s.mail.text}</p>
+              </div>
+            )}
+            {s.pick && (
+              <div className="chatPeople">
+                {s.pick.people.map((p) => (
+                  <button
+                    key={p.address}
+                    disabled={!!work || s.pick!.done}
+                    onClick={() => {
+                      const { mail, name } = s.pick!;
+                      s.pick!.done = true;
+                      const swap = (v: string) =>
+                        v
+                          .split(/[,;]/)
+                          .map((x) => (x.trim() === name ? p.address : x))
+                          .join(",");
+                      say({ who: "user", text: p.name || p.address });
+                      void busy(t("Preparing", "Preparando"), () =>
+                        letter(
+                          { ...mail, to: swap(mail.to), cc: swap(mail.cc) },
+                          "",
+                        ),
+                      );
+                    }}
+                  >
+                    <b>{p.name || p.address}</b>
+                    {p.name && <small>{p.address}</small>}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!!s.used?.length && (
+              <small className="chatUsed">
+                <Wrench size={13} />
+                {s.used.join(" · ")}
+              </small>
             )}
             {!!s.mails?.length && !s.draft && (
               <ul>{s.mails.map((k) => card(k))}</ul>
@@ -1719,7 +2088,10 @@ export function MailChat({
               (profile!.daily - profile!.used) +
               t(" requests left today", " solicitudes disponibles hoy")}
           {" · "}
-          {t("Never sends or erases mail.", "Nunca envía ni borra correos.")}
+          {t(
+            "Nothing is sent without your click.",
+            "Nada se envía sin tu clic.",
+          )}
           {auto && (
             <>
               {" · "}
