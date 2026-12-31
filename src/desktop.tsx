@@ -423,7 +423,7 @@ function Desktop() {
             tr={tr}
             automations={(id) => {
               localStorage.setItem("mail.active", id);
-              sessionStorage.setItem("mail.view." + id, "automation");
+              sessionStorage.setItem("mail.openAutomation", id);
               filter(false);
               go("inbox");
             }}

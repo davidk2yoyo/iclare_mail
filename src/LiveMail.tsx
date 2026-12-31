@@ -289,12 +289,16 @@ function Mailbox({
   const account = accounts.find((a) => a.id === scope);
   const single = account ?? (accounts.length === 1 ? accounts[0] : undefined);
   const [space, navigate] = useState<Space>(() =>
-    sessionStorage.getItem("mail.view." + chosen) === "automation"
+    chosen && sessionStorage.getItem("mail.openAutomation") === chosen
       ? "automation"
       : sessionStorage.getItem("mail.view." + chosen) === "mail"
         ? "mail"
         : "home",
   );
+  useEffect(() => {
+    if (chosen && sessionStorage.getItem("mail.openAutomation") === chosen)
+      sessionStorage.removeItem("mail.openAutomation");
+  }, [chosen]);
   const [launch, start] = useState({ text: "", n: 0 });
   const [preset, template] = useState<Flow>();
   const view = owner ? space : "mail";
@@ -1462,7 +1466,7 @@ function Mailbox({
             filterFor(undefined);
             if (owner?.id === id) go("automation");
             else {
-              sessionStorage.setItem("mail.view." + id, "automation");
+              sessionStorage.setItem("mail.openAutomation", id);
               choose(id);
             }
           }}

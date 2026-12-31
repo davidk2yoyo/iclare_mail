@@ -142,6 +142,14 @@ try {
   await filters.getByRole("button", { name: "Historial", exact: true }).click();
   await filters.getByText("Cambios en las reglas", { exact: true }).waitFor();
   network.down = false;
+  await filters
+    .getByRole("button", { name: "Ver automatizaciones", exact: true })
+    .click();
+  await page.locator(".spaceStudio .flows").waitFor();
+  assert.equal(
+    await page.locator(".accountPicker select").inputValue(),
+    alex.id,
+  );
   assert.deepEqual(failures, []);
   console.log(
     "Arrival routing, HTML signature with logo, replies scrolling scoped address books and offline filter registry passed.",
