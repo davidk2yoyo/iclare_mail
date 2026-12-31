@@ -1,8 +1,12 @@
 # iClare Mail · Estado del producto y prioridades
 
-## 0.36.1 · Beta pública
+## 0.37.0 · Beta pública
 
-Probar con proveedores reales autorizados el cambio rápido de cuentas y los mensajes reenviados como archivo. Queda pendiente abrir archivos EML directamente desde el sistema operativo y admitir adjuntos internos del mensaje reenviado. Medir el arranque completo en Windows con el almacén protegido. Validar la firma local con Developer ID en Apple Silicon, notarizar y probar la instalación en otro Mac antes de preparar una etapa de publicación protegida.
+GitHub instala y abre el paquete firmado en cada versión. Falta probarlo en un Mac de uso diario: aviso de Gatekeeper, cuenta guardada tras reiniciar, micrófono y actualización sin que el Llavero pida la contraseña. En Linux, probar el llavero de un escritorio KDE y valorar incluir Node. Quedan fuera los Mac con Intel y la Mac App Store.
+
+## 0.36.1 · Beta anterior
+
+Probar con proveedores reales autorizados el cambio rápido de cuentas y los mensajes reenviados como archivo. Queda pendiente abrir archivos EML directamente desde el sistema operativo y admitir adjuntos internos del mensaje reenviado. Medir el arranque completo en Windows con el almacén protegido.
 
 Validar los diseños de boletines con muestras anonimizadas y comprobar las conversaciones que abarcan varias carpetas. El historial actual se limita a los mensajes relacionados ya cargados en la vista de una cuenta.
 
@@ -92,7 +96,7 @@ La revisión abarcó las entradas web y de escritorio, el servicio de correo, el
 
 ## Fases posteriores
 
-- **Otros sistemas.** Integrar almacenes nativos de macOS y Linux, empaquetar sus dependencias y comprobar instalación, permisos y desinstalación en cada plataforma.
+- **Otros sistemas.** Empaquetar las dependencias de Linux y comprobar permisos y desinstalación en macOS y Linux.
 - **Productividad.** Llevar firmas con logotipo, búsquedas guardadas, notificaciones, reglas y organización al proveedor con revisión, auditoría, resolución de conflictos y deshacer cuando sea posible.
 - **IA y colaboración.** Validar dictado y modelos con cuentas autorizadas, añadir recibos de aprobación y reglas persistentes con límites revocables. El correo seguirá funcionando sin IA.
 - **Servicios opcionales.** Verificar restauración, aislamiento RLS, cuotas y autorización antes del alojamiento compartido. Calendario remoto, MCP e iClare 360 requieren contratos oficiales, permisos y adaptadores autorizados. La exportación local de recordatorios ya existe.
@@ -121,4 +125,4 @@ Queda comprobar la primera descarga con una cuenta real y grande, y extender el 
 
 ## Web · Beta pública
 
-Para cada beta, revisar los paquetes seleccionados y las notas de `distribution/beta.json`. Quedan pendientes la firma de editor, la notarización de macOS y las actualizaciones desde el cliente instalado.
+Para cada beta, revisar los paquetes seleccionados y las notas de `distribution/beta.json`. Quedan pendientes la firma de editor en Windows y las actualizaciones desde el cliente instalado.

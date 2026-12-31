@@ -7,6 +7,9 @@ use std::{
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 #[cfg(windows)]
 mod vault;
+#[cfg(not(windows))]
+#[path = "vault_unix.rs"]
+mod vault;
 #[cfg(windows)]
 mod tray;
 #[cfg(windows)]
@@ -56,37 +59,33 @@ fn main() {
             let dir = base.join("runtime");
             #[cfg(windows)]
             let mut cmd = Command::new(dir.join("node.exe"));
+            #[cfg(target_os = "macos")]
+            let mut cmd = Command::new(dir.join("node"));
             #[cfg(not(any(windows, target_os = "macos")))]
             let mut cmd = Command::new("node");
-            // Finder does not inherit the shell's PATH. Use the same trusted
-            // install locations as the previous wrapper, with a native entry.
-            #[cfg(target_os = "macos")]
-            let mut cmd = {
-                let mut node = Command::new("node");
-                node.env("PATH", "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin");
-                node
-            };
             #[cfg(windows)]
             {
                 use std::os::windows::process::CommandExt;
                 cmd.creation_flags(0x08000000);
             }
-            cmd.env_remove("ICLARE_WINDOWS_SESSIONS");
+            cmd.env_remove("ICLARE_SESSIONS");
             cmd.env_remove("ICLARE_DOWNLOAD_DIR");
             if let Ok(downloads) = app.path().download_dir() {
                 cmd.env("ICLARE_DOWNLOAD_DIR", downloads);
             }
-            #[cfg(windows)]
+            // Without the system store the app still opens and says that
+            // accounts last only until it closes.
             let vault_key = app.path().app_local_data_dir().ok().and_then(|dir| {
-                let key = vault::open(&dir).ok()?;
-                cmd.env("ICLARE_WINDOWS_SESSIONS", dir.join("mail-sessions.sqlite"));
+                let key = vault::open(&dir)
+                    .inspect_err(|error| eprintln!("Protected storage: {error}"))
+                    .ok()?;
+                cmd.env("ICLARE_SESSIONS", dir.join("mail-sessions.sqlite"));
                 Some(key)
             });
             let mut backend = Backend(cmd.current_dir(dir).arg("server/local.mjs")
                 .env("ICLARE_DESKTOP", "1")
                 .env_remove("NODE_OPTIONS")
                 .stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()?);
-            #[cfg(windows)]
             if let Some(mut key) = vault_key {
                 use std::io::Write;
                 backend.0.stdin.as_mut().ok_or("Missing private pipe")?.write_all(&key)?;

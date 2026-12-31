@@ -184,7 +184,9 @@ The wizard replaces the shell until exit, suppressing global mailbox shortcuts a
 
 The worker embeds the web assets. The desktop runtime packages only the local server, its shared modules and the npm dependency trees for mail protocols and parsing. npm resolves the installed graph offline. Staging admits library code, data, entry points and notices and records package locations, versions and registry integrity values. Windows CI scans the complete staging tree before bundling.
 
-Windows setup uses the Tauri NSIS bundler. The app starts runtime/node.exe by absolute path alongside the local server. The install is per-user and the packaged Node stays private to the application. Linux and macOS continue to use Node on PATH.
+Windows setup uses the Tauri NSIS bundler. The app starts runtime/node.exe by absolute path alongside the local server. The install is per-user and the packaged Node stays private to the application. The macOS bundle carries the official Node binary with its publisher signature in Contents/Resources/runtime. Linux continues to use Node on PATH.
+
+The launcher asks the system for the mail key before starting the service: DPAPI on Windows, the login Keychain on macOS and the Secret Service through libsecret on Linux. The key travels once through the private pipe. If the store has no key but encrypted files exist, the launcher never creates another one. That launch keeps accounts in memory and leaves the files untouched.
 
 ## Public product site
 

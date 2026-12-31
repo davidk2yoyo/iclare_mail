@@ -17,7 +17,7 @@ Package: iclare-mail
 Version: $version
 Architecture: amd64
 Maintainer: INNOVALY BUSINESS <noreply@users.noreply.github.com>
-Depends: nodejs (>= 24), libwebkit2gtk-4.1-0, libayatana-appindicator3-1, libgtk-3-0t64
+Depends: nodejs (>= 24), libsecret-1-0, libwebkit2gtk-4.1-0, libayatana-appindicator3-1, libgtk-3-0t64
 Description: iClare Mail desktop client
 META
   cat > "$root/usr/share/applications/iclare-mail.desktop" <<META
@@ -36,7 +36,8 @@ META
   ;;
 Darwin)
   test "$(uname -m)" = arm64
-  # Signing is a local, explicit operation. Never offer an unsigned fallback.
+  test -x desktop-out/runtime/node
+  # Signing is an explicit operation. Never offer an unsigned fallback.
   case "${ICLARE_SIGN_MACOS:-0}" in
     0) signed=0 ;;
     1)
@@ -56,12 +57,15 @@ Darwin)
   bundle="package-root/iClare Mail.app"
   app="$bundle/Contents"
   mkdir -p "$app/MacOS"
+  here=$(dirname "$0")
   cp -R desktop-out "$app/Resources"
   mv "$app/Resources/iclare-mail" "$app/MacOS/iclare-mail"
   cp src-tauri/icons/icon.icns "$app/Resources/icon.icns"
   cat > "$app/Info.plist" <<META
 <?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+<key>CFBundleDevelopmentRegion</key><string>es</string>
 <key>CFBundleExecutable</key><string>iclare-mail</string>
 <key>CFBundleIconFile</key><string>icon.icns</string>
 <key>CFBundleIdentifier</key><string>com.innovaly.iclaremail</string>
@@ -69,13 +73,29 @@ Darwin)
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleVersion</key><string>$version</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+<key>LSMinimumSystemVersion</key><string>13.5</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Para dictar tus correos cuando pulses el micrófono.</string>
 </dict></plist>
 META
   plutil -lint "$app/Info.plist"
+  mkdir "$app/Resources/es.lproj" "$app/Resources/en.lproj"
+  echo 'NSMicrophoneUsageDescription = "Para dictar tus correos cuando pulses el micrófono.";' > "$app/Resources/es.lproj/InfoPlist.strings"
+  echo 'NSMicrophoneUsageDescription = "To dictate your email when you press the microphone.";' > "$app/Resources/en.lproj/InfoPlist.strings"
+  plutil -lint "$app"/Resources/*.lproj/InfoPlist.strings
+  # The installer sets root as the owner. Everyone else must be able to read it.
+  chmod -R u+rwX,go+rX,go-w package-root
+  # Always install in Applications, even if another copy exists on the Mac.
+  pkgbuild --analyze --root package-root component.plist
+  plutil -replace 0.BundleIsRelocatable -bool NO component.plist
   pkg="iClare-Mail-macOS.pkg"
-  build=(pkgbuild --root package-root --install-location /Applications --identifier com.innovaly.iclaremail --version "$version")
+  build=(pkgbuild --root package-root --component-plist component.plist --install-location /Applications --identifier com.innovaly.iclaremail --version "$version")
   if (( signed )); then
-    codesign --force --options runtime --timestamp --sign "$ICLARE_APP_IDENTITY" "$bundle"
+    # Node keeps the signature of its publisher. Refuse any other build.
+    codesign --verify --strict -R='anchor apple generic and certificate leaf[subject.OU] = "HX7739G8FX"' "$app/Resources/runtime/node"
+    codesign --force --options runtime --timestamp --entitlements "$here/macos.entitlements" --sign "$ICLARE_APP_IDENTITY" "$bundle"
     codesign --verify --strict --verbose=2 "$bundle"
     build+=(--sign "$ICLARE_PKG_IDENTITY" --timestamp)
   fi
@@ -84,8 +104,14 @@ META
   node scripts/check-desktop.mjs "unpacked/Payload/iClare Mail.app/Contents/Resources/runtime"
   if (( signed )); then
     pkgutil --check-signature "$pkg"
-    xcrun notarytool submit "$pkg" --keychain-profile "$ICLARE_NOTARY_PROFILE" --wait --output-format json > notary-result.json
-    node -e 'if (require("./notary-result.json").status !== "Accepted") throw Error("Notarization not accepted. Review notary-result.json.")'
+    notary=(--keychain-profile "$ICLARE_NOTARY_PROFILE")
+    if [[ -n "${ICLARE_NOTARY_KEYCHAIN:-}" ]]; then notary+=(--keychain "$ICLARE_NOTARY_KEYCHAIN"); fi
+    xcrun notarytool submit "$pkg" "${notary[@]}" --wait --output-format json > notary-result.json
+    if ! node -e 'process.exit(require("./notary-result.json").status === "Accepted" ? 0 : 1)'; then
+      echo "Notarization not accepted. Review notary-result.json." >&2
+      xcrun notarytool log "$(node -p 'require("./notary-result.json").id')" "${notary[@]}" >&2 || true
+      exit 1
+    fi
     xcrun stapler staple "$pkg"
     xcrun stapler validate "$pkg"
     spctl --assess --type install --verbose=2 "$pkg"

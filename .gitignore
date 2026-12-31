@@ -17,6 +17,8 @@ site-build/
 *.p8
 *.certSigningRequest
 /notary-result.json
+/component.plist
+/mac-stage.tar
 /iClare-Mail-macOS.pkg
 /package-root/
 /unpacked/

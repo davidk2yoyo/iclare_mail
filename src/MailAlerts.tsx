@@ -239,8 +239,8 @@ export function AlertSettings({ tr }: { tr: Tr }) {
       {error && (
         <p role="alert">
           {tr(
-            "Allow notifications in Windows settings.",
-            "Permite las notificaciones en Windows.",
+            "Allow notifications in your system settings.",
+            "Permite las notificaciones en los ajustes del sistema.",
           )}
         </p>
       )}

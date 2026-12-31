@@ -1,8 +1,8 @@
 {
-  "version": "0.36.1",
-  "run": 52850145006,
-  "commit": "707a20041540423c15b156ef69cdc1fe9048e70d",
-  "platforms": ["windows", "linux"],
-  "es": "Al abrir el correo en Windows, verás los mensajes guardados mientras se actualiza tu cuenta. Despliega una conversación bajo el asunto, abre adjuntos .eml en vista protegida y usa «Responder con Clara» para preparar un borrador. También mejoramos los boletines HTML, los ajustes por cuenta y la confirmación al borrar en Spam y Papelera.",
-  "en": "On Windows, see saved messages while your account syncs. Expand a conversation below the subject, preview .eml attachments in protected view and use Reply with Clara to prepare a draft. This update also improves HTML newsletters, account settings and confirmation before permanently deleting messages in Spam or Trash."
+  "version": "0.37.0",
+  "run": 52876119442,
+  "commit": "1b46ac8c57f908af2d5a38aa6cbcd64261d28e50",
+  "platforms": ["windows", "linux", "mac"],
+  "es": "Primera versión para Mac con chip Apple (M1 o posterior), firmada y verificada por Apple, sin instalar nada aparte. En Mac y Linux, las cuentas que guardes siguen ahí al volver a abrir la aplicación. En Linux necesitas un llavero del sistema, como GNOME Keyring.",
+  "en": "First version for Macs with an Apple chip (M1 or later), signed and checked by Apple, with nothing else to install. On Mac and Linux, the accounts you save are still there when you reopen the app. Linux needs a system keyring such as GNOME Keyring."
 }

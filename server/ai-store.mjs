@@ -1,4 +1,4 @@
-// Isolate AI profiles from mailbox sessions. Only native Windows supplies a protected root.
+// Isolate AI profiles from mailbox sessions. Only the desktop launcher supplies a protected root.
 import { DatabaseSync } from "node:sqlite";
 import { createHash, hkdfSync, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";

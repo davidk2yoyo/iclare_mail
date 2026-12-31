@@ -8,14 +8,11 @@ import worker from "../site-build/server/index.js";
 import { mailGateway } from "./mail/gateway.mjs";
 import { once } from "node:events";
 import { checkpoints } from "./mail/cache.mjs";
-async function windowsSessions() {
-  const path = process.env.ICLARE_WINDOWS_SESSIONS;
-  if (
-    process.platform !== "win32" ||
-    !path ||
-    process.env.ICLARE_DESKTOP !== "1"
-  )
-    return;
+async function savedSessions() {
+  // Set by the native parent once the system store (DPAPI, Keychain or Secret
+  // Service) has returned the key.
+  const path = process.env.ICLARE_SESSIONS;
+  if (!path || process.env.ICLARE_DESKTOP !== "1") return;
   // The native parent provides exactly one 32-byte key over its private pipe.
   let key;
   while (!(key = process.stdin.read(32))) {
@@ -41,7 +38,7 @@ async function windowsSessions() {
     key.fill(0);
   }
 }
-const protectedStores = await windowsSessions();
+const protectedStores = await savedSessions();
 const vault = protectedStores?.store;
 const { env } = protectedStores?.ai ?? localAi();
 const mail = mailGateway(

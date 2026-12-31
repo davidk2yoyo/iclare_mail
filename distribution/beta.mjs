@@ -20,7 +20,7 @@ const tag = "beta-" + version;
 const jobs = {
   windows: ["Windows", "windows-latest"],
   linux: ["Linux", "ubuntu-24.04"],
-  mac: ["macOS", "macos-15"],
+  mac: ["macOS", "macos-15", "sign-mac"],
 };
 assert.equal(repo, "davidk2yoyo/iclare_mail");
 assert.match(version, /^\d+\.\d+\.\d+$/);
@@ -67,12 +67,17 @@ const digest = async (file) => {
 const sums = new Map();
 for (const id of platforms) {
   assert.ok(Object.hasOwn(jobs, id));
-  const [os, runner] = jobs[id];
+  const [os, runner, signer] = jobs[id];
   assert.ok(
     native.some(
       (j) => j.name === "native (" + runner + ")" && j.conclusion === "success",
     ),
     "Missing successful build: " + os,
+  );
+  assert.ok(
+    !signer ||
+      native.some((j) => j.name === signer && j.conclusion === "success"),
+    "Missing signed build: " + os,
   );
   const matching = assets.filter(
     (a) => a.name === "desktop-" + os && !a.expired,
@@ -116,8 +121,11 @@ const notes =
   "\n\n## English\n\n" +
   en +
   "\n\n---\n\n" +
-  "Beta de prueba sin firma de editor. Verifica SHA256SUMS.txt antes de instalar. No desactives las protecciones de tu sistema.\n\n" +
-  "Unsigned test build. Check SHA256SUMS.txt before installing. Keep system protections enabled.\n\n" +
+  (platforms.includes("mac")
+    ? "Beta de prueba. El instalador de macOS está firmado y notarizado por Apple. Los de Windows y Linux no tienen firma de editor. Verifica SHA256SUMS.txt antes de instalar. No desactives las protecciones de tu sistema.\n\n" +
+      "Test build. The macOS installer is signed and notarized by Apple. The Windows and Linux ones have no publisher signature. Check SHA256SUMS.txt before installing. Keep system protections enabled.\n\n"
+    : "Beta de prueba sin firma de editor. Verifica SHA256SUMS.txt antes de instalar. No desactives las protecciones de tu sistema.\n\n" +
+      "Unsigned test build. Check SHA256SUMS.txt before installing. Keep system protections enabled.\n\n") +
   "https://github.com/" +
   repo +
   "/actions/runs/" +

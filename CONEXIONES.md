@@ -175,7 +175,9 @@ En el sitio privado, **Correo unificado** contiene dos cuentas ficticias. La con
 
 ### Linux y macOS
 
-Instala Node.js 24 antes de abrir el .pkg para macOS Apple Silicon o el .deb para Ubuntu 24.04 x64. En Mac usa /usr/local/bin o /opt/homebrew/bin. En Linux necesitas WebKitGTK 4.1. Mantén activas las protecciones del sistema.
+El .pkg para Mac con Apple Silicon incluye Node.js y guarda la clave de tus cuentas en el Llavero. Requiere macOS 13.5 o posterior.
+
+En Ubuntu 24.04 x64 instala Node.js 24 y WebKitGTK 4.1 antes de abrir el .deb. La clave de tus cuentas se guarda en el llavero del sistema, como GNOME Keyring. Si no hay ninguno, la aplicación avisa y las cuentas duran hasta cerrarla. Mantén activas las protecciones del sistema.
 
 ## Agente de correo · versión 9 · solo en la demo web
 

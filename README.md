@@ -2,7 +2,11 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
-## Escritorio 0.36.1 · Beta pública
+## Escritorio 0.37.0 · Beta pública
+
+Descarga la [beta 0.37.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.37.0). En Mac necesitas chip Apple y macOS 13.5 o posterior. El instalador de Mac está firmado y notarizado por Apple. Los de Windows y Linux no tienen firma de editor. En Mac y Linux las cuentas guardadas siguen ahí al volver a abrir la aplicación.
+
+## Escritorio 0.36.1 · Beta anterior
 
 Descarga la [beta 0.36.1 para Windows y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.36.1). Si tienes la 0.35.0 o una versión posterior, también puedes buscarla en **Ajustes → Actualizaciones** con el canal Beta. Los instaladores aún no tienen firma de editor. Comprueba el archivo con `SHA256SUMS.txt` antes de instalar.
 
@@ -12,7 +16,7 @@ Abre **Conversación** bajo el asunto para ver los mensajes relacionados que ya 
 
 En **Ajustes → Cuentas**, selecciona una dirección para ver su última sincronización y configurar su aspecto, firma y envío. En Spam y Papelera revisa la cuenta y la cantidad antes de confirmar el borrado permanente.
 
-Para probar la firma de la aplicación y del instalador para Apple Silicon, consulta la [guía de macOS](distribution/FIRMA_MACOS.md). El paquete de macOS sigue pendiente de firma y notarización.
+La [guía de macOS](distribution/FIRMA_MACOS.md) explica cómo se firma la versión para Mac y qué falta probar en un equipo real.
 
 ## Escritorio 0.36.0 · Beta anterior
 
@@ -183,11 +187,11 @@ The hosted Site has a fictional preview and setup guide. It never opens email so
 
 Open **Unified mail → Set up accounts**. Detection looks at the typed domain locally. Review the proposed provider or switch protocols manually. Select an approved server before entering credentials. On a configured account choose **Open unified inbox**. A message click retrieves content, with remote resources blocked. POP3 must retrieve the full message, including its parts, after consent. Some small Gmail parts arrive inline. Review downloaded files as untrusted before opening.
 
-In the desktop app, select IMAP or POP3 and fill in the incoming server. To send from the same address, select **Set up sending (optional)**, enter the SMTP server and approve both destinations. Choose **Save incoming and outgoing mail**. On Windows, saved connections stay encrypted until disconnected. Unsaved connections end on shutdown. You can also add SMTP later. Verify To, Cc, Bcc and content in the second step. Confirmation uses the reviewed body with an HTML alternative when formatted and a plain-text fallback. Check uncertain or partial outcomes directly with the provider. There is no automatic retry, Sent copy, outgoing attachment or cloud-agent access to connected mail.
+In the desktop app, select IMAP or POP3 and fill in the incoming server. To send from the same address, select **Set up sending (optional)**, enter the SMTP server and approve both destinations. Choose **Save incoming and outgoing mail**. Saved connections stay encrypted until disconnected. The key is held by Windows DPAPI, the macOS Keychain or the Linux Secret Service. Unsaved connections end on shutdown. You can also add SMTP later. Verify To, Cc, Bcc and content in the second step. Confirmation uses the reviewed body with an HTML alternative when formatted and a plain-text fallback. Check uncertain or partial outcomes directly with the provider. There is no automatic retry, Sent copy, outgoing attachment or cloud-agent access to connected mail.
 
 For Windows x64, download and open **iClare-Mail-Setup.exe**. Setup installs for the current user, includes its own Node runtime and can download WebView2 if missing. Open **iClare Mail** from Start. The installer is unsigned. Stop if Windows blocks it. [Instrucciones en español](CONEXIONES.md#escritorio).
 
-Install Node.js 24 before opening the macOS Apple Silicon .pkg or Ubuntu 24.04 x64 .deb. On macOS use /usr/local/bin or /opt/homebrew/bin. Linux requires WebKitGTK 4.1. Keep port 4198 free. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for native build steps.
+The macOS Apple Silicon .pkg includes its own Node runtime. Install Node.js 24 before opening the Ubuntu 24.04 x64 .deb. Linux requires WebKitGTK 4.1 and, to keep accounts after closing, a keyring such as GNOME Keyring. Keep port 4198 free. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for native build steps.
 
 ## Inbox agent · version 9
 

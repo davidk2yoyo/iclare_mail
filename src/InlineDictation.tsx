@@ -265,8 +265,8 @@ export function InlineDictation({
       warn(
         e instanceof DOMException && e.name === "NotAllowedError"
           ? tr(
-              "Allow microphone access in Windows settings.",
-              "Permite el acceso al micrófono en los ajustes de Windows.",
+              "Allow microphone access in your system settings.",
+              "Permite el acceso al micrófono en los ajustes del sistema.",
             )
           : tr(
               "Check your microphone and try again.",
