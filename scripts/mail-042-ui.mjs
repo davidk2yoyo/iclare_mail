@@ -135,6 +135,11 @@ try {
     .getByRole("button", { name: "Filtros", exact: true })
     .click();
   const filters = page.locator("dialog.filterCenter");
+  // The last opened inbox was Sales. Its registry must not include Alex’s rule.
+  const account = filters.getByLabel("Cuenta", { exact: true });
+  assert.equal(await account.inputValue(), sales.id);
+  assert.equal(await filters.getByText(input.name, { exact: true }).count(), 0);
+  await account.selectOption(alex.id);
   await filters.getByText(input.name, { exact: true }).waitFor();
   await filters.getByRole("button", { name: "Pausar", exact: true }).click();
   await filters.getByText("En pausa", { exact: false }).first().waitFor();

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { readers, preferred, memory } from "./desktop-memory";
 import { useEffect, useState } from "react";
 import {
   FolderInput,
@@ -51,12 +52,13 @@ type Log = {
   label?: string;
 };
 type Change = { id: string; at: number; action: string; name: string };
-type State = {
+export type FilterRegistry = {
   persistent: boolean;
   rules: Rule[];
   events: Log[];
   changes?: Change[];
 };
+type State = FilterRegistry;
 type Preview = {
   count: number;
   rows: { subject: string; from: string; id: string }[];
@@ -74,8 +76,14 @@ type Props = {
   privateList: boolean;
 };
 export function MailFilters(p: Props) {
-  const [accounts, set] = useState<Account[]>(),
-    [id, choose] = useState(p.initial || ""),
+  const [accounts, set] = useState<Account[] | undefined>(() =>
+      readers()?.filter(
+        (a) => a.kind === "imap" && (!p.locked || a.id === p.locked),
+      ),
+    ),
+    [id, choose] = useState(
+      p.initial || (accounts && preferred(accounts)?.id) || "",
+    ),
     [legacy, old] = useState(false),
     [past, count] = useState(0);
   const t = p.tr;
@@ -92,7 +100,7 @@ export function MailFilters(p: Props) {
           (current) => a.find((v) => v.id === current)?.id || a[0]?.id || "",
         );
       })
-      .catch(() => set([]));
+      .catch(() => set((previous) => previous ?? []));
     return () => {
       alive = false;
     };
@@ -200,7 +208,9 @@ function Editor({
   privateList,
   rule: highlighted,
 }: Props & { id: string }) {
-  const [state, show] = useState<State>(),
+  const [state, show] = useState<State | undefined>(
+      () => memory.settings(id)?.filters,
+    ),
     [boxes, set] = useState<Folder[]>([]),
     [edit, change] = useState<Spec | undefined>(
       sender !== undefined ? { mode: "all", from: sender } : undefined,

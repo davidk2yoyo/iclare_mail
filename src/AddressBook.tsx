@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { preferred, memory } from "./desktop-memory";
 import { useEffect, useState } from "react";
 import { BookUser, Download, Plus, Search, Star } from "lucide-react";
 import { request, type Account, type Status } from "./MailConnections";
@@ -11,30 +12,29 @@ import {
 } from "./contacts";
 
 export function Contacts({ tr }: { tr: Tr }) {
-  const [accounts, set] = useState<Account[]>([]);
-  const [id, pick] = useState("");
-  const [smtp, save] = useState<Account[]>([]);
+  const [all, set] = useState<Account[]>(
+    () => memory.current()?.accounts ?? [],
+  );
+  const readers = all.filter((a) => a.kind !== "smtp");
+  const smtp = all.filter((a) => a.kind === "smtp");
+  const accounts = [
+    ...readers,
+    ...smtp.filter(
+      (a) =>
+        !readers.some(
+          (r) => r.address.toLowerCase() === a.address.toLowerCase(),
+        ),
+    ),
+  ];
+  const [selected, pick] = useState("");
+  const id =
+    preferred(accounts, selected || localStorage.getItem("mail.active"))?.id ??
+    "";
   useEffect(() => {
     let live = true;
     void request<Status>("status")
-      .then(({ accounts }) => {
-        if (!live) return;
-        const readers = accounts.filter((a) => a.kind !== "smtp");
-        const senders = accounts.filter(
-          (a) =>
-            a.kind === "smtp" &&
-            !readers.some(
-              (r) => r.address.toLowerCase() === a.address.toLowerCase(),
-            ),
-        );
-        const list = [...readers, ...senders];
-        set(list);
-        save(accounts.filter((a) => a.kind === "smtp"));
-        pick(
-          list.find((a) => a.id === localStorage.getItem("mail.active"))?.id ??
-            list[0]?.id ??
-            "",
-        );
+      .then((s) => {
+        if (live) set(s.accounts);
       })
       .catch(() => {});
     return () => {
@@ -101,7 +101,9 @@ function Book({
   sender?: string;
   tr: Tr;
 }) {
-  const [all, set] = useState<Contact[]>([]);
+  const [all, set] = useState<Contact[]>(
+    () => memory.settings(account.id)?.contacts ?? [],
+  );
   const [recent, setRecent] = useState<string[]>([]);
   const [query, search] = useState("");
   const [draft, edit] = useState<Contact>();

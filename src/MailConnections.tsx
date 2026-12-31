@@ -1,3 +1,4 @@
+import { memory, preferred } from "./desktop-memory";
 import { SignaturePreview } from "./SignaturePreview";
 import {
   logoLimit,
@@ -99,9 +100,35 @@ type Sync = Status & {
   at: number;
   delta: number;
 };
-export async function request<T>(route: string, body?: unknown): Promise<T> {
+let sequence = 0;
+let readingStatus: { generation: number; result: Promise<unknown> } | undefined;
+export function request<T>(
+  route: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (route !== "status" || body || signal)
+    return fetchMail<T>(route, body, signal);
+  const generation = memory.generation;
+  if (readingStatus?.generation === generation)
+    return readingStatus.result as Promise<T>;
+  const result = fetchMail<T>(route).finally(() => {
+    if (readingStatus?.result === result) readingStatus = undefined;
+  });
+  readingStatus = { generation, result };
+  return result;
+}
+async function fetchMail<T>(
+  route: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  const order = ++sequence,
+    before = memory.generation;
+  const read = route === "status" || route === "inbox";
   const response = await fetch("/api/mail/" + route, {
     credentials: "same-origin",
+    signal: signal ?? (read ? AbortSignal.timeout(10000) : undefined),
     cache: "no-store",
     redirect: "error",
     method: body ? "POST" : "GET",
@@ -116,6 +143,40 @@ export async function request<T>(route: string, body?: unknown): Promise<T> {
   });
   const value = await response.json();
   if (!response.ok) throw Error(value.error);
+  if (
+    read ||
+    ["disconnect", "keep", "signature", "sync-preference"].includes(route) ||
+    (route === "sync" && !(body as { id?: string })?.id)
+  )
+    return memory.accept(value, order, before, !read) as T;
+  if (route === "copy") {
+    if ((body as { op?: string })?.op === "clear") memory.clearCopy();
+    else memory.saveCopy(value, before);
+  }
+  if (route === "contacts" || route === "replies" || route === "filters") {
+    const { id, op } = body as { id: string; op?: string };
+    if (route !== "filters" || op !== "preview")
+      return memory.saveSettings(id, route, value, before, order) as T;
+  }
+  if (route === "folder") {
+    const { id, kind } = body as { id: string; kind: string };
+    if (
+      [
+        "edit",
+        "create",
+        "rename",
+        "remove",
+        "rescue",
+        "empty",
+        "seen",
+        "undo",
+      ].includes(kind)
+    )
+      memory.invalidateFolders(
+        id,
+        ["create", "rename", "remove", "rescue"].includes(kind),
+      );
+  }
   return value;
 }
 export function MailConnections({
@@ -137,10 +198,22 @@ export function MailConnections({
 }) {
   const { profile } = useAi();
   const local = native || !!profile?.localRuntime;
-  const [state, set] = useState<Status>();
-  const [kind, choose] = useState<Kind>(outgoingFor ? "smtp" : "imap");
-  const initialSelection = useRef(native && !startNew);
-  const [active, pick] = useState("");
+  const [state, set] = useState<Status | undefined>(() =>
+    native ? memory.current() : undefined,
+  );
+  const first =
+    native && !startNew && state
+      ? (preferred(state.accounts.filter((a) => a.kind !== "smtp")) ??
+        state.accounts[0])
+      : undefined;
+  const [kind, choose] = useState<Kind>(
+    outgoingFor ? "smtp" : (first?.kind ?? "imap"),
+  );
+  const initialSelection = useRef(native && !startNew && !first);
+  const [active, pick] = useState(first?.id ?? "");
+  const [refreshing, setRefreshing] = useState("");
+  const selection = useRef(active);
+  selection.current = active;
   const [seed, preset] = useState<Endpoint>();
   const [version, restart] = useState(0);
   const [address, user] = useState(outgoingFor ?? "");
@@ -241,6 +314,32 @@ export function MailConnections({
     user("");
     display(undefined);
     demo(false);
+  }
+  async function syncExisting() {
+    if (!account || refreshing || busy) return;
+    const id = account.id,
+      before = memory.generation;
+    setRefreshing(id);
+    warn("");
+    notify("");
+    try {
+      await request<Sync>("sync", { id });
+      const latest = await request<Status>("status");
+      if (before === memory.generation && selection.current === id) {
+        set(latest);
+        notify(tr("Up to date", "Al día"));
+      }
+    } catch {
+      if (before === memory.generation && selection.current === id)
+        warn(
+          tr(
+            "Could not sync. Your saved mail is still available.",
+            "No se pudo sincronizar. Puedes seguir viendo el correo guardado.",
+          ),
+        );
+    } finally {
+      setRefreshing("");
+    }
   }
   async function action(
     type: "authorize" | "sync" | "disconnect" | "keep",
@@ -932,12 +1031,15 @@ export function MailConnections({
               {!smtp && (
                 <button
                   className="outline"
-                  disabled={busy}
-                  onClick={() => action("sync")}
+                  disabled={busy || !!refreshing}
+                  aria-busy={refreshing === active}
+                  onClick={() => (native ? syncExisting() : action("sync"))}
                 >
                   <Icon name="refresh" />
                   {native
-                    ? tr("Sync now", "Sincronizar ahora")
+                    ? refreshing === active
+                      ? tr("Syncing…", "Sincronizando…")
+                      : tr("Sync now", "Sincronizar ahora")
                     : tr("Sync headers", "Sincronizar encabezados")}
                 </button>
               )}
@@ -996,7 +1098,7 @@ export function MailConnections({
         ) : (
           <div className="mailSetup">
             <p>
-              {native && !state
+              {native && !state && !error
                 ? tr("Loading connections…", "Cargando conexiones…")
                 : local
                   ? web

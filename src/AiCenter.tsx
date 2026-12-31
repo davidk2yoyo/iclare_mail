@@ -39,6 +39,7 @@ export function AiCenter({
   initial,
   initialDictation = false,
   scopeControl,
+  mailboxes,
   changingScope,
   onEdit,
   native = false,
@@ -48,6 +49,7 @@ export function AiCenter({
   /** The installed app: every AI setting is here and nowhere else. */
   native?: boolean;
   scopeControl?: ReactNode;
+  mailboxes?: Account[];
   changingScope?: boolean;
   start?: AiPart;
   replies?: () => void;
@@ -68,15 +70,16 @@ export function AiCenter({
   const [decision, ask] = useState<"test" | "remove">();
   const [assigned, assign] = useState(false);
   const [part, open] = useState<AiPart | undefined>(native ? start : undefined);
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [connected, setAccounts] = useState<Account[]>([]);
+  const accounts = mailboxes ?? connected;
   const [auto, setAuto] = useState(() => claraAuto(mailbox ?? ""));
   useEffect(() => {
-    if (native)
+    if (native && !mailboxes)
       void request<Status>("status").then(
         (s) => setAccounts(s.accounts),
         () => {},
       );
-  }, [native]);
+  }, [native, mailboxes]);
   const [verified, verify] = useState<
     Partial<Record<ProviderId, { model: string; ms: number }>>
   >({});

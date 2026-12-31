@@ -1,5 +1,9 @@
 # iClare Mail · Estado del producto y prioridades
 
+## 0.43.0 · En revisión
+
+Navegación con la última copia disponible y actualización en segundo plano. Antes de publicar, probar en los clientes instalados con dos cuentas autorizadas, pérdida y recuperación de red, y una cuenta con sincronización manual. Comprobar también el arranque sin red con el almacén cifrado del sistema y el cierre de sesión.
+
 ## 0.42.0 · Beta pública
 
 La 0.42 reúne el registro de filtros, los avisos de correo, la sincronización automática de cuentas IMAP guardadas, los temas por cuenta, las firmas enriquecidas y los contactos. Antes de pasar al canal estable, verificar con dos cuentas reales autorizadas el flujo de llegada en primer y segundo plano, los permisos de avisos en cada sistema y el resultado de la firma en otros lectores de correo.
