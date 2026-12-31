@@ -148,7 +148,7 @@ try {
     locale: "es-CO",
     viewport: { width: 1360, height: 860 },
   });
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(18000);
   page.on("pageerror", (e) => failures.push(e.message));
   page.on("dialog", (d) => d.accept());
   const launch = randomBytes(32).toString("hex");

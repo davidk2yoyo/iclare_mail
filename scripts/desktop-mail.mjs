@@ -205,17 +205,20 @@ try {
       await page.locator("body").innerText(),
       /\bdemo\b|ficticios|cuentas de prueba|prototipo|7 días|7 days|sesión temporal/i,
     );
-    assert.ok(
-      await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth <= innerWidth &&
-          Array.from(
-            document.querySelectorAll(
-              ".nativeHeader,.nativeAccounts,.accountSetup,.liveMail,.flowModal,.aiCenter,.providerOptions,.aiCenter .setup",
-            ),
-          ).every((el) => el.scrollWidth <= el.clientWidth + 1),
-      ),
+    const overflow = await page.evaluate(() =>
+      [
+        ...document.querySelectorAll(
+          "html,.nativeHeader,.nativeAccounts,.accountSetup,.liveMail,.flowModal,.aiCenter,.providerOptions,.aiCenter .setup",
+        ),
+      ]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .map((el) => [
+          el.className || el.tagName,
+          el.scrollWidth,
+          el.clientWidth,
+        ]),
     );
+    assert.deepEqual(overflow, [], name);
     if (process.env.MAIL_SHOTS) {
       mkdirSync("screens", { recursive: true });
       await page.mouse.move(0, 0);

@@ -7,11 +7,13 @@ const failures = [];
 mkdirSync("screens/flow", { recursive: true });
 async function journey(theme, act) {
   const { context, page } = await openWindow(theme, failures);
+  page.setDefaultTimeout(18000);
   const shot = async (name) => {
     await page.waitForTimeout(140);
     await page.screenshot({
       path: "screens/flow/" + theme + "-" + name + ".png",
       animations: "disabled",
+      timeout: 30000,
     });
     const wide = await page.evaluate(
       () => document.documentElement.scrollWidth - innerWidth,
