@@ -587,8 +587,14 @@ function Editor({
                 ))
               : state?.rules.map((r, i) => (
                   <div className="filterItem" key={r.id}>
-                    <b>{summary(r.input)}</b> ·{" "}
-                    {r.paused ? t("Paused", "En pausa") : t("Active", "Activo")}
+                    <div className="ruleHeading">
+                      <b>{summary(r.input)}</b>
+                      <span className="ruleStatus" data-paused={r.paused}>
+                        {r.paused
+                          ? t("Paused", "En pausa")
+                          : t("Active", "Activo")}
+                      </span>
+                    </div>
                     <p>{actions(r.input)}</p>
                     <small>
                       {r.source === "clara"
@@ -631,53 +637,58 @@ function Editor({
                             )}
                       </p>
                     )}
-                    <button onClick={() => start(r.input, r.id)}>
-                      {t("Edit", "Editar")}
-                    </button>
-                    <button onClick={() => start({ ...r.input })}>
-                      {t("Duplicate", "Duplicar")}
-                    </button>
-                    <button
-                      onClick={() =>
-                        r.paused
-                          ? start(r.input, r.id)
-                          : run("pause", { rule: r.id })
-                      }
-                    >
-                      {r.paused
-                        ? t("Review and resume", "Revisar y reanudar")
-                        : t("Pause", "Pausar")}
-                    </button>
-                    {([-1, 1] as const).map((step) => (
-                      <button
-                        key={step}
-                        aria-label={
-                          step < 0
-                            ? t("Move up", "Subir")
-                            : t("Move down", "Bajar")
-                        }
-                        disabled={!state.rules[i + step]}
-                        onClick={() => run("order", { rule: r.id, step })}
-                      >
-                        {step < 0 ? (
-                          <ArrowUp size={15} />
-                        ) : (
-                          <ArrowDown size={15} />
-                        )}
+                    <div className="ruleActions">
+                      <button onClick={() => start(r.input, r.id)}>
+                        {t("Edit", "Editar")}
                       </button>
-                    ))}
-                    <button
-                      onClick={() => {
-                        if (
-                          confirm(
-                            t("Delete this filter?", "¿Eliminar este filtro?"),
+                      <button onClick={() => start({ ...r.input })}>
+                        {t("Duplicate", "Duplicar")}
+                      </button>
+                      <button
+                        onClick={() =>
+                          r.paused
+                            ? start(r.input, r.id)
+                            : run("pause", { rule: r.id })
+                        }
+                      >
+                        {r.paused
+                          ? t("Review and resume", "Revisar y reanudar")
+                          : t("Pause", "Pausar")}
+                      </button>
+                      {([-1, 1] as const).map((step) => (
+                        <button
+                          key={step}
+                          aria-label={
+                            step < 0
+                              ? t("Move up", "Subir")
+                              : t("Move down", "Bajar")
+                          }
+                          disabled={!state.rules[i + step]}
+                          onClick={() => run("order", { rule: r.id, step })}
+                        >
+                          {step < 0 ? (
+                            <ArrowUp size={15} />
+                          ) : (
+                            <ArrowDown size={15} />
+                          )}
+                        </button>
+                      ))}
+                      <button
+                        onClick={() => {
+                          if (
+                            confirm(
+                              t(
+                                "Delete this filter?",
+                                "¿Eliminar este filtro?",
+                              ),
+                            )
                           )
-                        )
-                          void run("remove", { rule: r.id });
-                      }}
-                    >
-                      {t("Delete", "Eliminar")}
-                    </button>
+                            void run("remove", { rule: r.id });
+                        }}
+                      >
+                        {t("Delete", "Eliminar")}
+                      </button>
+                    </div>
                   </div>
                 ))}
             {state && !(log ? state.events : state.rules).length && (

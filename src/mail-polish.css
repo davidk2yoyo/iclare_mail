@@ -675,3 +675,38 @@ dialog.mailPanel.attachmentImage {
     display: none;
   }
 }
+
+.filterCenter .filterItem:has(.ruleActions) {
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.filterCenter :is(.ruleHeading, .ruleActions) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.filterCenter .ruleHeading {
+  justify-content: space-between;
+}
+.filterCenter .ruleStatus {
+  padding: 2px 8px;
+  border-radius: 100px;
+  color: var(--accent);
+  background: var(--hover);
+  font-size: 12px;
+}
+.filterCenter .ruleStatus[data-paused="true"] {
+  color: var(--mid);
+}
+.filterCenter .ruleActions {
+  margin-top: 8px;
+}
+.nativeMail .filterCenter .filterItem .ruleActions button {
+  margin: 0;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
