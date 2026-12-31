@@ -6,7 +6,7 @@ import release from "./release.json" with { type: "json" };
 /** The public address. Change it here and in site.js for a domain of your own. */
 const site = "https://iclaremail-public.vercel.app/";
 /** Day of the last change in the content, for the search engines. */
-const updated = "2026-12-30";
+const updated = "2026-12-31";
 const facts = {};
 const names = new Set();
 const icon = (name) => {

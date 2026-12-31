@@ -2,7 +2,11 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
-## Escritorio 0.36.1 · Beta pública
+## Escritorio 0.37.0 · Beta pública
+
+Descarga la [beta 0.37.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.37.0). En Mac necesitas chip Apple y macOS 13.5 o posterior. El instalador de Mac está firmado y notarizado por Apple. Los de Windows y Linux no tienen firma de editor. En Mac y Linux las cuentas guardadas siguen ahí al volver a abrir la aplicación.
+
+## Escritorio 0.36.1 · Beta anterior
 
 Descarga la [beta 0.36.1 para Windows y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.36.1). Si tienes la 0.35.0 o una versión posterior, también puedes buscarla en **Ajustes → Actualizaciones** con el canal Beta. Los instaladores aún no tienen firma de editor. Comprueba el archivo con `SHA256SUMS.txt` antes de instalar.
 
@@ -12,7 +16,7 @@ Abre **Conversación** bajo el asunto para ver los mensajes relacionados que ya 
 
 En **Ajustes → Cuentas**, selecciona una dirección para ver su última sincronización y configurar su aspecto, firma y envío. En Spam y Papelera revisa la cuenta y la cantidad antes de confirmar el borrado permanente.
 
-La versión para Mac con Apple Silicon está en preparación. La [guía de macOS](distribution/FIRMA_MACOS.md) explica cómo se firma y qué falta probar antes de publicarla.
+La [guía de macOS](distribution/FIRMA_MACOS.md) explica cómo se firma la versión para Mac y qué falta probar en un equipo real.
 
 ## Escritorio 0.36.0 · Beta anterior
 

@@ -1,10 +1,10 @@
 # iClare Mail · Estado del producto y prioridades
 
-## 0.37.0 · En preparación
+## 0.37.0 · Beta pública
 
-Instalar el paquete de macOS en un Mac real antes de publicarlo: aviso de Gatekeeper, cuenta guardada tras reiniciar, micrófono y actualización sin que el Llavero pida la contraseña. En Linux, probar el llavero de un escritorio KDE y valorar incluir Node. Quedan fuera los Mac con Intel y la Mac App Store.
+GitHub instala y abre el paquete firmado en cada versión. Falta probarlo en un Mac de uso diario: aviso de Gatekeeper, cuenta guardada tras reiniciar, micrófono y actualización sin que el Llavero pida la contraseña. En Linux, probar el llavero de un escritorio KDE y valorar incluir Node. Quedan fuera los Mac con Intel y la Mac App Store.
 
-## 0.36.1 · Beta pública
+## 0.36.1 · Beta anterior
 
 Probar con proveedores reales autorizados el cambio rápido de cuentas y los mensajes reenviados como archivo. Queda pendiente abrir archivos EML directamente desde el sistema operativo y admitir adjuntos internos del mensaje reenviado. Medir el arranque completo en Windows con el almacén protegido.
 

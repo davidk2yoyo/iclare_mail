@@ -31,7 +31,7 @@ Los certificados caducan. Para renovarlos, el **Account Holder** crea una solici
 
 La clave del correo está en el Llavero de inicio de sesión, con el nombre `com.innovaly.iclaremail`. Los archivos cifrados están en `~/Library/Application Support/com.innovaly.iclaremail`. Si borras la clave del Llavero, esos archivos ya no se pueden abrir. La aplicación no los modifica y avisa de que las cuentas durarán hasta cerrarla. Para empezar de cero, cierra la aplicación y retira esa carpeta.
 
-## Prueba manual antes de publicar
+## Prueba manual en un Mac real
 
 En un Mac real, con el paquete descargado desde el navegador:
 
