@@ -157,6 +157,8 @@ jobs:
           rm -rf package-root unpacked
           sudo installer -pkg packages/iClare-Mail-macOS.pkg -target /
           app="/Applications/iClare Mail.app"
+          private=$(sudo find "$app" ! -perm -0444 -print)
+          test -z "$private" || { echo "::error::Unreadable files: $private"; exit 1; }
           codesign --verify --strict --deep --verbose=2 "$app"
           spctl --assess --type execute --verbose=2 "$app"
           node scripts/desktop-native.mjs "$app/Contents/MacOS/iclare-mail"

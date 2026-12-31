@@ -85,6 +85,8 @@ META
   echo 'NSMicrophoneUsageDescription = "Para dictar tus correos cuando pulses el micrófono.";' > "$app/Resources/es.lproj/InfoPlist.strings"
   echo 'NSMicrophoneUsageDescription = "To dictate your email when you press the microphone.";' > "$app/Resources/en.lproj/InfoPlist.strings"
   plutil -lint "$app"/Resources/*.lproj/InfoPlist.strings
+  # The installer sets root as the owner. Everyone else must be able to read it.
+  chmod -R u+rwX,go+rX,go-w package-root
   # Always install in Applications, even if another copy exists on the Mac.
   pkgbuild --analyze --root package-root component.plist
   plutil -replace 0.BundleIsRelocatable -bool NO component.plist
