@@ -1,6 +1,6 @@
 # iClare Mail
 
-## Próxima beta
+## 0.43.0 · En preparación
 
 - Los correos guardados se abren al momento, también después de pasar por Ajustes. Antes, los avisos de correo nuevo podían ocupar todas las conexiones de la ventana y un mensaje ya descargado esperaba hasta un minuto.
 - Volver a un correo o a Ajustes muestra enseguida lo que ya habías visto y lo actualiza después.
