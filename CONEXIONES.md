@@ -1,5 +1,16 @@
 # Conexiones de correo e IA en iClare Mail
 
+## Herramientas para Clara
+
+1. Abre **Ajustes → IA → Herramientas** y pulsa el servicio. Se abre su página en tu navegador. Entra allí y vuelve a iClare Mail.
+2. Si el servicio no está en la lista, pulsa **Otro servicio**. Escribe el nombre, su dirección MCP y la clave, si te dio una. Si pide la clave en otra cabecera, ponla en **Avanzado**.
+3. Slack, HubSpot, Asana y GitHub no admiten el registro automático. Slack, HubSpot y Asana piden registrar antes una aplicación en su web: usa la dirección de retorno que muestra iClare Mail y pega el Client ID y el secreto en la propia aplicación. GitHub admite además un token personal en el campo de la clave, con la dirección `https://api.githubcopilot.com/mcp/`.
+4. **Un programa de este equipo** ejecuta un servidor MCP local, por ejemplo con `npx`. Necesita que Node.js u otro programa ya esté instalado. Tiene los mismos permisos que tu usuario: conecta solo los de confianza.
+5. En cada herramienta elige **Preguntarme antes**, **Sin preguntar** (solo las que declaran que únicamente consultan) o **No usar**.
+6. Pídeselo a Clara en el chat. Las automatizaciones no usan herramientas de fuera.
+
+Direcciones comprobadas el 31 de diciembre de 2026 sin iniciar sesión. Falta probar cada servicio con una cuenta real.
+
 ## 0.34.0 · IA por cuenta en escritorio
 
 1. Abre **Ajustes → IA → Configurar IA para** y comprueba la dirección. Las cuentas existentes siguen usando el perfil compartido del equipo. Si lo editas, el cambio afecta a todas las cuentas que lo usan.

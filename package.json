@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas con agentes de IA bajo tu control. Desarrollado por INNOVALY BUSINESS.",
   "scripts": {
-    "check:mail": "npm run build:desktop && npm test && node scripts/desktop-updates.mjs && node scripts/desktop-restore.mjs && node scripts/desktop-eml.mjs && node scripts/reader-review.mjs && node scripts/desktop-mail.mjs && node scripts/folders-ui.mjs && node scripts/flow-ui.mjs && node scripts/copy-ui.mjs && node scripts/ai-ui.mjs && node scripts/mail-gallery.mjs",
+    "check:mail": "npm run build:desktop && npm test && node scripts/desktop-updates.mjs && node scripts/desktop-restore.mjs && node scripts/desktop-eml.mjs && node scripts/reader-review.mjs && node scripts/desktop-mail.mjs && node scripts/folders-ui.mjs && node scripts/flow-ui.mjs && node scripts/copy-ui.mjs && node scripts/ai-ui.mjs && node scripts/tools-ui.mjs && node scripts/mail-gallery.mjs",
     "test": "node --test tests/*.mjs",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",

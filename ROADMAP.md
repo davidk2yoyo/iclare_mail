@@ -99,7 +99,7 @@ La revisión abarcó las entradas web y de escritorio, el servicio de correo, el
 - **Otros sistemas.** Empaquetar las dependencias de Linux y comprobar permisos y desinstalación en macOS y Linux.
 - **Productividad.** Llevar firmas con logotipo, búsquedas guardadas, notificaciones, reglas y organización al proveedor con revisión, auditoría, resolución de conflictos y deshacer cuando sea posible.
 - **IA y colaboración.** Validar dictado y modelos con cuentas autorizadas, añadir recibos de aprobación y reglas persistentes con límites revocables. El correo seguirá funcionando sin IA.
-- **Servicios opcionales.** Verificar restauración, aislamiento RLS, cuotas y autorización antes del alojamiento compartido. Calendario remoto, MCP e iClare 360 requieren contratos oficiales, permisos y adaptadores autorizados. La exportación local de recordatorios ya existe.
+- **Servicios opcionales.** Verificar restauración, aislamiento RLS, cuotas y autorización antes del alojamiento compartido. MCP ya funciona en los dos sentidos: otras IA usan el correo y Clara usa otros servicios. Queda probarlo con servicios y cuentas reales. Calendario remoto e iClare 360 requieren contratos oficiales, permisos y adaptadores autorizados. La exportación local de recordatorios ya existe.
 
 ## Distribución
 

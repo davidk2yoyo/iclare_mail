@@ -71,6 +71,7 @@ export type Inbox = {
 };
 
 import { ClaraConnect } from "./ClaraConnect";
+import { ClaraTools } from "./ClaraTools";
 import { retainChats } from "./MailChat";
 type LiveProps = {
   startup?: Inbox;
@@ -1527,10 +1528,11 @@ function Mailbox({
                         </div>
                         <p>
                           {tr(
-                            "External assistants use the connections you authorize on this device.",
-                            "Los asistentes externos usan las conexiones que autorices en este equipo.",
+                            "Connect services for Clara, and use your mail from other AIs. It is the same as in Settings, AI.",
+                            "Conecta servicios para Clara y usa tu correo desde otras IA. Es lo mismo que en Ajustes, IA.",
                           )}
                         </p>
+                        <ClaraTools tr={tr} />
                         <ClaraConnect tr={tr} accounts={available} />
                       </div>
                     ) : owner?.kind === "imap" ? (

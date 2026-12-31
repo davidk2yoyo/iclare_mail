@@ -49,6 +49,10 @@ Run `npm test` and `CHROME=/usr/bin/chromium npm run check:mail` with Node 24. U
 
 scripts/desktop-mail.mjs crea por la API una regla de una versión anterior, reinicia el servicio y la pausa desde **Filtros → Reglas anteriores**. También comprueba que Clara sin proveedor lleva a **Ajustes → IA**, que el editor no ofrece otro selector de modelo y que cada apartado cabe a 320, 390 y 1260 px. scripts/ai-ui.mjs cambia desde Ajustes si Clara pregunta antes y verifica que el chat lo refleja.
 
+## Correo listo y herramientas de fuera
+
+tests/links.mjs usa un servicio HTTP ficticio (JSON, eventos y la generación nueva del protocolo), un inicio de sesión completo con renovación, respuestas de otro emisor, direcciones no permitidas y un programa por entrada y salida estándar. tests/clara.mjs comprueba la búsqueda de personas y que un correo preparado por otra IA no sale sin la ruta de la aplicación. Tras `npm run build:desktop`, `node scripts/tools-ui.mjs` recorre la tarjeta (enviar, deshacer, editar, dejar para luego), conecta un servicio, elige entre dos personas y envía. `MAIL_SHOTS=1` guarda capturas en screens/tools. Falta probar con servicios reales y con cuentas reales.
+
 ## Desktop 0.24.0
 
 tests/clara.mjs ejecuta las herramientas, el servidor MCP en sus dos generaciones de protocolo, el puente server/clara.mjs como proceso aparte y la ordenación automática contra el servidor IMAP en memoria. scripts/ai-ui.mjs organiza una bandeja en carpetas desde el chat, excluye un correo, deshace, repite, crea filtros, encuentra un mensaje en otra carpeta y activa **Otras IA**. No se ha probado con una cuenta real, con un proveedor de IA real ni con Claude Desktop, Codex o Cursor instalados.

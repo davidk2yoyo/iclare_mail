@@ -274,6 +274,14 @@ La búsqueda unificada lee páginas de cada bandeja IMAP. Para localizar más re
 
 src/AiCenter.tsx con `native` es la única pantalla que cambia ajustes de IA en la aplicación. ClaraSettings.tsx guarda si Clara pregunta antes y retira los permisos recordados. ClaraConnect.tsx gestiona MCP. AgentDesk, MailChat y los asistentes solo leen esos valores y abren la pantalla con `settings`. MailAgent.tsx queda para la demo. Automations.tsx con `old` administra reglas existentes sin crear nuevas.
 
+## Correo listo y herramientas de fuera
+
+outgoing.mjs guarda en cada borrador quién lo escribió (`by`) y si espera el clic de la persona (`ask`). La operación `waiting` los reúne desde memoria y ReadyMail.tsx la consulta cada dos segundos en cualquier pantalla. Editar o guardar desde la aplicación borra ambas marcas. `find_people` busca en los contactos de envío, la bandeja, la copia local y Enviados, y solo entonces pregunta al servidor. Las listas guardan ahora la dirección de los destinatarios (`rcpt`).
+
+server/mail/links.mjs es el cliente MCP. Habla HTTP con las dos generaciones del protocolo, JSON o eventos, y entrada y salida estándar con programas locales. Una sola ruta, POST /api/mail/links, sirve a ClaraTools.tsx y al chat. GET /api/mail/connected recibe la vuelta del inicio de sesión con un código de un solo uso.
+
+El chat admite seis solicitudes por turno cuando hay herramientas y cuatro cuando no. El modelo ve un nombre por herramienta (`servicio.herramienta`) y sus datos. La ventana traduce ese nombre, pide permiso y ejecuta.
+
 ## Clara y MCP en 0.24.0
 
 server/mail/tools.mjs reúne las operaciones del buzón con un único registro de cambios. Lo llaman tres clientes: la pantalla (POST /api/mail/tools, con los permisos de la aplicación), los flujos automáticos y server/mail/mcp.mjs (POST /mcp, con clave propia y permisos elegidos). server/clara.mjs traduce la entrada y salida estándar a ese servicio y ofrece las mismas órdenes en la terminal. Cada identificador de mensaje incluye cuenta, UIDVALIDITY, UID y carpeta, por lo que uno antiguo se rechaza en lugar de afectar a otro correo.

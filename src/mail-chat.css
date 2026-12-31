@@ -489,3 +489,114 @@ dialog.mailAgent.desk:has(.mailChat) {
   color: var(--accent);
   text-decoration: underline;
 }
+.chatDraft > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.chatDraft button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.chatPeople {
+  display: grid;
+  gap: 6px;
+}
+.chatPeople button {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  text-align: left;
+  padding: 10px 14px;
+}
+.chatPeople small,
+.chatUsed {
+  color: var(--mid);
+}
+.chatUsed {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chatAsk p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-height: 260px;
+  overflow: auto;
+}
+.claraTools h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.claraTools article,
+.claraTools form {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.claraTools article form {
+  padding: 0;
+  border: 0;
+}
+.claraTools article[data-off="true"] details {
+  opacity: 0.55;
+}
+.claraTools article > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.claraTools article > header > span,
+.claraTools li > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.claraTools small {
+  color: var(--mid);
+}
+:is(.desk, .aiCenter) section.claraTools form label {
+  display: grid;
+  gap: 6px;
+  align-items: start;
+}
+:is(.desk, .aiCenter) .claraTools form :is(input, textarea) {
+  width: 100%;
+  height: auto;
+  min-height: 38px;
+  box-sizing: border-box;
+}
+.claraTools form > button {
+  justify-self: start;
+}
+.claraTools li {
+  gap: 12px;
+  align-items: center;
+}
+.claraTools li select {
+  flex: none;
+  width: auto;
+}
+.claraTools .deskLine {
+  flex-wrap: wrap;
+}
+.claraTools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.chatPeople button {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  justify-content: start;
+}
+:is(.desk, .aiCenter) .claraTools small {
+  padding: 0;
+  background: none;
+}

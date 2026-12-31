@@ -1,0 +1,104 @@
+.readyMail {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(620px, calc(100dvh - 90px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--solid);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.readyMail header {
+  padding: 0;
+  border: 0;
+  background: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+.readyMail header button {
+  margin-left: auto;
+  padding: 6px;
+}
+.readyMail small,
+.readyMail dt {
+  color: var(--mid);
+}
+.readyMail dl,
+.readyMail dl > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.readyMail dl > div {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.readyMail dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.readyMail dd span {
+  display: block;
+}
+.readyMail em {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--hover);
+  font-size: 12px;
+  font-style: normal;
+}
+.readyText {
+  min-height: 60px;
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.readyText p {
+  margin: 12px 0 0;
+}
+.readyMail p[role="alert"] {
+  margin: 0;
+  font-weight: 600;
+}
+.readyMail footer {
+  display: flex;
+  gap: 8px;
+}
+.readyMail button {
+  width: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.readyMail.small {
+  width: auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
+/* Clara's column stays readable next to the card. */
+@media (min-width: 1100px) {
+  .app:has(#claraDock) .readyMail {
+    left: calc((100vw - 370px) / 2);
+  }
+}

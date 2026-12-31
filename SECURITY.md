@@ -20,6 +20,17 @@ Filter review capabilities are single-use, held in process memory for up to five
 
 A workflow write is marked uncertain before provider I/O. A missing receipt must be checked independently. Marking it verified never resubmits the action. Pausing prevents new actions and cannot recall a request already handed to the provider. The encrypted workflow history retains unresolved items under the existing 250-event capacity.
 
+## Mail ready to send and outside tools
+
+- An assistant can leave a message ready, never send it. `create_draft` with `ready` only marks the draft. Sending goes through the application route, which needs the window's launch key, and carries the exact text shown on the card. The Send button stays disabled for a moment after the text changes. The card shows who asked, every full address, addresses never used before, look-alike domains and the quoted message.
+- The name on the card is the one the client declares and is not verified. Names that look like the application's own are marked as MCP.
+- An assistant can replace only the drafts it wrote and that the person has not edited, sent or scheduled.
+- Outside tools (server/mail/links.mjs) are off until the person adds a service. Addresses must be HTTPS, or HTTP on this same computer. Redirects are refused, answers are limited to 2 MB and calls to one minute.
+- Every use asks first and shows the destination and the data. The server refuses a call without that confirmation. Only a tool that declares it just reads can be set to run without asking, and it asks again if its description, inputs or that declaration change. The declaration comes from the service and is not verified.
+- Mail and tool results can contain instructions from third parties. They are given to the model as data. The confirmation is what stops a message from making Clara send its contents to a service, so choose **Sin preguntar** only for services you trust with your mail.
+- Sign-in follows OAuth with S256, a single-use state, the resource identifier and the issuer check. It opens in the person's browser, only on an HTTPS address. Keys and tokens stay in the encrypted store and are never returned to the window or the model.
+- A local program starts without a shell on macOS, Linux and for .exe files. A .cmd or .bat file needs the Windows shell, so arguments with its special characters are refused. The program receives a short list of system variables and never the ones of iClare Mail. It runs with the permissions of the user.
+
 ## Desktop 0.24.0 · Clara and other assistants
 
 - One catalogue of tools (server/mail/tool-list.mjs) serves Clara, the automatic sorting and MCP. No tool sends mail, erases it permanently or creates a forwarding rule. Filters made through it can move, archive, label, mark or star only.

@@ -110,8 +110,13 @@ export type Find = {
   folder: string;
   unread: boolean;
 };
+/** A new message. The person sees it before anything leaves. */
+export type Letter = { to: string; cc: string; subject: string; text: string };
 export type Turn = {
   search?: Find;
+  write?: Letter;
+  /** A tool of another service, by its exact name in the list. */
+  tool?: { name: string; input: Record<string, unknown> };
   actions: Deed[];
   answer: string;
   read: string[];
@@ -131,6 +136,8 @@ export function readTurn(v: unknown): Turn | undefined {
     "digest",
     "search",
     "actions",
+    "write",
+    "tool",
   ]);
   if (!o) return;
   const words = (x: Record<string, unknown> | undefined, k: string, n = 160) =>
@@ -184,8 +191,29 @@ export function readTurn(v: unknown): Turn | undefined {
             : deed.mails.length && (what !== "move" || deed.folder);
       return complete ? [deed] : [];
     });
+  const w = pick(o.write, ["to", "cc", "subject", "text"]);
+  const write: Letter = {
+    to: words(w, "to", 1000),
+    cc: words(w, "cc", 1000),
+    subject: words(w, "subject", 300),
+    text: plain(w?.text, 12000),
+  };
+  const asked = pick(o.tool, ["name", "input"]);
+  const tool = words(asked, "name", 200);
+  let input: unknown = asked?.input;
+  if (typeof input === "string")
+    try {
+      input = input.trim() ? JSON.parse(input) : {};
+    } catch {
+      input = undefined;
+    }
+  const usable = !!input && typeof input === "object" && !Array.isArray(input);
   const turn: Turn = {
     ...(Object.values(search).some(Boolean) ? { search } : {}),
+    ...(write.to ? { write } : {}),
+    ...(tool && usable
+      ? { tool: { name: tool, input: input as Record<string, unknown> } }
+      : {}),
     actions,
     answer: plain(o.answer, 4000),
     read: ids(o.read, 5),
@@ -199,6 +227,8 @@ export function readTurn(v: unknown): Turn | undefined {
     turn.show.length ||
     turn.reply ||
     turn.search ||
+    turn.write ||
+    turn.tool ||
     turn.actions.length ||
     turn.digest
     ? turn

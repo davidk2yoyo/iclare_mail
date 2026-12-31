@@ -29,6 +29,7 @@ fn frame(handle: &tauri::AppHandle, label: &str, url: &str) -> bool {
         "http://127.0.0.1:4198/?frame=minimize" => "minimize",
         "http://127.0.0.1:4198/?frame=maximize" => "maximize",
         "http://127.0.0.1:4198/?frame=close" => "close",
+        "http://127.0.0.1:4198/?frame=attention" => "attention",
         _ => return false,
     };
     if let Some(window) = handle.get_webview_window(label) {
@@ -39,6 +40,11 @@ fn frame(handle: &tauri::AppHandle, label: &str, url: &str) -> bool {
                 "minimize" => window.minimize(),
                 "maximize" if window.is_maximized().unwrap_or(false) => window.unmaximize(),
                 "maximize" => window.maximize(),
+                "attention" => {
+                    let _ = window.show();
+                    let _ = window.unminimize();
+                    window.request_user_attention(Some(tauri::UserAttentionType::Informational))
+                }
                 _ => window.close(),
             };
         });
