@@ -1,12 +1,12 @@
 # iClare Mail
 
-## 0.43.0 · En revisión
+## 0.43.0 · Beta pública
 
 - Al cambiar de cuenta o volver de Ajustes se muestran las últimas cabeceras disponibles. Las carpetas recientes conservan su primera página durante la sesión.
 - Cuentas, IA, Correo guardado, Contactos, Mis respuestas y Filtros reutilizan los datos ya consultados de la cuenta mientras comprueban la copia local.
 - Al salir del correo se cancelan las esperas de avisos IMAP. Una sincronización manual en Cuentas permite seguir navegando. Al volver internet se retoma la sincronización automática de las cuentas IMAP que la tienen activada.
 
-## 0.42.0 · Beta pública
+## 0.42.0 · Beta anterior
 
 - Avisos de llegada por cuenta y bandeja de avisos de esta sesión. La sincronización en segundo plano de cuentas IMAP guardadas usa el servicio local mientras la aplicación está abierta. En Windows se puede configurar el botón Cerrar para ocultar la ventana.
 - Cada cuenta puede usar un tema neutro, un tinte suave o un degradado, con vista previa al elegirlo.
