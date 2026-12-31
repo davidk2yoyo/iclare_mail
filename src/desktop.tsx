@@ -1,5 +1,5 @@
 import { MailFilters } from "./MailFilters";
-import { Contacts } from "./Contacts";
+import { Contacts } from "./AddressBook";
 import { BookUser } from "lucide-react";
 import { Backup } from "./Backup";
 import { useCallback, useEffect, useState } from "react";
