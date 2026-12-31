@@ -210,7 +210,7 @@ In the desktop app, select IMAP or POP3 and fill in the incoming server. To send
 
 For Windows x64, download and open **iClare-Mail-Setup.exe**. Setup installs for the current user, includes its own Node runtime and can download WebView2 if missing. Open **iClare Mail** from Start. The installer is unsigned. Stop if Windows blocks it. [Instrucciones en español](CONEXIONES.md#escritorio).
 
-The macOS Apple Silicon .pkg includes its own Node runtime. Install Node.js 24 before opening the Ubuntu 24.04 x64 .deb. Linux requires WebKitGTK 4.1 and, to keep accounts after closing, a keyring such as GNOME Keyring. Keep port 4198 free. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for native build steps.
+The macOS Apple Silicon .pkg includes Node.js 24. Starting with 0.43.1, the Linux x64 package includes Node.js 24 for Ubuntu 22.04 and 24.04. Install it with `sudo apt install ./iClare-Mail-Linux.deb`. Linux requires WebKitGTK 4.1 and, to keep accounts after closing, a keyring such as GNOME Keyring. Keep port 4198 free. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for native build steps.
 
 ## Inbox agent · version 9
 

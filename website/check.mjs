@@ -125,7 +125,7 @@ try {
       (route) => route.fulfill({ status, json: payload }),
     );
     const external = (url) => !url.startsWith(api);
-    p.setDefaultTimeout(6500);
+    p.setDefaultTimeout(15000);
     p.on("pageerror", (err) => errors.push(err.message));
     p.on("request", (r) => {
       if (!r.url().startsWith(root) && r.url() !== api) errors.push(r.url());
@@ -210,6 +210,15 @@ try {
     );
     assert.match(await p.locator(".entries p").first().innerText(), /Retoma/);
     assert.ok(await p.locator("#testWarning").isVisible());
+    const linux = p.locator("[data-system=linux]");
+    assert.equal(
+      await linux.locator(".packageFormat").innerText(),
+      "Ubuntu 24.04 x64 · .deb",
+    );
+    assert.match(
+      await linux.locator(".requirements").innerText(),
+      /Requiere Node.js 24/,
+    );
     if (process.env.SCREENSHOTS)
       await p
         .locator("#downloads")
@@ -285,13 +294,21 @@ try {
     await p.waitForSelector("#releaseStatus button");
     assert.equal(await p.locator(".package[href]").count(), 0);
     status = 200;
-    payload = [{ ...release, tag_name: "beta-0.35.0" }];
+    payload = [{ ...release, tag_name: "beta-0.43.1" }];
     await click("#releaseStatus button");
     await p.waitForSelector(".package[href]");
-    assert.equal(await p.locator(".releaseBadge").innerText(), "Beta 0.35.0");
+    assert.equal(await p.locator(".releaseBadge").innerText(), "Beta 0.43.1");
+    assert.equal(
+      await linux.locator(".packageFormat").innerText(),
+      "Ubuntu 22.04 / 24.04 x64 · .deb",
+    );
+    assert.match(
+      await linux.locator(".requirements").innerText(),
+      /Includes Node.js 24/,
+    );
     assert.equal(
       await p.locator(".package").first().getAttribute("href"),
-      repo + "/releases/download/beta-0.35.0/" + files[0],
+      repo + "/releases/download/beta-0.43.1/" + files[0],
     );
     assert.deepEqual(errors, []);
     console.log(

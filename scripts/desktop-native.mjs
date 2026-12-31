@@ -33,9 +33,8 @@ const answers = () =>
 
 async function open(vault) {
   assert.equal(await answers(), undefined, "Port 4198 is busy");
-  // A person's Mac has no Node on PATH. The application must bring its own.
-  const env = { ...process.env };
-  if (mac) env.PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
+  // Exclude the runtime provisioned by Actions for the build.
+  const env = { ...process.env, PATH: "/usr/bin:/bin:/usr/sbin:/sbin" };
   const child = spawn(exe, [], { env, stdio: "inherit" });
   let code;
   child.once("exit", (status, signal) => (code = status ?? signal));

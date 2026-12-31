@@ -1,5 +1,9 @@
 # Verification
 
+## Desktop 0.43.1 · Linux installer
+
+Desktop builds on Ubuntu 22.04, installs the .deb with APT and opens the installed application from /opt with a disposable keyring. For a clean-machine check, run `sudo apt install ./iClare-Mail-Linux.deb` on Ubuntu 22.04 or 24.04 x64 without Node installed. The app should open from the launcher and the bundled runtime should report Node 24.
+
 ## Desktop 0.43
 
 Use Node 24 and CHROME with `npm run check:mail`. The memory tests exercise eviction, stale reads, isolation and page bounds. After `npm run build:desktop`, run `node scripts/desktop-offline.mjs` to exercise two fictional accounts. It takes the upstream offline and holds local folder, inbox, status and AI profile reads until the user has navigated between saved views. It then checks that reconnecting triggers IMAP sync, that a pending manual sync leaves navigation available, and that an account set to manual stays out of the next automatic refresh. The local gateway remains available, as it does when the computer loses external connectivity.
