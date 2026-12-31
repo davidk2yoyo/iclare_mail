@@ -1,8 +1,8 @@
 {
-  "version": "0.38.0",
-  "run": 52970520719,
-  "commit": "4e5d19e7b980e0843ddb54192ee2a567d6368dbd",
+  "version": "0.42.0",
+  "run": 52977145427,
+  "commit": "2cb4c636000e09292c67a7aaff32b582fa6bc044",
   "platforms": ["windows", "linux", "mac"],
-  "es": "Pídele un correo a Claude, Codex, Cursor o Clara. Busca a la persona en tu correo, pregunta si hay varias con ese nombre y te deja el mensaje listo con Enviar y Editar. Nada sale sin tu clic. En Ajustes → IA → Herramientas puedes conectar a Clara servicios como Notion, Todoist, Linear, Jira o Zapier, u otro compatible con MCP. Clara te enseña qué va a enviar antes de usar cada uno. Es la primera versión con estas conexiones: si un servicio falla, cuéntanoslo en GitHub.",
-  "en": "Ask Claude, Codex, Cursor or Clara for an email. It finds the person in your mail, asks if several share that name and leaves the message ready with Send and Edit. Nothing is sent without your click. In Settings → AI → Tools you can connect Clara to services such as Notion, Todoist, Linear, Jira or Zapier, or any other that supports MCP. Clara shows you what it will send before using each one. This is the first version with these connections: if a service fails, tell us on GitHub."
+  "es": "Recibe avisos de tus cuentas IMAP mientras la app está abierta. Personaliza cada cuenta con un tema, una firma HTML con logotipo y una libreta de contactos. En Filtros puedes revisar las reglas que guardó Clara, modificarlas o desactivarlas y consultar su historial. También puedes abrir imágenes adjuntas. En ventanas pequeñas ya puedes desplazarte hasta el final de Mis respuestas y guardar los cambios.",
+  "en": "Get notifications for your IMAP accounts while the app is open. Personalize each account with a theme, an HTML signature with a logo and a local address book. In Filters, review the rules Clara saved, edit or disable them and see their history. You can also preview attached images and save your preferences in My replies on smaller screens."
 }
