@@ -73,7 +73,24 @@ if (process.platform === "win32") {
   if (process.arch !== "x64" || process.versions.node.split(".")[0] !== "24")
     throw Error("Windows setup requires the official Node 24 x64 distribution");
   copyFileSync(process.execPath, out + "runtime/node.exe");
-  copyFileSync(dirname(process.execPath) + "/LICENSE", out + "runtime/NODE-LICENSE.txt");
+  copyFileSync(
+    dirname(process.execPath) + "/LICENSE",
+    out + "runtime/NODE-LICENSE.txt",
+  );
+  writeFileSync(out + "runtime/node-version.txt", process.version + "\n");
+}
+if (process.platform === "darwin") {
+  // The official build is self-contained and signed by the Node.js Foundation.
+  if (process.arch !== "arm64" || process.versions.node.split(".")[0] !== "24")
+    throw Error(
+      "macOS package requires the official Node 24 arm64 distribution",
+    );
+  copyFileSync(process.execPath, out + "runtime/node");
+  chmodSync(out + "runtime/node", 0o755);
+  copyFileSync(
+    dirname(process.execPath) + "/../LICENSE",
+    out + "runtime/NODE-LICENSE.txt",
+  );
   writeFileSync(out + "runtime/node-version.txt", process.version + "\n");
 }
 const exe = "iclare-mail" + (process.platform === "win32" ? ".exe" : "");

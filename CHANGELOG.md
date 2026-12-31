@@ -1,5 +1,12 @@
 # iClare Mail
 
+## 0.37.0 · En preparación
+
+- En Mac y Linux las cuentas guardadas siguen ahí al volver a abrir la aplicación. La clave está en el Llavero de macOS o en el llavero de Linux.
+- La aplicación para Mac incluye Node.js. No hay que instalar nada aparte.
+- El dictado en Mac pide permiso para usar el micrófono y explica para qué.
+- GitHub firma y notariza el instalador para Mac con Apple Silicon.
+
 ## 0.36.1 · Beta pública
 
 - El arranque recupera las cuentas y la bandeja en una sola consulta local. Los módulos de conexión y lectura se cargan cuando hacen falta.

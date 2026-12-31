@@ -404,7 +404,7 @@ try {
   await button("IA").click();
   const options = page.locator(".providerOptions");
   await options.getByText("OpenAI", { exact: true }).click();
-  await page.getByText(/Windows protege tus claves/).waitFor();
+  await page.getByText(/Tus claves quedan cifradas/).waitFor();
   await page
     .locator(".providerOptions img")
     .evaluateAll((icons) => Promise.all(icons.map((i) => i.decode())));

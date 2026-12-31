@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "fix/desktop-*"]
-    paths: ["native-voice/**", "licenses/voice.cdx.json", "src-tauri/**", "scripts/*desktop*", "distribution/package.sh", "server/**", "src/**", "package*.json", ".github/workflows/desktop.yml"]
+    paths: ["native-voice/**", "licenses/voice.cdx.json", "src-tauri/**", "scripts/*desktop*", "distribution/package.sh", "distribution/mac*", "server/**", "src/**", "package*.json", ".github/workflows/desktop.yml"]
 permissions:
   contents: read
 jobs:
@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 24
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libsecret-1-dev libsecret-tools gnome-keyring dbus-x11 xvfb
       - if: runner.os == 'Windows'
         run: choco install zip -y
       - run: npm ci --ignore-scripts && npm run licenses && git diff --exit-code
@@ -85,8 +85,83 @@ jobs:
         run: mkdir packages && cp windows-installer/iClare-Mail-Setup.exe packages/
       - if: runner.os != 'Windows'
         run: bash distribution/package.sh
-      - uses: actions/upload-artifact@v4
+      - if: runner.os == 'Linux'
+        name: Open the application with a system keyring
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+          WEBKIT_DISABLE_COMPOSITING_MODE: 1
+        run: |
+          xvfb-run -a dbus-run-session -- bash -euo pipefail -c '
+            printf disposable | gnome-keyring-daemon --unlock --components=secrets > /dev/null
+            node scripts/desktop-native.mjs unpacked/opt/iclare-mail/iclare-mail'
+      - if: runner.os == 'macOS'
+        name: Open the application with the Keychain
+        run: |
+          node scripts/desktop-native.mjs "$PWD/package-root/iClare Mail.app/Contents/MacOS/iclare-mail"
+          # Permissions of executables are lost outside a tar file.
+          tar -cf mac-stage.tar desktop-out src-tauri/icons/icon.icns
+      - if: runner.os != 'macOS'
+        uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ runner.os }}
+          path: packages/*
+          if-no-files-found: error
+      - if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-stage
+          path: mac-stage.tar
+          if-no-files-found: error
+          retention-days: 7
+
+  # Apple credentials exist only here. No npm package or crate runs in this job.
+  sign-mac:
+    name: sign-mac
+    needs: native
+    if: github.repository == 'davidk2yoyo/iclare_mail'
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac-stage
+      - run: tar -xf mac-stage.tar
+      - name: Load the Apple identities
+        env:
+          MAC_APP_P12: ${{ secrets.MAC_APP_P12 }}
+          MAC_INSTALLER_P12: ${{ secrets.MAC_INSTALLER_P12 }}
+          MAC_P12_PASSWORD: ${{ secrets.MAC_P12_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: bash distribution/mac-keychain.sh
+      - name: Sign, notarize and verify
+        env:
+          ICLARE_SIGN_MACOS: 1
+        run: bash distribution/package.sh
+      - if: always()
+        name: Remove the Apple identities
+        run: bash distribution/mac-keychain.sh clean
+      - name: Install and open the signed application
+        run: |
+          rm -rf package-root unpacked
+          sudo installer -pkg packages/iClare-Mail-macOS.pkg -target /
+          app="/Applications/iClare Mail.app"
+          codesign --verify --strict --deep --verbose=2 "$app"
+          spctl --assess --type execute --verbose=2 "$app"
+          node scripts/desktop-native.mjs "$app/Contents/MacOS/iclare-mail"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macOS
           path: packages/*
           if-no-files-found: error

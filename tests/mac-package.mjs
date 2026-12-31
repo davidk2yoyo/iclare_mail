@@ -29,6 +29,7 @@ function pack(t, options) {
   for (const name of [
     "desktop-out/iclare-mail",
     "desktop-out/runtime/server/local.mjs",
+    "desktop-out/runtime/node",
     "src-tauri/icons/icon.icns",
   ])
     writeFileSync(join(cwd, name), "fixture", { mode: 0o755 });
@@ -84,6 +85,7 @@ test(
     assert.equal(r.code, 0, r.error);
     assert.ok(r.output && r.native);
     assert.doesNotMatch(r.log, /codesign|xcrun|--sign/);
+    assert.match(r.log, /BundleIsRelocatable -bool NO/);
   },
 );
 test(
@@ -108,7 +110,7 @@ test(
     assert.equal(ok.output, true);
     assert.match(
       ok.log,
-      /codesign .*--options runtime.*--timestamp.*Developer ID Application.*pkgbuild .*--sign Developer ID Installer.*notarytool submit.*stapler staple.*stapler validate.*spctl --assess/s,
+      /codesign --verify .*HX7739G8FX.*runtime\/node.*codesign .*--options runtime.*--timestamp.*--entitlements .*Developer ID Application.*pkgbuild .*--sign Developer ID Installer.*notarytool submit.*stapler staple.*stapler validate.*spctl --assess/s,
     );
   },
 );

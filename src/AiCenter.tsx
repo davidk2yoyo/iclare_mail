@@ -694,8 +694,8 @@ export function AiCenter({
                 <I name="shield-check" />
                 {profile.protectedAi
                   ? tr(
-                      "Windows protects your keys on this computer until you remove them.",
-                      "Windows protege tus claves en este equipo hasta que las elimines.",
+                      "Your keys stay encrypted on this computer until you remove them.",
+                      "Tus claves quedan cifradas en este equipo hasta que las elimines.",
                     )
                   : local
                     ? tr(
