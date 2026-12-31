@@ -22,6 +22,7 @@ import { ClaraConnect } from "./ClaraConnect";
 import { ClaraTools } from "./ClaraTools";
 import { ClaraSettings, claraAuto } from "./ClaraSettings";
 import { request, type Account, type Status } from "./MailConnections";
+import { last } from "./memory";
 import "./ai-center.css";
 /** Sections that only exist in the installed app. */
 export type AiPart = "clara" | "tools" | "connect";
@@ -68,7 +69,9 @@ export function AiCenter({
   const [decision, ask] = useState<"test" | "remove">();
   const [assigned, assign] = useState(false);
   const [part, open] = useState<AiPart | undefined>(native ? start : undefined);
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>(
+    () => (native && last<Status>("status")?.accounts) || [],
+  );
   const [auto, setAuto] = useState(() => claraAuto(mailbox ?? ""));
   useEffect(() => {
     if (native)

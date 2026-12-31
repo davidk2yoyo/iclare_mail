@@ -296,7 +296,11 @@ export function LiveReader({
           {!!body.cc?.length && <p>Cc · {body.cc.join(", ")}</p>}
         </details>
       )}
-      {loading && <p role="status">{tr("Loading…", "Cargando…")}</p>}
+      {loading && (
+        <p role="status" className="lateWait">
+          {tr("Loading…", "Cargando…")}
+        </p>
+      )}
       {issue && (
         <p role="alert">
           {issue}{" "}

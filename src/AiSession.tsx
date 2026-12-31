@@ -8,6 +8,7 @@ import {
 import type { Profile, Preferences, ProviderId } from "./ai-contract";
 import type { Brief } from "./assistant";
 import { nativeHeaders } from "./launch";
+import { keep, last } from "./memory";
 export type Tr = (en: string, es: string) => string;
 /** What a running request can report before it finishes. */
 export type Watch = {
@@ -197,13 +198,14 @@ type Change = {
   key?: string;
 };
 function useSession(mailbox?: string) {
-  const [profile, set] = useState<Profile>();
+  const name = "profile:" + (mailbox ?? "");
+  const [profile, set] = useState(() => last<Profile>(name));
   const [pending, wait] = useState(true);
   const refresh = () => {
     wait(true);
     return request<Profile>("profile", undefined, undefined, { mailbox })
-      .then((next) => set({ ...next, mailbox }))
-      .catch(() => set(undefined))
+      .then((next) => set(keep(name, { ...next, mailbox })))
+      .catch(() => set(keep(name, undefined)))
       .finally(() => wait(false));
   };
   useEffect(() => {
@@ -213,7 +215,7 @@ function useSession(mailbox?: string) {
     if (!profile) throw Error("auth");
     const value = await request<Profile>("save", profile, change);
     const next = { ...value, mailbox };
-    set(next);
+    set(keep(name, next));
     return next;
   }
   async function invoke(

@@ -1,5 +1,9 @@
 # Verification
 
+## Conexiones reales y correo guardado
+
+Tras `npm run build:desktop`, `node scripts/speed-ui.mjs` abre la aplicación con siete cuentas ficticias sobre conexiones HTTP reales. Los demás recorridos responden dentro del navegador y no pasan por su límite de seis conexiones. Falla si un mensaje guardado tarda más de un segundo (dos en GitHub): al entrar, al volver de Ajustes, mientras se sincroniza y recién abierta la aplicación con un servidor de correo que tarda tres segundos. También comprueba que Ajustes y un mensaje ya visto no esperan a un servicio lento. tests/watch.mjs y tests/turns.mjs cubren la espera única y los turnos.
+
 ## Desktop 0.42
 
 Run the full `npm run check:mail` suite with Node 24 and CHROME. The new tests cover IMAP UID validity, contact isolation, a signature with inline logo and stale signature review. The browser journey verifies cross-account notification navigation, editing a signature, scrolling to the last reply fields and switching address books. The AI journey verifies that a filter created from chat can be found in the filter registry. Native notification permission, Windows tray behavior and actual delivery formatting need installed clients.

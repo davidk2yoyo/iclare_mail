@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { BookUser, Download, Plus, Search, Star } from "lucide-react";
 import { request, type Account, type Status } from "./MailConnections";
+import { last } from "./memory";
 import type { Tr } from "./AiSession";
 import {
   blankContact,
@@ -10,31 +11,34 @@ import {
   type Contact,
 } from "./contacts";
 
+/** Every mailbox once, and the senders that have no mailbox here. */
+function owners(status?: Status) {
+  const accounts = status?.accounts ?? [];
+  const readers = accounts.filter((a) => a.kind !== "smtp"),
+    smtp = accounts.filter((a) => a.kind === "smtp");
+  const senders = smtp.filter(
+    (a) =>
+      !readers.some((r) => r.address.toLowerCase() === a.address.toLowerCase()),
+  );
+  return { list: [...readers, ...senders], smtp };
+}
+const chosen = (list: Account[]) =>
+  (list.find((a) => a.id === localStorage.getItem("mail.active")) ?? list[0])
+    ?.id ?? "";
 export function Contacts({ tr }: { tr: Tr }) {
-  const [accounts, set] = useState<Account[]>([]);
-  const [id, pick] = useState("");
-  const [smtp, save] = useState<Account[]>([]);
+  const [known] = useState(() => owners(last<Status>("status")));
+  const [accounts, set] = useState(known.list);
+  const [id, pick] = useState(() => chosen(known.list));
+  const [smtp, save] = useState(known.smtp);
   useEffect(() => {
     let live = true;
     void request<Status>("status")
-      .then(({ accounts }) => {
+      .then((status) => {
         if (!live) return;
-        const readers = accounts.filter((a) => a.kind !== "smtp");
-        const senders = accounts.filter(
-          (a) =>
-            a.kind === "smtp" &&
-            !readers.some(
-              (r) => r.address.toLowerCase() === a.address.toLowerCase(),
-            ),
-        );
-        const list = [...readers, ...senders];
+        const { list, smtp } = owners(status);
         set(list);
-        save(accounts.filter((a) => a.kind === "smtp"));
-        pick(
-          list.find((a) => a.id === localStorage.getItem("mail.active"))?.id ??
-            list[0]?.id ??
-            "",
-        );
+        save(smtp);
+        pick((id) => (list.some((a) => a.id === id) ? id : chosen(list)));
       })
       .catch(() => {});
     return () => {

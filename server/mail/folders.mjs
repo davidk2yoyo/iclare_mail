@@ -551,7 +551,7 @@ export function folderService(socket, cache, history, copy) {
     return view;
   }
   /** What is already on this device. Never waits for the server. */
-  function near(b) {
+  async function near(b) {
     const { id, kind } = b,
       folder = b.folder ?? "INBOX";
     if (kind === "folders") return copy.folders(id) ?? { missing: true };
@@ -559,11 +559,16 @@ export function folderService(socket, cache, history, copy) {
     const filters = b.filters ?? {};
     validateFilters(filters);
     if (kind === "matches")
-      return { found: !!copy.page(id, folder, { filters })?.rows.length };
+      return {
+        found: !!(await copy.find(id, folder, { filters }))?.rows.length,
+      };
     if (b.before) check(/^[1-9]\d{0,9}$/.test(b.before));
     const { complete, ...page } =
-      copy.page(id, folder, { filters, before: b.before, epoch: b.epoch }) ??
-      {};
+      (await copy.find(id, folder, {
+        filters,
+        before: b.before,
+        epoch: b.epoch,
+      })) ?? {};
     if (!page.rows || (b.before && !complete)) return { missing: true };
     return { ...adopt(id, folder, filters, page), local: true };
   }
@@ -734,7 +739,10 @@ export function folderService(socket, cache, history, copy) {
         ["text", "person", "subject", "body"].some((k) => filters[k])
       ) {
         // The copy also finds words written without their accents.
-        const near = copy?.page(id, folder, { filters, epoch: data.epoch });
+        const near = await copy?.find(id, folder, {
+          filters,
+          epoch: data.epoch,
+        });
         const have = new Set(data.rows.map((m) => m.id));
         const extra = (near?.rows ?? [])
           .filter((m) => !have.has(m.id))

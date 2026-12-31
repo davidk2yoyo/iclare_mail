@@ -4,6 +4,7 @@ import { Mail, ShieldCheck } from "lucide-react";
 import { AiCenter, type AiPart } from "./AiCenter";
 import { AiSession, useAi, type Tr, errorText } from "./AiSession";
 import { request, type Account, type Status } from "./MailConnections";
+import { last } from "./memory";
 import { revokeChat } from "./MailChat";
 
 type Props = {
@@ -14,19 +15,26 @@ type Props = {
   onEdit: (dirty: boolean, busy: boolean) => void;
   replies: () => void;
 };
+const readers = (s: Status) => s.accounts.filter((a) => a.kind !== "smtp");
+const current = (list: Account[]) =>
+  (list.find((a) => a.id === localStorage.getItem("mail.active")) ?? list[0])
+    ?.id ?? "";
 export function MailboxAiSettings(props: Props) {
   const { tr: t } = props;
-  const [accounts, set] = useState<Account[]>();
-  const [id, pick] = useState("");
+  const [accounts, set] = useState(() => {
+    const known = last<Status>("status");
+    return known && readers(known);
+  });
+  const [id, pick] = useState(() => (accounts ? current(accounts) : ""));
   const [failed, fail] = useState(false);
   useEffect(() => {
     let live = true;
     void request<Status>("status").then(
       (s) => {
         if (!live) return;
-        const list = s.accounts.filter((a) => a.kind !== "smtp");
-        const active = localStorage.getItem("mail.active");
-        pick(list.find((a) => a.id === active)?.id ?? list[0]?.id ?? "");
+        const list = readers(s);
+        // Someone may already be looking at another account.
+        pick((id) => (list.some((a) => a.id === id) ? id : current(list)));
         set(list);
       },
       () => {
@@ -39,7 +47,7 @@ export function MailboxAiSettings(props: Props) {
   }, []);
   if (!accounts)
     return (
-      <p role="status">
+      <p role="status" className="lateWait">
         {failed
           ? t(
               "Could not load mailboxes. Reopen settings.",

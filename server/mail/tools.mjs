@@ -392,7 +392,7 @@ export function mailTools({
   const machine =
     /^(?:no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer-daemon|postmaster|bounces?|notifications?|notificaciones)[@+._-]/i;
   /** People in one account, from what is already on this computer. */
-  function people(id, a, word) {
+  async function people(id, a, word) {
     const found = new Map();
     const add = (address, name, at, mine, robot) => {
       const key = String(address ?? "")
@@ -436,14 +436,17 @@ export function mailTools({
     const to = (m) =>
       (m.rcpt ?? []).forEach((x) => add(x.address, x.name, m.date || 1, true));
     // The newest ones, and everything kept here that mentions the name.
-    const kept = (folder) => [
+    const kept = async (folder) => [
       ...(saved?.page(id, folder)?.rows ?? []),
-      ...(saved?.page(id, folder, { filters: { person: word } })?.rows ?? []),
+      ...((await saved?.find(id, folder, { filters: { person: word } }))
+        ?.rows ?? []),
     ];
     const once = (rows) => [...new Map(rows.map((m) => [m.id, m])).values()];
-    once([...kept("INBOX"), ...(cache.load(id)?.rows ?? [])]).forEach(from);
+    once([...(await kept("INBOX")), ...(cache.load(id)?.rows ?? [])]).forEach(
+      from,
+    );
     const sent = saved?.folders(id)?.folders.find((f) => f.role === "sent");
-    if (sent) once(kept(sent.path)).forEach(to);
+    if (sent) once(await kept(sent.path)).forEach(to);
     const sender = smtp(a);
     for (const c of sender ? outgoing.peek(sender[0]).contacts : [])
       add(c, "", 0, true);
@@ -916,7 +919,7 @@ export function mailTools({
         }
       };
       for (const [id, a] of chosen)
-        for (const p of people(id, a, words[0]))
+        for (const p of await people(id, a, words[0]))
           if (fits(p.name, p.address)) put(p, a.address);
       // Not on this computer: ask the server, in every folder.
       if (!merged.size)

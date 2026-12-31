@@ -56,13 +56,18 @@ async function load(value) {
 export function imageAccess(store) {
   const pending = new Map();
   return {
-    drop: (id) => pending.delete(id),
+    drop(id) {
+      for (const [key, p] of pending) if (p.id === id) pending.delete(key);
+    },
     bind(id, data) {
       const urls = data?.[media];
       if (!urls?.length) return data;
       const key = randomUUID(),
         sender = data.fromAddress?.toLowerCase();
-      pending.set(id, { key, sender, urls, expires: Date.now() + 600000 });
+      // The window goes back to messages it already opened, so each one keeps
+      // its own key for the day instead of only the last one.
+      pending.set(key, { id, sender, urls, expires: Date.now() + 43200000 });
+      if (pending.size > 500) pending.delete(pending.keys().next().value);
       return {
         ...data,
         imageKey: key,
@@ -70,9 +75,8 @@ export function imageAccess(store) {
       };
     },
     async read(b) {
-      const p = pending.get(b.id);
-      if (!p || p.expires < Date.now() || p.key !== b.key)
-        throw Error("expired");
+      const p = pending.get(b.key);
+      if (!p || p.expires < Date.now() || p.id !== b.id) throw Error("expired");
       if (p.sender && typeof b.trust === "boolean") {
         const list = (store.feature("trusted", b.id) ?? []).filter(
           (s) => s !== p.sender,

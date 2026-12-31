@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Plus, History, Save, Sparkles } from "lucide-react";
 import { request, type Status } from "./MailConnections";
+import { keep, last } from "./memory";
 import { MailboxAi, type Tr, useAi, errorText } from "./AiSession";
 import {
   type Preferences,
@@ -22,14 +23,16 @@ export type Saved = {
   versions: { at: number; value: Preferences }[];
 };
 export function useReplies(id?: string) {
-  const [data, set] = useState<Saved>();
+  const [data, set] = useState(() => last<Saved>("replies:" + id));
   useEffect(() => {
-    set(undefined);
+    set(last<Saved>("replies:" + id));
     if (!id) return;
     let live = true;
     request<Saved>("replies", { id })
       .then((v) => {
-        if (live) set(v);
+        keep("replies:" + id, v);
+        // The same revision must not replace what someone is typing.
+        if (live) set((old) => (old?.revision === v.revision ? old : v));
       })
       .catch(() => {});
     return () => {
@@ -58,17 +61,18 @@ export function exportSettings(value: Preferences) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function MyReplies({ tr }: { tr: Tr }) {
-  const [accounts, set] = useState<Status["accounts"]>([]),
-    [id, pick] = useState("");
+  const readers = (s?: Status) =>
+    s?.accounts.filter((a) => a.kind !== "smtp") ?? [];
+  const choose = (list: Status["accounts"]) =>
+    (list.find((a) => a.id === localStorage.getItem("mail.active")) ?? list[0])
+      ?.id ?? "";
+  const [accounts, set] = useState(() => readers(last<Status>("status"))),
+    [id, pick] = useState(() => choose(accounts));
   useEffect(() => {
     void request<Status>("status").then((s) => {
-      const list = s.accounts.filter((a) => a.kind !== "smtp");
+      const list = readers(s);
       set(list);
-      pick(
-        list.find((a) => a.id === localStorage.getItem("mail.active"))?.id ??
-          list[0]?.id ??
-          "",
-      );
+      pick((id) => (list.some((a) => a.id === id) ? id : choose(list)));
     });
   }, []);
   return (
@@ -202,7 +206,7 @@ function Settings({ id, tr }: { id: string; tr: Tr }) {
         approved: true,
         revision: data?.revision,
       });
-      update(saved);
+      update(keep("replies:" + id, saved));
       note(tr("Changes saved", "Cambios guardados"));
     } catch {
       note(

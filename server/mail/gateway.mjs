@@ -12,6 +12,7 @@ import { outgoing } from "./outgoing.mjs";
 import { imageAccess } from "./media.mjs";
 import { folderService } from "./folders.mjs";
 import { mailCopy } from "./copy.mjs";
+import { watchAny } from "./watch.mjs";
 import { mailTools, ToolError } from "./tools.mjs";
 import { mcpService } from "./mcp.mjs";
 import { toolLinks } from "./links.mjs";
@@ -720,10 +721,19 @@ export function mailGateway(
     if (u.pathname === "/api/mail/images" && manual && accounts.has(b.id))
       return result(await images.read(b));
     if (u.pathname === "/api/mail/watch") {
-      const a = accounts.get(b.id);
-      if (!a || a.kind !== "imap" || !manual || link !== readSocket)
+      const ids = (Array.isArray(b.ids) ? b.ids : [])
+        .filter((id) => accounts.get(id)?.kind === "imap")
+        .slice(0, 10);
+      if (!ids.length || !manual || link !== readSocket)
         return result({ available: false });
-      return result(await socket(a, null, { watch: true, signal: req.signal }));
+      return result(
+        await watchAny(
+          ids,
+          (id, signal) =>
+            socket(accounts.get(id), null, { watch: true, signal }),
+          req.signal,
+        ),
+      );
     }
     if (u.pathname === "/api/mail/defer") {
       const a = accounts.get(b.id);
@@ -789,7 +799,7 @@ export function mailGateway(
       if (!manual || !accounts.has(b.id)) throw Error("expired");
       // What is saved here never waits for a running sync.
       if (b.local === true) {
-        const content = folders.near(b);
+        const content = await folders.near(b);
         if (content.rows) filters.decorate(b.id, b.folder ?? "INBOX", content);
         return result(content);
       }

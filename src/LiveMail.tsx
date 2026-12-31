@@ -59,6 +59,7 @@ import { MailboxAi, type Tr } from "./AiSession";
 import { SymbolIcon as Icon } from "./Icons";
 import { Avatar } from "./ui";
 import { request, type Account, type Header } from "./MailConnections";
+import { keepLetter, last, letter, place } from "./memory";
 import { openDraft } from "./DraftWindow";
 import { LiveComposer, type Draft } from "./LiveComposer";
 import type { sample } from "./live-sample";
@@ -100,9 +101,11 @@ type LiveProps = {
   addAccount?: () => void;
 };
 export function LiveMail(props: LiveProps) {
-  // Only recent headers live across account changes. Closing LiveMail (e.g.
-  // to disconnect in Settings) drops this reference, including all windows.
-  const recent = useRef<Inbox | undefined>(props.startup);
+  // Coming back from Settings starts with the last list and checks it again.
+  // Disconnecting an account clears that memory.
+  const recent = useRef<Inbox | undefined>(
+    props.startup ?? (props.restore ? last<Inbox>("inbox") : undefined),
+  );
   const [chosen, select] = useState(
     () =>
       props.arrival?.id ??
@@ -601,8 +604,18 @@ function Mailbox({
     go("mail");
     const attachment = part && body?.files.find((file) => file.id === part);
     const pop = row.a.kind === "pop";
+    const source =
+      folders.page ?? folders.multi?.pages.find((p) => p.id === row.a.id);
+    const where = place(
+      row.a.id,
+      (!inboxOnly && source?.folder) || "INBOX",
+      row.epoch,
+      row.id,
+    );
+    const near = part || !restore ? undefined : letter(where);
     if (
       pop &&
+      !near &&
       !confirm(
         tr(
           "POP3 retrieves the entire message with attachments (up to 8 MiB) for each request. Continue?",
@@ -612,14 +625,28 @@ function Mailbox({
     )
       return;
     const seq = ++generation.current;
-    const source =
-      folders.page ?? folders.multi?.pages.find((p) => p.id === row.a.id);
     if (!part) {
       pick(key(row));
       show(undefined);
     }
     warn("");
     note("");
+    const seen = () => {
+      if (
+        row.unread &&
+        (!inboxOnly || !folders.page) &&
+        restore &&
+        row.a.kind === "imap" &&
+        localStorage.autoRead !== "off"
+      )
+        folders.edit([row], "read", {}, true);
+    };
+    if (near) {
+      wait(false);
+      show(near);
+      seen();
+      return;
+    }
     wait(true);
     try {
       const args = {
@@ -647,15 +674,9 @@ function Mailbox({
               : preview?.rows.find((r) => r.id === row.id);
         if (seq === generation.current) {
           show(data);
-          if (
-            row.unread &&
-            (!inboxOnly || !folders.page) &&
-            restore &&
-            row.a.kind === "imap" &&
-            localStorage.autoRead !== "off"
-          )
-            folders.edit([row], "read", {}, true);
+          seen();
         }
+        if (data && restore) keepLetter(where, data);
       } else if (previewEml) {
         const params = { ...args, preview: "eml" };
         const value = source

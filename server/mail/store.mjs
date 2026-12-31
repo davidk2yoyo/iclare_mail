@@ -223,19 +223,14 @@ export function mailStore(path, secret) {
         seal("check", 1),
       );
     },
-    /** Newest first. `test` sees the decrypted header. */
-    rows(id, { before = Infinity, limit = 100, test } = {}) {
-      const out = [];
+    /** Newest first. */
+    rows(id, { before = Infinity, limit = 100 } = {}) {
       const top = Number.isFinite(before) ? before : 4294967296;
-      for (const r of sql(
-        "SELECT uid,flags,head FROM mail WHERE box=? AND uid<? ORDER BY uid DESC",
-      ).iterate(id, top)) {
-        const row = open(id, r);
-        if (test && !test(row)) continue;
-        out.push(row);
-        if (out.length >= limit) break;
-      }
-      return out;
+      return sql(
+        "SELECT uid,flags,head FROM mail WHERE box=? AND uid<? ORDER BY uid DESC LIMIT ?",
+      )
+        .all(id, top, limit)
+        .map((r) => open(id, r));
     },
     flags: (id) =>
       new Map(

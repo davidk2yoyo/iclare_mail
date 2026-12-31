@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { Tr } from "./AiSession";
 import { request, type Status } from "./MailConnections";
+import { keep, last } from "./memory";
 import { MailboxMark } from "./MailboxLogo";
 import { useMailboxColors } from "./MailboxColor";
 import "./mail-copy.css";
@@ -54,7 +55,7 @@ export function useMailCopy(
   open?: { id: string; folder: string },
   changed?: () => void,
 ) {
-  const [state, set] = useState<CopyState>();
+  const [state, set] = useState(() => last<CopyState>("copy"));
   const seen = useRef<{ place: string; stamp?: number }>({ place: "" });
   const repaint = useRef(changed);
   repaint.current = changed;
@@ -63,7 +64,7 @@ export function useMailCopy(
     try {
       const next = await request<CopyState>("copy", open ?? { op: undefined });
       if (next.available !== true) return;
-      set(next);
+      set(keep("copy", next));
       const before = seen.current;
       seen.current = { place, stamp: next.stamp };
       if (open && before.place === place && before.stamp !== next.stamp)
@@ -199,7 +200,10 @@ export function CopyFull({
 export function CopySettings({ tr }: { tr: Tr }) {
   const { state, set, load } = useMailCopy(true);
   const { color } = useMailboxColors();
-  const [accounts, know] = useState<Status["accounts"]>([]);
+  const [accounts, know] = useState<Status["accounts"]>(
+    () =>
+      last<Status>("status")?.accounts.filter((a) => a.kind !== "smtp") ?? [],
+  );
   const [note, tell] = useState("");
   useEffect(() => {
     void request<Status>("status")
@@ -237,7 +241,9 @@ export function CopySettings({ tr }: { tr: Tr }) {
         </p>
       </header>
       {!state ? (
-        <p role="status">{tr("Loading…", "Cargando…")}</p>
+        <p role="status" className="lateWait">
+          {tr("Loading…", "Cargando…")}
+        </p>
       ) : (
         <>
           <label className="settingRow">
@@ -319,8 +325,8 @@ export function CopySettings({ tr }: { tr: Tr }) {
               <b>{tr("Download from", "Descargar desde")}</b>
               <small>
                 {tr(
-                  "Older mail stays available. It is saved when you open it.",
-                  "Lo más antiguo sigue disponible y se guarda al abrirlo.",
+                  "From the beginning, everything opens at once. If you choose less, older mail is saved when you open it.",
+                  "Con «El principio» todo se abre al instante. Si eliges menos, lo más antiguo se guarda al abrirlo.",
                 )}
               </small>
             </span>

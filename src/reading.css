@@ -454,3 +454,13 @@
 .emlPreview .emlHeader > div {
   min-width: 0;
 }
+
+/* Saved mail opens before this. The word only appears if there is a real wait. */
+.lateWait {
+  animation: lateWait 1ms 0.4s both;
+}
+@keyframes lateWait {
+  from {
+    visibility: hidden;
+  }
+}

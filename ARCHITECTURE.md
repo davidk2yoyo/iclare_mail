@@ -280,6 +280,12 @@ La búsqueda unificada lee páginas de cada bandeja IMAP. Para localizar más re
 
 src/AiCenter.tsx con `native` es la única pantalla que cambia ajustes de IA en la aplicación. ClaraSettings.tsx guarda si Clara pregunta antes y retira los permisos recordados. ClaraConnect.tsx gestiona MCP. AgentDesk, MailChat y los asistentes solo leen esos valores y abren la pantalla con `settings`. MailAgent.tsx queda para la demo. Automations.tsx con `old` administra reglas existentes sin crear nuevas.
 
+## Conexiones de la ventana
+
+El navegador da seis conexiones a la ventana. watch.mjs escucha todas las cuentas con una sola petición y termina con la primera que tenga novedades. MailAlerts.tsx la cancela al salir de la bandeja. turns.ts deja tres para el trabajo de fondo (sincronizar, carpetas, contadores y confirmar una lista), de modo que siempre queda sitio para abrir un mensaje. Una petición nueva que dure segundos debe pasar por ahí.
+
+memory.ts guarda en la ventana los últimos 80 mensajes abiertos y las respuestas de Ajustes. Se pierde al cerrar y al desconectar una cuenta. copy.mjs descarga los textos por turnos entre carpetas, de lo más nuevo a lo más antiguo, y se interrumpe cuando llega algo nuevo. Las búsquedas en la copia leen cien filas y ceden el paso.
+
 ## Correo listo y herramientas de fuera
 
 outgoing.mjs guarda en cada borrador quién lo escribió (`by`) y si espera el clic de la persona (`ask`). La operación `waiting` los reúne desde memoria y ReadyMail.tsx la consulta cada dos segundos en cualquier pantalla. Editar o guardar desde la aplicación borra ambas marcas. `find_people` busca en los contactos de envío, la bandeja, la copia local y Enviados, y solo entonces pregunta al servidor. Las listas guardan ahora la dirección de los destinatarios (`rcpt`).

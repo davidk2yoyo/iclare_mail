@@ -1,5 +1,12 @@
 # iClare Mail
 
+## Próxima beta
+
+- Los correos guardados se abren al momento, también después de pasar por Ajustes. Antes, los avisos de correo nuevo podían ocupar todas las conexiones de la ventana y un mensaje ya descargado esperaba hasta un minuto.
+- Volver a un correo o a Ajustes muestra enseguida lo que ya habías visto y lo actualiza después.
+- Se descarga el texto de todos tus correos IMAP, sin límite de meses, también de Spam, Papelera y Todos. Los adjuntos se bajan al abrirlos. Si tenías «Hace 3 meses», pasa a «El principio». Puedes cambiarlo en **Ajustes → Correo guardado**.
+- Buscar en un buzón grande ya no detiene el resto de la aplicación.
+
 ## 0.42.0 · Beta pública
 
 - Avisos de llegada por cuenta y bandeja de avisos de esta sesión. La sincronización en segundo plano de cuentas IMAP guardadas usa el servicio local mientras la aplicación está abierta. En Windows se puede configurar el botón Cerrar para ocultar la ventana.

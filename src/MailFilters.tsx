@@ -9,6 +9,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { request, type Account, type Status } from "./MailConnections";
+import { keep, last } from "./memory";
 import type { Tr } from "./AiSession";
 import { Panel, FolderPicker } from "./FolderPicker";
 import type { Folder } from "./mail-tools";
@@ -74,19 +75,29 @@ type Props = {
   privateList: boolean;
 };
 export function MailFilters(p: Props) {
-  const [accounts, set] = useState<Account[]>(),
-    [id, choose] = useState(p.initial || ""),
+  const mine = ({ accounts }: Status) =>
+    accounts.filter(
+      (a) => a.kind === "imap" && (!p.locked || a.id === p.locked),
+    );
+  const [accounts, set] = useState(() => {
+      const known = last<Status>("status");
+      return known && mine(known);
+    }),
+    [id, choose] = useState(
+      () =>
+        (accounts?.find((a) => a.id === p.initial) ?? accounts?.[0])?.id ||
+        p.initial ||
+        "",
+    ),
     [legacy, old] = useState(false),
     [past, count] = useState(0);
   const t = p.tr;
   useEffect(() => {
     let alive = true;
     void request<Status>("status")
-      .then(({ accounts }) => {
+      .then((status) => {
         if (!alive) return;
-        const a = accounts.filter(
-          (a) => a.kind === "imap" && (!p.locked || a.id === p.locked),
-        );
+        const a = mine(status);
         set(a);
         choose(
           (current) => a.find((v) => v.id === current)?.id || a[0]?.id || "",
@@ -200,7 +211,7 @@ function Editor({
   privateList,
   rule: highlighted,
 }: Props & { id: string }) {
-  const [state, show] = useState<State>(),
+  const [state, display] = useState(() => last<State>("filters:" + id)),
     [boxes, set] = useState<Folder[]>([]),
     [edit, change] = useState<Spec | undefined>(
       sender !== undefined ? { mode: "all", from: sender } : undefined,
@@ -212,6 +223,7 @@ function Editor({
     [busy, wait] = useState(false),
     [error, warn] = useState(""),
     [log, history] = useState(false);
+  const show = (next: State) => display(keep("filters:" + id, next));
   const api = <T,>(op: string, args = {}) =>
     request<T>("filters", { id, op, ...args });
   function start(input?: Spec, key?: string) {

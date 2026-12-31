@@ -9,6 +9,8 @@ import {
 import { clearChats } from "./MailChat";
 import { MailboxLogo, MailboxMark } from "./MailboxLogo";
 import { useState, useEffect, useRef } from "react";
+import { forgetAccount, keep, last } from "./memory";
+import { inTurn, urgency } from "./turns";
 import { Brand, SymbolIcon as Icon } from "./Icons";
 import { names, isProvider } from "./ai-contract";
 import {
@@ -99,8 +101,18 @@ type Sync = Status & {
   at: number;
   delta: number;
 };
-export async function request<T>(route: string, body?: unknown): Promise<T> {
+export const request = <T,>(
+  route: string,
+  body?: unknown,
+  signal?: AbortSignal,
+) => inTurn(urgency(route, body), () => send<T>(route, body, signal));
+async function send<T>(
+  route: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const response = await fetch("/api/mail/" + route, {
+    signal,
     credentials: "same-origin",
     cache: "no-store",
     redirect: "error",
@@ -116,8 +128,14 @@ export async function request<T>(route: string, body?: unknown): Promise<T> {
   });
   const value = await response.json();
   if (!response.ok) throw Error(value.error);
+  if (route === "disconnect") forgetAccount((body as { id: string }).id);
+  if (["status", "inbox"].includes(route)) keep(route, value);
   return value;
 }
+const preferred = ({ accounts }: Status): Account | undefined =>
+  accounts.find((a) => a.id === localStorage.getItem("mail.active")) ??
+  accounts.find((a) => a.kind !== "smtp") ??
+  accounts[0];
 export function MailConnections({
   tr,
   manage,
@@ -137,10 +155,17 @@ export function MailConnections({
 }) {
   const { profile } = useAi();
   const local = native || !!profile?.localRuntime;
-  const [state, set] = useState<Status>();
-  const [kind, choose] = useState<Kind>(outgoingFor ? "smtp" : "imap");
-  const initialSelection = useRef(native && !startNew);
-  const [active, pick] = useState("");
+  const [state, set] = useState<Status | undefined>(() =>
+    native ? last<Status>("status") : undefined,
+  );
+  const [first] = useState(() =>
+    native && !startNew && state ? preferred(state) : undefined,
+  );
+  const [kind, choose] = useState<Kind>(
+    outgoingFor ? "smtp" : (first?.kind ?? "imap"),
+  );
+  const initialSelection = useRef(native && !startNew && !first);
+  const [active, pick] = useState(first?.id ?? "");
   const [seed, preset] = useState<Endpoint>();
   const [version, restart] = useState(0);
   const [address, user] = useState(outgoingFor ?? "");
@@ -197,12 +222,7 @@ export function MailConnections({
             set(status);
             if (initialSelection.current) {
               initialSelection.current = false;
-              const first =
-                status.accounts.find(
-                  (a) => a.id === localStorage.getItem("mail.active"),
-                ) ??
-                status.accounts.find((a) => a.kind !== "smtp") ??
-                status.accounts[0];
+              const first = preferred(status);
               if (first) reset(first.kind, first.id);
             }
             if (active && !status.accounts.some((a) => a.id === active)) {

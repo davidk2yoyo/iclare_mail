@@ -88,6 +88,9 @@ function Desktop() {
         if (inbox.accounts.some((a) => a.kind !== "smtp")) {
           setStartup(inbox);
           show("inbox");
+          // Settings opens with this instead of an empty page. The start
+          // itself only needs the inbox.
+          setTimeout(() => void request("status").catch(() => {}), 4000);
         } else show("accounts");
       })
       .catch(() => {

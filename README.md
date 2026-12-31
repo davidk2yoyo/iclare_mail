@@ -76,7 +76,7 @@ En GitHub Actions abre la ejecución **Desktop** de la rama `main`, baja **deskt
 6. Abre **Adjuntos** y pulsa un archivo. En Windows espera **Archivo guardado** y comprueba la ruta. Si solo aparece **Descarga iniciada**, revisa Descargas. Puedes plegar tanto los adjuntos como el asistente pulsando su título.
 7. En **Ajustes → IA** está toda la configuración de IA. En **Modelo de IA** guarda tu proveedor y pulsa **Probar todas las funciones**. Si algo falla, **Copiar informe** reúne la causa sin incluir tu clave ni tus correos.
 8. En **Responder → Escribir con IA**, pulsa **Escribir la respuesta**. Puedes añadir antes lo que quieres decir. Ajusta la propuesta y pulsa **Usar este texto**. Para corregir lo que ya escribiste, usa **Mejorar**. Nada se envía hasta pulsar **Enviar**.
-9. El correo de tus cuentas IMAP guardadas se copia cifrado en tu PC: todas las listas y el texto de los últimos tres meses. Bajo la lista verás **Guardando** o **Guardado en tu PC**. En **Ajustes → Correo guardado** eliges el espacio máximo y desde cuándo descargar, y puedes pausar o borrar la copia.
+9. El correo de tus cuentas IMAP guardadas se copia cifrado en tu PC: todas las listas y el texto de todos los mensajes. Los adjuntos se bajan al abrirlos. Bajo la lista verás **Guardando** o **Guardado en tu PC**. En **Ajustes → Correo guardado** eliges el espacio máximo y desde cuándo descargar, y puedes pausar o borrar la copia.
 
 La web pública, el entorno de desarrollo y las funciones anteriores que se describen a continuación tienen alcances distintos. Las indicaciones anteriores corresponden a la aplicación de Windows 0.27.0.
 

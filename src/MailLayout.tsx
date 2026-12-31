@@ -33,6 +33,7 @@ const cells: Record<string, string> = {
   td: "table-cell",
   th: "table-cell",
 };
+import { forgetLetters } from "./memory";
 export function MailLayout({
   tree,
   blocked,
@@ -59,7 +60,10 @@ export function MailLayout({
         trust,
       });
       display(list);
-      if (trust !== undefined) allow(trust);
+      if (trust !== undefined) {
+        allow(trust);
+        if (id) forgetLetters(id);
+      }
       fail(trust !== false && !list.some(Boolean));
     } catch {
       fail(true);
