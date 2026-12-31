@@ -1,12 +1,12 @@
 # iClare Mail · Estado del producto y prioridades
 
-## Etapas 0.38 a 0.42 · En revisión conjunta
+## 0.42.0 · Beta pública
 
-La 0.42 reúne el registro de filtros, los avisos, sincronización automática de IMAP guardado, temas por cuenta, firmas enriquecidas y contactos. Antes de promoverla, verificar con dos cuentas reales autorizadas el flujo de llegada en primer y segundo plano, los permisos de avisos en cada sistema y el resultado de la firma en otros lectores de correo.
+La 0.42 reúne el registro de filtros, los avisos de correo, la sincronización automática de cuentas IMAP guardadas, los temas por cuenta, las firmas enriquecidas y los contactos. Antes de pasar al canal estable, verificar con dos cuentas reales autorizadas el flujo de llegada en primer y segundo plano, los permisos de avisos en cada sistema y el resultado de la firma en otros lectores de correo.
 
 Quedan pendientes las acciones nativas desde el aviso, funcionamiento tras salir de la aplicación, sincronización con libretas externas, búsqueda de conversaciones completas en varias carpetas y calendario integrado.
 
-## 0.38.0 · Beta pública
+## 0.38.0 · Beta anterior
 
 Probar con cuentas reales el inicio de sesión de cada servicio de **Herramientas** y un correo preparado desde Claude, Codex y Cursor. Quedan fuera usar herramientas en las automatizaciones y el registro propio en Slack, HubSpot y Asana. Después siguen el acceso con Microsoft y Google con sus calendarios, y iClare 360.
 

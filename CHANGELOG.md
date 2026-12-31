@@ -1,6 +1,6 @@
 # iClare Mail
 
-## 0.42.0 · En revisión
+## 0.42.0 · Beta pública
 
 - Avisos de llegada por cuenta y bandeja de avisos de esta sesión. La sincronización en segundo plano de cuentas IMAP guardadas usa el servicio local mientras la aplicación está abierta. En Windows se puede configurar el botón Cerrar para ocultar la ventana.
 - Cada cuenta puede usar un tema neutro, un tinte suave o un degradado, con vista previa al elegirlo.
@@ -10,7 +10,7 @@
 - Vista previa de imágenes adjuntas PNG, JPEG y WebP bajo demanda.
 - Libreta local por cuenta con favoritos, grupos, vCard y sugerencias en el redactor.
 
-## 0.38.0 · Beta pública
+## 0.38.0 · Beta anterior
 
 - Pídele un correo a Claude, Codex, Cursor o Clara. Encuentra a la persona en tu correo, pregunta si hay varias con ese nombre y te deja el mensaje listo en iClare Mail con **Enviar** y **Editar**. Nada sale sin tu clic.
 - **Ajustes → IA → Herramientas** conecta otros servicios a Clara, como Notion, Todoist, Linear, Jira, Canva, Airtable o Zapier. También cualquier servicio compatible con MCP, con su dirección y su clave, o un programa de tu equipo.
