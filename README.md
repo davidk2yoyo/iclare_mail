@@ -2,6 +2,12 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
+## Escritorio 0.43.0 · En revisión
+
+Al volver a una bandeja o a Ajustes verás la última información disponible en esa ventana mientras se actualiza. Si pierdes internet, puedes consultar los mensajes que ya se guardaron en el equipo. Para revisar la cobertura de cada cuenta, abre **Ajustes → Correo guardado**. Las cuentas IMAP con sincronización automática se actualizan al recuperar la conexión.
+
+En el primer arranque la aplicación lee las sesiones y el correo del dispositivo. Los mensajes que aún no se han guardado y los adjuntos requieren conexión.
+
 ## Escritorio 0.42.0 · Beta pública
 
 Descarga la [beta 0.42.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.42.0) o selecciona el canal Beta en **Ajustes → Actualizaciones**. El paquete de macOS para Apple Silicon está firmado y notarizado. Windows y Linux se distribuyen sin firma de editor. Comprueba las descargas con `SHA256SUMS.txt`.

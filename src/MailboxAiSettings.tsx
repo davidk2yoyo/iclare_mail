@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { preferred, readers } from "./desktop-memory";
 import { Mail, ShieldCheck } from "lucide-react";
 import { AiCenter, type AiPart } from "./AiCenter";
 import { AiSession, useAi, type Tr, errorText } from "./AiSession";
 import { request, type Account, type Status } from "./MailConnections";
-import { last } from "./memory";
 import { revokeChat } from "./MailChat";
 
 type Props = {
@@ -15,26 +15,25 @@ type Props = {
   onEdit: (dirty: boolean, busy: boolean) => void;
   replies: () => void;
 };
-const readers = (s: Status) => s.accounts.filter((a) => a.kind !== "smtp");
-const current = (list: Account[]) =>
-  (list.find((a) => a.id === localStorage.getItem("mail.active")) ?? list[0])
-    ?.id ?? "";
 export function MailboxAiSettings(props: Props) {
   const { tr: t } = props;
-  const [accounts, set] = useState(() => {
-    const known = last<Status>("status");
-    return known && readers(known);
-  });
-  const [id, pick] = useState(() => (accounts ? current(accounts) : ""));
+  const [accounts, set] = useState<Account[] | undefined>(readers);
+  const [id, pick] = useState(
+    () => (accounts && preferred(accounts)?.id) || "",
+  );
+  const selection = useRef(false);
   const [failed, fail] = useState(false);
   useEffect(() => {
     let live = true;
     void request<Status>("status").then(
       (s) => {
         if (!live) return;
-        const list = readers(s);
-        // Someone may already be looking at another account.
-        pick((id) => (list.some((a) => a.id === id) ? id : current(list)));
+        const list = s.accounts.filter((a) => a.kind !== "smtp");
+        pick((current) =>
+          selection.current && (!current || list.some((a) => a.id === current))
+            ? current
+            : (preferred(list)?.id ?? ""),
+        );
         set(list);
       },
       () => {
@@ -47,7 +46,7 @@ export function MailboxAiSettings(props: Props) {
   }, []);
   if (!accounts)
     return (
-      <p role="status" className="lateWait">
+      <p role="status">
         {failed
           ? t(
               "Could not load mailboxes. Reopen settings.",
@@ -57,7 +56,7 @@ export function MailboxAiSettings(props: Props) {
       </p>
     );
   return (
-    <AiSession key={id} mailbox={id || undefined}>
+    <AiSession key={id} mailbox={id || undefined} settings>
       <Editor
         {...props}
         accounts={accounts}
@@ -74,6 +73,7 @@ export function MailboxAiSettings(props: Props) {
           )
             return;
           props.onEdit(false, false);
+          selection.current = true;
           pick(v);
         }}
       />
@@ -140,7 +140,7 @@ function Editor({
           {t("Configure AI for", "Configurar IA para")}
           <select
             value={mailbox ?? ""}
-            disabled={busy || saving || pending}
+            disabled={busy || saving}
             onChange={(e) => pick(e.target.value)}
           >
             <option value="">{t("This device", "Este equipo")}</option>
@@ -195,6 +195,7 @@ function Editor({
     <AiCenter
       key={String(!!own)}
       native
+      mailboxes={accounts}
       {...rest}
       scopeControl={controls}
       tr={t}

@@ -100,7 +100,7 @@ function Desktop() {
       active = false;
     };
   }, [attempt]);
-  // Hand off once. Returning from Settings must recheck the current sessions.
+  // Hand off once. Later visits can render the last snapshot while sessions are checked.
   useEffect(() => {
     if (startup) setStartup(undefined);
   }, [startup]);

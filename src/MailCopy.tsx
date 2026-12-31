@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { memory, readers } from "./desktop-memory";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CloudOff,
@@ -9,7 +10,6 @@ import {
 } from "lucide-react";
 import type { Tr } from "./AiSession";
 import { request, type Status } from "./MailConnections";
-import { keep, last } from "./memory";
 import { MailboxMark } from "./MailboxLogo";
 import { useMailboxColors } from "./MailboxColor";
 import "./mail-copy.css";
@@ -55,11 +55,13 @@ export function useMailCopy(
   open?: { id: string; folder: string },
   changed?: () => void,
 ) {
-  const [state, set] = useState(() => last<CopyState>("copy"));
-  // Whoever changes it, the next screen starts from the new value.
+  const [state, set] = useState<CopyState | undefined>(() =>
+    on ? memory.copy() : undefined,
+  );
+  // A change shows at once, so the next screen also starts from it.
   useEffect(() => {
-    if (state) keep("copy", state);
-  }, [state]);
+    if (on && state) memory.saveCopy(state, memory.generation);
+  }, [on, state]);
   const seen = useRef<{ place: string; stamp?: number }>({ place: "" });
   const repaint = useRef(changed);
   repaint.current = changed;
@@ -112,7 +114,7 @@ export function CopyLine({
   if (!list.length || list.every((a) => a.phase === "session")) return null;
   const left = list.reduce((n, a) => n + a.waiting, 0),
     saved = list.reduce((n, a) => n + a.texts, 0);
-  const failed = list.some((a) => a.failed);
+  const failed = !navigator.onLine || list.some((a) => a.failed);
   // The folders come first. Until then the number of texts is unknown.
   const listing = list.some(
     (a) => a.phase === "lists" || (a.phase === "waiting" && !a.texts),
@@ -204,10 +206,7 @@ export function CopyFull({
 export function CopySettings({ tr }: { tr: Tr }) {
   const { state, set, load } = useMailCopy(true);
   const { color } = useMailboxColors();
-  const [accounts, know] = useState<Status["accounts"]>(
-    () =>
-      last<Status>("status")?.accounts.filter((a) => a.kind !== "smtp") ?? [],
-  );
+  const [accounts, know] = useState<Status["accounts"]>(() => readers() ?? []);
   const [note, tell] = useState("");
   useEffect(() => {
     void request<Status>("status")

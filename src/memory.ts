@@ -1,15 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// What this window already received. A screen starts from it and then checks
-// again, so going back never shows an empty page. It is gone when the window closes.
+// Messages and pictures already read, so going back to one is immediate. They
+// are gone when the window closes. Lists and settings live in desktop-memory.ts.
 import type { Content } from "./LiveReader";
-const kept = new Map<string, unknown>();
 const letters = new Map<string, Content>();
-export const last = <T>(name: string) => kept.get(name) as T | undefined;
-export function keep<T>(name: string, value: T) {
-  if (value === undefined) kept.delete(name);
-  else kept.set(name, value);
-  return value;
-}
 /** The same number can exist in two folders, so the place includes the folder. */
 export const place = (
   account: string,
@@ -37,7 +30,6 @@ export function forgetLetters(account: string) {
 }
 export function forgetAccount(account: string) {
   forgetLetters(account);
-  kept.clear();
   shown.clear();
 }
 // Pictures already shown, so going back to a message does not ask for them again.

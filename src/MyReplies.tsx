@@ -1,7 +1,7 @@
+import { memory, preferred, readers } from "./desktop-memory";
 import { useState, useEffect } from "react";
 import { Plus, History, Save, Sparkles } from "lucide-react";
 import { request, type Status } from "./MailConnections";
-import { keep, last } from "./memory";
 import { MailboxAi, type Tr, useAi, errorText } from "./AiSession";
 import {
   type Preferences,
@@ -23,16 +23,14 @@ export type Saved = {
   versions: { at: number; value: Preferences }[];
 };
 export function useReplies(id?: string) {
-  const [data, set] = useState(() => last<Saved>("replies:" + id));
+  const [data, set] = useState<Saved>();
   useEffect(() => {
-    set(last<Saved>("replies:" + id));
+    set(undefined);
     if (!id) return;
     let live = true;
     request<Saved>("replies", { id })
       .then((v) => {
-        keep("replies:" + id, v);
-        // The same revision must not replace what someone is typing.
-        if (live) set((old) => (old?.revision === v.revision ? old : v));
+        if (live) set(v);
       })
       .catch(() => {});
     return () => {
@@ -61,19 +59,20 @@ export function exportSettings(value: Preferences) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function MyReplies({ tr }: { tr: Tr }) {
-  const readers = (s?: Status) =>
-    s?.accounts.filter((a) => a.kind !== "smtp") ?? [];
-  const choose = (list: Status["accounts"]) =>
-    (list.find((a) => a.id === localStorage.getItem("mail.active")) ?? list[0])
-      ?.id ?? "";
-  const [accounts, set] = useState(() => readers(last<Status>("status"))),
-    [id, pick] = useState(() => choose(accounts));
+  const [accounts, set] = useState<Status["accounts"]>(() => readers() ?? []),
+    [id, pick] = useState(() => preferred(accounts)?.id ?? "");
   useEffect(() => {
-    void request<Status>("status").then((s) => {
-      const list = readers(s);
-      set(list);
-      pick((id) => (list.some((a) => a.id === id) ? id : choose(list)));
-    });
+    void request<Status>("status")
+      .then((s) => {
+        const list = s.accounts.filter((a) => a.kind !== "smtp");
+        set(list);
+        pick(
+          (current) =>
+            preferred(list, current || localStorage.getItem("mail.active"))
+              ?.id ?? "",
+        );
+      })
+      .catch(() => {});
   }, []);
   return (
     <div className="replySettings">
@@ -115,8 +114,10 @@ export const typeNames = (tr: Tr) => [
 ];
 function Settings({ id, tr }: { id: string; tr: Tr }) {
   const initial = useReplies(id),
-    [data, update] = useState<Saved>(),
-    [v, set] = useState(empty),
+    [data, update] = useState<Saved | undefined>(
+      () => memory.settings(id)?.replies,
+    ),
+    [v, set] = useState(() => data?.current ?? empty),
     [index, pick] = useState(0),
     [msg, note] = useState(""),
     [tab, select] = useState(0);
@@ -130,7 +131,10 @@ function Settings({ id, tr }: { id: string; tr: Tr }) {
     [task, taskSet] = useState<string>("reply");
   const { profile, invoke } = useAi();
   useEffect(() => {
-    if (initial) {
+    if (
+      initial &&
+      (!data || (v === data.current && initial.revision !== data.revision))
+    ) {
       update(initial);
       set(initial.current);
     }
@@ -206,7 +210,7 @@ function Settings({ id, tr }: { id: string; tr: Tr }) {
         approved: true,
         revision: data?.revision,
       });
-      update(keep("replies:" + id, saved));
+      update(saved);
       note(tr("Changes saved", "Cambios guardados"));
     } catch {
       note(

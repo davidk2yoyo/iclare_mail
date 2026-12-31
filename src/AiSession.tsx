@@ -1,14 +1,15 @@
+import { memory } from "./desktop-memory";
 import {
   createContext,
   useContext,
   useEffect,
   useState,
+  useRef,
   type ReactNode,
 } from "react";
 import type { Profile, Preferences, ProviderId } from "./ai-contract";
 import type { Brief } from "./assistant";
 import { nativeHeaders } from "./launch";
-import { keep, last } from "./memory";
 export type Tr = (en: string, es: string) => string;
 /** What a running request can report before it finishes. */
 export type Watch = {
@@ -150,7 +151,8 @@ async function request<T>(
   const response = await fetch("/api/ai/" + path, {
     method: p ? "POST" : "GET",
     headers,
-    signal,
+    signal:
+      signal ?? (path === "profile" ? AbortSignal.timeout(10000) : undefined),
     body: p
       ? value instanceof Blob
         ? value
@@ -197,25 +199,48 @@ type Change = {
   remove?: boolean;
   key?: string;
 };
-function useSession(mailbox?: string) {
-  const name = "profile:" + (mailbox ?? "");
-  const [profile, set] = useState(() => last<Profile>(name));
+function useSession(mailbox?: string, settings = false) {
+  const [profile, set] = useState<Profile | undefined>(() =>
+    settings ? memory.profile(mailbox) : undefined,
+  );
+  const version = useRef(0);
   const [pending, wait] = useState(true);
   const refresh = () => {
+    const before = memory.generation;
+    const attempt = ++version.current;
     wait(true);
     return request<Profile>("profile", undefined, undefined, { mailbox })
-      .then((next) => set(keep(name, { ...next, mailbox })))
-      .catch(() => set(keep(name, undefined)))
-      .finally(() => wait(false));
+      .then((next) => {
+        if (attempt !== version.current) return;
+        const value = { ...next, mailbox };
+        memory.saveProfile(value, before);
+        set(value);
+      })
+      .catch((err) => {
+        if (attempt !== version.current) return;
+        if (err.message === "scope" || err.message === "auth")
+          memory.clearProfiles();
+        set(settings ? memory.profile(mailbox) : undefined);
+      })
+      .finally(() => {
+        if (attempt === version.current) wait(false);
+      });
   };
   useEffect(() => {
     void refresh();
+    return () => {
+      version.current++;
+    };
   }, []);
   async function save(change: Change) {
     if (!profile) throw Error("auth");
     const value = await request<Profile>("save", profile, change);
+    version.current++;
+    wait(false);
+    memory.clearProfiles();
     const next = { ...value, mailbox };
-    set(keep(name, next));
+    memory.saveProfile(next, memory.generation);
+    set(next);
     return next;
   }
   async function invoke(
@@ -247,6 +272,7 @@ function useSession(mailbox?: string) {
     await request("scope", profile, {
       mode: profile.independent ? "device" : "independent",
     });
+    memory.clearProfiles();
   }
   return { profile, pending, refresh, save, invoke, mailbox, changeScope };
 }
@@ -267,13 +293,15 @@ export function MailboxAi({
   );
 }
 export function AiSession({
+  settings,
   children,
   mailbox,
 }: {
   children: ReactNode;
   mailbox?: string;
+  settings?: boolean;
 }) {
-  const value = useSession(mailbox);
+  const value = useSession(mailbox, settings);
   return <context.Provider value={value}>{children}</context.Provider>;
 }
 export const useAi = () => useContext(context)!;

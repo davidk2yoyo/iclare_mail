@@ -4,6 +4,12 @@
 
 Tras `npm run build:desktop`, `node scripts/speed-ui.mjs` abre la aplicación con siete cuentas ficticias sobre conexiones HTTP reales. Los demás recorridos responden dentro del navegador y no pasan por su límite de seis conexiones. Falla si un mensaje guardado tarda más de un segundo (dos en GitHub): al entrar, al volver de Ajustes, mientras se sincroniza y recién abierta la aplicación con un servidor de correo que tarda tres segundos. También comprueba que Ajustes y un mensaje ya visto no esperan a un servicio lento. tests/watch.mjs y tests/turns.mjs cubren la espera única y los turnos.
 
+## Desktop 0.43
+
+Use Node 24 and CHROME with `npm run check:mail`. The memory tests exercise eviction, stale reads, isolation and page bounds. After `npm run build:desktop`, run `node scripts/desktop-offline.mjs` to exercise two fictional accounts. It takes the upstream offline and holds local folder, inbox, status and AI profile reads until the user has navigated between saved views. It then checks that reconnecting triggers IMAP sync, that a pending manual sync leaves navigation available, and that an account set to manual stays out of the next automatic refresh. The local gateway remains available, as it does when the computer loses external connectivity.
+
+For installed-client acceptance, enable the encrypted copy, wait for saved messages and restart without internet. Check a saved body, an unsaved attachment and a manual-sync account. Reconnect while viewing a folder and confirm the current selection remains stable.
+
 ## Desktop 0.42
 
 Run the full `npm run check:mail` suite with Node 24 and CHROME. The new tests cover IMAP UID validity, contact isolation, a signature with inline logo and stale signature review. The browser journey verifies cross-account notification navigation, editing a signature, scrolling to the last reply fields and switching address books. The AI journey verifies that a filter created from chat can be found in the filter registry. Native notification permission, Windows tray behavior and actual delivery formatting need installed clients.

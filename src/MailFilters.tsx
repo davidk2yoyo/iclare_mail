@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { readers, preferred, memory } from "./desktop-memory";
 import { useEffect, useState } from "react";
 import {
   FolderInput,
@@ -9,7 +10,6 @@ import {
   Undo2,
 } from "lucide-react";
 import { request, type Account, type Status } from "./MailConnections";
-import { keep, last } from "./memory";
 import type { Tr } from "./AiSession";
 import { Panel, FolderPicker } from "./FolderPicker";
 import type { Folder } from "./mail-tools";
@@ -52,12 +52,13 @@ type Log = {
   label?: string;
 };
 type Change = { id: string; at: number; action: string; name: string };
-type State = {
+export type FilterRegistry = {
   persistent: boolean;
   rules: Rule[];
   events: Log[];
   changes?: Change[];
 };
+type State = FilterRegistry;
 type Preview = {
   count: number;
   rows: { subject: string; from: string; id: string }[];
@@ -75,19 +76,13 @@ type Props = {
   privateList: boolean;
 };
 export function MailFilters(p: Props) {
-  const mine = ({ accounts }: Status) =>
-    accounts.filter(
-      (a) => a.kind === "imap" && (!p.locked || a.id === p.locked),
-    );
-  const [accounts, set] = useState(() => {
-      const known = last<Status>("status");
-      return known && mine(known);
-    }),
+  const [accounts, set] = useState<Account[] | undefined>(() =>
+      readers()?.filter(
+        (a) => a.kind === "imap" && (!p.locked || a.id === p.locked),
+      ),
+    ),
     [id, choose] = useState(
-      () =>
-        (accounts?.find((a) => a.id === p.initial) ?? accounts?.[0])?.id ||
-        p.initial ||
-        "",
+      p.initial || (accounts && preferred(accounts)?.id) || "",
     ),
     [legacy, old] = useState(false),
     [past, count] = useState(0);
@@ -95,15 +90,17 @@ export function MailFilters(p: Props) {
   useEffect(() => {
     let alive = true;
     void request<Status>("status")
-      .then((status) => {
+      .then(({ accounts }) => {
         if (!alive) return;
-        const a = mine(status);
+        const a = accounts.filter(
+          (a) => a.kind === "imap" && (!p.locked || a.id === p.locked),
+        );
         set(a);
         choose(
           (current) => a.find((v) => v.id === current)?.id || a[0]?.id || "",
         );
       })
-      .catch(() => set([]));
+      .catch(() => set((previous) => previous ?? []));
     return () => {
       alive = false;
     };
@@ -211,7 +208,9 @@ function Editor({
   privateList,
   rule: highlighted,
 }: Props & { id: string }) {
-  const [state, display] = useState(() => last<State>("filters:" + id)),
+  const [state, show] = useState<State | undefined>(
+      () => memory.settings(id)?.filters,
+    ),
     [boxes, set] = useState<Folder[]>([]),
     [edit, change] = useState<Spec | undefined>(
       sender !== undefined ? { mode: "all", from: sender } : undefined,
@@ -223,7 +222,6 @@ function Editor({
     [busy, wait] = useState(false),
     [error, warn] = useState(""),
     [log, history] = useState(false);
-  const show = (next: State) => display(keep("filters:" + id, next));
   const api = <T,>(op: string, args = {}) =>
     request<T>("filters", { id, op, ...args });
   function start(input?: Spec, key?: string) {

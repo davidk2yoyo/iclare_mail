@@ -11,6 +11,9 @@
 - La firma HTML conserva letra, tamaños, espacios y bordes, y la vista previa muestra lo que se envía. Si la guardaste con una versión anterior, pégala de nuevo.
 - Los enlaces se pueden abrir en el navegador. Antes de abrirlos se muestra la dirección y se avisa si el texto nombra otro sitio. En los correos de texto las direcciones largas se acortan.
 - Roboto, Open Sans, Lato y Montserrat vienen incluidas, para leer y para escribir. Si quien recibe el correo no las tiene, ve Arial.
+- Al cambiar de cuenta o volver de Ajustes se muestran las últimas cabeceras disponibles. Las carpetas recientes conservan su primera página durante la sesión.
+- Cuentas, IA, Correo guardado, Contactos, Mis respuestas y Filtros reutilizan los datos ya consultados de la cuenta mientras comprueban la copia local.
+- Al salir del correo se cancelan las esperas de avisos IMAP. Una sincronización manual en Cuentas permite seguir navegando. Al volver internet se retoma la sincronización automática de las cuentas IMAP que la tienen activada.
 
 ## 0.42.0 · Beta pública
 

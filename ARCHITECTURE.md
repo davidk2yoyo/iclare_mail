@@ -1,5 +1,11 @@
 # Architecture and storage decision
 
+## Desktop 0.43 · Local reads during navigation
+
+The desktop gateway restores sessions and the encrypted IMAP copy at startup. Each window then keeps its last desktop status, recent headers, public AI profiles, settings already read, folder trees and up to eight unfiltered first pages in memory. Folder pages are marked local until confirmed. Keys include mailbox identity and folder path. The window never persists this snapshot to browser storage. The existing copy service handles saved bodies and attachments remain on demand.
+
+Navigating back paints the snapshot and rechecks the local service. Account removal, replacement or expiry evicts the affected entries. Reads from a previous session cannot repopulate them. Only concurrent status reads and syncs of the same mailbox are shared. Writes, approvals, sends and credentials stay on the existing validated paths. Leaving the mailbox aborts outstanding IMAP watch requests. Reconnection refreshes the visible folder and resumes enabled IMAP inbox sync.
+
 ## Desktop 0.42 · Arrivals, signatures and address books
 
 The local gateway captures unread IMAP arrivals before filters move them. It compares UIDs within the same UID validity and keeps notices only for the running process. Saved IMAP accounts can sync in small parallel batches behind mailbox locks. The desktop webview checks the notices and requests system popups when permissions allow. Windows can hide the main window while leaving its service running.

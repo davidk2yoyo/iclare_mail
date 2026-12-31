@@ -1,3 +1,4 @@
+import { memory } from "./desktop-memory";
 import { MailboxMark } from "./MailboxLogo";
 import { FolderPicker, Panel } from "./FolderPicker";
 // SPDX-License-Identifier: Apache-2.0
@@ -83,7 +84,14 @@ export function useFolders(
   const drag = useRef<Row[]>([]);
   // True while the server confirms a list that is already on screen.
   const [checking, confirmWith] = useState(false);
-  const [trees, plant] = useState<Record<string, Tree>>({}),
+  const [trees, plant] = useState<Record<string, Tree>>(() =>
+      Object.fromEntries(
+        accounts.flatMap(({ id }) => {
+          const folders = memory.tree(id);
+          return folders ? [[id, { folders }]] : [];
+        }),
+      ),
+    ),
     [counts, count] = useState<Record<string, Record<string, number>>>({}),
     [page, put] = useState<FolderPage>(),
     [multi, merge] = useState<{ filters: Filters; pages: FolderPage[] }>(),
@@ -127,6 +135,7 @@ export function useFolders(
     );
   }
   async function list(account: string, attempt = 0) {
+    const before = memory.generation;
     plant((v) => ({ ...v, [account]: { ...v[account], failed: false } }));
     if (!attempt)
       await send<{ folders?: Folder[]; counts?: Record<string, number> }>(
@@ -136,15 +145,19 @@ export function useFolders(
         .then((near) => {
           const folders = near.folders;
           if (!mounted.current || !folders) return;
+          if (!memory.tree(account)) memory.saveTree(account, folders, before);
           plant((v) =>
             v[account]?.folders ? v : { ...v, [account]: { folders } },
           );
           count((v) => ({ [account]: near.counts ?? {}, ...v }));
         })
         .catch(() => {});
+    if (!mounted.current || !asked.current.has(account)) return;
+    if (!navigator.onLine) return;
     try {
       const r = await send<{ folders: Folder[] }>(account, { kind: "folders" });
       if (!mounted.current) return;
+      memory.saveTree(account, r.folders, before);
       plant((v) => ({ ...v, [account]: { folders: r.folders } }));
       recount(account, 200);
     } catch {
@@ -167,6 +180,7 @@ export function useFolders(
     mounted.current = true;
     return () => {
       mounted.current = false;
+      seq.current++;
       asked.current.clear();
       timers.current.forEach((t) => clearTimeout(t));
     };
@@ -208,14 +222,32 @@ export function useFolders(
     if (path === "INBOX" && !Object.keys(filters).length && !older) {
       expect(undefined);
       put(undefined);
-      await live.current.reload();
+      await live.current.reload().catch((e) => {
+        if (seq.current === token) note(reason(e, tr));
+      });
       return;
     }
-    expect({ id: account, path: filters.star ? "*" : path });
     const ask = { kind: "view", folder: path, filters, ...older };
-    const place = (data: FolderPage) =>
-      put({ ...data, id: account, filters, spot: token, older: !!older });
-    let shown = false;
+    const before = memory.generation;
+    const place = (data: FolderPage) => {
+      const next = {
+        ...data,
+        id: account,
+        filters,
+        spot: token,
+        older: !!older,
+      };
+      put(next);
+      memory.savePage(next, before);
+    };
+    const recent =
+      !older && !Object.keys(filters).length && memory.page(account, path);
+    let shown = !!recent;
+    if (recent) {
+      put({ ...recent, spot: token });
+      expect(undefined);
+      confirmWith(true);
+    } else expect({ id: account, path: filters.star ? "*" : path });
     try {
       // First what is on this device. The server confirms it afterwards.
       const near = await send<FolderPage>(account, {
@@ -229,6 +261,16 @@ export function useFolders(
         expect(undefined);
         if (older) return;
         confirmWith(true);
+      }
+      if (!navigator.onLine) {
+        if (!shown)
+          note(
+            tr(
+              "This folder isn't saved on this device yet.",
+              "Esta carpeta aún no está guardada en el equipo.",
+            ),
+          );
+        return;
       }
       const data = await send<FolderPage>(account, ask);
       if (seq.current !== token) return;
@@ -253,18 +295,36 @@ export function useFolders(
     }
   }
   /** Repaint the open list from this device, without moving the reader. */
-  async function repaint() {
+  async function repaint(remote = false) {
     const p = latest.current;
     if (!p || p.older || p.filters.text) return;
+    const before = memory.generation;
     const near = await send<FolderPage>(p.id, {
       kind: "view",
       folder: p.folder,
       filters: p.filters,
-      local: true,
+      ...(remote ? {} : { local: true }),
     }).catch(() => undefined);
-    if (near?.local && latest.current === p)
-      put({ ...near, id: p.id, filters: p.filters, spot: p.spot });
+    if (
+      near &&
+      (remote || near.local) &&
+      latest.current === p &&
+      seq.current === p.spot &&
+      before === memory.generation
+    ) {
+      const next = { ...near, id: p.id, filters: p.filters, spot: p.spot };
+      memory.savePage(next, before);
+      put(next);
+    }
   }
+  useEffect(() => {
+    function resume() {
+      for (const account of asked.current) void list(account);
+      void repaint(true);
+    }
+    window.addEventListener("online", resume);
+    return () => window.removeEventListener("online", resume);
+  }, [ids]);
   async function find(filters: Filters = {}, older = false) {
     if (id) return visit(folder, filters);
     const token = ++seq.current;

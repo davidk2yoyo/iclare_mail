@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+import { preferred, memory } from "./desktop-memory";
 import { useEffect, useState } from "react";
 import { BookUser, Download, Plus, Search, Star } from "lucide-react";
 import { request, type Account, type Status } from "./MailConnections";
-import { last } from "./memory";
 import type { Tr } from "./AiSession";
 import {
   blankContact,
@@ -11,34 +11,30 @@ import {
   type Contact,
 } from "./contacts";
 
-/** Every mailbox once, and the senders that have no mailbox here. */
-function owners(status?: Status) {
-  const accounts = status?.accounts ?? [];
-  const readers = accounts.filter((a) => a.kind !== "smtp"),
-    smtp = accounts.filter((a) => a.kind === "smtp");
-  const senders = smtp.filter(
-    (a) =>
-      !readers.some((r) => r.address.toLowerCase() === a.address.toLowerCase()),
-  );
-  return { list: [...readers, ...senders], smtp };
-}
-const chosen = (list: Account[]) =>
-  (list.find((a) => a.id === localStorage.getItem("mail.active")) ?? list[0])
-    ?.id ?? "";
 export function Contacts({ tr }: { tr: Tr }) {
-  const [known] = useState(() => owners(last<Status>("status")));
-  const [accounts, set] = useState(known.list);
-  const [id, pick] = useState(() => chosen(known.list));
-  const [smtp, save] = useState(known.smtp);
+  const [all, set] = useState<Account[]>(
+    () => memory.current()?.accounts ?? [],
+  );
+  const readers = all.filter((a) => a.kind !== "smtp");
+  const smtp = all.filter((a) => a.kind === "smtp");
+  const accounts = [
+    ...readers,
+    ...smtp.filter(
+      (a) =>
+        !readers.some(
+          (r) => r.address.toLowerCase() === a.address.toLowerCase(),
+        ),
+    ),
+  ];
+  const [selected, pick] = useState("");
+  const id =
+    preferred(accounts, selected || localStorage.getItem("mail.active"))?.id ??
+    "";
   useEffect(() => {
     let live = true;
     void request<Status>("status")
-      .then((status) => {
-        if (!live) return;
-        const { list, smtp } = owners(status);
-        set(list);
-        save(smtp);
-        pick((id) => (list.some((a) => a.id === id) ? id : chosen(list)));
+      .then((s) => {
+        if (live) set(s.accounts);
       })
       .catch(() => {});
     return () => {
@@ -105,7 +101,9 @@ function Book({
   sender?: string;
   tr: Tr;
 }) {
-  const [all, set] = useState<Contact[]>([]);
+  const [all, set] = useState<Contact[]>(
+    () => memory.settings(account.id)?.contacts ?? [],
+  );
   const [recent, setRecent] = useState<string[]>([]);
   const [query, search] = useState("");
   const [draft, edit] = useState<Contact>();

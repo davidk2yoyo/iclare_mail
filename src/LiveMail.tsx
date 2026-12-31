@@ -1,3 +1,4 @@
+import { memory } from "./desktop-memory";
 import { AttachmentImage } from "./AttachmentImage";
 import { MailboxLogo, MailboxMark } from "./MailboxLogo";
 import { useDownloads } from "./Downloads";
@@ -27,7 +28,7 @@ import { AgentDesk } from "./AgentDesk";
 import { Studio } from "./Flows";
 import type { Flow } from "./flow";
 import type { AiPart } from "./AiCenter";
-import { readMailbox, reason } from "./mail-read";
+import { readMailbox, reason, syncMailbox } from "./mail-read";
 import { DraftList, LocalDrafts } from "./LiveOutbox";
 import {
   FolderRail,
@@ -59,7 +60,7 @@ import { MailboxAi, type Tr } from "./AiSession";
 import { SymbolIcon as Icon } from "./Icons";
 import { Avatar } from "./ui";
 import { request, type Account, type Header } from "./MailConnections";
-import { keepLetter, last, letter, place } from "./memory";
+import { keepLetter, letter, place } from "./memory";
 import { openDraft } from "./DraftWindow";
 import { LiveComposer, type Draft } from "./LiveComposer";
 import type { sample } from "./live-sample";
@@ -101,11 +102,6 @@ type LiveProps = {
   addAccount?: () => void;
 };
 export function LiveMail(props: LiveProps) {
-  // Coming back from Settings starts with the last list and checks it again.
-  // Disconnecting an account clears that memory.
-  const recent = useRef<Inbox | undefined>(
-    props.startup ?? (props.restore ? last<Inbox>("inbox") : undefined),
-  );
   const [chosen, select] = useState(
     () =>
       props.arrival?.id ??
@@ -124,7 +120,6 @@ export function LiveMail(props: LiveProps) {
     <Mailbox
       key={chosen}
       {...props}
-      recentInbox={recent}
       chosen={chosen}
       choose={(id) => {
         localStorage.setItem("mail.active", id);
@@ -133,9 +128,15 @@ export function LiveMail(props: LiveProps) {
     />
   );
 }
+function automatic(a: Account) {
+  return (
+    a.kind === "imap" &&
+    a.backgroundSync !== false &&
+    localStorage.getItem("manualSync:" + a.id) !== "1"
+  );
+}
 function Mailbox({
   startup,
-  recentInbox,
   arrival,
   arrivalOpened,
   chosen,
@@ -153,7 +154,6 @@ function Mailbox({
   controls,
   storage,
 }: LiveProps & {
-  recentInbox: React.RefObject<Inbox | undefined>;
   chosen: string;
   choose: (id: string) => void;
 }) {
@@ -163,7 +163,7 @@ function Mailbox({
   const [source, original] = useState<string>();
   const [now, clock] = useState(Date.now),
     [saved, set] = useState<Inbox | undefined>(() => {
-      const last = recentInbox.current;
+      const last = memory.inbox() ?? startup;
       if (
         !local ||
         !restore ||
@@ -182,6 +182,7 @@ function Mailbox({
     [message, note] = useState(""),
     [loading, wait] = useState(false),
     [syncing, spin] = useState(false),
+    [online, setOnline] = useState(navigator.onLine),
     [auto, enable] = useState<string[]>([]),
     [draft, write] = useState<Draft>();
   const { color: swatch, change, temporary } = useMailboxColors();
@@ -257,7 +258,6 @@ function Mailbox({
   );
   useEffect(() => {
     if (!restore || !saved) return;
-    recentInbox.current = saved;
     retainChats(available.map((a) => a.id));
     if (owner) localStorage.setItem("mail.active", owner.id);
   }, [available, owner, saved, restore]);
@@ -367,7 +367,7 @@ function Mailbox({
     () => void folders.repaint(),
   );
   const alerts = useMailAlerts(
-    restore ? auto : [],
+    restore && online ? auto : [],
     rows,
     tr,
     note,
@@ -491,7 +491,7 @@ function Mailbox({
     try {
       if (opening && restore) {
         const initial =
-          startup && startup === saved
+          startup && startup.windows === saved?.windows
             ? startup
             : await request<Inbox>("inbox");
         if (!mounted.current) return;
@@ -501,6 +501,7 @@ function Mailbox({
           .filter(
             (a) =>
               a.kind !== "smtp" &&
+              (a.kind !== "imap" || automatic(a)) &&
               (!initial.windows[a.id] ||
                 Date.now() - initial.windows[a.id].at >= 120000),
           )
@@ -511,16 +512,7 @@ function Mailbox({
           initial.accounts.find((a) => a.kind !== "smtp");
         const position = preferred ? ids.indexOf(preferred.id) : -1;
         if (position > 0) ids.unshift(...ids.splice(position, 1));
-        enable(
-          initial.accounts
-            .filter(
-              (a) =>
-                a.kind === "imap" &&
-                a.backgroundSync !== false &&
-                localStorage.getItem("manualSync:" + a.id) !== "1",
-            )
-            .map((a) => a.id),
-        );
+        enable(initial.accounts.filter(automatic).map((a) => a.id));
         for (const account of initial.accounts) {
           const oldPreference = "manualSync:" + account.id;
           if (
@@ -536,13 +528,13 @@ function Mailbox({
               .then(() => localStorage.removeItem(oldPreference))
               .catch(() => {});
         }
-        if (!ids.length) return;
+        if (!ids.length || !navigator.onLine) return;
       }
       for (const id of ids) {
         if (!mounted.current) return;
         try {
-          await readMailbox("sync", { id }, () => mounted.current);
-          if (opening && ids.length > 1 && id === ids[0] && mounted.current) {
+          await syncMailbox(id, () => mounted.current);
+          if (id !== ids.at(-1) && mounted.current) {
             const latest = await request<Inbox>("inbox");
             if (!mounted.current) return;
             set(latest);
@@ -581,15 +573,26 @@ function Mailbox({
       if (document.hidden || lock.current) return;
       const due = Date.now() - lastCheck.current >= 120000;
       if (due) lastCheck.current = Date.now();
-      void refresh(due ? auto : [], false, true);
+      void refresh(due && navigator.onLine ? auto : [], false, true);
     }
+    const pause = () => setOnline(false);
+    const resume = () => {
+      setOnline(true);
+      lastCheck.current = 0;
+      tick();
+    };
+    window.addEventListener("offline", pause);
+    if (!syncing && lastCheck.current === 0 && navigator.onLine) tick();
+    window.addEventListener("online", resume);
     const timer = window.setInterval(tick, 30000);
     document.addEventListener("visibilitychange", tick);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("offline", pause);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [auto, local, saved]);
+  }, [auto, local, saved, syncing]);
   useEffect(() => {
     if (active && !selected) clear();
     if (scope && !account) filter("");
@@ -1038,13 +1041,14 @@ function Mailbox({
     return () => window.removeEventListener("keydown", key);
   }, [folders.toast]);
   useEffect(() => {
-    if (!arrival || !saved || chosen !== arrival.id || draft || syncing) return;
+    if (!arrival || !saved || chosen !== arrival.id || draft) return;
     const row = rows.find(
       (item) =>
         item.a.id === arrival.id &&
         item.id === arrival.message &&
         item.epoch === arrival.epoch,
     );
+    if (!row && syncing) return;
     go("mail");
     folders.home();
     if (row) void load(row, undefined, true);
