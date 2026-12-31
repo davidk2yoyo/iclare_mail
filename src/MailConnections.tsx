@@ -176,6 +176,10 @@ export function MailConnections({
   const [example, demo] = useState(false);
   const [full, read] = useState(false);
   useEffect(() => onStatus?.(state, busy), [onStatus, state, busy]);
+  // Every change made here is what the next screen starts from.
+  useEffect(() => {
+    if (native && state) keep("status", state);
+  }, [native, state]);
   const account = state?.accounts.find((a) => a.id === active);
   const { color, change } = useMailboxColors();
   const connected = state?.accounts ?? [];

@@ -56,6 +56,10 @@ export function useMailCopy(
   changed?: () => void,
 ) {
   const [state, set] = useState(() => last<CopyState>("copy"));
+  // Whoever changes it, the next screen starts from the new value.
+  useEffect(() => {
+    if (state) keep("copy", state);
+  }, [state]);
   const seen = useRef<{ place: string; stamp?: number }>({ place: "" });
   const repaint = useRef(changed);
   repaint.current = changed;
@@ -64,7 +68,7 @@ export function useMailCopy(
     try {
       const next = await request<CopyState>("copy", open ?? { op: undefined });
       if (next.available !== true) return;
-      set(keep("copy", next));
+      set(next);
       const before = seen.current;
       seen.current = { place, stamp: next.stamp };
       if (open && before.place === place && before.stamp !== next.stamp)

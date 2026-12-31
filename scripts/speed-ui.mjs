@@ -189,6 +189,16 @@ try {
     page.getByText("Espacio máximo"),
   );
   assert.equal(await page.getByText("Cargando").count(), 0);
+  // A change is what appears next, not the value remembered from before.
+  const months = page
+    .locator(".settingRow", { hasText: "Descargar desde" })
+    .locator("select");
+  await months.selectOption("6");
+  await press("Cuentas");
+  await press("Correo guardado");
+  assert.equal(await months.inputValue(), "6");
+  await page.waitForTimeout(slow + 500);
+  assert.equal(await months.inputValue(), "6");
   await timed(
     "inbox with a slow service",
     second,
