@@ -258,48 +258,6 @@
   max-width: 100%;
   font-size: 11px;
 }
-.mailDocument .mail-table {
-  table-layout: auto;
-  max-width: 100%;
-  width: 100%;
-  border-collapse: collapse;
-}
-.mailDocument :is(.mail-td, .mail-th) {
-  overflow-wrap: break-word;
-  word-break: normal;
-  min-width: min(8ch, 22vw);
-}
-.mailDocument .mail-table .mail-table :is(.mail-td, .mail-th) {
-  padding-inline: min(1.4vw, 12px);
-}
-.mailDocument .mail-table .mail-table .mail-table :is(.mail-td, .mail-th) {
-  padding-inline: 4px;
-}
-.mailDocument .mail-td:empty {
-  min-width: 0;
-  padding: 0 !important;
-}
-.mailDocument {
-  container-type: inline-size;
-}
-@container (max-width:440px) {
-  .mailDocument
-    :is(
-      .mail-table,
-      .mail-tr,
-      .mail-td,
-      .mail-th,
-      .mail-tbody,
-      .mail-thead,
-      .mail-tfoot
-    ) {
-    display: block !important;
-    width: auto;
-    min-width: 0;
-    overflow-wrap: anywhere;
-    padding-inline: 3px !important;
-  }
-}
 .talkShelf {
   position: relative;
   flex: none;

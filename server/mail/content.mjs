@@ -1,5 +1,5 @@
-// Plain projection for assistive actions, separate inert layout for display.
-import { mailLayout, concealed } from "./layout.mjs";
+// Plain projection for assistive actions, separate HTML for the isolated frame.
+import { attachedPictures, cid, concealed, mailHtml } from "./html.mjs";
 import { Parser } from "htmlparser2";
 import PostalMime, { addressParser } from "postal-mime";
 const max = 8 * 1024 * 1024;
@@ -53,7 +53,7 @@ export function safeBody(value, html = false) {
   parser.end(value);
   return runs;
 }
-function file(id, name, size, type = "") {
+function file(id, name, size, type = "", inside = "") {
   const attachedMessage = /^message\/(rfc822|global)(?:;|$)/i.test(type);
   if (attachedMessage && !name) name = "message.eml";
   return {
@@ -64,6 +64,8 @@ function file(id, name, size, type = "") {
       .replace(/^\.+/, "_")
       .slice(0, 150),
     size: Number(size) || 0,
+    // Only pictures can be part of the text.
+    ...(/^image\//i.test(type) && cid(inside) ? { cid: cid(inside) } : {}),
   };
 }
 function content(f, buf) {
@@ -99,14 +101,14 @@ function envelope(from, to, cc, messageId) {
         : undefined,
   };
 }
-function body(reply, value, html, files, headers) {
+function body(reply, value, html, files, headers, inside) {
   const runs = safeBody(value, html);
   return {
     ...headers,
     reply: email(reply),
     runs,
     files,
-    ...(html && mailLayout(value)),
+    ...(html && mailHtml(value, inside)),
   };
 }
 export async function imapContent(
@@ -146,7 +148,7 @@ export async function messageContent(client, m, part, cap = Infinity) {
       /^text\/(html|plain)$/i.test(p.type)
     )
       texts.push(p);
-    else files.push(file(p.part || "1", name, p.size, p.type));
+    else files.push(file(p.part || "1", name, p.size, p.type, p.id));
   }
   visit(m.bodyStructure);
   if (texts.some((p) => p.size > cap)) throw Error("size");
@@ -201,7 +203,7 @@ export async function popContent(client, { message, part }) {
       forceRfc822Attachments: true,
     });
     const files = m.attachments.map((a, j) =>
-      file(j, a.filename, a.content.byteLength, a.mimeType),
+      file(j, a.filename, a.content.byteLength, a.mimeType, a.contentId),
     );
     if (part) {
       const f = files.find((x) => x.id === part);
@@ -214,6 +216,7 @@ export async function popContent(client, { message, part }) {
       !!m.html,
       files,
       envelope(m.from?.address, m.to, m.cc, m.messageId),
+      attachedPictures(m.attachments),
     );
   }
   throw Error("changed");
@@ -291,7 +294,13 @@ export async function webContent(a, { message, part }, send) {
   }
   visit(m.payload);
   const files = items.map((p, i) =>
-    file(i, p.filename, p.body?.size, p.mimeType),
+    file(
+      i,
+      p.filename,
+      p.body?.size,
+      p.mimeType,
+      p.headers?.find((h) => h.name.toLowerCase() === "content-id")?.value,
+    ),
   );
   async function load(p) {
     const key = p.body.attachmentId;

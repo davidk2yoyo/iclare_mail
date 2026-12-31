@@ -742,6 +742,26 @@ function Mailbox({
       if (seq === generation.current) wait(false);
     }
   }
+  /** A picture attached to the message and shown in its text. */
+  async function insidePicture(row: Row, part: string) {
+    const source =
+      folders.page ?? folders.multi?.pages.find((p) => p.id === row.a.id);
+    const args = {
+      id: row.a.id,
+      message: row.id,
+      epoch: row.epoch,
+      part,
+    };
+    const file = source
+      ? await readMailbox<{ data: string }>("folder", {
+          ...args,
+          view: source.view,
+          folder: source.folder,
+          kind: "body",
+        })
+      : await request<{ data: string }>("file", args);
+    return file.data;
+  }
   const [sought, seek] = useState("");
   useEffect(() => {
     const row = sought && list.find((m) => key(m) === sought);
@@ -2185,6 +2205,11 @@ function Mailbox({
                                     undefined,
                                     true,
                                   )
+                              : undefined
+                          }
+                          part={
+                            local && selected.a.kind !== "pop"
+                              ? (part) => insidePicture(selected, part)
                               : undefined
                           }
                           previewFile={

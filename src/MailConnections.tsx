@@ -1355,8 +1355,19 @@ function SignatureSettings({
           <small>{tr("Preview", "Vista previa")}</small>
           <SignaturePreview
             text={plain}
-            style={{ html: content, logo, revision: "" }}
+            style={
+              html || logo ? { html: content, logo, revision: "" } : undefined
+            }
+            tr={tr}
           />
+          {html && /<img\b/i.test(value) && (
+            <small>
+              {tr(
+                "Pictures inside the HTML are not kept. Use Upload logo.",
+                "Las imágenes dentro del HTML no se guardan. Usa Subir logo.",
+              )}
+            </small>
+          )}
         </div>
       )}
       {idea && (

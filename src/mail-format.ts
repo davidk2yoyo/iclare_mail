@@ -7,10 +7,16 @@ export const choices = {
     "Times New Roman",
     "Verdana",
     "Courier New",
+    // These travel with the app. Whoever does not have them sees Arial.
+    "Roboto",
+    "Open Sans",
+    "Lato",
+    "Montserrat",
   ],
   size: ["12", "14", "16", "18", "22", "28", "36"],
   color: ["#17233b", "#185adb", "#087859", "#9436b8", "#c0392b", "#a15a00"],
 };
+const own = new Set(["Roboto", "Open Sans", "Lato", "Montserrat"]);
 export type Format = keyof typeof choices;
 export const formats = Object.keys(choices) as Format[];
 export function plainLines(text: string): Run[][] {
@@ -88,7 +94,10 @@ export function formatMail(text: string, input: unknown, signature: string) {
             if (run.italic) chunk = "<em>" + chunk + "</em>";
             if (run.underline) chunk = "<u>" + chunk + "</u>";
             const css = [
-              run.font && "font-family:" + run.font,
+              run.font &&
+                "font-family:" +
+                  run.font +
+                  (own.has(run.font) ? ",Arial,sans-serif" : ""),
               run.size && "font-size:" + run.size + "px",
               run.color && "color:" + run.color,
             ]

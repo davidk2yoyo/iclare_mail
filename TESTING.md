@@ -221,3 +221,9 @@ Con la compilación de escritorio lista, `node scripts/copy-ui.mjs` abre la apli
 ## Web · Beta pública
 
 Run `node website/build.mjs` and `CHROME=/usr/bin/chromium node website/check.mjs`. The bilingual tests cover beta and stable ordering, missing assets, drafts, safe rendering of release notes and recovery after a GitHub API error. The publishing job verifies public file downloads against their hashes.
+
+## Aspecto de los correos
+
+`node scripts/mail-html.mjs` abre los correos ficticios de `tests/mails` en la aplicación y compara la posición y el estilo de cada texto con el mismo HTML abierto directamente en el navegador. También comprueba las imágenes bajo permiso, las incrustadas, los diseños anchos, los enlaces y un correo hostil contra cada una de las tres barreras por separado. Las capturas quedan en `screens/mails`.
+
+Con `BROWSER=webkit` usa el motor de Mac y Linux. GitHub lo ejecuta así en ambos sistemas. `tests/mail-html.mjs` cubre la limpieza, la firma, los enlaces y la renovación de textos guardados.

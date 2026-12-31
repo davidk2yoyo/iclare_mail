@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import PostalMime from "postal-mime";
-import { mailLayout } from "./layout.mjs";
+import { attachedPictures, mailHtml } from "./html.mjs";
 import { safeBody } from "./content.mjs";
 
 // Nested attachments never leave this parser. In particular, do not bind the
@@ -28,7 +28,9 @@ export async function previewMessage(file) {
         .trim()
         .slice(0, 500);
     const html = m.html || "";
-    const { tree, blocked } = html ? mailLayout(html) : {};
+    // Its own pictures are already here. Nothing else is ever loaded.
+    const inside = attachedPictures(m.attachments);
+    const { html: view, blocked } = html ? mailHtml(html, inside) : {};
     const text =
       m.text ||
       safeBody(html, true)
@@ -44,7 +46,7 @@ export async function previewMessage(file) {
         .map((a) => clean(a.address))
         .filter(Boolean),
       date: Number.isFinite(Date.parse(m.date)) ? Date.parse(m.date) : null,
-      tree,
+      html: view,
       blocked,
       text,
       attachments: m.attachments.length,

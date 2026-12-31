@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { ImapFlow } from "imapflow";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import worker from "../site-build/server/index.js";
 import { mailGateway } from "../server/mail/gateway.mjs";
 import { imapWork } from "../server/mail/readers.mjs";
@@ -217,13 +217,17 @@ function connect(kind, address) {
 for (const a of Object.keys(servers)) await connect("imap", a);
 await connect("smtp", "alex@example.test");
 const { env, send } = gateway();
-const browser = await chromium.launch({
-  executablePath:
-    process.env.CHROME ||
-    (process.platform === "win32"
-      ? String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`
-      : undefined),
-});
+// The desktop app uses WebKit on Mac and Linux.
+const browser =
+  process.env.BROWSER === "webkit"
+    ? await webkit.launch()
+    : await chromium.launch({
+        executablePath:
+          process.env.CHROME ||
+          (process.platform === "win32"
+            ? String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`
+            : undefined),
+      });
 export async function openWindow(theme, failures, options = {}) {
   const context = await browser.newContext({
     locale: "es-CO",
@@ -237,6 +241,7 @@ export async function openWindow(theme, failures, options = {}) {
   await page.addInitScript(
     ([launch, t, lang]) => {
       window.__iclareLaunch = launch;
+      if (window !== top) return;
       localStorage.theme = t;
       if (lang) localStorage.lang = lang;
       localStorage.autoRead = "off";

@@ -6,6 +6,11 @@
 - Volver a un correo o a Ajustes muestra enseguida lo que ya habías visto y lo actualiza después.
 - Se descarga el texto de todos tus correos IMAP, sin límite de meses, también de Spam, Papelera y Todos. Los adjuntos se bajan al abrirlos. Si tenías «Hace 3 meses», pasa a «El principio». Puedes cambiarlo en **Ajustes → Correo guardado**.
 - Buscar en un buzón grande ya no detiene el resto de la aplicación.
+- Los correos se ven con el diseño original del remitente: tamaños, colores, columnas y botones. Se dibujan en un marco aislado, sin programas ni formularios. Las imágenes siguen bloqueadas hasta que las permites y ya no hay límite de diez.
+- Los correos guardados antes se descargan otra vez para recuperar su diseño.
+- La firma HTML conserva letra, tamaños, espacios y bordes, y la vista previa muestra lo que se envía. Si la guardaste con una versión anterior, pégala de nuevo.
+- Los enlaces se pueden abrir en el navegador. Antes de abrirlos se muestra la dirección y se avisa si el texto nombra otro sitio. En los correos de texto las direcciones largas se acortan.
+- Roboto, Open Sans, Lato y Montserrat vienen incluidas, para leer y para escribir. Si quien recibe el correo no las tiene, ve Arial.
 
 ## 0.42.0 · Beta pública
 

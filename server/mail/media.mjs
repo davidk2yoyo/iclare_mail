@@ -2,7 +2,19 @@ import { publicServer } from "./endpoint.mjs";
 import { get } from "node:https";
 import { randomUUID } from "node:crypto";
 export const media = Symbol.for("iclare.media");
-async function load(value) {
+const kinds = [
+  ["png", (b) => b.subarray(0, 4).toString("hex") === "89504e47"],
+  ["jpeg", (b) => b.subarray(0, 3).toString("hex") === "ffd8ff"],
+  ["gif", (b) => b.toString("latin1", 0, 4) === "GIF8"],
+  [
+    "webp",
+    (b) =>
+      b.toString("latin1", 0, 4) === "RIFF" &&
+      b.toString("latin1", 8, 12) === "WEBP",
+  ],
+];
+/** Each address is checked again, also where a page sends it to another. */
+async function load(value, signal, jumps = 3) {
   const u = new URL(value);
   if (
     u.protocol !== "https:" ||
@@ -20,14 +32,22 @@ async function load(value) {
         agent: false,
         lookup: (_h, _o, done) => done(null, address, 4),
         family: 4,
-        signal: AbortSignal.timeout(6500),
+        signal,
       },
       (res) => {
-        const mime = res.headers["content-type"]?.split(";")[0];
-        if (
-          res.statusCode !== 200 ||
-          !/^image\/(png|jpeg|webp|gif)$/.test(mime)
-        ) {
+        const next = res.headers.location;
+        if ([301, 302, 303, 307, 308].includes(res.statusCode) && next) {
+          res.destroy();
+          if (!jumps) reject(Error("redirect"));
+          else
+            try {
+              resolve(load(new URL(next, u).href, signal, jumps - 1));
+            } catch (e) {
+              reject(e);
+            }
+          return;
+        }
+        if (res.statusCode !== 200) {
           res.destroy();
           reject(Error());
           return;
@@ -36,18 +56,18 @@ async function load(value) {
         let size = 0;
         res.on("data", (x) => {
           size += x.length;
-          if (size > 850000) res.destroy(Error("size"));
+          if (size > 4e6) res.destroy(Error("size"));
           else parts.push(x);
         });
         res.on("error", reject);
-        res.on("end", () =>
-          resolve(
-            "data:" +
-              mime +
-              ";base64," +
-              Buffer.concat(parts).toString("base64"),
-          ),
-        );
+        res.on("end", () => {
+          const buf = Buffer.concat(parts);
+          // Its first bytes say what it is. The server's label is often wrong.
+          const kind = kinds.find(([, is]) => is(buf))?.[0];
+          if (kind)
+            resolve("data:image/" + kind + ";base64," + buf.toString("base64"));
+          else reject(Error("type"));
+        });
       },
     );
     req.on("error", reject);
@@ -85,7 +105,14 @@ export function imageAccess(store) {
         store.writeFeature("trusted", b.id, list.slice(-128));
         if (!b.trust) return [];
       }
-      return Promise.all(p.urls.map((url) => load(url).catch(() => "")));
+      // A few at a time, so the first ones appear without waiting for the rest.
+      const from = Number.isSafeInteger(b.from) && b.from > 0 ? b.from : 0;
+      const signal = AbortSignal.timeout(9000);
+      return Promise.all(
+        p.urls
+          .slice(from, from + 12)
+          .map((url) => load(url, signal).catch(() => "")),
+      );
     },
   };
 }

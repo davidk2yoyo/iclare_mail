@@ -413,38 +413,6 @@ dialog.mailPanel.deleteReview {
   color: var(--accent);
   flex: none;
 }
-/* Trusted rendering primitives only. Never use the sender's CSS directly. */
-.mailDocument .mail-table {
-  margin-inline: auto;
-}
-.mailDocument .mail-td,
-.mailDocument .mail-th {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.mailDocument .imageLabel {
-  display: inline-block;
-  font-size: 13px;
-  color: inherit;
-}
-.mailDocument img {
-  vertical-align: middle;
-  object-fit: contain;
-}
-.mailDocument .mailLink:has(img) {
-  display: inline-block;
-  max-width: 100%;
-  line-height: 0;
-}
-.mailDocument
-  .mail-table
-  :is(.mail-td, .mail-th)
-  :is(p, h1, h2, h3, h4, h5, h6) {
-  white-space: normal;
-}
-.mailDocument :is(h1, h2, h3) {
-  text-wrap: balance;
-}
 
 .signatureModes {
   display: flex;

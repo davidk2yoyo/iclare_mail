@@ -99,8 +99,23 @@ try {
   assert.equal(server.log.filter((x) => x.includes("[2]")).length, 0);
   await page.getByRole("button", { name: /Ver correo/ }).click();
   const panel = page.locator("dialog.emlPreview");
-  await panel.getByText("Propuesta aprobada").waitFor();
-  assert.equal(await panel.locator("img,script,iframe").count(), 0);
+  const sheet = panel.frameLocator("iframe");
+  await sheet.getByText("Propuesta aprobada").waitFor();
+  assert.equal(await panel.locator("iframe").count(), 1);
+  assert.equal(
+    await panel.locator("iframe").getAttribute("sandbox"),
+    "allow-scripts",
+  );
+  assert.equal(
+    await sheet.locator("body :is(img[src],script,iframe)").count(),
+    0,
+  );
+  // The window also hears its keys from inside the message.
+  await sheet.getByText("Propuesta aprobada").click();
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "detached" });
+  await page.getByRole("button", { name: /Ver correo/ }).click();
+  await sheet.getByText("Propuesta aprobada").waitFor();
   assert.ok(
     await page.getByRole("button", { name: "Descargar original.eml" }).count(),
   );

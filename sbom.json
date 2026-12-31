@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:559b4e4a-99c5-41df-80d8-53c7b0627b77",
+  "serialNumber": "urn:uuid:72eb93d3-a27a-4182-be95-22213a2710ee",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-26T20:56:47.878Z",
+    "timestamp": "2026-12-31T17:32:00.104Z",
     "lifecycles": [
       {
         "phase": "pre-build"
@@ -21,10 +21,11 @@
     "component": {
       "bom-ref": "iclare_mail@0.1.0",
       "type": "library",
-      "name": "iclare_mail",
+      "name": "iclare_mail_ia",
       "version": "0.1.0",
       "scope": "required",
       "author": "INNOVALY BUSINESS",
+      "description": "Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas con agentes de IA bajo tu control. Desarrollado por INNOVALY BUSINESS.",
       "purl": "pkg:npm/iclare_mail@0.1.0",
       "properties": [
         {
@@ -140,6 +141,118 @@
         {
           "alg": "SHA-512",
           "content": "b8266f54c917487c7f6487f1e1a8551451f58b223e2e6daeb4f2395f5d8d5d77e80235819b9d2d0ba37d7259b9bc1ac0974166d2c6b956b9ebd6a606704b3aec"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@fontsource-variable/montserrat@6.0.2",
+      "type": "library",
+      "name": "@fontsource-variable/montserrat",
+      "version": "6.0.2",
+      "scope": "required",
+      "purl": "pkg:npm/%40fontsource-variable/montserrat@6.0.2",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@fontsource-variable/montserrat/-/montserrat-6.0.2.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "c19c9350efdff3d2e50b1606c937911b9d5f1c8d66f3073aad01cc9f11d165ba67753fb717b8e9da03426314176148b1c689858d5e28a27ec6f593d188cd5da0"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@fontsource-variable/open-sans@6.0.2",
+      "type": "library",
+      "name": "@fontsource-variable/open-sans",
+      "version": "6.0.2",
+      "scope": "required",
+      "purl": "pkg:npm/%40fontsource-variable/open-sans@6.0.2",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@fontsource-variable/open-sans/-/open-sans-6.0.2.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "44815fb36a4da7a20431d64f13e20661a2ec78e3f0daab8dd47a9c4dcef46791f51814b2904dd06a1b2292b3cc289518c77959adbced19610f019cf93d91cce1"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@fontsource-variable/roboto@6.0.1",
+      "type": "library",
+      "name": "@fontsource-variable/roboto",
+      "version": "6.0.1",
+      "scope": "required",
+      "purl": "pkg:npm/%40fontsource-variable/roboto@6.0.1",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@fontsource-variable/roboto/-/roboto-6.0.1.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "58695264a803ce80d45811ad34b7ee4922b7a3dfdc9d568c6697a60c1e7875b2337d3582b03d9baf89dfc0c2b94ac890060c1bf09a25bac7f103f19608dfa223"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "OFL-1.1"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@fontsource/lato@6.0.2",
+      "type": "library",
+      "name": "@fontsource/lato",
+      "version": "6.0.2",
+      "scope": "required",
+      "purl": "pkg:npm/%40fontsource/lato@6.0.2",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@fontsource/lato/-/lato-6.0.2.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "dfe8a64fdcf768bfff1d772dabd678b04c83662af87044d5a2c3244ece9b347c2aa13be910496bfcf1e9f380ab4ba2226c1c9462c1445465bdee7fa2c06df8a6"
         }
       ],
       "licenses": [
@@ -912,6 +1025,34 @@
         {
           "alg": "SHA-512",
           "content": "648edb538da66575ca1e7fea34b130d88adb888354ed7e7ebdf81d8b10479023696165e32a07d0fcffaec866f90a338b07d51c9d37a0debca542d5768729b8e1"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "@types/trusted-types@2.0.7",
+      "type": "library",
+      "name": "@types/trusted-types",
+      "version": "2.0.7",
+      "scope": "optional",
+      "purl": "pkg:npm/%40types/trusted-types@2.0.7",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@types/trusted-types/-/trusted-types-2.0.7.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "49c68f767d5d41cce06e5d101537933a65471542eddfde17260390368c95859eabdaf2e730b25f04f779dd2079d93ff71b7e95235fe0d8c65a5f47300ee5ec7f"
         }
       ],
       "licenses": [
@@ -1839,6 +1980,32 @@
           "license": {
             "id": "BSD-2-Clause"
           }
+        }
+      ]
+    },
+    {
+      "bom-ref": "dompurify@3.5.3",
+      "type": "library",
+      "name": "dompurify",
+      "version": "3.5.3",
+      "scope": "required",
+      "purl": "pkg:npm/dompurify@3.5.3",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.3.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "f41c5f507c1ddc8684c953edb8f26d6f2f734f8acc995637291277025a1666f11ada5d69a15a8707e7e49f2bfcc923960df3455dacace1e133a8d3f6fee7acc5"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "(MPL-2.0 OR Apache-2.0)"
         }
       ]
     },
@@ -3943,7 +4110,12 @@
       "ref": "iclare_mail@0.1.0",
       "dependsOn": [
         "@fontsource-variable/inter@5.3.2",
+        "@fontsource-variable/montserrat@6.0.2",
+        "@fontsource-variable/open-sans@6.0.2",
+        "@fontsource-variable/roboto@6.0.1",
+        "@fontsource/lato@6.0.2",
         "@iconify/react@6.0.5",
+        "dompurify@3.5.3",
         "htmlparser2@12.0.0",
         "imapflow@2.15.2",
         "libmime@5.6.5",
@@ -3983,6 +4155,22 @@
     },
     {
       "ref": "@fontsource-variable/inter@5.3.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "@fontsource-variable/montserrat@6.0.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "@fontsource-variable/open-sans@6.0.2",
+      "dependsOn": []
+    },
+    {
+      "ref": "@fontsource-variable/roboto@6.0.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "@fontsource/lato@6.0.2",
       "dependsOn": []
     },
     {
@@ -4091,6 +4279,10 @@
       "dependsOn": [
         "@types/react@19.3.4"
       ]
+    },
+    {
+      "ref": "@types/trusted-types@2.0.7",
+      "dependsOn": []
     },
     {
       "ref": "@typescript/typescript-aix-ppc64@7.1.2",
@@ -4216,6 +4408,12 @@
       "ref": "domhandler@6.0.1",
       "dependsOn": [
         "domelementtype@3.0.0"
+      ]
+    },
+    {
+      "ref": "dompurify@3.5.3",
+      "dependsOn": [
+        "@types/trusted-types@2.0.7"
       ]
     },
     {

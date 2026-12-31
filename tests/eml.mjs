@@ -33,7 +33,7 @@ test("A forwarded message projects only inert content and excludes inner files a
   assert.equal(view.date, Date.UTC(2024, 11, 10, 12));
   assert.equal(view.attachments, 1);
   assert.equal(view.blocked, true);
-  assert.match(JSON.stringify(view.tree), /¡Hola!/);
+  assert.match(view.html, /¡Hola!/);
   assert.doesNotMatch(
     JSON.stringify(view),
     /javascript:|tracker|sensitive inside|unsafe|secret.txt/,

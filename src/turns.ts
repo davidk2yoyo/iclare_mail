@@ -10,6 +10,8 @@ export function urgency(route: string, body?: unknown) {
   const v = (body ?? {}) as { id?: string; kind?: string; local?: boolean };
   // With only an account it checks for mail. With a password someone waits.
   if (route === "sync") return Object.keys(v).length === 1 ? "later" : "now";
+  // Pictures of the web can take seconds. A click must not wait for them.
+  if (route === "images") return "next";
   if (route !== "folder" || v.local) return "now";
   if (v.kind === "view") return "next";
   return v.kind === "folders" || v.kind === "counts" ? "later" : "now";

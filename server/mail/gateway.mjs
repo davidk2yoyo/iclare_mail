@@ -50,6 +50,19 @@ async function browse(url) {
       : [process.platform === "darwin" ? "open" : "xdg-open", url];
   await promisify(execFile)(file, args, { timeout: 10000 });
 }
+/** Links of a message: only web pages, and never this same computer. */
+export function openLink(value, launch = browse) {
+  const url = typeof value === "string" && value.length <= 8192 && value;
+  const u = new URL(url || "invalid:");
+  if (
+    !/^https?:$/.test(u.protocol) ||
+    u.username ||
+    u.password ||
+    /^(?:localhost|127\.|0\.|\[::|.*\.localhost$)/i.test(u.hostname)
+  )
+    throw Error("invalid");
+  return launch(u.href);
+}
 // OAuth and previously authorized timed sessions keep their original deadline.
 const expired = (a) =>
   a.until !== undefined && (!Number.isFinite(a.until) || a.until <= Date.now());
@@ -718,6 +731,11 @@ export function mailGateway(
         : undefined;
       return result({ ...state(), revoked });
     }
+    // The person saw the address and asked to open it in their own browser.
+    if (u.pathname === "/api/mail/browse" && manual) {
+      await openLink(b.url);
+      return result({ opened: true });
+    }
     if (u.pathname === "/api/mail/images" && manual && accounts.has(b.id))
       return result(await images.read(b));
     if (u.pathname === "/api/mail/watch") {
@@ -803,16 +821,21 @@ export function mailGateway(
         if (content.rows) filters.decorate(b.id, b.folder ?? "INBOX", content);
         return result(content);
       }
-      if (b.kind === "body" && !b.part) {
-        const near = copy.body(b.id, b.folder ?? "INBOX", b.epoch, b.message);
-        if (near) return result(images.bind(b.id, near));
-      }
+      const near =
+        b.kind === "body" &&
+        !b.part &&
+        copy.body(b.id, b.folder ?? "INBOX", b.epoch, b.message);
+      if (near && !near.tree) return result(images.bind(b.id, near));
       // Counting runs on its own connection and never delays a click.
       if (b.kind === "counts")
         return result(await folders.run(accounts.get(b.id), b));
       const a = await turn(b.id);
       try {
-        const content = await folders.run(a, b);
+        const content = await folders.run(a, b).catch((e) => {
+          // Saved without its design, but readable while there is no network.
+          if (near) return { ...near, tree: undefined };
+          throw e;
+        });
         if (["rename", "remove", "rescue"].includes(b.kind))
           content.pausedFilters = filters.changed(b.id, b.folder);
         if (b.kind === "view")
@@ -856,10 +879,11 @@ export function mailGateway(
       );
     }
     const route = u.pathname;
-    if (route === "/api/mail/open" && manual) {
-      const near = copy.body(b.id, "INBOX", b.epoch, b.message);
-      if (near) return result(images.bind(b.id, near));
-    }
+    const near =
+      route === "/api/mail/open" &&
+      manual &&
+      copy.body(b.id, "INBOX", b.epoch, b.message);
+    if (near && !near.tree) return result(images.bind(b.id, near));
     if (
       [
         "/api/mail/older",
@@ -892,12 +916,12 @@ export function mailGateway(
             )
           )
             throw Error("changed");
-          const near = copy.page(b.id, "INBOX", {
+          const saved = copy.page(b.id, "INBOX", {
             before: b.before,
             epoch: b.epoch,
           });
-          const data = near?.complete
-            ? { epoch: near.epoch, rows: near.rows, hasMore: near.hasMore }
+          const data = saved?.complete
+            ? { epoch: saved.epoch, rows: saved.rows, hasMore: saved.hasMore }
             : await socket(a, null, { before: b.before, epoch: b.epoch });
           if (accounts.get(b.id) !== a || expired(a)) throw Error("expired");
           if (data.epoch !== b.epoch || data.rows.length > 100)
@@ -924,7 +948,11 @@ export function mailGateway(
         await ensureToken(b.id, a);
         const data = a.token
           ? await webContent(a, op, send)
-          : await socket(a, null, op);
+          : await socket(a, null, op).catch((e) => {
+              // Saved without its design, but readable without a network.
+              if (near) return { ...near, tree: undefined };
+              throw e;
+            });
         if (accounts.get(b.id) !== a || expired(a)) throw Error("expired");
         if (op.part && b.preview === "eml")
           return result(await previewMessage(data));

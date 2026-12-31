@@ -469,7 +469,6 @@
   scroll-padding-top: 70px;
 }
 .readerCommands,
-.blockedMedia,
 .linkReview {
   display: flex;
   align-items: center;
@@ -527,7 +526,6 @@
 .liveRow[aria-pressed="true"] {
   box-shadow: inset 0 0 0 1px var(--line);
 }
-.blockedMedia,
 .linkReview {
   background: var(--hover);
   color: var(--mid);
@@ -538,10 +536,6 @@
   flex-wrap: nowrap;
   line-height: 1.4;
 }
-.blockedMedia svg {
-  flex: none;
-  color: var(--accent);
-}
 .linkReview {
   position: sticky;
   top: 62px;
@@ -550,77 +544,6 @@
   z-index: 2;
   flex-wrap: wrap;
   box-shadow: var(--shadow);
-}
-.linkReview span {
-  flex: 1;
-  min-width: 125px;
-  overflow: auto;
-  max-height: 80px;
-}
-.mailDocument {
-  padding: 18px 20px;
-  max-width: 760px;
-  margin: 14px auto;
-  background: white;
-  color: #182038;
-  font:
-    15px/1.55 Arial,
-    sans-serif;
-  letter-spacing: normal;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  overflow: auto;
-  color-scheme: light;
-}
-.mailDocument :is(h1, h2, h3, h4, h5, h6) {
-  margin: 0.55em 0;
-  line-height: 1.23;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.mailDocument h1 {
-  font-size: 1.9em;
-}
-.mailDocument h2 {
-  font-size: 1.5em;
-}
-.mailDocument p {
-  margin: 0.65em 0;
-  color: inherit;
-  line-height: inherit;
-  font-size: inherit;
-}
-.mailDocument small {
-  display: inline;
-  color: inherit;
-  font: inherit;
-  font-size: 0.85em;
-}
-.mailDocument i {
-  display: inline;
-  width: auto;
-  height: auto;
-}
-.mailDocument blockquote {
-  border-left: 3px solid #bfcee5;
-  margin: 12px 0;
-  padding-left: 12px;
-}
-.mailDocument pre {
-  white-space: pre-wrap;
-}
-.mail-table {
-  width: 100%;
-  table-layout: fixed;
-  border-spacing: 0;
-}
-.mail-td,
-.mail-th {
-  vertical-align: middle;
-  overflow-wrap: anywhere;
-}
-.mail-th {
-  font-weight: 700;
 }
 .mailLink {
   cursor: pointer;
@@ -813,9 +736,6 @@
   .liveReader {
     --gutter: 14px;
   }
-  .mailDocument {
-    padding: 10px;
-  }
 }
 @media (max-width: 560px) {
   .liveReader {
@@ -903,16 +823,6 @@
 }
 .dark .liveEditor :is(.ProseMirror, .outgoingPreview) span[style*="color:"] {
   background: #fff;
-}
-.mailDocument :is(section, article) {
-  display: block;
-  overflow: visible;
-  max-width: 100%;
-  padding: 0;
-  margin: 0;
-  border: none;
-  color: inherit;
-  background: transparent;
 }
 
 .liveRows .historyPage {

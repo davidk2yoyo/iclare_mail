@@ -273,7 +273,8 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
       // Something new arrived. It goes before what is left of the old mail.
       if (i && j.again !== undefined) return true;
       if (!alive() || (space = await room())) return;
-      const ids = store().pending(b.box, 10);
+      let ids = store().pending(b.box, 10);
+      if (!ids.length) ids = store().outdated(b.box, 10);
       if (!ids.length || !alive()) return;
       let items;
       try {
@@ -296,7 +297,10 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
           if (item?.body)
             store().setBody(b.box, uid, item.body, text(item.body));
           // Too large, or gone: it can still be opened by hand.
-          else store().skip(b.box, uid);
+          else {
+            store().skip(b.box, uid);
+            store().settled(b.box, uid);
+          }
         }
       });
     }

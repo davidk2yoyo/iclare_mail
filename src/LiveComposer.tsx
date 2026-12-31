@@ -418,7 +418,7 @@ export function LiveComposer({
                 tr={tr}
               />
               {preview.signaturePreview && (
-                <SignaturePreview {...preview.signaturePreview} />
+                <SignaturePreview {...preview.signaturePreview} tr={tr} />
               )}
             </div>
           ) : (
@@ -467,6 +467,7 @@ export function LiveComposer({
                     <SignaturePreview
                       text={signature ?? ""}
                       style={signatureStyle}
+                      tr={tr}
                     />
                   )}
                 </div>

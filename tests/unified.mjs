@@ -671,17 +671,6 @@ test("Signature belongs to the sender and HTML and text are bound to one review"
     "expired",
   );
 });
-test("Reader projects only safe layout, with no tracking requests or active markup", async () => {
-  const { mailLayout } = await import("../server/mail/layout.mjs");
-  const layout = mailLayout(
-    '<h1 style="color:#abc;position:fixed">Heading</h1><a style="background-color:#fac; background-image:url(bad)" href="javascript:bad()">Click</a><svg>bad</svg><img src="https://tracker.invalid"><p hidden>bad</p><script>bad</script><a href="https://example.test/read">Read</a>',
-  );
-  assert.equal(layout.blocked, true);
-  assert.equal(layout.tree[0].style.color, "#abc");
-  assert.equal(layout.tree.at(-1).link, "https://example.test/read");
-  assert.doesNotMatch(JSON.stringify(layout), /bad|tracker|fixed|javascript/);
-  assert.equal(mailLayout("<div>".repeat(52)).tree, undefined);
-});
 
 test("Nodemailer produces matching alternatives, Unicode, threading and no visible Bcc", async (t) => {
   const { run } = client(t);

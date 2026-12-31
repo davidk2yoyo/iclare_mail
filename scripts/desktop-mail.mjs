@@ -20,7 +20,7 @@ const calls = [];
 const probes = [];
 const deliveries = [];
 let readAttempts = 0;
-import { mailLayout } from "../server/mail/layout.mjs";
+import { mailHtml } from "../server/mail/html.mjs";
 const newsletter =
   '<table><tr><td style="padding:16px"><h1>Una nueva colección para diciembre</h1><p>Conoce los proyectos que seleccionó nuestro equipo esta semana.</p><a href="https://example.test/cards" style="display:block;text-align:center;background:#1f59dc;color:#fff;padding:14px;border-radius:22px;font-weight:700">Ver la colección</a><img src="https://tracker.invalid/open"><h2>Arquitectura y diseño</h2><p>El nuevo estudio aprovecha la luz natural con grandes ventanales y espacios abiertos.</p></td></tr></table>' +
   '<table><tr><td></td><td style="padding:32px"><table><tr><td style="padding:24px"><table><tr><td style="padding:30px">Importe<h2>$50.00</h2></td><td>Factura</td></tr></table></td></tr></table></td><td></td></tr></table>' +
@@ -80,7 +80,7 @@ const start = () =>
           messageId: "<123@example.test>",
           runs: [{ text: "Texto de la colección" }],
           files: [],
-          ...mailLayout(newsletter),
+          ...mailHtml(newsletter),
         };
       assert.equal(account.address, "alex@example.test");
       assert.equal(account.host, account.kind + ".example.test");
@@ -316,7 +316,7 @@ try {
   await check("inbox");
   await button("Mensajes anteriores").click();
   await page.getByText("Archivo de abril").click();
-  await page.locator(".mailDocument h1").waitFor();
+  await page.frameLocator(".mailDocument iframe").locator("h1").waitFor();
   assert.equal(readAttempts, 2);
   await button("Volver a los más recientes").click();
   await page.locator(".liveRow").getByText("Estudio Norte").waitFor();
@@ -512,8 +512,11 @@ try {
   mail = start();
   await page.reload();
   await page.locator(".liveRow").first().click();
-  await page.locator(".mailDocument h1").waitFor();
-  const amount = page.locator(".mailDocument h2").filter({ hasText: "$50.00" });
+  await page.frameLocator(".mailDocument iframe").locator("h1").waitFor();
+  const amount = page
+    .frameLocator(".mailDocument iframe")
+    .locator("h2")
+    .filter({ hasText: "$50.00" });
   const checkReceipt = async () =>
     assert.ok(
       await amount.evaluate(
@@ -529,7 +532,11 @@ try {
     "team@example.test",
   );
   await page.keyboard.press("Escape");
-  await page.locator(".mailLink").click();
+  await page
+    .frameLocator(".mailDocument iframe")
+    .locator("a[href]")
+    .first()
+    .click();
   await page.getByText("https://example.test/cards", { exact: true }).waitFor();
   await page.locator(".linkReview button").last().click();
   await button("Texto plano").click();

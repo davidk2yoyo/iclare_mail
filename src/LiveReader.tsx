@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { MessagePreview, type AttachedMessage } from "./AttachedMessage";
-import { mailText } from "./mail-text";
 import { ReplyIdeas } from "./ReplyIdeas";
 import { Attention } from "./Attention";
 import { Avatar } from "./ui";
@@ -24,19 +23,29 @@ import {
   FileText,
   PanelsTopLeft,
 } from "lucide-react";
-import { MailLayout, type MailNode } from "./MailLayout";
+import { MailFrame } from "./MailFrame";
+import { PlainMail } from "./MailLinks";
 export type Content = {
   imageKey?: string;
   trusted?: boolean;
-  tree?: MailNode[];
+  /** The sender's design, already cleaned by the service. */
+  html?: string;
   blocked?: boolean;
+  pictures?: number;
   reply: string;
   to?: string[];
   cc?: string[];
   fromAddress?: string;
   messageId?: string;
   runs: { text: string; bold?: boolean }[];
-  files: { name: string; id: string; size: number; eml?: boolean }[];
+  files: {
+    name: string;
+    id: string;
+    size: number;
+    eml?: boolean;
+    /** Its name inside the message, when the text shows it. */
+    cid?: string;
+  }[];
 };
 const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
 
@@ -49,6 +58,7 @@ export function LiveReader({
   load,
   previewFile,
   previewImage,
+  part,
   date,
   clear,
   senders,
@@ -74,6 +84,8 @@ export function LiveReader({
   selected: Row;
   load: (r: Row, part?: string) => void;
   previewImage?: (part: string) => void;
+  /** The content of an attached picture, for the text that shows it. */
+  part?: (part: string) => Promise<string>;
   previewFile?: (
     part: string,
     onOpen: (value: AttachedMessage) => void,
@@ -129,6 +141,18 @@ export function LiveReader({
       generation.current++;
     },
     [],
+  );
+  const designed = !plain && !!body?.html;
+  // A picture that the text already shows is not listed again below.
+  const inside = (body?.files ?? []).filter(
+    (f): f is typeof f & { cid: string } =>
+      designed &&
+      !!part &&
+      !!f.cid &&
+      !!body?.html?.includes('data-c="' + f.cid.replaceAll("&", "&amp;") + '"'),
+  );
+  const files = (body?.files ?? []).filter(
+    (f) => !inside.some((i) => i.id === f.id),
   );
   return (
     <>
@@ -194,7 +218,7 @@ export function LiveReader({
           </button>
         )}
         {actions}
-        {body?.tree?.length ? (
+        {body?.html ? (
           <button
             className="layoutToggle"
             title={
@@ -313,36 +337,31 @@ export function LiveReader({
       )}
       {body && (
         <>
-          {!plain && body.tree?.length ? (
-            <MailLayout
-              tree={body.tree}
-              key={body.imageKey}
+          {designed ? (
+            <MailFrame
+              html={body.html!}
+              key={key(selected)}
               id={selected.a.id}
               imageKey={body.imageKey}
               trusted={body.trusted}
               blocked={body.blocked}
+              count={body.pictures}
+              inside={inside}
+              part={part}
               tr={tr}
             />
           ) : (
-            <div className="liveBody" dir="auto">
-              {body.runs.map((r, i) =>
-                r.bold ? (
-                  <strong key={i}>{mailText(r.text, tr)}</strong>
-                ) : (
-                  mailText(r.text, tr)
-                ),
-              )}
-            </div>
+            <PlainMail runs={body.runs} key={key(selected)} tr={tr} />
           )}
-          {body.files.length > 0 && (
+          {files.length > 0 && (
             <details className="mailFiles" open>
               <summary>
                 <span>
-                  {tr("Attachments", "Adjuntos")} ({body.files.length})
+                  {tr("Attachments", "Adjuntos")} ({files.length})
                 </span>
               </summary>
               <div>
-                {body.files.map((f) =>
+                {files.map((f) =>
                   previewFile && (f.eml || /\.eml$/i.test(f.name)) ? (
                     <div className="emlFile" key={f.id}>
                       <button

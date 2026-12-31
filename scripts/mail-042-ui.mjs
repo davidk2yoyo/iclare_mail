@@ -10,6 +10,8 @@ import {
   origin,
 } from "./mail-stage.mjs";
 
+const signature =
+  '<table cellpadding="0" cellspacing="0" style="font-family:Arial,sans-serif;font-size:13px;color:#334155"><tr><td style="padding-right:18px"><span style="font-size:25px;font-weight:bold;color:#2563eb">norte.</span></td><td style="border-left:2px solid #2563eb;padding-left:18px"><strong style="font-size:17px;color:#0f172a">Alex Rivera</strong><br><a href="https://example.test" style="color:#2563eb;text-decoration:none">Estudio Norte</a></td></tr></table>';
 const failures = [];
 const dir = "screens/042";
 mkdirSync(dir, { recursive: true });
@@ -26,6 +28,7 @@ try {
   const sales = snap.accounts.find((a) => a.address === "ventas@example.test");
   const message = snap.windows[sales.id].rows[0];
   await page.addInitScript((id) => {
+    if (window !== top) return;
     localStorage.setItem("mail.active", id);
     sessionStorage.setItem("mail.view." + id, "mail");
   }, alex.id);
@@ -72,13 +75,23 @@ try {
     .click();
   await page.locator(".mailSignature summary").click();
   await button("HTML").click();
-  await page
-    .getByLabel("Firma", { exact: true })
-    .fill("<p><b>Alex Rivera</b><br>Estudio Norte</p>");
+  await page.getByLabel("Firma", { exact: true }).fill(signature);
   await page
     .locator(".signatureUpload input")
     .setInputFiles("public/brand/app-512.png");
-  await page.locator(".signatureReview img").waitFor();
+  const drawn = page.frameLocator(".signatureReview iframe");
+  await drawn.locator("img").waitFor();
+  // The preview keeps the whole look: sizes, spaces and the line in between.
+  assert.deepEqual(
+    await drawn
+      .getByText("Alex Rivera")
+      .evaluate((e) => [
+        getComputedStyle(e).fontSize,
+        getComputedStyle(e.closest("td")).borderLeft,
+        getComputedStyle(e.closest("td")).paddingLeft,
+      ]),
+    ["17px", "2px solid rgb(37, 99, 235)", "18px"],
+  );
   await button("Guardar firma").click();
   await page.getByText("Firma guardada.").waitFor();
   await shot("firma");

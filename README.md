@@ -106,7 +106,7 @@ Connect multiple providers in **Settings → Writing and AI**. Use **Save connec
 
 Use **Settings → Accounts → Add account** for another inbox, with optional outgoing SMTP. The plus button in Inbox opens the same blank form. **Settings** also includes **Writing and AI** and **Privacy**. IMAP checks for updates every two minutes while the inbox is visible. Select your account to turn this off. Use **Older messages** for previous pages and **Back to latest** to return. Search covers the displayed page.
 
-**Inbox** keeps Reply, Reply all (when available) and Forward visible above the message. Switch to Plain text for a simpler view. The formatted reader preserves a safe subset of HTML. Remote images stay blocked. Select an HTTPS link to inspect or copy it.
+**Inbox** keeps Reply, Reply all (when available) and Forward visible above the message. Switch to Plain text for a simpler view. The formatted reader keeps the design of the sender inside an isolated frame. Remote images stay blocked until you allow them. Select a link to see where it goes, open it in your browser or copy it.
 
 Use **Settings → Accounts → your address → Email signature** to save a multiline signature with your SMTP sender. Its first line is bold. Toggle it off for a single message in the editor. The formatting toolbar supports font, size, text color, bold, italic, underline, clear formatting, undo and redo. Cc and Bcc expand on demand. Review shows the recipients and formatted body before submission.
 

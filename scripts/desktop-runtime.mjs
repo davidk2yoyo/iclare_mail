@@ -156,7 +156,7 @@ export const serverFiles = [
   "server/mail/readers.mjs",
   "src/assistant.ts",
   "src/mail-format.ts",
-  "server/mail/layout.mjs",
+  "server/mail/html.mjs",
   "src/inbox-agent.ts",
   "src/ai-contract.ts",
   "site-build/server/index.js",

@@ -2,7 +2,7 @@
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { app, closeStage, openWindow, origin } from "./mail-stage.mjs";
-import { mailLayout } from "../server/mail/layout.mjs";
+import { mailHtml } from "../server/mail/html.mjs";
 const failures = [];
 const dir = "screens/reader/" + (process.env.BASELINE ? "before" : "after");
 mkdirSync(dir, { recursive: true });
@@ -46,6 +46,7 @@ try {
     ][i];
   }
   await page.addInitScript((id) => {
+    if (window !== top) return;
     localStorage.setItem("mail.active", id);
     sessionStorage.setItem("mail.view." + id, "mail");
   }, id);
@@ -60,7 +61,7 @@ try {
         fromAddress: "lucia@example.test",
         to: ["alex@example.test"],
         runs: [{ text: "¿Podemos confirmar la reunión del jueves?" }],
-        ...mailLayout(html),
+        ...mailHtml(html),
       },
     }),
   );

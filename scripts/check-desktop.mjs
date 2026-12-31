@@ -62,6 +62,19 @@ try {
       403,
     );
   }
+  // The sheet of a message: only this window can hold it, and it has no network.
+  const sheet = await fetch(url + "/mail-frame.html");
+  const policy = sheet.headers.get("content-security-policy");
+  assert.equal(sheet.headers.get("x-frame-options"), "SAMEORIGIN");
+  assert.match(policy, /^default-src 'none';/);
+  assert.match(policy, /sandbox allow-scripts$/);
+  assert.match(policy, /img-src data:;/);
+  const apart = (path) => fetch(url + path, { headers: { origin: "null" } });
+  const font = await apart("/fonts/roboto.woff2");
+  assert.equal(font.status, 200);
+  assert.equal(font.headers.get("access-control-allow-origin"), "*");
+  for (const path of ["/", "/api/mail/inbox", "/desktop-ready"])
+    assert.equal((await apart(path)).status, 403);
   const mail = await (
     await fetch(url + "/api/mail/inbox", {
       headers: {

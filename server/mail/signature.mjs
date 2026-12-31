@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import {
   logoLimit,
+  signatureBlock,
   signatureLimit,
   signatureMarkup,
 } from "../../src/signature.ts";
@@ -38,8 +39,8 @@ export function saveSignature(input) {
 }
 
 export function addSignature(draft, style) {
-  if (style.logo) {
-    const cid = randomUUID() + "@iclare-mail";
+  const cid = randomUUID() + "@iclare-mail";
+  if (style.logo)
     draft.attachments = [
       {
         filename: "logo.png",
@@ -49,11 +50,9 @@ export function addSignature(draft, style) {
         cid,
       },
     ];
-    draft.html +=
-      '<div><img src="cid:' +
-      cid +
-      '" alt="" style="max-width:180px;max-height:90px"></div>';
-  }
-  draft.html += "<div>" + signatureMarkup(style.html).html + "</div>";
+  draft.html +=
+    '<div style="margin-top:18px">' +
+    signatureBlock(style.html, style.logo && "cid:" + cid) +
+    "</div>";
   return draft;
 }

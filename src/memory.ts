@@ -38,4 +38,20 @@ export function forgetLetters(account: string) {
 export function forgetAccount(account: string) {
   forgetLetters(account);
   kept.clear();
+  shown.clear();
+}
+// Pictures already shown, so going back to a message does not ask for them again.
+const shown = new Map<string, string[]>();
+export const picturesOf = (key: string) => shown.get(key);
+export function keepPictures(key: string, list: string[]) {
+  shown.delete(key);
+  shown.set(key, list);
+  const weight = (l: string[]) => l.reduce((n, s) => n + s.length, 0);
+  let total = 0;
+  for (const l of shown.values()) total += weight(l);
+  for (const [old, l] of shown) {
+    if (total < 60e6 || old === key) break;
+    shown.delete(old);
+    total -= weight(l);
+  }
 }
