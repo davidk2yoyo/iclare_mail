@@ -1,8 +1,12 @@
 {
-  "version": "0.42.0",
-  "run": 52980530531,
-  "commit": "dfcfc3636332dbf926ec199c6e509ea7c55580a6",
-  "platforms": ["windows", "linux", "mac"],
-  "es": "Recibe avisos de tus cuentas IMAP mientras la app está abierta. Personaliza cada cuenta con un tema, una firma HTML con logotipo y una libreta de contactos. En Filtros puedes revisar las reglas que guardó Clara, modificarlas o desactivarlas y consultar su historial. También puedes abrir imágenes adjuntas. En ventanas pequeñas ya puedes desplazarte hasta el final de Mis respuestas y guardar los cambios.",
-  "en": "Get notifications for your IMAP accounts while the app is open. Personalize each account with a theme, an HTML signature with a logo and a local address book. In Filters, review the rules Clara saved, edit or disable them and see their history. You can also preview attached images and save your preferences in My replies on smaller screens."
+  "version": "0.43.0",
+  "run": 53008868450,
+  "commit": "07eac9d6ada9acba2ff5d819ca44ac664508f291",
+  "platforms": [
+    "windows",
+    "linux",
+    "mac"
+  ],
+  "es": "Cambia de cuenta, abre una carpeta reciente o entra a Ajustes y consulta la última información disponible mientras se actualiza. Puedes leer el correo guardado sin internet. La sincronización manual deja libre la navegación y, al volver la conexión, las cuentas IMAP retoman la sincronización automática según sus preferencias.",
+  "en": "Switch accounts, open a recent folder or go to Settings and see the latest saved information while it refreshes. Read saved mail offline and keep navigating during a manual sync. When connectivity returns, IMAP accounts resume automatic sync according to their preferences."
 }
