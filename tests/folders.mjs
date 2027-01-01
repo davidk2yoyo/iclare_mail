@@ -256,12 +256,14 @@ test("Continuing an IMAP draft preserves Bcc and files and retires only the acce
     accepted: [...draft.to, ...draft.cc, ...draft.bcc],
     rejected: [],
   });
-  await t.waitFor(() => assert.equal(s.subjects("Borradores").length, 1), {
-    timeout: 6000,
-  });
+  // The server changes its mailbox before the MOVE response reaches the queue.
+  await t.waitFor(
+    async () => assert.equal((await run("list")).items[0].state, "sent"),
+    { timeout: 6000 },
+  );
   assert.deepEqual(s.subjects("Borradores"), ["Mensaje 1"]);
   assert.deepEqual(s.subjects("Papelera"), ["Mensaje 2"]);
-  assert.equal((await run("list")).items[0].state, "sent");
+  assert.equal((await run("list")).items[0].draftCleanupFailed, undefined);
 });
 
 test("A partial SMTP receipt keeps the server draft", async (t) => {
@@ -297,11 +299,10 @@ for (const change of ["new epoch", "missing trash", "changed folder role"])
       });
       await s.run("send");
       await t.waitFor(
-        async () =>
-          assert.ok((await s.run("list")).items[0].draftCleanupFailed),
+        async () => assert.equal((await s.run("list")).items[0].state, "sent"),
         { timeout: 6000 },
       );
-      assert.equal((await s.run("list")).items[0].state, "sent");
+      assert.equal((await s.run("list")).items[0].draftCleanupFailed, true);
       await assert.rejects(s.run("send"));
       assert.equal(sends, 1);
       assert.equal(s.subjects("Borradores").length, 2);

@@ -201,6 +201,54 @@ test("Scheduled reply-all uses its own account once, files one copy and reports 
   }
 });
 
+test("A restart while retiring a draft reports the unconfirmed move without sending again", async (t) => {
+  const store = checkpoints();
+  t.after(() => store.close());
+  const address = "alex@example.test";
+  const accounts = new Map([
+    [form.id, { kind: "smtp", address }],
+    ["inbox", { kind: "imap", address }],
+  ]);
+  const move = Promise.withResolvers();
+  let sends = 0;
+  const start = () =>
+    outgoing(
+      store,
+      accounts,
+      async () => {
+        sends++;
+        return { accepted: [form.to, form.bcc], rejected: [] };
+      },
+      () => move.promise,
+    );
+  const q = start();
+  const draftSource = q.bindDraft({
+    id: "inbox",
+    composeId: form.composeId,
+    folder: "Drafts",
+    epoch: "44",
+    message: "7",
+  });
+  const { at } = q.run({
+    id: form.id,
+    composeId: form.composeId,
+    op: "send",
+    at: 0,
+    delay: 1,
+    form: { ...form, inbox: "inbox", draftSource },
+  });
+  const first = q.tick(at);
+  const restarted = start();
+  await restarted.tick(at + 1000);
+  const item = restarted.peek(form.id).items[0];
+  assert.equal(item.state, "sent");
+  assert.equal(item.draftCleanupFailed, true);
+  assert.equal(sends, 1);
+  move.resolve();
+  await first;
+  assert.equal(q.peek(form.id).items[0].draftCleanupFailed, undefined);
+});
+
 test("An overdue scheduled message returns to the editor without sending on restart", async (t) => {
   const store = checkpoints();
   t.after(() => store.close());

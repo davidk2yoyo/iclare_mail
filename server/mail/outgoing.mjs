@@ -152,7 +152,9 @@ export function outgoing(store, accounts, socket, retireDraft) {
             subject,
             ...(by ? { by } : {}),
             ...(ask ? { ask } : {}),
-            ...(draftCleanupFailed ? { draftCleanupFailed } : {}),
+            ...(draftCleanupFailed && active.get(id) !== key
+              ? { draftCleanupFailed }
+              : {}),
           }),
         ),
       };
@@ -297,6 +299,9 @@ export function outgoing(store, accounts, socket, retireDraft) {
         const done = latest.items.find((i) => i.key === item.key);
         if (done?.state !== "verify") continue;
         done.state = "sent";
+        // If the app closes before IMAP confirms the move, report it on
+        // restart. The accepted SMTP message must never be submitted again.
+        if (item.source) done.draftCleanupFailed = true;
         delete done.form;
         delete done.source;
         done.expires = now + 7 * day;
@@ -322,14 +327,14 @@ export function outgoing(store, accounts, socket, retireDraft) {
         if (item.source) {
           try {
             await retireDraft(item.source, a);
-          } catch {
-            // SMTP succeeded. A failed IMAP move must never trigger a resend.
             const updated = load(id);
             const sent = updated.items.find((i) => i.key === item.key);
             if (sent?.state === "sent" && accounts.get(id) === a) {
-              sent.draftCleanupFailed = true;
+              delete sent.draftCleanupFailed;
               save(id, updated);
             }
+          } catch {
+            // Keep the warning and still try to file the copy in Sent.
           }
         }
         const incoming = [...accounts.values()].filter(
