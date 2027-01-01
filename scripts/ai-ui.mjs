@@ -441,21 +441,18 @@ try {
   await chat.getByText(/¿Permitir que Nebius/).waitFor();
   assert.equal(provider.calls.length, before);
   await shot("chat-permiso");
-  await button("Permitir en esta conversación").click();
-  await chat.getByText("¿Leer " + inbox + " correos?").waitFor();
-  await chat.getByText(/3 solicitudes con coste, hasta 6/).waitFor();
-  assert.equal(provider.calls.length, before + 1);
-  await button("Leerlos").click();
+  // Saying no sends nothing.
+  await button("Ahora no").click();
+  await chat.locator(".chatAsk").waitFor({ state: "detached" });
+  assert.equal(provider.calls.length, before);
+  // One yes is enough: nothing else is asked, not even for an overview.
+  await say("¿Qué hay en mi correo?");
+  await button("Permitir").click();
   // One batch fails. The rest is shown and only the missing part is repeated.
   await chat.getByText(/correos no se pudieron resumir/).waitFor();
   const partly = await chat.locator(".chatMail").count();
   assert.ok(partly > 0 && partly < inbox);
   await button("Reintentar").click();
-  await chat
-    .getByText(/1 solicitud con coste|solicitud/)
-    .last()
-    .waitFor();
-  await button("Leerlos").click();
   await chat.getByText(inbox + " correos · Cargados").waitFor();
   assert.equal(provider.calls.filter((c) => c.task === "digest").length, 4);
   const full = chat.locator(".chatTurn").last();
@@ -503,7 +500,7 @@ try {
   before = provider.calls.length;
   await chat.getByRole("button", { name: /^Cargados/ }).click();
   await page.waitForFunction(
-    () => document.querySelectorAll('.chatTurn[data-who="user"]').length === 2,
+    () => document.querySelectorAll('.chatTurn[data-who="user"]').length === 3,
   );
   assert.equal(provider.calls.length, before);
   await say("solo los de Luis");
@@ -610,8 +607,8 @@ try {
   await rail.getByText("Clara", { exact: true }).click();
   await center.getByText("Lo hace directamente").click();
   await rail.getByText("Organiza directamente").waitFor();
-  await button("Volver a preguntarme").click();
-  await center.getByText(/volverá a preguntar/).waitFor();
+  await button("Retirar permiso").click();
+  await center.getByText(/ya no lee tu correo/).waitFor();
   await shot("ajustes-clara");
   await rail.getByText("Avanzado", { exact: true }).click();
   await shot("ajustes-avanzado");
@@ -662,8 +659,12 @@ try {
   assert.ok(await chat.isVisible());
   // Stop leaves the conversation usable.
   script = () => ({ wait: 1500 });
+  // The permission was taken back, so it asks once more before sending.
+  const held = provider.calls.length;
   await say("espera");
-  await button("Permitir en esta conversación").click();
+  await chat.locator(".chatAsk").waitFor();
+  assert.equal(provider.calls.length, held);
+  await button("Permitir").click();
   await button("Detener").click();
   await chat.locator(".chatWork").waitFor({ state: "detached" });
   assert.equal(await chat.locator(".chatProblem").count(), 0);

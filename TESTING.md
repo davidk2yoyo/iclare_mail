@@ -1,5 +1,9 @@
 # Verification
 
+## Un solo permiso para la IA
+
+tests/super-mail.mjs comprueba que el permiso de un proveedor vale para otra cuenta, modelo y función, que otro proveedor no lo hereda y que retirarlo borra también los antiguos. Tras `npm run build:desktop`, scripts/desktop-mail.mjs guarda la IA y escribe sin más preguntas. scripts/ai-ui.mjs comprueba que un «Ahora no» no envía nada, que un «Permitir» basta para chatear y resumir, y que al retirarlo vuelve a preguntar antes de enviar.
+
 ## Conexiones reales y correo guardado
 
 Tras `npm run build:desktop`, `node scripts/speed-ui.mjs` abre la aplicación con siete cuentas ficticias sobre conexiones HTTP reales. Los demás recorridos responden dentro del navegador y no pasan por su límite de seis conexiones. Falla si un mensaje guardado tarda más de un segundo (dos en GitHub): al entrar, al volver de Ajustes, mientras se sincroniza y recién abierta la aplicación con un servidor de correo que tarda tres segundos. También comprueba que Ajustes y un mensaje ya visto no esperan a un servicio lento. tests/watch.mjs y tests/turns.mjs cubren la espera única y los turnos.

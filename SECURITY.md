@@ -43,8 +43,9 @@ A workflow write is marked uncertain before provider I/O. A missing receipt must
 
 ## Desktop 0.22.0 · Mailbox conversation
 
-- The conversation asks once before sending the account, sender, subject, date and known summary of recent messages from every connected inbox, plus the full text of up to five per question. Permission is bound to provider, model, profile revision and set of accounts, and can be remembered per account. Reset it in My replies.
-- Every overview that reads messages asks separately and states the count and number of paid requests. This is never remembered.
+- One permission for each AI provider covers reading and writing in every account. Saving the provider in Settings, AI grants it, and the text next to the button says so. Without it, the first use asks once. Changing the model does not ask again. Another provider does. The conversation may send the account, sender, subject, date and known summary of recent messages from the selected account, plus the full text of up to five per question.
+- An overview no longer asks separately. It reads up to 100 messages, shows its progress and can be stopped. The daily limit of the profile still applies.
+- Settings, AI, Clara takes the permission back for every provider and account, including those remembered by older versions. Sending, reviewed changes, connected tools and scheduled automations keep their own approval.
 - Message text can influence an answer, but not act. It cannot send, move, mark or delete, and numbers outside the list are ignored. Reading for the assistant does not mark mail as read.
 - POP3 messages are judged by subject only, because reading one would download it whole.
 
@@ -58,7 +59,7 @@ A workflow write is marked uncertain before provider I/O. A missing receipt must
 ## Desktop 0.19.0 exceptions to the historical reader descriptions below
 
 - Desktop account secrets and refresh tokens are persisted only through the encrypted store. The authenticated loopback service never puts a password, API key or token in the displayed account list. Disconnect clears the local account and its feature rows. Disconnect SMTP separately when removing both halves of a mailbox. Google revocation is attempted for a saved refresh token. Microsoft consent and unsuccessful remote revocations must be removed at the provider.
-- Authorization for AI writing, reading and workflow planning can be remembered per account, task, provider, model and profile revision. Reset in My replies. Planning receives the user request and optional planning preferences. A malformed structured result may use one further request within quota. No generated text is automatically sent.
+- Authorization for AI writing, reading and workflow planning follows the single permission of the provider. Take it back in Settings, AI, Clara. Planning receives the user request and optional planning preferences. A malformed structured result may use one further request within quota. No generated text is automatically sent.
 - Trusting a sender allows remote requests for future images associated with the claimed address. This does not authenticate the sender. Remote servers may infer when an image was displayed. Only the local gateway fetches approved public destinations. Keep images blocked when uncertain.
 - New recurring IMAP workflows may read matching messages and the first PDF for extraction. Treat extracted values as untrusted. The worker reads bytes without enabling scripts. No automatic payment, outbound forwarding, deletion or attachment transmission. Workflow records include bounded excerpts, dates, proposed drafts and message identifiers. Activity is filtered at 14 days and pruned on subsequent writes. Disconnect purges the feature namespace.
 - Vacation messages require the user's own fixed text, explicit confirmation, a date interval and a matching sender account. Automatic replies exclude lists, robot headers, bounce addresses and configured identities. Automatic replies use a four-day per-sender cooldown. Disabling a workflow does not retract an already submitted message.

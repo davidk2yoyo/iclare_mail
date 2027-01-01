@@ -276,6 +276,34 @@ test("Structured tasks hide reasoning, repair once, reject extra authority and r
   assert.equal(evidence("Total: COP 1.350,20").total, "1350.20");
 });
 
+test("One permission for each AI provider covers every account until it is taken back", () => {
+  const data = new Map(),
+    store = {
+      feature: (name, id) => data.get(name + ":" + id),
+      writeFeature: (name, id, v) => data.set(name + ":" + id, v),
+    };
+  const ask = (id, more) => permission(store, { id, op: "check", ...more });
+  const key = (provider) => JSON.stringify([provider, "model", 4, "reply"]);
+  assert.ok(!ask("a", { provider: "nebius" }).allowed);
+  assert.ok(!ask("a", { key: key("nebius") }).allowed);
+  permission(store, { id: "a", provider: "nebius", op: "allow" });
+  // Another account, model or function of the same company does not ask.
+  assert.ok(ask("b", { provider: "nebius" }).allowed);
+  assert.ok(ask("b", { key: key("nebius") }).allowed);
+  // Another company does, and so does a key that names nobody.
+  assert.ok(!ask("a", { provider: "openai" }).allowed);
+  assert.ok(!ask("a", { key: key("openai") }).allowed);
+  for (const odd of ["nebius", "{}", "[]", '[["nebius"]]', "null"])
+    assert.ok(!ask("a", { key: odd }).allowed, odd);
+  for (const provider of ["", "*", 7, null, "a b"])
+    assert.throws(() => ask("a", { provider }), /invalid/);
+  // Changing one account leaves the rest alone. Taking it back does not.
+  permission(store, { id: "a", op: "reset" });
+  assert.ok(ask("a", { provider: "nebius" }).allowed);
+  permission(store, { id: "b", op: "reset", all: true });
+  assert.ok(!ask("a", { provider: "nebius" }).allowed);
+  assert.ok(!ask("b", { key: key("nebius") }).allowed);
+});
 import { workflows } from "../server/mail/workflows.mjs";
 function invoice() {
   const content =

@@ -5,7 +5,6 @@ import { Mail, ShieldCheck } from "lucide-react";
 import { AiCenter, type AiPart } from "./AiCenter";
 import { AiSession, useAi, type Tr, errorText } from "./AiSession";
 import { request, type Account, type Status } from "./MailConnections";
-import { revokeChat } from "./MailChat";
 
 type Props = {
   busy: boolean;
@@ -120,7 +119,6 @@ function Editor({
     warn("");
     try {
       await changeScope();
-      revokeChat(active.id);
       localStorage.removeItem("claraAuto." + active.id);
       await refresh();
     } catch (e) {

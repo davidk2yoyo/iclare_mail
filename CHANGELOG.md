@@ -1,5 +1,9 @@
 # iClare Mail
 
+## Sin publicar
+
+- La IA pide permiso una sola vez, al guardarla en **Ajustes → IA**. Vale para todas las cuentas, para leer y para escribir. Solo vuelve a preguntar si eliges otra empresa. Se retira en **Ajustes → IA → Clara**. Enviar y los cambios en tu correo siguen esperando tu clic.
+
 ## 0.44.0 · En preparación
 
 - Los correos guardados se abren al momento, también después de pasar por Ajustes. Antes, los avisos de correo nuevo podían ocupar todas las conexiones de la ventana y un mensaje ya descargado esperaba hasta un minuto.

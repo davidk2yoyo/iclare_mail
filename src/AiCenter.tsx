@@ -20,7 +20,7 @@ import {
 } from "./AiSession";
 import { ClaraConnect } from "./ClaraConnect";
 import { ClaraTools } from "./ClaraTools";
-import { ClaraSettings, claraAuto } from "./ClaraSettings";
+import { ClaraSettings, aiReach, claraAuto } from "./ClaraSettings";
 import { request, type Account, type Status } from "./MailConnections";
 import "./ai-center.css";
 /** Sections that only exist in the installed app. */
@@ -260,6 +260,20 @@ export function AiCenter({
             voice: remove && id === "openai" ? "local" : voice,
           },
         });
+        // Saving is the one permission. The screen says so next to the button.
+        const reader = accounts.find((a) => a.kind !== "smtp");
+        if (native && !remove && !dictation && action === "save" && reader)
+          for (const provider of new Set([
+            writer,
+            routes.reading,
+            routes.automation,
+          ]))
+            if (isProvider(provider))
+              await request("permissions", {
+                id: reader.id,
+                provider,
+                op: "allow",
+              });
         if (id && (remove || key || prefs.models[id] !== base.models[id])) {
           verify((v) => ({ ...v, [id]: undefined }));
           list(undefined);
@@ -588,6 +602,14 @@ export function AiCenter({
                     "Configura los proveedores en Redacción. Cada solicitud usa el proveedor elegido. Las reglas se ejecutan en tu equipo.",
                   )}
             </p>
+            {native && (
+              <p className="aiReach">
+                {tr(
+                  "When you save, you let the ones you choose read your mail to help you. ",
+                  "Al guardar, permites que los que elijas lean tu correo para ayudarte. ",
+                ) + aiReach(false, tr)}
+              </p>
+            )}
             <div className="configActions">
               <button
                 className="primary"
@@ -961,7 +983,18 @@ export function AiCenter({
                   {!onMachine && !native && limitField}
                 </details>
               )}
-              {id && !onMachine && (
+              {id && native && !dictation && (
+                <p className="aiReach">
+                  {tr("When you save, you let ", "Al guardar, permites que ") +
+                    names[id] +
+                    tr(
+                      " read your mail to help you. ",
+                      " lea tu correo para ayudarte. ",
+                    ) +
+                    aiReach(onMachine, tr)}
+                </p>
+              )}
+              {id && !onMachine && (!native || dictation) && (
                 <p>
                   {tr(
                     "API usage may incur charges. You approve each transfer.",

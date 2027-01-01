@@ -400,7 +400,6 @@ try {
       await page.locator(".ProseMirror").fill("hola ana como estas");
       await button("Escribir con IA").click();
       await button("Mejorar").click();
-      await button("Autorizar una vez").click();
       await page.locator(".aiPreview").waitFor();
       assert.equal(
         await page.locator(".aiPreview").inputValue(),
