@@ -1,6 +1,6 @@
 import { request as mailRequest } from "./MailConnections";
 import { useReplies } from "./MyReplies";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, type ReactNode } from "react";
 import {
   Sparkles,
   X,
@@ -11,6 +11,7 @@ import {
   Reply,
   MessageCircleQuestion,
   LoaderCircle,
+  CalendarClock,
 } from "lucide-react";
 import { IconButton } from "./ui";
 import { useAi, errorText } from "./AiSession";
@@ -774,6 +775,10 @@ export function ReadingAssistant({
   message,
   tr,
   reply,
+  mode = "full",
+  due,
+  contextBadge,
+  children,
 }: {
   inbox?: string;
   source?: "message" | "document" | "thread";
@@ -781,11 +786,207 @@ export function ReadingAssistant({
   tr: Tr;
   live?: boolean;
   reply: (text: string) => void;
+  mode?: "full" | "top" | "bottom";
+  due?: string;
+  contextBadge?: ReactNode;
+  children?: ReactNode;
 }) {
   const a = useAssistant(tr, true, inbox, undefined, source);
   const [question, type] = useState("");
+  const [askOpen, setAskOpen] = useState(false);
+  const askInput = useRef<HTMLInputElement>(null);
   const first = message.from.split(/[ ,@]/)[0];
   const limit = a.small ? 6000 : 24000;
+  const resultCard = (a.result || a.notice) && (
+    <div className="aiCard">
+      <div className="aiHeading">
+        <Sparkles />
+        <b>
+          {a.result?.task === "summary"
+            ? tr("Summary", "Resumen")
+            : a.result?.task === "ask"
+              ? tr("Answer", "Respuesta")
+              : a.result
+                ? tr("Suggested reply", "Respuesta sugerida")
+                : tr("Assistant", "Asistente")}
+        </b>
+        {a.result && !a.remote && !a.local && (
+          <small>{tr("Without AI", "Sin IA")}</small>
+        )}
+        <IconButton
+          label={tr("Dismiss", "Cerrar sugerencia")}
+          onClick={a.clear}
+        >
+          <X />
+        </IconButton>
+      </div>
+      {a.notice}
+      {a.result && (
+        <>
+          {a.result.cut && (
+            <p role="alert">
+              {tr("The answer was cut.", "La respuesta llegó cortada.")}
+            </p>
+          )}
+          <p className="readerText" dir="auto">
+            {a.result.text}
+          </p>
+          {a.result.task === "reply" && (
+            <button className="link" onClick={() => reply(a.result!.text)}>
+              <Reply />
+              {tr("Edit reply", "Editar respuesta")}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+  if (mode === "top") {
+    return (
+      <section
+        className="readAssist claraTop"
+        aria-label={tr("Clara for this email", "Clara para este correo")}
+      >
+        <div className="aiChips claraBar">
+          <span className="claraTag">
+            <Sparkles size={15} aria-hidden />
+            Clara
+          </span>
+          {contextBadge}
+          <button
+            disabled={a.busy}
+            onClick={() => a.run({ task: "summary", text: message.body })}
+          >
+            <TextQuote size={15} />
+            {tr("Summarize", "Resumir")}
+          </button>
+          <button
+            type="button"
+            className="askToggle"
+            aria-expanded={askOpen}
+            disabled={a.busy}
+            onClick={() => {
+              const next = !askOpen;
+              setAskOpen(next);
+              if (next)
+                requestAnimationFrame(() =>
+                  askInput.current?.focus({ preventScroll: true }),
+                );
+            }}
+          >
+            <MessageCircleQuestion size={15} />
+            {tr("Ask", "Preguntar")}
+          </button>
+          {due && (
+            <span className="dueBadge">
+              <CalendarClock size={14} aria-hidden />
+              {tr("Due", "Vence")} {due}
+            </span>
+          )}
+        </div>
+        {askOpen &&
+          (a.remote || a.local ? (
+            <form
+              className="ideaRow askMail"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (question.trim())
+                  void a.run({
+                    task: "ask",
+                    text: question.trim(),
+                    context: message.body,
+                  });
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setAskOpen(false);
+                }
+              }}
+            >
+              <MessageCircleQuestion size={17} />
+              <input
+                ref={askInput}
+                value={question}
+                maxLength={500}
+                aria-label={tr(
+                  "Ask about this email",
+                  "Preguntar sobre este correo",
+                )}
+                placeholder={
+                  source === "document"
+                    ? tr(
+                        "Ask about this document",
+                        "Pregunta sobre este documento",
+                      )
+                    : source === "thread"
+                      ? tr(
+                          "Ask about this conversation",
+                          "Pregunta sobre esta conversación",
+                        )
+                      : tr("Ask about this email", "Pregunta sobre este correo")
+                }
+                onChange={(e) => type(e.target.value)}
+              />
+              <button type="submit" disabled={a.busy || !question.trim()}>
+                {tr("Send", "Enviar")}
+              </button>
+              <IconButton
+                label={tr("Close question", "Cerrar pregunta")}
+                onClick={() => setAskOpen(false)}
+              >
+                <X />
+              </IconButton>
+            </form>
+          ) : (
+            <p className="askHint" role="status">
+              {tr(
+                "Connect an AI provider in Settings → AI to ask Clara.",
+                "Conecta un proveedor en Ajustes → IA para preguntar a Clara.",
+              )}
+            </p>
+          ))}
+        {(a.remote || a.local) &&
+          message.body.length > limit &&
+          (askOpen || !!a.result || !!a.notice) && (
+            <small className="limitNote">
+              {tr("Only the first ", "Solo se leen los primeros ") +
+                limit.toLocaleString(tr("en", "es")) +
+                tr(" characters are read.", " caracteres.")}
+            </small>
+          )}
+        {resultCard}
+      </section>
+    );
+  }
+  if (mode === "bottom") {
+    return (
+      <section
+        className="readAssist claraBottom"
+        aria-label={tr("Reply with Clara", "Responder con Clara")}
+      >
+        <div className="aiChips claraBar claraReplyBar">
+          <button
+            disabled={a.busy}
+            className="claraReply"
+            onClick={() =>
+              a.run({
+                task: "reply",
+                text: message.body,
+                first,
+                subject: message.subject,
+              })
+            }
+          >
+            <Sparkles size={15} />
+            {tr("Reply with Clara", "Responder con Clara")}
+          </button>
+          {children}
+        </div>
+        {resultCard}
+      </section>
+    );
+  }
   return (
     <section
       className="readAssist"
@@ -863,50 +1064,7 @@ export function ReadingAssistant({
             tr(" characters are read.", " caracteres.")}
         </small>
       )}
-      {(a.result || a.notice) && (
-        <div className="aiCard">
-          <div className="aiHeading">
-            <Sparkles />
-            <b>
-              {a.result?.task === "summary"
-                ? tr("Summary", "Resumen")
-                : a.result?.task === "ask"
-                  ? tr("Answer", "Respuesta")
-                  : a.result
-                    ? tr("Suggested reply", "Respuesta sugerida")
-                    : tr("Assistant", "Asistente")}
-            </b>
-            {a.result && !a.remote && !a.local && (
-              <small>{tr("Without AI", "Sin IA")}</small>
-            )}
-            <IconButton
-              label={tr("Dismiss", "Cerrar sugerencia")}
-              onClick={a.clear}
-            >
-              <X />
-            </IconButton>
-          </div>
-          {a.notice}
-          {a.result && (
-            <>
-              {a.result.cut && (
-                <p role="alert">
-                  {tr("The answer was cut.", "La respuesta llegó cortada.")}
-                </p>
-              )}
-              <p className="readerText" dir="auto">
-                {a.result.text}
-              </p>
-              {a.result.task === "reply" && (
-                <button className="link" onClick={() => reply(a.result!.text)}>
-                  <Reply />
-                  {tr("Edit reply", "Editar respuesta")}
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      )}
+      {resultCard}
     </section>
   );
 }

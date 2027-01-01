@@ -292,81 +292,34 @@ dialog.mailPanel.deleteReview {
   font-size: 13px;
   margin-bottom: 4px;
 }
-/* The review surface keeps the main action and question ahead of templates. */
-.nativeMail .liveReader .readerExtras[open] {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 13px 16px 16px;
-}
-.nativeMail .liveReader .readerExtras > summary {
-  padding: 2px 0 4px;
-}
-.readerExtras > summary svg:last-child {
-  margin-left: auto;
-}
-.readerExtras > summary:after {
-  display: none;
-}
-.nativeMail .liveReader .readerExtras .readAssist {
-  border: none;
-  padding: 0;
-  margin: 0;
-  min-width: 0;
-}
-.nativeMail .liveReader .readerExtras > :is(.ideas, .mailProof) {
-  margin: 10px 0 0;
-  min-width: 0;
-}
-.nativeMail .readerExtras .aiChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.liveReader .readerExtras .readAssist .aiChips button.claraReply {
-  order: -1;
+/* Clara's primary reply button stays clearly highlighted in light and dark themes. */
+.liveReader .readAssist .aiChips button.claraReply {
   background: linear-gradient(115deg, #185eed, #4846d7);
-  color: white;
+  color: #fff;
   border-color: transparent;
-  border-radius: 11px;
+  border-radius: 10px;
+  font-weight: 600;
   box-shadow: 0 4px 10px #155eef1c;
 }
-.liveReader .readerExtras .readAssist .aiChips button.claraReply svg {
+.liveReader .readAssist .aiChips button.claraReply svg {
   color: inherit;
 }
-.liveReader .readerExtras .readAssist .aiChips button.claraReply:enabled:hover {
+.liveReader .readAssist .aiChips button.claraReply:enabled:hover {
   background: #204ad0;
-  color: white;
+  color: #fff;
 }
-.readerExtras .aiChips small {
-  margin-left: auto;
-  color: var(--mid);
+.liveReader .claraTop .aiChips button:not(.link) {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--solid);
+  color: var(--text);
+  font-weight: 550;
 }
-.readerExtras .quickComposer {
-  display: grid;
-  gap: 10px;
-  padding: 4px 6px;
-}
-.readerExtras .quickComposer label {
-  font-size: 12px;
-  color: var(--mid);
-}
-.readerExtras .ideaChoices {
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.readerExtras .ideaChoices button {
-  display: inline-flex;
-  margin: 0;
-  padding: 7px 10px;
-  font-size: 13px;
-}
-.readerExtras .customIdea input {
-  min-width: 0;
-  flex: 1;
-}
-.readerExtras .customIdea button {
-  margin: 0;
+.liveReader .claraTop .aiChips button:not(.link):enabled:hover,
+.liveReader .claraTop .aiChips button.askToggle[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--hover);
 }
 #claraDock .digestHelp summary,
 .digestHelp summary {

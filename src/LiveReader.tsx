@@ -27,7 +27,6 @@ import {
   MailOpen,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Star,
   Trash2,
   ReplyAll,
@@ -154,6 +153,8 @@ export function LiveReader({
       text: string;
     }>(),
     [problem, warn] = useState(""),
+    [threadText, setThreadText] = useState(""),
+    [threadStatus, setThreadStatus] = useState(""),
     [moreMenu, setMoreMenu] = useState<{
       x: number;
       y: number;
@@ -161,6 +162,7 @@ export function LiveReader({
     }>();
   const barRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
+  const topClaraRef = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
   useEffect(
     () => () => {
@@ -228,6 +230,62 @@ export function LiveReader({
     !!body?.html ||
     (senders.length > 0 && !isDraftFolder) ||
     (restore && !!body);
+  const canThread = !!(
+    restore &&
+    !attachment &&
+    !folders.page &&
+    selected.a.kind === "imap" &&
+    related.length > 0 &&
+    body
+  );
+  async function includeThread() {
+    if (!body) return;
+    if (threadText) {
+      setThreadText("");
+      setThreadStatus("");
+      return;
+    }
+    setThreadStatus(tr("Reading conversation…", "Leyendo conversación…"));
+    try {
+      const items = [selected, ...related.slice(0, 7)].sort(
+        (a, b) => (a.date ?? 0) - (b.date ?? 0),
+      );
+      const lines: string[] = [];
+      for (const r of items) {
+        const data =
+          r === selected
+            ? body
+            : await readMailbox<Content>("open", {
+                id: r.a.id,
+                message: r.id,
+                epoch: r.epoch,
+              });
+        lines.push(
+          (r.from + " · " + data.runs.map((t) => t.text).join("")).slice(
+            0,
+            2900,
+          ),
+        );
+      }
+      setThreadText(lines.join("\n"));
+      setThreadStatus(
+        tr(
+          "Conversation loaded. Choose Summarize or Ask.",
+          "Conversación cargada. Pulsa Resumir o Preguntar.",
+        ),
+      );
+      requestAnimationFrame(() =>
+        topClaraRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+        }),
+      );
+    } catch {
+      setThreadStatus(
+        tr("Couldn't read the thread", "No se pudo leer la conversación"),
+      );
+    }
+  }
   const designed = !plain && !!body?.html;
   // A picture that the text already shows is not listed again below.
   const inside = (body?.files ?? []).filter(
@@ -530,27 +588,65 @@ export function LiveReader({
               {formatLabel}
             </button>
           )}
+          {canThread && (
+            <button
+              onClick={() => {
+                closeMenu();
+                void includeThread();
+              }}
+            >
+              <MessagesSquare size={16} />
+              {threadText
+                ? tr("Use only this email", "Usar solo este correo")
+                : tr("Include thread in Clara", "Incluir conversación en Clara")}
+            </button>
+          )}
         </Panel>
       )}
       {inline && composer}
-      {restore && (
+      <div className="mailHeader">
+        <div className="liveSender">
+          <Avatar name={selected.from || "?"} />
+          <div>
+            <b dir="auto">{selected.from}</b>
+            {body?.fromAddress && !selected.from.includes(body.fromAddress) && (
+              <small dir="auto">{body.fromAddress}</small>
+            )}
+            {body?.reply && body.reply !== body.fromAddress && (
+              <small>
+                {tr("Reply to ", "Responder a ")}
+                {body.reply}
+              </small>
+            )}
+          </div>
+          <time>{date(selected.date, true)}</time>
+        </div>
         <h2 dir="auto">{selected.subject || tr("No subject", "Sin asunto")}</h2>
-      )}
-      <div className="liveMeta">
-        <small>
-          <i style={{ background: color(selected.a) }} />
-          {selected.a.address}
-        </small>
-        <small
-          title={tr("Remote images blocked", "Imágenes remotas bloqueadas")}
-        >
-          <Icon name="shield-check" />
-          {tr("Protected view", "Vista protegida")}
-        </small>
+        <div className="liveMeta">
+          {!!body?.to?.length && (
+            <details className="recipientInfo">
+              <summary>
+                {tr("Recipients", "Destinatarios")} ·{" "}
+                {body.to.length + (body.cc?.length ?? 0)}
+              </summary>
+              <p>
+                {tr("To", "Para")} · {body.to.join(", ")}
+              </p>
+              {!!body.cc?.length && <p>Cc · {body.cc.join(", ")}</p>}
+            </details>
+          )}
+          <small>
+            <i style={{ background: color(selected.a) }} />
+            {selected.a.address}
+          </small>
+          <small
+            title={tr("Remote images blocked", "Imágenes remotas bloqueadas")}
+          >
+            <Icon name="shield-check" />
+            {tr("Protected view", "Vista protegida")}
+          </small>
+        </div>
       </div>
-      {!restore && (
-        <h2 dir="auto">{selected.subject || tr("No subject", "Sin asunto")}</h2>
-      )}
       {!!related.length && (
         <details className="conversationList">
           <summary>
@@ -581,34 +677,6 @@ export function LiveReader({
             ))}
         </details>
       )}
-      <div className="liveSender">
-        <Avatar name={selected.from || "?"} />
-        <div>
-          <b dir="auto">{selected.from}</b>
-          {body?.fromAddress && !selected.from.includes(body.fromAddress) && (
-            <small dir="auto">{body.fromAddress}</small>
-          )}
-          {body?.reply && body.reply !== body.fromAddress && (
-            <small>
-              {tr("Reply to ", "Responder a ")}
-              {body.reply}
-            </small>
-          )}
-        </div>
-        <time>{date(selected.date, true)}</time>
-      </div>
-      {!!body?.to?.length && (
-        <details className="recipientInfo">
-          <summary>
-            {tr("Recipients", "Destinatarios")} ·{" "}
-            {body.to.length + (body.cc?.length ?? 0)}
-          </summary>
-          <p>
-            {tr("To", "Para")} · {body.to.join(", ")}
-          </p>
-          {!!body.cc?.length && <p>Cc · {body.cc.join(", ")}</p>}
-        </details>
-      )}
       {loading && (
         <p role="status" className="lateWait">
           {tr("Loading…", "Cargando…")}
@@ -626,6 +694,74 @@ export function LiveReader({
       )}
       {body && (
         <>
+          <div className="claraTopWrap" ref={topClaraRef}>
+            <ReadingAssistant
+              mode="top"
+              live={!restore}
+              key={JSON.stringify([
+                "top",
+                active,
+                attachment?.id ?? "",
+                threadText ? "thread" : "single",
+              ])}
+              inbox={restore ? selected.a.id : undefined}
+              source={
+                attachment ? "document" : threadText ? "thread" : "message"
+              }
+              tr={tr}
+              due={attention.proof?.due || undefined}
+              contextBadge={
+                attachment ? (
+                  <span className="claraContext">
+                    <b>{attachment.name}</b>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        generation.current++;
+                        extract(undefined);
+                        warn("");
+                      }}
+                    >
+                      {tr("Back to email", "Volver al correo")}
+                    </button>
+                  </span>
+                ) : threadText ? (
+                  <span className="claraContext">
+                    <b>{tr("Conversation", "Conversación")}</b>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        setThreadText("");
+                        setThreadStatus("");
+                      }}
+                    >
+                      {tr("This email only", "Solo este correo")}
+                    </button>
+                  </span>
+                ) : undefined
+              }
+              message={{
+                from: selected.from,
+                subject: selected.subject,
+                body: attachment?.text || threadText || bodyText,
+              }}
+              reply={(text) => compose("reply", text)}
+            />
+            {(threadStatus || attention.msg) && (
+              <p className="claraStatus" role="status">
+                {threadStatus || attention.msg}
+              </p>
+            )}
+            {restore && (
+              <Attention
+                from={selected.from}
+                proof={attention.proof}
+                tr={tr}
+              />
+            )}
+          </div>
           {designed ? (
             <MailFrame
               html={body.html!}
@@ -728,144 +864,96 @@ export function LiveReader({
           )}
           {restore &&
             selected.a.kind === "imap" &&
-            body.files
-              .filter((f) => /\.(pdf|txt|csv)$/i.test(f.name))
-              .map((f) => (
-                <button
-                  className="outline"
-                  key={"pdf" + f.id}
-                  onClick={async () => {
-                    const seq = ++generation.current;
-                    warn("");
-                    try {
-                      const result = await request<{ text: string }>(
-                        folders.page ? "folder" : "file",
-                        {
-                          ...(folders.page
-                            ? {
-                                view: folders.page.view,
-                                folder: folders.folder,
-                                kind: "body",
-                              }
-                            : {}),
-                          id: selected.a.id,
-                          message: selected.id,
-                          epoch: selected.epoch,
-                          part: f.id,
-                          extract: true,
-                        },
-                      );
-                      if (seq === generation.current) {
-                        if (!result.text.trim()) throw Error();
-                        extract({ id: f.id, name: f.name, text: result.text });
-                      }
-                    } catch {
-                      if (seq === generation.current)
-                        warn(
-                          tr(
-                            "Use a text PDF or a UTF-8 text file.",
-                            "Usa un PDF con texto o un archivo de texto UTF-8.",
-                          ),
-                        );
-                    }
-                  }}
-                >
-                  {tr("Review", "Revisar")} · {f.name}
-                </button>
-              ))}
-          {attachment && (
-            <p className="sourceBar">
-              <b>{attachment.name}</b>{" "}
-              <button
-                className="outline"
-                onClick={() => {
-                  generation.current++;
-                  extract(undefined);
-                  warn("");
-                }}
-              >
-                {tr("Back to email", "Volver al correo")}
-              </button>
-            </p>
-          )}
-          <details key={attachment?.id} className="readerExtras" open>
-            <summary>
-              <Sparkles size={17} aria-hidden /> Clara{" "}
-              <span>
-                {attachment
-                  ? tr("Selected document", "Documento seleccionado")
-                  : tr("This email", "Este correo")}
-              </span>
-              <ChevronDown size={16} />
-            </summary>{" "}
-            {restore ? (
-              <Attention
-                key={JSON.stringify([active, attachment?.id])}
-                document={!!attachment}
-                tr={tr}
-                id={selected.a.id}
-                uid={uid}
-                from={selected.from}
-                body={attachment?.text || bodyText}
-                state={attention}
-                reply={(text) => compose("reply", text)}
-                conversation={
-                  !attachment &&
-                  !folders.page &&
-                  selected.a.kind === "imap" &&
-                  related.length
-                    ? async () => {
-                        const items = [selected, ...related.slice(0, 7)].sort(
-                          (a, b) => (a.date ?? 0) - (b.date ?? 0),
-                        );
-                        const lines: string[] = [];
-                        for (const r of items) {
-                          const data =
-                            r === selected
-                              ? body
-                              : await readMailbox<Content>("open", {
-                                  id: r.a.id,
-                                  message: r.id,
-                                  epoch: r.epoch,
-                                });
-                          lines.push(
-                            (
-                              r.from +
-                              " · " +
-                              data.runs.map((t) => t.text).join("")
-                            ).slice(0, 2900),
+            body.files.some((f) => /\.(pdf|txt|csv)$/i.test(f.name)) && (
+              <div className="reviewDocs">
+                {body.files
+                  .filter((f) => /\.(pdf|txt|csv)$/i.test(f.name))
+                  .map((f) => (
+                    <button
+                      className="outline"
+                      key={"pdf" + f.id}
+                      onClick={async () => {
+                        const seq = ++generation.current;
+                        warn("");
+                        try {
+                          const result = await request<{ text: string }>(
+                            folders.page ? "folder" : "file",
+                            {
+                              ...(folders.page
+                                ? {
+                                    view: folders.page.view,
+                                    folder: folders.folder,
+                                    kind: "body",
+                                  }
+                                : {}),
+                              id: selected.a.id,
+                              message: selected.id,
+                              epoch: selected.epoch,
+                              part: f.id,
+                              extract: true,
+                            },
                           );
+                          if (seq === generation.current) {
+                            if (!result.text.trim()) throw Error();
+                            setThreadText("");
+                            setThreadStatus("");
+                            extract({
+                              id: f.id,
+                              name: f.name,
+                              text: result.text,
+                            });
+                            requestAnimationFrame(() =>
+                              topClaraRef.current?.scrollIntoView({
+                                behavior: "smooth",
+                                block: "nearest",
+                              }),
+                            );
+                          }
+                        } catch {
+                          if (seq === generation.current)
+                            warn(
+                              tr(
+                                "Use a text PDF or a UTF-8 text file.",
+                                "Usa un PDF con texto o un archivo de texto UTF-8.",
+                              ),
+                            );
                         }
-                        return lines.join("\n");
-                      }
-                    : undefined
-                }
-              />
-            ) : (
-              <ReadingAssistant
-                live
-                key={active}
-                tr={tr}
-                message={{
-                  from: selected.from,
-                  body: body.runs.map((r) => r.text).join(""),
-                }}
-                reply={(text) => compose("reply", text)}
-              />
+                      }}
+                    >
+                      {tr("Review", "Revisar")} · {f.name}
+                    </button>
+                  ))}
+              </div>
             )}
-            {restore && (
-              <ReplyIdeas
-                key={"idea" + active}
-                row={selected}
-                sent={
-                  !!folders.page && ["sent", "drafts"].includes(folders.role)
-                }
-                body={body.runs.map((r) => r.text).join("")}
-                tr={tr}
-                reply={(text, p) => compose("reply", text, p)}
-              />
-            )}
-          </details>
+          <div className="claraBottomWrap">
+            <ReadingAssistant
+              mode="bottom"
+              live={!restore}
+              key={"bottom-" + active}
+              inbox={restore ? selected.a.id : undefined}
+              source="message"
+              tr={tr}
+              message={{
+                from: selected.from,
+                subject: selected.subject,
+                body: bodyText,
+              }}
+              reply={(text) => compose("reply", text)}
+            >
+              {restore && (
+                <ReplyIdeas
+                  key={"idea" + active}
+                  row={selected}
+                  sent={
+                    !!folders.page && ["sent", "drafts"].includes(folders.role)
+                  }
+                  body={bodyText}
+                  tr={tr}
+                  reply={(text, p) => compose("reply", text, p)}
+                />
+              )}
+            </ReadingAssistant>
+          </div>
         </>
       )}
     </>
