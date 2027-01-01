@@ -512,7 +512,7 @@
   min-width: 0;
   gap: 2px;
   margin-inline-start: 4px;
-  padding-inline-start: 6px;
+  padding: 0 0 0 6px;
   border: 0;
   border-inline-start: 1px solid var(--line);
 }
@@ -521,6 +521,67 @@
   align-items: center;
   gap: 2px;
   margin-inline-start: auto;
+}
+.nativeMail .liveReader .readerMoreWrap {
+  position: relative;
+}
+.nativeMail .liveReader .readerMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 244px;
+  max-width: min(300px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--solid);
+  box-shadow:
+    0 12px 32px #0a1f4424,
+    0 2px 6px #0a1f4410;
+}
+.nativeMail .liveReader .readerMenu button,
+.nativeMail .liveReader .readerMenu button.makeFilter,
+.nativeMail .liveReader .readerMenu button.layoutToggle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  align-self: stretch;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: start;
+  white-space: normal;
+}
+.nativeMail .liveReader .readerMenu button:enabled:hover,
+.nativeMail .liveReader .readerMenu button:focus-visible {
+  background: var(--hover);
+  color: var(--text);
+}
+.nativeMail .liveReader .readerMenu button svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--mid);
+}
+.nativeMail .liveReader .readerMenu button[aria-pressed="true"] svg {
+  color: var(--accent);
+}
+.nativeMail .liveReader .readerMenu button span {
+  display: inline;
+  min-width: 0;
 }
 .nativeMail
   .liveReader
@@ -623,25 +684,43 @@
   letter-spacing: -0.025em;
 }
 .nativeMail .liveReader .mailHeader .liveMeta {
+  display: flex;
+  flex-wrap: wrap;
   justify-content: flex-start;
-  align-items: baseline;
+  align-items: center;
   gap: 6px 14px;
   margin: 0;
   color: var(--mid);
   font-size: 12px;
+  line-height: 1.35;
 }
-.nativeMail .liveReader .mailHeader .liveMeta small:last-child {
+.nativeMail .liveReader .mailHeader .liveMeta small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
   padding: 0;
+  line-height: 1.35;
   background: none;
 }
+.nativeMail .liveReader .mailHeader .liveMeta small svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  display: block;
+}
 .nativeMail .liveReader .mailHeader .recipientInfo {
+  display: inline-block;
   margin: 0;
   font-size: 12px;
+  line-height: 1.35;
   color: var(--mid);
 }
 .nativeMail .liveReader .mailHeader .recipientInfo summary {
   cursor: pointer;
   color: var(--mid);
+  line-height: 1.35;
+  padding: 0;
 }
 .nativeMail .liveReader .mailHeader .recipientInfo[open] {
   flex-basis: 100%;

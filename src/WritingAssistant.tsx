@@ -880,7 +880,7 @@ export function ReadingAssistant({
           {due && (
             <span className="dueBadge">
               <CalendarClock size={14} aria-hidden />
-              {tr("Due", "Vence")} {due}
+              {due}
             </span>
           )}
         </div>

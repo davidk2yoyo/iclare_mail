@@ -51,6 +51,38 @@ export function useAttention({
   return { priority, high, togglePriority, proof, hasInvoice, msg, notice };
 }
 
+export function formatDueDate(iso: string, tr: Tr) {
+  const parts = iso.split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return iso;
+  const [year, month, day] = parts;
+  const sameYear = year === new Date().getFullYear();
+  const formatted = new Intl.DateTimeFormat(tr("en-US", "es-ES"), {
+    day: "numeric",
+    month: "short",
+    ...(sameYear ? {} : { year: "numeric" }),
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+  return formatted.replace(/\.$/, "");
+}
+
+export function formatDueBadge(iso: string, tr: Tr) {
+  const label = formatDueDate(iso, tr);
+  return tr("Due " + label, "Vence el " + label);
+}
+
+export function formatAmount(value: string, currency: string, tr: Tr) {
+  const n = Number(value);
+  if (!Number.isFinite(n))
+    return [value, currency].filter(Boolean).join(" ");
+  const opts = {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    useGrouping: "always",
+  } as unknown as Intl.NumberFormatOptions;
+  const formatted = new Intl.NumberFormat(tr("en-US", "es-ES"), opts).format(n);
+  return currency ? formatted + " " + currency : formatted;
+}
+
 /** Invoice amounts and verification card. Shown only when real amounts exist. */
 export function Attention({
   from,
@@ -62,6 +94,15 @@ export function Attention({
   tr: Tr;
 }) {
   if (!proof || (!proof.total && !proof.check && !proof.source)) return null;
+  const localized = {
+    ...proof,
+    total: proof.total ? formatAmount(proof.total, proof.currency, tr) : "",
+    computed: proof.computed
+      ? formatAmount(proof.computed, proof.currency, tr)
+      : undefined,
+    currency: "",
+    due: proof.due ? formatDueDate(proof.due, tr) : "",
+  };
   return (
     <section
       className="mailProof invoiceCard"
@@ -71,7 +112,7 @@ export function Attention({
         <ReceiptText size={16} aria-hidden />
         <strong>{proof.issuer || from}</strong>
       </div>
-      <InvoiceReview tr={tr} proof={proof} />
+      <InvoiceReview tr={tr} proof={localized} />
     </section>
   );
 }

@@ -2,14 +2,13 @@
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { MessagePreview, type AttachedMessage } from "./AttachedMessage";
 import { ReplyIdeas } from "./ReplyIdeas";
-import { Attention, useAttention } from "./Attention";
+import { Attention, formatDueBadge, useAttention } from "./Attention";
 import { Avatar } from "./ui";
 import { SymbolIcon as Icon } from "./Icons";
 import { ReadingAssistant } from "./WritingAssistant";
 import { request, type Account } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import { perform, type Row, type useFolders } from "./MailFolders";
-import { Panel } from "./FolderPicker";
 import { snippetPreview } from "./MailRow";
 import { thread } from "./mail-tools";
 import { readMailbox } from "./mail-read";
@@ -156,12 +155,12 @@ export function LiveReader({
     [threadText, setThreadText] = useState(""),
     [threadStatus, setThreadStatus] = useState(""),
     [moreMenu, setMoreMenu] = useState<{
-      x: number;
-      y: number;
       width: number;
     }>();
   const barRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
+  const moreWrapRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const topClaraRef = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
   useEffect(
@@ -170,6 +169,56 @@ export function LiveReader({
     },
     [],
   );
+  useEffect(() => {
+    if (!moreMenu) return;
+    requestAnimationFrame(() => {
+      menuRef.current
+        ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+        ?.focus({ preventScroll: true });
+    });
+    const onPointerDown = (e: PointerEvent) => {
+      if (!moreWrapRef.current?.contains(e.target as Node))
+        setMoreMenu(undefined);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setMoreMenu(undefined);
+        requestAnimationFrame(() =>
+          moreRef.current?.focus({ preventScroll: true }),
+        );
+        return;
+      }
+      if (e.key === "Tab") {
+        setMoreMenu(undefined);
+        return;
+      }
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+      const items = Array.from(
+        menuRef.current?.querySelectorAll<HTMLButtonElement>(
+          "button:not(:disabled)",
+        ) ?? [],
+      );
+      if (!items.length) return;
+      e.preventDefault();
+      const i = items.indexOf(document.activeElement as HTMLButtonElement);
+      const next =
+        e.key === "Home"
+          ? 0
+          : e.key === "End"
+            ? items.length - 1
+            : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) %
+              items.length;
+      items[next]?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [moreMenu]);
   const bodyText = body
     ? body.runs
         .map((r) => r.text)
@@ -213,17 +262,21 @@ export function LiveReader({
   const formatLabel = plain
     ? tr("Formatted view", "Ver con formato")
     : tr("Plain text", "Texto plano");
-  const closeMenu = () => {
+  const closeMenu = (restoreFocus = false) => {
     setMoreMenu(undefined);
-    requestAnimationFrame(() =>
-      moreRef.current?.focus({ preventScroll: true }),
-    );
+    if (restoreFocus)
+      requestAnimationFrame(() =>
+        moreRef.current?.focus({ preventScroll: true }),
+      );
   };
-  const openMore = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
+  const openMore = () => {
+    if (moreMenu) {
+      closeMenu(true);
+      return;
+    }
     const width =
       barRef.current?.closest(".liveReader")?.clientWidth ?? window.innerWidth;
-    setMoreMenu({ x: Math.max(8, rect.right - 260), y: rect.bottom + 6, width });
+    setMoreMenu({ width });
   };
   const hasMore =
     canAct ||
@@ -369,7 +422,7 @@ export function LiveReader({
           </button>
         )}
         {canAct || (restore && body) ? (
-          <div className="messageActions">
+          <div className="messageActions mailTools">
             {canAct && canArchive && (
               <button
                 title={tr("Archive", "Archivar")}
@@ -454,155 +507,179 @@ export function LiveReader({
         )}
         <div className="readerEnd">
           {hasMore && (
-            <button
-              ref={moreRef}
-              className="readerMore"
-              title={tr("More actions", "Más acciones")}
-              aria-label={tr("More actions", "Más acciones")}
-              aria-haspopup="menu"
-              aria-expanded={!!moreMenu}
-              onClick={openMore}
-            >
-              <MoreHorizontal size={17} />
-            </button>
+            <div className="readerMoreWrap" ref={moreWrapRef}>
+              <button
+                ref={moreRef}
+                type="button"
+                className="readerMore"
+                title={tr("More actions", "Más acciones")}
+                aria-label={tr("More actions", "Más acciones")}
+                aria-haspopup="menu"
+                aria-expanded={!!moreMenu}
+                onClick={openMore}
+              >
+                <MoreHorizontal size={17} />
+              </button>
+              {moreMenu && (
+                <div
+                  ref={menuRef}
+                  role="group"
+                  className="readerMenu"
+                  aria-label={tr("More actions", "Más acciones")}
+                >
+                  {moreMenu.width <= 560 &&
+                    senders.length > 0 &&
+                    !isDraftFolder && (
+                      <>
+                        {canReplyAll && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              closeMenu();
+                              compose("all");
+                            }}
+                          >
+                            <ReplyAll size={16} />
+                            <span>{tr("Reply all", "Responder a todos")}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={!body}
+                          onClick={() => {
+                            closeMenu();
+                            compose("forward");
+                          }}
+                        >
+                          <Forward size={16} />
+                          <span>{tr("Forward", "Reenviar")}</span>
+                        </button>
+                      </>
+                    )}
+                  {moreMenu.width <= 480 && canAct && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMenu();
+                        folders.move([selected]);
+                      }}
+                    >
+                      <FolderInput size={16} />
+                      <span>{tr("Move to…", "Mover a…")}</span>
+                    </button>
+                  )}
+                  {moreMenu.width <= 440 && canAct && (
+                    <button
+                      type="button"
+                      aria-pressed={!!selected.flagged}
+                      onClick={() => {
+                        closeMenu();
+                        perform(folders, [selected], "star", tr);
+                      }}
+                    >
+                      <Star
+                        size={16}
+                        fill={selected.flagged ? "currentColor" : "none"}
+                      />
+                      <span>{starLabel}</span>
+                    </button>
+                  )}
+                  {moreMenu.width <= 440 && restore && body && (
+                    <button
+                      type="button"
+                      aria-pressed={attention.high}
+                      onClick={() => {
+                        closeMenu();
+                        attention.togglePriority();
+                      }}
+                    >
+                      <Flag
+                        size={16}
+                        fill={attention.high ? "currentColor" : "none"}
+                      />
+                      <span>{priorityLabel}</span>
+                    </button>
+                  )}
+                  {canAct && onSnooze && folders.role === "inbox" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMenu();
+                        onSnooze();
+                      }}
+                    >
+                      <Clock size={16} />
+                      <span>{tr("Snooze", "Posponer")}</span>
+                    </button>
+                  )}
+                  {canAct && canJunk && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMenu();
+                        perform(folders, [selected], "junk", tr);
+                      }}
+                    >
+                      <ShieldAlert size={16} />
+                      <span>{tr("Mark as spam", "Marcar como spam")}</span>
+                    </button>
+                  )}
+                  {canAct && onFilter && (
+                    <button
+                      type="button"
+                      className="makeFilter"
+                      onClick={() => {
+                        closeMenu();
+                        onFilter();
+                      }}
+                    >
+                      <FunnelPlus size={16} />
+                      <span>{filterLabel}</span>
+                    </button>
+                  )}
+                  {body?.html && (
+                    <button
+                      type="button"
+                      className="layoutToggle"
+                      onClick={() => {
+                        closeMenu();
+                        plainView(!plain);
+                      }}
+                    >
+                      {plain ? (
+                        <PanelsTopLeft size={16} />
+                      ) : (
+                        <FileText size={16} />
+                      )}
+                      <span>{formatLabel}</span>
+                    </button>
+                  )}
+                  {canThread && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMenu();
+                        void includeThread();
+                      }}
+                    >
+                      <MessagesSquare size={16} />
+                      <span>
+                        {threadText
+                          ? tr("Use only this email", "Usar solo este correo")
+                          : tr(
+                              "Include thread in Clara",
+                              "Incluir conversación en Clara",
+                            )}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           )}
           {viewButton}
         </div>
       </div>
-      {moreMenu && (
-        <Panel
-          cls="messageMenu readerMenu"
-          point={moreMenu}
-          title={tr("More actions", "Más acciones")}
-          close={closeMenu}
-        >
-          {moreMenu.width <= 560 && senders.length > 0 && !isDraftFolder && (
-            <>
-              {canReplyAll && (
-                <button
-                  onClick={() => {
-                    closeMenu();
-                    compose("all");
-                  }}
-                >
-                  <ReplyAll size={16} />
-                  {tr("Reply all", "Responder a todos")}
-                </button>
-              )}
-              <button
-                disabled={!body}
-                onClick={() => {
-                  closeMenu();
-                  compose("forward");
-                }}
-              >
-                <Forward size={16} />
-                {tr("Forward", "Reenviar")}
-              </button>
-            </>
-          )}
-          {moreMenu.width <= 480 && canAct && (
-            <button
-              onClick={() => {
-                closeMenu();
-                folders.move([selected]);
-              }}
-            >
-              <FolderInput size={16} />
-              {tr("Move to…", "Mover a…")}
-            </button>
-          )}
-          {moreMenu.width <= 440 && canAct && (
-            <button
-              aria-pressed={!!selected.flagged}
-              onClick={() => {
-                closeMenu();
-                perform(folders, [selected], "star", tr);
-              }}
-            >
-              <Star
-                size={16}
-                fill={selected.flagged ? "currentColor" : "none"}
-              />
-              {starLabel}
-            </button>
-          )}
-          {moreMenu.width <= 440 && restore && body && (
-            <button
-              aria-pressed={attention.high}
-              onClick={() => {
-                closeMenu();
-                attention.togglePriority();
-              }}
-            >
-              <Flag
-                size={16}
-                fill={attention.high ? "currentColor" : "none"}
-              />
-              {priorityLabel}
-            </button>
-          )}
-          {canAct && onSnooze && folders.role === "inbox" && (
-            <button
-              onClick={() => {
-                closeMenu();
-                onSnooze();
-              }}
-            >
-              <Clock size={16} />
-              {tr("Snooze", "Posponer")}
-            </button>
-          )}
-          {canAct && canJunk && (
-            <button
-              onClick={() => {
-                closeMenu();
-                perform(folders, [selected], "junk", tr);
-              }}
-            >
-              <ShieldAlert size={16} />
-              {tr("Mark as spam", "Marcar como spam")}
-            </button>
-          )}
-          {canAct && onFilter && (
-            <button
-              className="makeFilter"
-              onClick={() => {
-                closeMenu();
-                onFilter();
-              }}
-            >
-              <FunnelPlus size={16} />
-              {filterLabel}
-            </button>
-          )}
-          {body?.html && (
-            <button
-              className="layoutToggle"
-              onClick={() => {
-                closeMenu();
-                plainView(!plain);
-              }}
-            >
-              {plain ? <PanelsTopLeft size={16} /> : <FileText size={16} />}
-              {formatLabel}
-            </button>
-          )}
-          {canThread && (
-            <button
-              onClick={() => {
-                closeMenu();
-                void includeThread();
-              }}
-            >
-              <MessagesSquare size={16} />
-              {threadText
-                ? tr("Use only this email", "Usar solo este correo")
-                : tr("Include thread in Clara", "Incluir conversación en Clara")}
-            </button>
-          )}
-        </Panel>
-      )}
       {inline && composer}
       <div className="mailHeader">
         <div className="liveSender">
@@ -709,7 +786,11 @@ export function LiveReader({
                 attachment ? "document" : threadText ? "thread" : "message"
               }
               tr={tr}
-              due={attention.proof?.due || undefined}
+              due={
+                attention.proof?.due
+                  ? formatDueBadge(attention.proof.due, tr)
+                  : undefined
+              }
               contextBadge={
                 attachment ? (
                   <span className="claraContext">
