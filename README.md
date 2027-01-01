@@ -2,9 +2,13 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
-## Escritorio 0.43.0 · Beta pública
+## Escritorio 0.43.1 · Beta pública
 
-Descarga la [beta 0.43.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.43.0) o selecciona el canal Beta en **Ajustes → Actualizaciones**. Consulta las huellas de los instaladores en `SHA256SUMS.txt`.
+Descarga la [beta 0.43.1 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.43.1) o selecciona el canal Beta en **Ajustes → Actualizaciones**. El instalador de Linux x64 incluye Node.js 24. Puedes instalar el .deb con APT en Ubuntu 22.04, Pop!_OS 22.04 y Ubuntu 24.04.
+
+## Escritorio 0.43.0 · Beta anterior
+
+Descarga la [beta 0.43.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.43.0). Consulta las huellas de los instaladores en `SHA256SUMS.txt`.
 
 Al volver a una bandeja o a Ajustes verás la última información disponible en esa ventana mientras se actualiza. Si pierdes internet, puedes consultar los mensajes que ya se guardaron en el equipo. Para revisar la cobertura de cada cuenta, abre **Ajustes → Correo guardado**. Las cuentas IMAP con sincronización automática se actualizan al recuperar la conexión.
 
