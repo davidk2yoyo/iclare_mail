@@ -8,9 +8,10 @@
 - El panel de Clara se ensancha arrastrando su borde o con un botón, y recuerda el tamaño.
 - Al preguntar a Clara, ves de qué correo habla. Puedes incluir toda la conversación o quitarlo.
 - Las imágenes van dentro del texto: insértalas, pégalas o arrástralas, y elige pequeña, mediana o grande.
+- Descartar un mensaje en su propia ventana siempre borra su borrador. En un equipo lento podía quedarse en Borradores.
 - Al crear una regla desde Clara puedes incluir los correos de otras carpetas, y deshacer devuelve todos los que movió.
 
-## 0.45.0 · En preparación
+## 0.45.0 · Incluida en la beta 0.46.0
 
 - **Mis bloques**, en Automatizaciones: crea un bloque con tu nombre, tu icono y tus palabras. Dices qué debe distinguir Clara, qué resultados hay y qué se hace en cada uno. Hay cinco ejemplos para adaptar: Servicio al cliente, Soporte técnico, Emergencia, Ventas y Avisar a otra app. Se guardan para todas tus cuentas y se prueban con un correo sin enviar nada.
 - Cuatro acciones nuevas: **Responder automáticamente** con un texto fijo, **Reenviar** con sus adjuntos, **Escribir a un compañero** y **Avisar a otra app**, como n8n o Make.

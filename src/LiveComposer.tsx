@@ -187,6 +187,15 @@ export function LiveComposer({
     window.addEventListener("iclare-close", cancel);
     return () => window.removeEventListener("iclare-close", cancel);
   });
+  /** Closing the window first would leave the draft behind. */
+  async function discard() {
+    lock(true);
+    await Promise.race([
+      out.discard(),
+      new Promise((done) => setTimeout(done, 5000)),
+    ]);
+    close();
+  }
   function cancel() {
     if (busy) return;
     if (closing) {
@@ -199,18 +208,15 @@ export function LiveComposer({
     }
     const same = JSON.stringify(form) === JSON.stringify(initial);
     if (blocked || (same && (initial.stored || !initial.written))) {
-      if (blocked || !initial.stored) void out.discard();
-      close();
+      if (blocked || !initial.stored) void discard();
+      else close();
       return;
     }
     if (native) {
       askClose(true);
       return;
     }
-    if (confirm(tr("Discard changes?", "¿Descartar cambios?"))) {
-      void out.discard();
-      close();
-    }
+    if (confirm(tr("Discard changes?", "¿Descartar cambios?"))) void discard();
   }
   async function submit() {
     if (busy || blocked || dictating) return;
@@ -660,10 +666,7 @@ export function LiveComposer({
                 type="button"
                 className="danger"
                 disabled={busy}
-                onClick={() => {
-                  void out.discard();
-                  close();
-                }}
+                onClick={() => void discard()}
               >
                 {tr("Discard", "Descartar")}
               </button>

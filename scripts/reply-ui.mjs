@@ -133,10 +133,19 @@ try {
   assert.equal((await body(three)).trim(), "La primera");
   await open.waitFor();
   assert.notEqual((await body(open)).trim(), "La primera");
+  // A slow computer is still saving when the person discards it.
+  await three.route("**/api/mail/outgoing", async (route) => {
+    await new Promise((r) => setTimeout(r, 700));
+    await route.continue();
+  });
+  await three.locator(".detached .ProseMirror").click();
+  await three.keyboard.type(" y algo más");
+  await three.waitForTimeout(600);
   await shut(three);
   closed = gone(three);
   await named(three, "Descartar").click();
   await closed;
+  assert.ok(!(await kept()).some((text) => text.startsWith("La primera")));
   await named(open, "Cerrar").click();
   await open.waitFor({ state: "detached" });
 
