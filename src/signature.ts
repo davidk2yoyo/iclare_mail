@@ -217,6 +217,27 @@ export function signatureBlock(
   );
 }
 
+const common =
+  "table|tbody|thead|tr|td|th|div|p|br|hr|span|a|b|i|u|s|em|strong|font|img|ul|ol|li|h[1-6]|center|small|big|html|body|meta|style|!--";
+/** Real HTML, not a name followed by its address between angle brackets. */
+export const looksLikeCode = (text: string) =>
+  new RegExp("</?(?:" + common + ")(?:\\s[^<>]*|/)?>|<!--", "i").test(text);
+/** Puts copied code where the cursor was, keeping the words on both sides. */
+export function codeBetween(
+  text: string,
+  from: number,
+  to: number,
+  code: string,
+) {
+  const words = (s: string) =>
+    s
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll("\n", "<br>");
+  return words(text.slice(0, from)) + code + words(text.slice(to));
+}
+
 /** Turns a few lines into a tidy signature: the name stands out, links work. */
 export function plainSignatureHTML(text: string) {
   const [name, ...rest] = text

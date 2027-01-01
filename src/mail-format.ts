@@ -148,12 +148,20 @@ export function formatMail(text: string, input: unknown, signature: string) {
         (list === "bullet" ? "• " : list === "number" ? number + ". " : "") +
         line
           .map((r, i) => {
-            const target = r.link?.replace(/^(?:mailto|tel):/, "");
-            return target &&
-              line[i + 1]?.link !== r.link &&
-              !target.replace(/\/$/, "").endsWith(r.text.trim())
-              ? r.text + " (" + target + ")"
-              : r.text;
+            if (!r.link || line[i + 1]?.link === r.link) return r.text;
+            // The address is written unless the words already say all of it.
+            let label = r.text;
+            for (let j = i - 1; line[j]?.link === r.link; j--)
+              label = line[j].text + label;
+            const target = r.link.replace(/^(?:mailto|tel):/, "");
+            const bare = (s: string) =>
+              s
+                .trim()
+                .replace(/^https?:\/\//i, "")
+                .replace(/\/$/, "");
+            return bare(label) === bare(target)
+              ? r.text
+              : r.text + " (" + target + ")";
           })
           .join("")
       );

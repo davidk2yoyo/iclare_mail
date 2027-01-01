@@ -159,6 +159,26 @@ try {
       },
       [html, text],
     );
+  await field.fill("Ana <ana@example.test>\nver web hoy");
+  await field.evaluate((el) => {
+    const at = el.value.indexOf("web");
+    el.setSelectionRange(at, at + 3);
+    const data = new DataTransfer();
+    data.setData("text/html", '<a href="https://example.test/">web</a>');
+    data.setData("text/plain", "web");
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await drawn.locator('a[href="https://example.test/"]').waitFor();
+  assert.match(
+    await drawn.locator("body").innerText(),
+    /Ana <ana@example\.test>\s+ver web hoy/,
+  );
   await copied(
     "<html><head><style>" +
       "p{color:red}".repeat(6000) +

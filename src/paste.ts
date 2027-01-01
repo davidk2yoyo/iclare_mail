@@ -15,6 +15,8 @@ const skip = new Set(
 );
 const headings: Record<string, string> = { h1: "22", h2: "18", h3: "16" };
 
+/** Larger than this, the plain copy is used whole instead of a piece. */
+export const pasteLimit = 400000;
 /**
  * Turns copied HTML into the runs of the editor. Keeps lists, links, bold,
  * italics, underline, headings, quotes and alignment. Fonts, colors, pictures
@@ -113,8 +115,7 @@ export function pastedLines(html: string): Run[][] {
         gap = true;
     }
   }
-  for (const node of parseDocument(html.slice(0, 400000)).children)
-    walk(node, {}, {}, false);
+  for (const node of parseDocument(html).children) walk(node, {}, {}, false);
   end();
   while (lines.length && !lines.at(-1)!.length) lines.pop();
   return lines;

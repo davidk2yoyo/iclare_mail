@@ -6,7 +6,9 @@ import { isProvider } from "./ai-contract";
 import { request, type Account, type Status } from "./MailConnections";
 import { SignaturePreview } from "./SignaturePreview";
 import {
+  codeBetween,
   logoLimit,
+  looksLikeCode,
   maxPictures,
   picturesLimit,
   places,
@@ -127,8 +129,7 @@ export function SignatureEditor({
       }
     }
     if (missing) report(tooLarge);
-    draw((old) => ({ ...old, pictures }));
-    return code;
+    return { code, pictures };
   }
   const inside = async (src: string) => {
     const found = /^data:(image\/[a-z]+);base64,([A-Za-z0-9+/=\s]+)$/i.exec(
@@ -139,17 +140,23 @@ export function SignatureEditor({
       type: found[1],
     });
   };
-  function place(snippet: string, before = value, from = 0, to = 0) {
-    const next = before.slice(0, from) + snippet + before.slice(to);
-    if (next.length > signatureLimit) {
+  /** Nothing changes unless all of it fits. */
+  function fits(next: string) {
+    const ok =
+      next.length <= signatureLimit &&
+      signatureMarkup(next).text.length <= 1500;
+    if (!ok)
       report(
         tr(
           "That signature is too long. Copy only the signature, without the message.",
           "Esa firma es demasiado larga. Copia solo la firma, sin el mensaje.",
         ),
       );
-      return;
-    }
+    return ok;
+  }
+  function place(snippet: string, before = value, from = 0, to = 0) {
+    const next = before.slice(0, from) + snippet + before.slice(to);
+    if (!fits(next)) return;
     edit(next);
     suggest("");
     requestAnimationFrame(() => {
@@ -164,7 +171,7 @@ export function SignatureEditor({
   function paste(e: ClipboardEvent<HTMLTextAreaElement>) {
     const text = e.clipboardData.getData("text/plain");
     const rich = e.clipboardData.getData("text/html");
-    const code = /<\/?[a-z][^<>]*>/i.test(text)
+    const code = looksLikeCode(text)
       ? text
       : /<(?:table|img)\b|<a\b[^>]*\bhref/i.test(rich)
         ? rich
@@ -172,13 +179,18 @@ export function SignatureEditor({
     if (!code) return;
     e.preventDefault();
     const { selectionStart: from, selectionEnd: to } = e.currentTarget;
-    const before = html ? value : "";
     void work(
       async () => {
         const held = await embed(code, inside);
-        const clean = signatureMarkup(held, webPicture).html;
-        if (!html) format(true);
-        place(clean, before, html ? from : 0, html ? to : 0);
+        const clean = signatureMarkup(held.code, webPicture).html;
+        const next = html
+          ? value.slice(0, from) + clean + value.slice(to)
+          : codeBetween(value, from, to, clean);
+        if (!fits(next)) return;
+        draw((old) => ({ ...old, pictures: held.pictures }));
+        edit(next);
+        format(true);
+        suggest("");
       },
       tr("Could not paste the signature.", "No se pudo pegar la firma."),
     );
@@ -198,7 +210,8 @@ export function SignatureEditor({
           const data = pictures[wanted.indexOf(src)];
           return data ? inside(data) : undefined;
         });
-        edit(next);
+        draw((old) => ({ ...old, pictures: next.pictures }));
+        edit(next.code);
         if (pictures.some((p) => !p))
           report(
             tr(

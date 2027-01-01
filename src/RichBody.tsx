@@ -39,7 +39,7 @@ import {
 } from "./mail-format";
 import { Undo2, Redo2, RemoveFormatting } from "lucide-react";
 import { IconButton } from "./ui";
-import { pastedLines } from "./paste";
+import { pastedLines, pasteLimit } from "./paste";
 import type { Run, Content } from "./core";
 import "prosemirror-view/style/prosemirror.css";
 
@@ -461,13 +461,19 @@ export function WritingArea({
           e.preventDefault();
           const text = e.clipboardData?.getData("text/plain");
           const html = e.clipboardData?.getData("text/html");
-          const lines = html ? pastedLines(html) : [];
+          let lines: Run[][] = [];
+          try {
+            if (html && (!text || html.length <= pasteLimit))
+              lines = pastedLines(html);
+          } catch {
+            /* Too tangled to follow. The plain copy has all the words. */
+          }
           const runs = lines.flat();
           if (
             runs.length &&
             runs.length < 3000 &&
             lines.length < 2500 &&
-            runs.some((run) => Object.keys(run).length > 1)
+            (!text || runs.some((run) => Object.keys(run).length > 1))
           ) {
             const pasted = doc(lines).content;
             const { $from, from, to } = v.state.selection;
@@ -478,7 +484,10 @@ export function WritingArea({
             v.dispatch(tx.scrollIntoView());
             return true;
           }
-          if (text) v.pasteText(text);
+          const words =
+            text ||
+            lines.map((l) => l.map((run) => run.text).join("")).join("\n");
+          if (words) v.pasteText(words);
           return true;
         },
         drop(_, e) {

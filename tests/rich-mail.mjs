@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { formatMail, mailLink } from "../src/mail-format.ts";
-import { pastedLines } from "../src/paste.ts";
+import { pastedLines, pasteLimit } from "../src/paste.ts";
 
 const body = (lines) =>
   lines.map((line) => line.map((run) => run.text).join("")).join("\n");
@@ -36,6 +36,27 @@ test("Lists, quotes, alignment and links leave as HTML and as readable text", ()
     text,
     "Hola\n• Uno\n• Dos\n1. Primero\n2. \n> Cita\nMira la web (https://example.test/a?b=1&c=2)",
   );
+});
+test("The address of a link is only left out when the words say all of it", () => {
+  const text = (...runs) => formatMail(body([runs]), [runs], "").text;
+  const link = "https://example.test/plan";
+  assert.equal(text({ text: "plan", link }), "plan (" + link + ")");
+  assert.equal(text({ text: "example.test/plan", link }), "example.test/plan");
+  assert.equal(
+    text({ text: "example.test/", link }, { text: "plan", bold: true, link }),
+    "example.test/plan",
+  );
+  const mail = "mailto:ana@example.test";
+  assert.equal(text({ text: "test", link: mail }), "test (ana@example.test)");
+  assert.equal(
+    text({ text: "ana@example.test", link: mail }),
+    "ana@example.test",
+  );
+});
+test("Copied paragraphs are never cut, however long they are", () => {
+  const long = "<p>" + "palabra ".repeat(60000) + "</p><p>final</p>";
+  assert.ok(long.length > pasteLimit);
+  assert.equal(pastedLines(long).at(-1)[0].text, "final");
 });
 test("Plain messages keep the text they always had", () => {
   assert.equal(

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addSignature, saveSignature } from "../server/mail/signature.mjs";
 import {
+  codeBetween,
+  looksLikeCode,
   plainSignatureHTML,
   signatureMarkup,
   webPicture,
@@ -85,6 +87,21 @@ test("A few lines become a tidy signature that reads back the same", () => {
     signatureMarkup(signatureMarkup(html).html).html,
     signatureMarkup(html).html,
   );
+});
+test("Pasting a link keeps the words around it, and an address is not code", () => {
+  assert.ok(!looksLikeCode("Ana <ana@example.test>"));
+  assert.ok(!looksLikeCode("Ana <a@example.test> 3 < 4 > 2"));
+  for (const code of ["<b>Ana</b>", '<a href="x">y</a>', "a<br/>b", "<TABLE>"])
+    assert.ok(looksLikeCode(code), code);
+  const text = "Ana <ana@example.test>\nver web hoy";
+  const from = text.indexOf("web");
+  const html = codeBetween(
+    text,
+    from,
+    from + 3,
+    '<a href="https://x.test">web</a>',
+  );
+  assert.equal(signatureMarkup(html).text, text);
 });
 test("While editing, pictures on the web stay in the code but never in a message", () => {
   const code =
