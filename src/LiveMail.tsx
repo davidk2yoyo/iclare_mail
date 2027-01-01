@@ -60,6 +60,7 @@ import { MailboxAi, type Tr } from "./AiSession";
 import { SymbolIcon as Icon } from "./Icons";
 import { Avatar } from "./ui";
 import { request, type Account, type Header } from "./MailConnections";
+import { keepLetter, letter, place } from "./memory";
 import { openDraft } from "./DraftWindow";
 import { LiveComposer, type Draft } from "./LiveComposer";
 import type { sample } from "./live-sample";
@@ -302,12 +303,15 @@ function Mailbox({
     if (chosen && sessionStorage.getItem("mail.openAutomation") === chosen)
       sessionStorage.removeItem("mail.openAutomation");
   }, [chosen]);
-  const [launch, start] = useState({ text: "", n: 0 });
+  const [launch, start] = useState({ text: "", n: 0, fresh: false });
+  /** The Command Center shows the conversation in all its space. */
+  const [centre, fill] = useState(false);
   const [preset, template] = useState<Flow>();
   const view = owner ? space : "mail";
   const outside = view !== "mail";
   const hasRail = !!owner || accounts.some((a) => restore && a.kind === "imap");
   function go(next: Space) {
+    fill(false);
     if (next !== "mail") {
       clear();
       folders.home();
@@ -606,8 +610,18 @@ function Mailbox({
     go("mail");
     const attachment = part && body?.files.find((file) => file.id === part);
     const pop = row.a.kind === "pop";
+    const source =
+      folders.page ?? folders.multi?.pages.find((p) => p.id === row.a.id);
+    const where = place(
+      row.a.id,
+      (!inboxOnly && source?.folder) || "INBOX",
+      row.epoch,
+      row.id,
+    );
+    const near = part || !restore ? undefined : letter(where);
     if (
       pop &&
+      !near &&
       !confirm(
         tr(
           "POP3 retrieves the entire message with attachments (up to 8 MiB) for each request. Continue?",
@@ -617,14 +631,28 @@ function Mailbox({
     )
       return;
     const seq = ++generation.current;
-    const source =
-      folders.page ?? folders.multi?.pages.find((p) => p.id === row.a.id);
     if (!part) {
       pick(key(row));
       show(undefined);
     }
     warn("");
     note("");
+    const seen = () => {
+      if (
+        row.unread &&
+        (!inboxOnly || !folders.page) &&
+        restore &&
+        row.a.kind === "imap" &&
+        localStorage.autoRead !== "off"
+      )
+        folders.edit([row], "read", {}, true);
+    };
+    if (near) {
+      wait(false);
+      show(near);
+      seen();
+      return;
+    }
     wait(true);
     try {
       const args = {
@@ -652,15 +680,9 @@ function Mailbox({
               : preview?.rows.find((r) => r.id === row.id);
         if (seq === generation.current) {
           show(data);
-          if (
-            row.unread &&
-            (!inboxOnly || !folders.page) &&
-            restore &&
-            row.a.kind === "imap" &&
-            localStorage.autoRead !== "off"
-          )
-            folders.edit([row], "read", {}, true);
+          seen();
         }
+        if (data && restore) keepLetter(where, data);
       } else if (previewEml) {
         const params = { ...args, preview: "eml" };
         const value = source
@@ -726,6 +748,26 @@ function Mailbox({
       if (seq === generation.current) wait(false);
     }
   }
+  /** A picture attached to the message and shown in its text. */
+  async function insidePicture(row: Row, part: string) {
+    const source =
+      folders.page ?? folders.multi?.pages.find((p) => p.id === row.a.id);
+    const args = {
+      id: row.a.id,
+      message: row.id,
+      epoch: row.epoch,
+      part,
+    };
+    const file = source
+      ? await readMailbox<{ data: string }>("folder", {
+          ...args,
+          view: source.view,
+          folder: source.folder,
+          kind: "body",
+        })
+      : await request<{ data: string }>("file", args);
+    return file.data;
+  }
   const [sought, seek] = useState("");
   useEffect(() => {
     const row = sought && list.find((m) => key(m) === sought);
@@ -751,26 +793,157 @@ function Mailbox({
       return true;
     },
   );
-  function compose(
-    request?: "reply" | "forward" | "all" | "draft",
+  const openingCompose = useRef(false);
+  function afterCompose(status?: string) {
+    if (status) note(status);
+    if (
+      status &&
+      folders.page &&
+      folders.role === "drafts" &&
+      /^(Sent|Enviado)/i.test(status)
+    ) {
+      void folders.visit(
+        folders.folder,
+        folders.page.filters,
+        undefined,
+        folders.page.id,
+      );
+      folders.recount(folders.page.id, 300);
+    }
+  }
+  async function compose(
+    kind?: "reply" | "forward" | "all" | "draft",
     suggested = "",
     profile?: string,
   ) {
-    const saved = request === "draft";
-    const mode = saved ? undefined : request;
+    if (openingCompose.current) return;
+    const saved = kind === "draft";
+    const mode = saved ? undefined : kind;
     if (!senders.length) {
       note(
         tr(
-          "Enable SMTP in account setup to send mail.",
-          "Habilita SMTP en Ajustes → Cuentas para enviar correo.",
+          "Set up sending in Settings → Accounts to send mail.",
+          "Falta configurar el envío en Ajustes → Cuentas.",
         ),
       );
       return;
     }
-    const origin = request ? selected?.a : account;
+    const origin = kind ? selected?.a : account;
     const sender =
-      senders.find((s) => s.address === origin?.address) ??
-      (!origin && senders.length === 1 ? senders[0] : undefined);
+      senders.find(
+        (s) => s.address.toLowerCase() === origin?.address.toLowerCase(),
+      ) ?? (!origin && senders.length === 1 ? senders[0] : undefined);
+    if (kind && origin && !sender) {
+      note(
+        tr(
+          "Set up sending for " + origin.address + " in Settings → Accounts.",
+          "Falta configurar el envío para " +
+            origin.address +
+            " en Ajustes → Cuentas.",
+        ),
+      );
+      return;
+    }
+    const composeId = crypto.randomUUID().replaceAll("-", "");
+    let attachments: { name: string; data: string }[] | undefined;
+    let bcc = "";
+    let draftSource: string | undefined;
+    openingCompose.current = true;
+    try {
+      if (
+        saved &&
+        selected &&
+        body &&
+        folders.page &&
+        folders.role === "drafts"
+      ) {
+        note(tr("Opening draft…", "Abriendo borrador…"));
+        const resumed = await readMailbox<{
+          bcc?: string[];
+          attachments?: { name: string; data: string }[];
+          draftSource?: string;
+        }>("folder", {
+          kind: "resume",
+          id: selected.a.id,
+          folder: folders.page.folder,
+          view: folders.page.view,
+          epoch: selected.epoch,
+          message: selected.id,
+          composeId,
+        });
+        bcc = (resumed.bcc ?? []).join(", ");
+        attachments = resumed.attachments?.length
+          ? resumed.attachments
+          : undefined;
+        draftSource = resumed.draftSource;
+        note("");
+      } else if (
+        mode === "forward" &&
+        selected &&
+        body &&
+        body.files.length > 0 &&
+        // Only the installed app can send attachments.
+        restore
+      ) {
+        const pop = selected.a.kind === "pop";
+        if (
+          pop &&
+          !confirm(
+            tr(
+              "POP3 retrieves the entire message with attachments (up to 8 MiB) to forward it. Continue?",
+              "POP3 descarga el mensaje completo con adjuntos (hasta 8 MiB) para reenviarlo. ¿Continuar?",
+            ),
+          )
+        )
+          return;
+        note(tr("Loading attachments…", "Cargando adjuntos…"));
+        const sourcePage =
+          folders.page ??
+          folders.multi?.pages.find((p) => p.id === selected.a.id);
+        try {
+          const forwarded = sourcePage
+            ? await readMailbox<{
+                attachments?: { name: string; data: string }[];
+              }>("folder", {
+                kind: "forward",
+                id: selected.a.id,
+                folder: sourcePage.folder,
+                view: sourcePage.view,
+                epoch: selected.epoch,
+                message: selected.id,
+              })
+            : await request<{
+                attachments?: { name: string; data: string }[];
+              }>("file", {
+                kind: "forward",
+                id: selected.a.id,
+                epoch: selected.epoch,
+                message: selected.id,
+                ...(pop ? { retrieve: true } : {}),
+              });
+          attachments = forwarded.attachments?.length
+            ? forwarded.attachments
+            : undefined;
+          note("");
+        } catch (e) {
+          note(reason(e, tr));
+          if (
+            !confirm(
+              tr(
+                "Could not load the original attachments. Forward without them?",
+                "No se pudieron cargar los adjuntos originales. ¿Reenviar sin adjuntos?",
+              ),
+            )
+          )
+            return;
+        }
+      }
+    } catch (e) {
+      note(reason(e, tr));
+      return;
+    } finally {
+      openingCompose.current = false;
+    }
     const context =
       (mode === "reply" || mode === "all") && body && selected
         ? (
@@ -781,12 +954,14 @@ function Mailbox({
         : undefined;
     const initial: Draft = {
       // Each message has its own identity. A new one never reuses open fields.
-      composeId: crypto.randomUUID().replaceAll("-", ""),
+      composeId,
       inbox: origin?.id ?? single?.id,
       account: origin?.address ?? single?.address,
       contact: selected?.from,
       profile,
       mode,
+      ...(attachments ? { attachments } : {}),
+      ...(draftSource ? { draftSource } : {}),
       ...(context
         ? {
             quote: context.slice(0, 4001),
@@ -807,7 +982,7 @@ function Mailbox({
         : mode === "all"
           ? copies.join(", ")
           : "",
-      bcc: "",
+      bcc,
       subject: mode
         ? (
             (mode === "forward"
@@ -862,7 +1037,7 @@ function Mailbox({
               "No se pudo abrir la ventana. Vuelve a intentarlo.",
             ),
           ),
-        note,
+        afterCompose,
       )
     )
       return;
@@ -901,7 +1076,7 @@ function Mailbox({
                   () => {
                     write(v);
                   },
-                  note,
+                  afterCompose,
                 )
               )
                 write(undefined);
@@ -911,21 +1086,28 @@ function Mailbox({
       close={(s) => {
         original(undefined);
         write(undefined);
-        if (s) note(s);
+        afterCompose(s);
       }}
     />
   );
-  const docked = desk && !minimized && accounts.length > 0;
+  const spread =
+    centre && view === "home" && desk && !minimized && !!owner && !!nav;
+  const docked = desk && !minimized && accounts.length > 0 && !spread;
   const toggleClara = () => {
     if (!restore) {
       agent(true);
       return;
     }
     if (!owner) return;
-    if (!desk) {
-      start((v) => ({ text: "", n: v.n + 1 }));
-      workspace(true);
+    if (spread) {
+      minimize(true);
+      return;
     }
+    if (!desk) {
+      fill(view === "home");
+      start((v) => ({ text: "", n: v.n + 1, fresh: false }));
+      workspace(true);
+    } else if (!docked) fill(view === "home");
     minimize(docked);
     if (minimized && desk)
       requestAnimationFrame(() =>
@@ -954,23 +1136,30 @@ function Mailbox({
   const [options, setOptions] = useState(false);
   const [drawer, setDrawer] = useState(false),
     [compact, setCompact] = useState(
-      () => matchMedia("(max-width: 1439px)").matches,
+      () => matchMedia("(max-width: 1599px)").matches,
+    ),
+    [medium, setMedium] = useState(
+      () => matchMedia("(max-width: 1139px)").matches,
     ),
     [narrow, setNarrow] = useState(
       () => matchMedia("(max-width: 1080px)").matches,
     );
   useEffect(() => {
     const media = matchMedia("(max-width: 1080px)");
-    const small = matchMedia("(max-width: 1439px)");
+    const mid = matchMedia("(max-width: 1139px)");
+    const small = matchMedia("(max-width: 1599px)");
     const listener = () => {
       setCompact(small.matches);
+      setMedium(mid.matches);
       setNarrow(media.matches);
       setDrawer(false);
     };
     media.addEventListener("change", listener);
+    mid.addEventListener("change", listener);
     small.addEventListener("change", listener);
     return () => {
       small.removeEventListener("change", listener);
+      mid.removeEventListener("change", listener);
       media.removeEventListener("change", listener);
     };
   }, []);
@@ -1107,6 +1296,7 @@ function Mailbox({
     },
   };
   const railDrawer = narrow || (docked && compact);
+  const claraSingle = docked && medium;
   const railInline = hasRail && !railDrawer && !folded;
   const composeButton = (
     <button className="primary" id="liveWrite" onClick={() => compose()}>
@@ -1160,8 +1350,8 @@ function Mailbox({
     />
   );
   useEffect(() => {
-    if (!selected || narrow) expand(false);
-  }, [!!selected, narrow]);
+    if (!selected || narrow || claraSingle) expand(false);
+  }, [!!selected, narrow, claraSingle]);
   useEffect(() => setOptions(false), [scope]);
   const reading = expanded && !!selected && !narrow;
   useEffect(() => {
@@ -1372,13 +1562,14 @@ function Mailbox({
               tr={tr}
               open={(v) => {
                 if (
+                  v.readOnly ||
                   !openDraft(
                     { initial: v, accounts: senders },
                     () =>
                       note(
                         tr("Reopen the draft", "Vuelve a abrir el borrador"),
                       ),
-                    note,
+                    afterCompose,
                   )
                 )
                   write(v);
@@ -1551,7 +1742,13 @@ function Mailbox({
           </button>
         </div>
       )}
-      <div className={"mailSplit" + (docked ? " hasClara" : "")}>
+      <div
+        className={
+          "mailSplit" +
+          (docked ? " hasClara" : "") +
+          (spread ? " claraSpread" + (railInline ? "" : " noRail") : "")
+        }
+      >
         {local && !saved ? (
           <div className="liveEmpty" role="status">
             <img width="52" src="/brand/inbox.svg" alt="" />
@@ -1589,6 +1786,7 @@ function Mailbox({
               (hasRail && (narrow || (!railDrawer && !folded))
                 ? " withRail"
                 : "") +
+              (claraSingle ? " claraSingle" : "") +
               (reading ? " focusReader" : "")
             }
           >
@@ -1604,7 +1802,7 @@ function Mailbox({
                       {rail}
                     </Panel>
                   ))}
-            {outside && nav ? (
+            {spread ? null : outside && nav ? (
               view === "home" ? (
                 <CommandCenter
                   {...nav}
@@ -1615,10 +1813,19 @@ function Mailbox({
                     void load(r, undefined, true);
                   }}
                   ask={(text) => {
-                    start((v) => ({ text, n: v.n + 1 }));
+                    start((v) => ({ text, n: v.n + 1, fresh: true }));
+                    fill(true);
                     workspace(true);
                     minimize(false);
                   }}
+                  resume={
+                    desk
+                      ? () => {
+                          fill(true);
+                          minimize(false);
+                        }
+                      : undefined
+                  }
                   create={(p) => {
                     go("automation");
                     template(p);
@@ -1661,7 +1868,7 @@ function Mailbox({
                           view === "activity" ? 2 : view === "approval" ? 1 : 0
                         }
                         chat={(text) => {
-                          start((v) => ({ text, n: v.n + 1 }));
+                          start((v) => ({ text, n: v.n + 1, fresh: false }));
                           workspace(true);
                           minimize(false);
                         }}
@@ -2172,28 +2379,32 @@ function Mailbox({
                                   )
                               : undefined
                           }
+                          part={
+                            local && selected.a.kind !== "pop"
+                              ? (part) => insidePicture(selected, part)
+                              : undefined
+                          }
                           previewFile={
                             local
                               ? (part, onOpen) =>
                                   void load(selected, part, false, onOpen)
                               : undefined
                           }
-                          actions={
-                            folders.on &&
-                            selected.a.kind === "imap" && (
-                              <div className="messageActions">
-                                <MailTools
-                                  state={folders}
-                                  rows={[selected]}
-                                  tr={tr}
-                                  snooze={() => schedule(true)}
-                                />
-                                {makeFilter(selected, true)}
-                              </div>
-                            )
+                          canAct={folders.on && selected.a.kind === "imap"}
+                          onSnooze={() => schedule(true)}
+                          onFilter={() =>
+                            filterFor({
+                              initial: selected.a.id,
+                              sender:
+                                selected.sender ||
+                                (selected.from.includes("@")
+                                  ? selected.from
+                                  : ""),
+                            })
                           }
                           viewButton={
                             !narrow &&
+                            !claraSingle &&
                             restore && (
                               <button
                                 className="wideRead"
@@ -2243,8 +2454,10 @@ function Mailbox({
         )}
         {desk && !!owner && (
           <AgentDesk
-            key={owner.id + "." + launch.n}
-            seed={launch.text}
+            key={owner.id}
+            launch={launch}
+            spread={spread}
+            aside={() => go("mail")}
             {...deskProps}
           />
         )}

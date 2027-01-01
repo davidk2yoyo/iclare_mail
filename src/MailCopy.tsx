@@ -58,6 +58,10 @@ export function useMailCopy(
   const [state, set] = useState<CopyState | undefined>(() =>
     on ? memory.copy() : undefined,
   );
+  // A change shows at once, so the next screen also starts from it.
+  useEffect(() => {
+    if (on && state) memory.saveCopy(state, memory.generation);
+  }, [on, state]);
   const seen = useRef<{ place: string; stamp?: number }>({ place: "" });
   const repaint = useRef(changed);
   repaint.current = changed;
@@ -240,7 +244,9 @@ export function CopySettings({ tr }: { tr: Tr }) {
         </p>
       </header>
       {!state ? (
-        <p role="status">{tr("Loading…", "Cargando…")}</p>
+        <p role="status" className="lateWait">
+          {tr("Loading…", "Cargando…")}
+        </p>
       ) : (
         <>
           <label className="settingRow">
@@ -322,8 +328,8 @@ export function CopySettings({ tr }: { tr: Tr }) {
               <b>{tr("Download from", "Descargar desde")}</b>
               <small>
                 {tr(
-                  "Older mail stays available. It is saved when you open it.",
-                  "Lo más antiguo sigue disponible y se guarda al abrirlo.",
+                  "From the beginning, everything opens at once. If you choose less, older mail is saved when you open it.",
+                  "Con «El principio» todo se abre al instante. Si eliges menos, lo más antiguo se guarda al abrirlo.",
                 )}
               </small>
             </span>

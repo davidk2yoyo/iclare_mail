@@ -334,8 +334,8 @@ try {
   };
   await input.fill("Mira en mis notas qué acordé con Ricardo y escríbele");
   await input.press("Enter");
-  await desk.getByText(/También las herramientas que conectaste/).waitFor();
-  await button("Permitir en esta conversación", desk).click();
+  await desk.getByText(/las herramientas que conectes/).waitFor();
+  await button("Permitir", desk).click();
   await desk.getByText("¿Usar Mis notas · Buscar notas?").waitFor();
   assert.match(await desk.locator(".chatAsk").innerText(), /words: Ricardo/);
   assert.equal(notes.called, undefined);

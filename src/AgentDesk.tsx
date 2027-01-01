@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-import { useState } from "react";
-import { X, Minus, Sparkles, Settings } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Minus,
+  PanelRight,
+  Settings,
+  Sparkles,
+  X,
+} from "lucide-react";
 import type { Account, Header } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import { MailChat } from "./MailChat";
@@ -8,7 +15,6 @@ import { Studio } from "./Flows";
 import type { AiPart } from "./AiCenter";
 import "./desk.css";
 type Props = {
-  seed?: string;
   tr: Tr;
   accounts: Account[];
   rows: (Header & { a: Account; epoch: string })[];
@@ -26,24 +32,42 @@ type Props = {
   /** Opens the AI settings, the only place where they are changed. */
   settings: (part?: AiPart) => void;
 };
+type Handed = { text: string; fresh?: boolean };
 export function AgentDesk(
-  props: Props & { minimize: () => void; minimized: boolean },
+  props: Props & {
+    minimize: () => void;
+    minimized: boolean;
+    /** Text from another part of the app. A new number is a new request. */
+    launch?: { text: string; n: number; fresh?: boolean };
+    /** In the Command Center it takes all the space instead of one side. */
+    spread?: boolean;
+    /** Moves the same conversation beside the mail. */
+    aside?: () => void;
+  },
 ) {
-  const { tr: t, close, accounts } = props;
+  const { tr: t, close, accounts, launch, spread } = props;
   const [id, pick] = useState(props.initial || accounts[0].id);
   const [mode, view] = useState<"chat" | "agents">("chat");
   // Text handed from one side to the other. The key starts it only once.
-  const [handed, hand] = useState<{ text: string; n: number } | undefined>(
-    props.seed ? { text: props.seed, n: 1 } : undefined,
+  const [handed, hand] = useState<Handed | undefined>(
+    launch?.text ? { ...launch } : undefined,
   );
+  const served = useRef(launch?.n);
+  useEffect(() => {
+    if (!launch || launch.n === served.current) return;
+    served.current = launch.n;
+    if (!launch.text) return;
+    hand({ ...launch });
+    view("chat");
+  }, [launch?.n]);
   const pass = (to: "chat" | "agents", text: string) => {
-    hand((h) => ({ text, n: (h?.n ?? 0) + 1 }));
+    hand({ text });
     view(to);
   };
   return (
     <aside
       id="claraDock"
-      className="mailAgent desk"
+      className={"mailAgent desk" + (spread ? " spread" : "")}
       aria-label="Clara"
       hidden={props.minimized}
       onKeyDown={(e) => {
@@ -59,8 +83,27 @@ export function AgentDesk(
     >
       <div>
         <div className="agentHeading">
+          {spread && (
+            <button
+              className="backCentre"
+              aria-label={t("Back to Command Center", "Volver al Centro")}
+              title={t("Back to Command Center", "Volver al Centro")}
+              onClick={props.minimize}
+            >
+              <ArrowLeft />
+            </button>
+          )}
           <Sparkles />
           <h2>Clara</h2>
+          {spread && (
+            <button
+              aria-label={t("Place beside my mail", "Poner junto al correo")}
+              title={t("Place beside my mail", "Poner junto al correo")}
+              onClick={props.aside}
+            >
+              <PanelRight />
+            </button>
+          )}
           <button
             aria-label={t("AI settings", "Ajustes de IA")}
             title={t("AI settings", "Ajustes de IA")}
@@ -68,13 +111,15 @@ export function AgentDesk(
           >
             <Settings />
           </button>
-          <button
-            aria-label={t("Minimize Clara", "Minimizar Clara")}
-            title={t("Minimize Clara", "Minimizar Clara")}
-            onClick={props.minimize}
-          >
-            <Minus />
-          </button>
+          {!spread && (
+            <button
+              aria-label={t("Minimize Clara", "Minimizar Clara")}
+              title={t("Minimize Clara", "Minimizar Clara")}
+              onClick={props.minimize}
+            >
+              <Minus />
+            </button>
+          )}
           <button
             aria-label={t("Close", "Cerrar")}
             title={t("Close Clara", "Cerrar Clara")}
@@ -101,14 +146,13 @@ export function AgentDesk(
         </div>
         {mode === "chat" ? (
           <MailChat
-            key={handed?.n ?? 0}
             tr={t}
             rows={props.rows.filter((r) => r.a.id === id)}
             open={props.open}
             mailbox={accounts.find((a) => a.id === id)!}
             changed={props.changed}
             filters={props.filters}
-            initial={handed?.text}
+            handed={handed}
             automate={(text) => pass("agents", text)}
             settings={props.settings}
           />
@@ -132,7 +176,7 @@ export function AgentDesk(
             </label>
             {accounts.find((a) => a.id === id)?.kind === "imap" && (
               <Studio
-                key={id + (handed?.n ?? "")}
+                key={id + (handed?.text ?? "")}
                 {...props}
                 id={id}
                 wish={handed?.text}

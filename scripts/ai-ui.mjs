@@ -12,6 +12,8 @@ import { imapServer } from "../tests/helpers/imap.mjs";
 import { gateway, fake } from "../tests/helpers/gateway.mjs";
 import { answers, letter, nebius } from "../tests/helpers/nebius.mjs";
 import { aiRequest, automationAi } from "../server/api.ts";
+import { chatArchive } from "../server/mail/chats.mjs";
+import { checkpoints } from "../server/mail/cache.mjs";
 import { defaults } from "../src/ai-contract.ts";
 
 const address = "alex@example.test",
@@ -79,7 +81,11 @@ const mail = mailGateway(
   undefined,
   socket,
   undefined,
-  automationAi(env, "alice", provider.send),
+  {
+    ...automationAi(env, "alice", provider.send),
+    // The same check the installed app makes before each request.
+    guard: (allowed) => (env.allowed = allowed),
+  },
 );
 for (const kind of ["imap", "smtp"]) {
   const body = JSON.stringify({
@@ -128,6 +134,34 @@ const browser = await chromium.launch({
       : undefined),
 });
 const failures = [];
+// Conversations go to a real encrypted store, as with a remembered account.
+// It starts with the single record that older versions kept.
+const vault = checkpoints();
+let owner;
+const chats = async (b) => {
+  // Reading from a slow disk must not change what the person sees.
+  if (b.op === "get") await new Promise((r) => setTimeout(r, 400));
+  if (!owner) {
+    owner = b.id;
+    vault.writeFeature(
+      "chat",
+      owner,
+      Array.from({ length: 60 }, (_, i) => ({
+        key: crypto.randomUUID(),
+        at: Date.now() - (i + 1) * 86400000,
+        turns: [
+          { who: "user", text: "Consulta antigua " + (i + 1) },
+          { who: "ai", text: i === 47 ? "El código es cigüeña." : "Listo." },
+        ],
+      })),
+    );
+  }
+  try {
+    return Response.json(chatArchive(vault, b));
+  } catch (e) {
+    return Response.json({ error: e.message }, { status: 400 });
+  }
+};
 let page;
 try {
   page = await browser.newPage({
@@ -152,11 +186,20 @@ try {
       headers,
       body: body ?? undefined,
     });
-    const res = url.pathname.startsWith("/api/mail/")
-      ? await mail.request(req)
-      : url.pathname.startsWith("/api/ai/")
-        ? await aiRequest(req, env, "alice", provider.send)
-        : await worker.fetch(req, env);
+    let res =
+      url.pathname === "/api/mail/chats"
+        ? await chats(r.postDataJSON())
+        : url.pathname.startsWith("/api/mail/")
+          ? await mail.request(req)
+          : url.pathname.startsWith("/api/ai/")
+            ? await aiRequest(req, env, "alice", provider.send)
+            : await worker.fetch(req, env);
+    if (url.pathname === "/api/mail/inbox" && res.ok) {
+      const inbox = await res.json();
+      for (const a of inbox.accounts ?? [])
+        if (a.kind === "imap") a.remember = true;
+      res = Response.json(inbox);
+    }
     await route.fulfill({
       status: res.status,
       headers: Object.fromEntries(res.headers),
@@ -174,7 +217,6 @@ try {
       timeout: 30000,
     });
   };
-  const allow = () => button("Autorizar una vez").click();
   const text = () => page.locator(".aiPreview").inputValue();
   const wait = (value) =>
     page.waitForFunction(
@@ -189,7 +231,8 @@ try {
     hasText: "Registro privado 781",
   });
   await archived.click();
-  await page.locator(".liveReader .makeFilter").click();
+  await page.locator(".liveReader .readerMore").click();
+  await page.locator(".readerMenu .makeFilter").click();
   await page.locator(".pickFilterFolder").click();
   await page
     .locator(".destination .pickerList")
@@ -204,21 +247,30 @@ try {
   assert.equal(imap.boxes.get("ArchivoPersonal").messages.length, 1);
   assert.equal(provider.calls.length, 0);
   await page.locator(".liveRows").getByText("Contrato").first().click();
-  await page.locator(".readAssist").waitFor();
+  await page.locator(".claraTop").waitFor();
 
   // Reading: summary, a question, and a suggested reply.
+  const consent = page.locator("dialog.aiConsent");
   await button("Resumir").click();
-  await allow();
+  await consent.getByText(/¿Permitir que Nebius/).waitFor();
+  assert.equal(provider.calls.length, 0);
+  await shot("permiso");
+  // Saying no sends nothing and explains why.
+  await button("Ahora no").click();
+  await page.getByText(/no tiene permiso para leer tu correo/).waitFor();
+  assert.equal(provider.calls.length, 0);
+  await button("Reintentar").click();
+  await button("Permitir").click();
+  // From here on nothing asks again, in any function.
   await page.getByText(answers.summary, { exact: true }).waitFor();
   await shot("resumen");
-  await page.getByLabel("Preguntar sobre este correo").fill("¿Para cuándo?");
   await button("Preguntar").click();
-  await allow();
+  await page.getByLabel("Preguntar sobre este correo").fill("¿Para cuándo?");
+  await page.locator(".askMail button[type='submit']").click();
   await page.getByText(answers.ask, { exact: true }).waitFor();
   await button("Responder con Clara").click();
-  await allow();
   await page
-    .locator(".readAssist .readerText")
+    .locator(".claraBottom .readerText")
     .getByText(/firmado/)
     .waitFor();
 
@@ -232,7 +284,6 @@ try {
     ),
   );
   await button("Escribir la respuesta").click();
-  await allow();
   await wait(answers.reply);
   await shot("respuesta");
   // Changes on the suggestion do not ask again.
@@ -267,7 +318,6 @@ try {
     ["Asunto", "subject"],
   ]) {
     await button(name).click();
-    await allow();
     await wait(answers[task]);
     if (task === "polish") {
       assert.ok(await page.locator(".aiMarks mark").count());
@@ -276,31 +326,26 @@ try {
     await button("Volver").click();
   }
   await page.getByLabel("Traducir mi texto").selectOption("en");
-  await allow();
   await wait(answers.translate);
   await button("Volver").click();
   // Text that needs nothing is good news, not an error.
   await body.fill(answers.polish);
   await button("Escribir con IA").waitFor();
   await button("Mejorar").click();
-  await allow();
   await page.getByText(/Tu texto ya está bien/).waitFor();
   assert.equal(await page.locator(".aiCard [role=alert]").count(), 0);
   // A model that spends everything thinking is explained, and can be retried.
   script = () => ({ text: "", finish: "length" });
   await button("Acortar").click();
-  await allow();
   await page.getByText(/gastó todo su espacio pensando/).waitFor();
   await shot("error");
   script = () => ({});
   await button("Reintentar").click();
-  await allow();
   await wait(answers.shorten);
   // Stop leaves the message untouched.
   await button("Volver").click();
   script = () => ({ wait: 1500 });
   await button("Formal").click();
-  await allow();
   await button("Detener").click();
   script = () => ({});
   assert.match(await body.innerText(), /¿Cómo estás\?/);
@@ -437,25 +482,39 @@ try {
     await page.keyboard.press("Enter");
   };
   let before = provider.calls.length;
+  await page.evaluate(() =>
+    fetch("/api/mail/permissions", {
+      method: "POST",
+      headers: {
+        "x-iclare": "1",
+        "x-iclare-approve": "once",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ op: "reset" }),
+    }),
+  );
+  // The shortcuts ask too, not only the written messages.
+  await chat.getByRole("button", { name: /^Cargados \d/ }).click();
+  await chat.getByText(/¿Permitir que Nebius/).waitFor();
+  await button("Ahora no").click();
+  await chat.locator(".chatAsk").waitFor({ state: "detached" });
+  assert.equal(provider.calls.length, before);
   await say("¿Qué hay en mi correo?");
   await chat.getByText(/¿Permitir que Nebius/).waitFor();
   assert.equal(provider.calls.length, before);
   await shot("chat-permiso");
-  await button("Permitir en esta conversación").click();
-  await chat.getByText("¿Leer " + inbox + " correos?").waitFor();
-  await chat.getByText(/3 solicitudes con coste, hasta 6/).waitFor();
-  assert.equal(provider.calls.length, before + 1);
-  await button("Leerlos").click();
+  // Saying no sends nothing.
+  await button("Ahora no").click();
+  await chat.locator(".chatAsk").waitFor({ state: "detached" });
+  assert.equal(provider.calls.length, before);
+  // One yes is enough: nothing else is asked, not even for an overview.
+  await say("¿Qué hay en mi correo?");
+  await button("Permitir").click();
   // One batch fails. The rest is shown and only the missing part is repeated.
   await chat.getByText(/correos no se pudieron resumir/).waitFor();
   const partly = await chat.locator(".chatMail").count();
   assert.ok(partly > 0 && partly < inbox);
   await button("Reintentar").click();
-  await chat
-    .getByText(/1 solicitud con coste|solicitud/)
-    .last()
-    .waitFor();
-  await button("Leerlos").click();
   await chat.getByText(inbox + " correos · Cargados").waitFor();
   assert.equal(provider.calls.filter((c) => c.task === "digest").length, 4);
   const full = chat.locator(".chatTurn").last();
@@ -501,9 +560,9 @@ try {
   await page.setViewportSize({ width: 1280, height: 860 });
   // The same overview again costs nothing.
   before = provider.calls.length;
-  await chat.getByRole("button", { name: /^Cargados/ }).click();
+  await chat.getByRole("button", { name: /^Cargados \d/ }).click();
   await page.waitForFunction(
-    () => document.querySelectorAll('.chatTurn[data-who="user"]').length === 2,
+    () => document.querySelectorAll('.chatTurn[data-who="user"]').length === 4,
   );
   assert.equal(provider.calls.length, before);
   await say("solo los de Luis");
@@ -594,13 +653,72 @@ try {
     .click();
   assert.equal(await chat.locator(".chatTurn").count(), 0);
   await chat.getByRole("button", { name: "Historial", exact: true }).click();
-  await shot("historial");
-  await chat
-    .locator(".pastTalks > div")
-    .nth(1)
-    .getByRole("button")
+  const past = chat.locator(".pastTalks");
+  // The sixty older ones came along, and the list grows on request.
+  assert.equal(await past.locator("> div").count(), 40);
+  await past.getByRole("button", { name: /^Ver más · 21/ }).click();
+  assert.equal(await past.locator("> div").count(), 61);
+  await shot("historial-largo");
+  // Words that only appear inside a conversation that was never opened.
+  await past.getByLabel("Buscar conversaciones").fill("ciguena");
+  await past.getByText("El código es cigüeña.").waitFor();
+  assert.equal(await past.locator("> div").count(), 1);
+  await past.getByRole("button", { name: /^Consulta antigua 48/ }).click();
+  // The same words are in the list, so wait for the conversation itself.
+  await chat.locator(".chatTurn").getByText("El código es cigüeña.").waitFor();
+  assert.equal(await chat.locator(".chatTurn").count(), 2);
+  await chat.getByRole("button", { name: "Historial", exact: true }).click();
+  await past
+    .getByRole("button", { name: "Eliminar conversación Consulta antigua 60" })
+    .or(past.getByRole("button", { name: /^Ver más/ }))
     .first()
     .click();
+  await past
+    .getByRole("button", { name: "Eliminar conversación Consulta antigua 60" })
+    .click();
+  await past
+    .getByRole("button", { name: /^Cambiar nombre de/ })
+    .first()
+    .click();
+  await past.getByLabel("Nombre de la conversación").fill("Boletines de enero");
+  await past.getByRole("button", { name: "Guardar", exact: true }).click();
+  await past.getByRole("button", { name: "Fijar Boletines de enero" }).click();
+  await past
+    .getByRole("button", { name: "Soltar Boletines de enero" })
+    .waitFor();
+  await past.getByLabel("Buscar conversaciones").fill("zzz");
+  await past.getByText("No hay conversaciones con esas palabras.").waitFor();
+  await past.getByLabel("Buscar conversaciones").fill("BOLETINES");
+  await shot("historial");
+  await past.locator("> div").first().getByRole("button").first().click();
+  assert.equal(await chat.locator(".chatTurn").count(), turns);
+  // Another window deletes the conversation that is open in this one.
+  const inStore = (op, extra) =>
+    chatArchive(vault, { id: owner, op, ...extra });
+  const lost = inStore("list").items.find(
+    (c) => c.title === "Consulta antigua 2",
+  );
+  await chat.getByRole("button", { name: "Historial", exact: true }).click();
+  await past.getByRole("button", { name: /^Consulta antigua 2 / }).click();
+  await chat.getByText("Listo.", { exact: true }).waitFor();
+  inStore("remove", { key: lost.key, rev: lost.rev });
+  await say("sigo aquí");
+  await chat.locator(".chatApart").waitFor();
+  assert.ok(!inStore("list").items.some((c) => c.key === lost.key));
+  await shot("historial-conflicto");
+  await chat.getByRole("button", { name: "Guardar esta copia aparte" }).click();
+  await chat.locator(".chatApart").waitFor({ state: "detached" });
+  let copy;
+  for (let i = 0; i < 40 && !copy; i++) {
+    copy = inStore("list").items.find((c) => c.title === "Consulta antigua 2");
+    if (!copy) await page.waitForTimeout(50);
+  }
+  assert.ok(copy && copy.key !== lost.key);
+  assert.ok(
+    inStore("get", { key: copy.key }).turns.some((x) => x.text === "sigo aquí"),
+  );
+  await chat.getByRole("button", { name: "Historial", exact: true }).click();
+  await past.getByRole("button", { name: /^Boletines de enero/ }).click();
   assert.equal(await chat.locator(".chatTurn").count(), turns);
   // Everything that can be configured is in one place, one click away.
   await button("Ajustes de IA").click();
@@ -610,8 +728,8 @@ try {
   await rail.getByText("Clara", { exact: true }).click();
   await center.getByText("Lo hace directamente").click();
   await rail.getByText("Organiza directamente").waitFor();
-  await button("Volver a preguntarme").click();
-  await center.getByText(/volverá a preguntar/).waitFor();
+  await button("Retirar permiso").click();
+  await center.getByText(/ya no lee tu correo/).waitFor();
   await shot("ajustes-clara");
   await rail.getByText("Avanzado", { exact: true }).click();
   await shot("ajustes-avanzado");
@@ -662,8 +780,12 @@ try {
   assert.ok(await chat.isVisible());
   // Stop leaves the conversation usable.
   script = () => ({ wait: 1500 });
+  // The permission was taken back, so it asks once more before sending.
+  const held = provider.calls.length;
   await say("espera");
-  await button("Permitir en esta conversación").click();
+  await chat.locator(".chatAsk").waitFor();
+  assert.equal(provider.calls.length, held);
+  await button("Permitir").click();
   await button("Detener").click();
   await chat.locator(".chatWork").waitFor({ state: "detached" });
   assert.equal(await chat.locator(".chatProblem").count(), 0);
@@ -703,6 +825,76 @@ try {
   // Settings: the self-test runs every feature with fictional text.
   await page.reload();
   await page.locator(".liveRows").waitFor();
+  // After starting again, the whole conversation is still there.
+  const stored = chatArchive(vault, { id: owner, op: "list" }).items;
+  assert.ok(!stored.some((c) => c.title === "Consulta antigua 60"));
+  const mine = stored.find((c) => c.title === "Boletines de enero");
+  assert.ok(mine.pinned && mine.count > turns);
+  await button("Clara").click();
+  await chat.getByRole("button", { name: "Historial", exact: true }).click();
+  await chat
+    .locator(".pastTalks > div")
+    .first()
+    .getByRole("button", { name: /^Boletines de enero/ })
+    .click();
+  await chat.locator(".chatTurn").first().waitFor();
+  assert.equal(await chat.locator(".chatTurn").count(), mine.count);
+  // What was saved is text. Nothing in it can be pressed again.
+  assert.equal(await chat.locator(".chatPlan, .chatDraft").count(), 0);
+  // The overview kept its summaries, not only how many there were.
+  await chat
+    .getByText(/Por responder/)
+    .first()
+    .waitFor();
+  await shot("historial-abierto");
+  await desk.getByRole("button", { name: "Cerrar", exact: true }).click();
+  // The Command Center keeps the conversation in all its space.
+  const home = page.locator(".spacePrompt textarea");
+  const centre = page.getByRole("button", { name: "Centro de comandos" });
+  await centre.click();
+  script = () => ({ wait: 1200 });
+  await home.fill("¿Qué pide Ana?");
+  await page.keyboard.press("Enter");
+  const stage = page.locator("#claraDock.spread");
+  await stage.locator(".chatWork").waitFor();
+  assert.equal(await home.count(), 0);
+  // A new question there is a new conversation.
+  assert.equal(await stage.locator(".chatTurn").count(), 1);
+  const room = await stage.boundingBox();
+  assert.ok(room.width > 900 && room.height > 700, JSON.stringify(room));
+  await shot("centro-trabajando");
+  // Opening mail moves it aside and Clara goes on with the same answer.
+  const asked = provider.calls.length;
+  await stage.getByRole("button", { name: "Poner junto al correo" }).click();
+  await page.locator(".liveRow").first().click();
+  await chat.getByText("Ana pide el contrato.").waitFor();
+  assert.equal(await stage.count(), 0);
+  assert.equal(await chat.locator(".chatTurn").count(), 2);
+  assert.ok(provider.calls.length - asked <= 1);
+  await page.locator(".liveReader").waitFor();
+  await shot("centro-al-lado");
+  // Back in the Center the same conversation can go on.
+  script = () => ({});
+  await button("Carpetas").click();
+  await centre.click();
+  await home.waitFor();
+  await shot("centro-seguir");
+  await button("Seguir la conversación").click();
+  await stage.getByText("Ana pide el contrato.").waitFor();
+  await say("¿Y algo más?");
+  await stage.locator(".chatTurn").nth(3).waitFor();
+  await shot("centro-chat");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot("centro-movil");
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await button("Volver al Centro").click();
+  await home.waitFor();
+  await centre.click();
   await button("Ajustes").click();
   await button("IA").click();
   script = (task) => (task === "summary" ? { status: 503 } : {});

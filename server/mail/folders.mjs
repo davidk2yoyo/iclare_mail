@@ -351,11 +351,24 @@ async function manageFolder(client, op) {
 const roleFolder = { archive: "Archive", trash: "Trash", junk: "Junk" };
 export async function folderOperation(client, op) {
   if (op.kind === "folders") return listFolders(client);
+  // Display roles may be guessed from localized names. Never use a guess
+  // to move a draft automatically, even if the path still exists.
+  if (op.kind === "draftTarget") {
+    const listed = (await client.list()).filter(
+      (f) => !has(f, "\\noselect") && !has(f, "\\nonexistent"),
+    );
+    const trash = listed.filter((f) => has(f, "\\trash"));
+    check(
+      trash.length === 1 &&
+        listed.some((f) => f.path === op.folder && has(f, "\\drafts")),
+    );
+    return trash[0].path;
+  }
   if (op.kind === "counts") return countFolders(client, op.paths);
   if (op.kind === "marks") return folderMarks(client, op.paths);
   if (["create", "rename", "remove"].includes(op.kind))
     return manageFolder(client, op);
-  if (op.kind === "body")
+  if (["body", "resume", "forward"].includes(op.kind))
     return (await import("./content.mjs")).imapContent(client, op);
   const write = ["edit", "seen", "empty"].includes(op.kind);
   const box = await client.mailboxOpen(op.folder, { readOnly: !write });
@@ -551,7 +564,7 @@ export function folderService(socket, cache, history, copy) {
     return view;
   }
   /** What is already on this device. Never waits for the server. */
-  function near(b) {
+  async function near(b) {
     const { id, kind } = b,
       folder = b.folder ?? "INBOX";
     if (kind === "folders") return copy.folders(id) ?? { missing: true };
@@ -559,11 +572,16 @@ export function folderService(socket, cache, history, copy) {
     const filters = b.filters ?? {};
     validateFilters(filters);
     if (kind === "matches")
-      return { found: !!copy.page(id, folder, { filters })?.rows.length };
+      return {
+        found: !!(await copy.find(id, folder, { filters }))?.rows.length,
+      };
     if (b.before) check(/^[1-9]\d{0,9}$/.test(b.before));
     const { complete, ...page } =
-      copy.page(id, folder, { filters, before: b.before, epoch: b.epoch }) ??
-      {};
+      (await copy.find(id, folder, {
+        filters,
+        before: b.before,
+        epoch: b.epoch,
+      })) ?? {};
     if (!page.rows || (b.before && !complete)) return { missing: true };
     return { ...adopt(id, folder, filters, page), local: true };
   }
@@ -734,7 +752,10 @@ export function folderService(socket, cache, history, copy) {
         ["text", "person", "subject", "body"].some((k) => filters[k])
       ) {
         // The copy also finds words written without their accents.
-        const near = copy?.page(id, folder, { filters, epoch: data.epoch });
+        const near = await copy?.find(id, folder, {
+          filters,
+          epoch: data.epoch,
+        });
         const have = new Set(data.rows.map((m) => m.id));
         const extra = (near?.rows ?? [])
           .filter((m) => !have.has(m.id))
@@ -779,6 +800,14 @@ export function folderService(socket, cache, history, copy) {
       if (!["trash", "junk"].includes(current?.role) || !page.newest)
         throw Error("invalid");
       return call({ kind, folder, epoch: b.epoch, upto: page.newest });
+    }
+    if (kind === "resume" || kind === "forward") {
+      check(
+        (kind === "forward" || current?.role === "drafts") &&
+          b.part === undefined &&
+          page.rows.some((m) => m.id === b.message),
+      );
+      return call({ kind, folder, message: b.message, epoch: b.epoch });
     }
     if (kind === "body") {
       check(page.rows.some((m) => m.id === b.message));
@@ -845,5 +874,23 @@ export function folderService(socket, cache, history, copy) {
     );
     return { undo: op && !b.automatic ? key : undefined, target };
   }
-  return { run, near, drop };
+  // Internal only. Never accept a target or a list of UIDs from a compose form.
+  async function retireDraft(a, { folder, epoch, message }) {
+    const target = await socket(a, null, {
+      folderOp: true,
+      kind: "draftTarget",
+      folder,
+    });
+    check(target && target !== folder);
+    await socket(a, null, {
+      folderOp: true,
+      kind: "edit",
+      folder,
+      epoch,
+      ids: [message],
+      target,
+      strict: true,
+    });
+  }
+  return { run, near, drop, retireDraft };
 }

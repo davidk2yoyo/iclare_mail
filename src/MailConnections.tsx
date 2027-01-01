@@ -1,15 +1,11 @@
 import { memory, preferred } from "./desktop-memory";
-import { SignaturePreview } from "./SignaturePreview";
-import {
-  logoLimit,
-  plainSignatureHTML,
-  signatureLimit,
-  signatureMarkup,
-  type SignatureStyle,
-} from "./signature";
+import { SignatureEditor } from "./SignatureEditor";
+import type { SignatureStyle } from "./signature";
 import { clearChats } from "./MailChat";
 import { MailboxLogo, MailboxMark } from "./MailboxLogo";
 import { useState, useEffect, useRef } from "react";
+import { forgetAccount } from "./memory";
+import { inTurn, urgency } from "./turns";
 import { Brand, SymbolIcon as Icon } from "./Icons";
 import { names, isProvider } from "./ai-contract";
 import {
@@ -102,7 +98,13 @@ type Sync = Status & {
 };
 let sequence = 0;
 let readingStatus: { generation: number; result: Promise<unknown> } | undefined;
-export function request<T>(
+/** Work nobody waits for takes turns, so a click always finds a free connection. */
+export const request = <T,>(
+  route: string,
+  body?: unknown,
+  signal?: AbortSignal,
+) => inTurn(urgency(route, body), () => send<T>(route, body, signal));
+function send<T>(
   route: string,
   body?: unknown,
   signal?: AbortSignal,
@@ -143,6 +145,7 @@ async function fetchMail<T>(
   });
   const value = await response.json();
   if (!response.ok) throw Error(value.error);
+  if (route === "disconnect") forgetAccount((body as { id: string }).id);
   if (
     read ||
     ["disconnect", "keep", "signature", "sync-preference"].includes(route) ||
@@ -150,8 +153,10 @@ async function fetchMail<T>(
   )
     return memory.accept(value, order, before, !read) as T;
   if (route === "copy") {
-    if ((body as { op?: string })?.op === "clear") memory.clearCopy();
-    else memory.saveCopy(value, before);
+    // A plain check may answer after a change. useMailCopy keeps what it shows.
+    const op = (body as { op?: string })?.op;
+    if (op === "clear") memory.clearCopy();
+    else if (op) memory.saveCopy(value, before);
   }
   if (route === "contacts" || route === "replies" || route === "filters") {
     const { id, op } = body as { id: string; op?: string };
@@ -271,10 +276,7 @@ export function MailConnections({
             if (initialSelection.current) {
               initialSelection.current = false;
               const first =
-                status.accounts.find(
-                  (a) => a.id === localStorage.getItem("mail.active"),
-                ) ??
-                status.accounts.find((a) => a.kind !== "smtp") ??
+                preferred(status.accounts.filter((a) => a.kind !== "smtp")) ??
                 status.accounts[0];
               if (first) reset(first.kind, first.id);
             }
@@ -352,8 +354,8 @@ export function MailConnections({
       type === "disconnect" &&
       !confirm(
         tr(
-          "Remove this connection and its saved credentials from this device? Other connections will stay active.",
-          "¿Eliminar esta conexión y sus credenciales guardadas de este equipo? Las demás conexiones seguirán activas.",
+          "Remove this connection from this device? Its saved credentials and its conversations with Clara are deleted too. Other connections will stay active.",
+          "¿Eliminar esta conexión de este equipo? También se borran sus credenciales guardadas y sus conversaciones con Clara. Las demás conexiones seguirán activas.",
         ),
       )
     )
@@ -769,8 +771,8 @@ export function MailConnections({
                       )
                     : native && !web && !smtp
                       ? tr(
-                          "Your mail stays on its server. This computer keeps an encrypted copy so it opens instantly.",
-                          "Tu correo sigue en su servidor. Este PC guarda una copia cifrada para abrirlo al instante.",
+                          "Mail stays on your server with an encrypted local copy on this PC.",
+                          "Tu correo sigue en su servidor, con una copia cifrada en este equipo.",
                         )
                       : description[kind]}{" "}
                 {!smtp &&
@@ -941,7 +943,7 @@ export function MailConnections({
                     : account.id
                 }
               >
-                <SignatureSettings
+                <SignatureEditor
                   key={(smtp ? account : sender!).id}
                   account={smtp ? account : sender!}
                   tr={tr}
@@ -1185,302 +1187,5 @@ export function MailConnections({
         )}
       </div>
     </section>
-  );
-}
-
-function SignatureSettings({
-  account,
-  tr,
-  saved,
-}: {
-  account: Account;
-  tr: Tr;
-  saved: (s: Status) => void;
-}) {
-  const [html, format] = useState(!!account.signatureStyle?.html);
-  const [value, edit] = useState(
-    account.signatureStyle?.html || account.signature || "",
-  );
-  const [logo, setLogo] = useState(account.signatureStyle?.logo);
-  const editor = useRef<HTMLTextAreaElement>(null);
-  function insert(tag: "strong" | "em" | "br") {
-    const field = editor.current;
-    if (!field) return;
-    const { selectionStart: start, selectionEnd: end } = field;
-    const snippet =
-      tag === "br"
-        ? "<br>"
-        : "<" + tag + ">" + value.slice(start, end) + "</" + tag + ">";
-    if (value.length + snippet.length - (end - start) > signatureLimit) return;
-    edit(value.slice(0, start) + snippet + value.slice(end));
-    requestAnimationFrame(() => {
-      field.focus();
-      const point =
-        tag !== "br" && start === end
-          ? start + tag.length + 2
-          : start + snippet.length;
-      field.setSelectionRange(point, point);
-    });
-  }
-  const plain = html ? signatureMarkup(value).text : value.trim();
-  const content = html ? value : plainSignatureHTML(value.trim());
-  const original = account.signatureStyle?.html || account.signature || "";
-  async function chooseLogo(file?: File) {
-    if (!file) return;
-    report("");
-    wait(true);
-    let image: ImageBitmap | undefined;
-    try {
-      if (
-        !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
-        file.size > 2097152
-      )
-        throw Error();
-      image = await createImageBitmap(file);
-      const ratio = Math.min(1, 360 / image.width, 180 / image.height);
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(image.width * ratio));
-      canvas.height = Math.max(1, Math.round(image.height * ratio));
-      canvas
-        .getContext("2d")!
-        .drawImage(image, 0, 0, canvas.width, canvas.height);
-      const encoded = canvas.toDataURL("image/png").split(",")[1];
-      if (!encoded || encoded.length > logoLimit) throw Error();
-      setLogo(encoded);
-    } catch {
-      report(
-        tr(
-          "Choose a smaller PNG, JPEG or WebP logo.",
-          "Elige un logo PNG, JPEG o WebP más pequeño.",
-        ),
-      );
-    } finally {
-      image?.close();
-      wait(false);
-    }
-  }
-  const { profile, invoke } = useAi();
-  const [idea, suggest] = useState("");
-  async function improve() {
-    if (!profile || !isProvider(profile.writer)) {
-      report(
-        tr(
-          "Choose a writing model in AI settings first.",
-          "Elige primero un modelo de escritura en Ajustes → IA.",
-        ),
-      );
-      return;
-    }
-    const provider = profile.writer;
-    if (
-      !confirm(
-        tr(
-          "Share only this signature with ",
-          "¿Compartir solo esta firma con ",
-        ) +
-          names[provider] +
-          " · " +
-          profile.models[provider] +
-          "?",
-      )
-    )
-      return;
-    wait(true);
-    report("");
-    suggest("");
-    try {
-      const next = (
-        await invoke("write", {
-          task: "signature",
-          language: tr("en", "es") as "en" | "es",
-          text: plain,
-        })
-      ).trim();
-      if (!next || next.length > 1500) throw Error("large");
-      suggest(next);
-    } catch (e) {
-      report(errorText(e, tr));
-    } finally {
-      wait(false);
-    }
-  }
-  const [status, report] = useState("");
-  const [busy, wait] = useState(false);
-  async function save() {
-    wait(true);
-    try {
-      const response = await request<Status>("signature", {
-        id: account.id,
-        signature: plain,
-        style:
-          (html || logo) && (plain || logo) ? { html: content, logo } : null,
-      });
-      const current = response.accounts.find((a) => a.id === account.id);
-      saved(response);
-      format(!!current?.signatureStyle?.html);
-      edit(current?.signatureStyle?.html || current?.signature || "");
-      report(
-        plain || logo
-          ? tr("Signature saved.", "Firma guardada.")
-          : tr("Signature removed.", "Firma eliminada."),
-      );
-    } catch {
-      report(
-        tr("Could not save the signature.", "No se pudo guardar la firma."),
-      );
-    } finally {
-      wait(false);
-    }
-  }
-  return (
-    <details className="mailSignature">
-      <summary>{tr("Email signature", "Firma de correo")}</summary>
-      <p>
-        {account.address} · {account.host} ·{" "}
-        {account.remember
-          ? tr(
-              "Saved with this sender on this device.",
-              "Se guarda con este remitente en el equipo.",
-            )
-          : tr(
-              "Available until you close the app.",
-              "Disponible hasta cerrar la aplicación.",
-            )}
-      </p>
-      <div className="signatureModes">
-        <button
-          type="button"
-          className="outline"
-          aria-pressed={!html}
-          onClick={() => {
-            if (html) {
-              edit(plain);
-              format(false);
-            }
-          }}
-        >
-          {tr("Text", "Texto")}
-        </button>
-        <button
-          type="button"
-          className="outline"
-          aria-pressed={html}
-          onClick={() => {
-            if (!html) {
-              edit(plainSignatureHTML(value));
-              format(true);
-            }
-          }}
-        >
-          HTML
-        </button>
-        <label className="signatureUpload">
-          {tr("Upload logo", "Subir logo")}
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            disabled={busy}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = "";
-              void chooseLogo(file);
-            }}
-          />
-        </label>
-        {logo && (
-          <button type="button" onClick={() => setLogo(undefined)}>
-            {tr("Remove logo", "Quitar logo")}
-          </button>
-        )}
-      </div>
-      {html && (
-        <div className="signatureModes">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => insert("strong")}
-          >
-            <b>{tr("Bold", "Negrita")}</b>
-          </button>
-          <button type="button" disabled={busy} onClick={() => insert("em")}>
-            <em>{tr("Italic", "Cursiva")}</em>
-          </button>
-          <button type="button" disabled={busy} onClick={() => insert("br")}>
-            {tr("Line break", "Salto de línea")}
-          </button>
-        </div>
-      )}
-      <textarea
-        ref={editor}
-        spellCheck={!html}
-        aria-label={tr("Signature", "Firma")}
-        placeholder={tr(
-          "Your name, role and contact information",
-          "Tu nombre, cargo y datos de contacto",
-        )}
-        rows={4}
-        disabled={busy}
-        maxLength={html ? signatureLimit : 1500}
-        value={value}
-        onChange={(e) => {
-          edit(e.target.value);
-          suggest("");
-          report("");
-        }}
-      />
-      {(plain || logo) && (
-        <div className="signatureReview">
-          <small>{tr("Preview", "Vista previa")}</small>
-          <SignaturePreview
-            text={plain}
-            style={{ html: content, logo, revision: "" }}
-          />
-        </div>
-      )}
-      {idea && (
-        <section className="signatureIdea">
-          <b>{tr("Suggested signature", "Firma sugerida")}</b>
-          <p dir="auto">{idea}</p>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              edit(html ? plainSignatureHTML(idea) : idea);
-              suggest("");
-            }}
-          >
-            {tr("Use suggestion", "Usar sugerencia")}
-          </button>
-          <button type="button" onClick={() => suggest("")}>
-            {tr("Discard", "Descartar")}
-          </button>
-        </section>
-      )}
-      <button
-        type="button"
-        className="outline"
-        disabled={busy || !plain}
-        onClick={improve}
-      >
-        <Sparkles size={15} />
-        {tr("Improve with AI", "Mejorar con IA")}
-      </button>
-      <button
-        className="outline"
-        disabled={
-          busy ||
-          !!idea ||
-          (value.trim() === original &&
-            logo === account.signatureStyle?.logo &&
-            html === !!account.signatureStyle?.html)
-        }
-        onClick={save}
-      >
-        {plain || logo
-          ? tr("Save signature", "Guardar firma")
-          : tr("Remove signature", "Eliminar firma")}
-      </button>
-      <span role="status">{status}</span>
-    </details>
   );
 }

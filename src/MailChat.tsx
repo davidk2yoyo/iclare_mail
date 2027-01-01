@@ -32,10 +32,11 @@ import {
   type Group,
   type Range,
 } from "./agent-contract";
-import { isProvider, names } from "./ai-contract";
+import { isProvider, names, type ProviderId } from "./ai-contract";
 import type { Brief } from "./assistant";
 import { Dictation } from "./Dictation";
 import { claraAuto } from "./ClaraSettings";
+import { aiReach } from "./ai-reach";
 import type { AiPart } from "./AiCenter";
 import { request, type Account, type Header } from "./MailConnections";
 import {
@@ -66,7 +67,9 @@ import {
 } from "./mail-chat";
 import { lookNow } from "./ReadyMail";
 import "./mail-chat.css";
+import { ChatHistory, type Past } from "./ChatHistory";
 import { ClaraAnswer } from "./ClaraAnswer";
+import { spoken } from "./transcript";
 type Row = Header & { a: Account; epoch: string; folder?: string };
 type Found = {
   id: string;
@@ -93,7 +96,8 @@ export const scopedTool =
 type Props = {
   tr: Tr;
   rows: Row[];
-  initial?: string;
+  /** A question from another part of the app. Each object is asked once. */
+  handed?: { text: string; fresh?: boolean };
   open: (
     id: string,
     msg: string,
@@ -115,25 +119,41 @@ type Ask = {
   title: string;
   detail: string;
   action: string;
-  remember: boolean;
   answer: (yes: boolean) => void;
 };
 type Thread = ReturnType<typeof newTalk> & {
   key: string;
   input: string;
   at: number;
+  /** The name in the history. Until it has one, its first words. */
+  title?: string;
+  pinned?: boolean;
+  /** Saved, but its text has not been read yet. */
+  closed?: boolean;
+  /** What the disk already has, so only the rest is written. */
+  saved: string[];
+  /** The stored version this window knows. Zero is not stored yet. */
+  rev: number;
+  /** Another window changed or deleted it. Nothing is written until decided. */
+  apart?: boolean;
 };
+const nameOf = (c: Thread) =>
+  c.title ?? (c.said[0]?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
 const fresh = (): Thread => ({
   ...newTalk(),
   key: crypto.randomUUID(),
   input: "",
   at: Date.now(),
+  saved: [],
+  rev: 0,
 });
 type Book = {
   items: Thread[];
   selected: Thread;
   loaded: boolean;
   writes: Promise<void>;
+  /** The latest conversation asked for. An earlier answer is ignored. */
+  opening: number;
 };
 const conversations = new Map<string, Book>();
 function bookFor(id: string) {
@@ -145,6 +165,7 @@ function bookFor(id: string) {
       selected: first,
       loaded: false,
       writes: Promise.resolve(),
+      opening: 0,
     };
     conversations.set(id, book);
   }
@@ -163,9 +184,6 @@ export function pendingChats(id: string) {
 export function retainChats(ids: string[]) {
   for (const key of conversations.keys())
     if (!ids.includes(key)) conversations.delete(key);
-}
-export function revokeChat(id: string) {
-  conversations.get(id)?.items.forEach((c) => delete c.allowed);
 }
 export function clearChats(id: string) {
   conversations.delete(id);
@@ -242,13 +260,21 @@ export function linkTrouble(code: string, t: Tr) {
       );
   }
 }
-const fatal = ["limit", "limited", "credential", "missing", "model", "stale"];
+const fatal = [
+  "consent",
+  "limit",
+  "limited",
+  "credential",
+  "missing",
+  "model",
+  "stale",
+];
 class Stopped extends Error {}
 export function MailChat({
   filters,
   tr: t,
   rows,
-  initial,
+  handed,
   mailbox,
   changed,
   open,
@@ -274,7 +300,6 @@ export function MailChat({
   const [text, type] = useState(talk.input),
     [work, doing] = useState<{ label: string; done?: number; all?: number }>(),
     [ask, setAsk] = useState<Ask>(),
-    [remember, keep] = useState(false),
     [problem, fail] = useState<{
       text: string;
       again?: () => void;
@@ -286,20 +311,10 @@ export function MailChat({
   useEffect(() => {
     if (book.loaded || !mailbox.remember) return;
     let live = true;
-    void request<{ items: { key: string; turns: Said[]; at: number }[] }>(
-      "chats",
-      { id: main, op: "list" },
-    )
+    void request<{ items: Past[] }>("chats", { id: main, op: "list" })
       .then(({ items }) => {
         if (!live) return;
-        for (const c of items)
-          if (!book.items.some((i) => i.key === c.key))
-            book.items.push({
-              ...fresh(),
-              key: c.key,
-              said: c.turns,
-              at: c.at,
-            });
+        addStored(items);
         book.loaded = true;
         refresh();
       })
@@ -310,42 +325,201 @@ export function MailChat({
       live = false;
     };
   }, [main]);
-  function persist(thread: Thread, op: "save" | "remove") {
+  function addStored(items: Past[]) {
+    for (const { key, title, at, pinned, rev = 0 } of items)
+      if (!book.items.some((i) => i.key === key))
+        book.items.push({
+          ...fresh(),
+          key,
+          title,
+          at,
+          pinned,
+          rev,
+          closed: true,
+        });
+  }
+  const isChanged = (e: unknown) =>
+    e instanceof Error && e.message === "changed";
+  /** One write after another, and never after the account was removed. */
+  function write(job: () => Promise<void>) {
     if (!mailbox.remember || conversations.get(main) !== book) return;
-    const turns = thread.said
-      .map((s) => ({
-        who: s.who,
-        text: [s.text, s.draft?.text].filter(Boolean).join("\n").slice(0, 4000),
-      }))
-      .filter((s) => s.text)
-      .slice(-32);
-    while (JSON.stringify(turns).length > 34000) turns.shift();
-    if (op === "save" && !turns.length) return;
     book.writes = book.writes
       .then(async () => {
-        if (conversations.get(main) !== book) return;
-        await request("chats", {
-          id: main,
-          op,
-          key: thread.key,
-          turns: op === "save" ? turns : undefined,
-        });
+        if (conversations.get(main) === book) await job();
       })
       .catch(() => warnLocal(true));
   }
+  /** Still this account's conversations, and this one among them. */
+  const held = (thread: Thread) =>
+    conversations.get(main) === book && book.items.includes(thread);
+  const archive = (op: string, key: string, extra: object = {}) =>
+    request<{ rev?: number }>("chats", { id: main, op, key, ...extra });
+  /** A name or a pin. The conversation may be gone from another window. */
+  function label(key: string, op: "rename" | "pin", extra: object) {
+    write(async () => {
+      try {
+        await archive(op, key, extra);
+      } catch (e) {
+        if (!isChanged(e)) throw e;
+        // Not stored yet, or deleted elsewhere. Only an unread one is dropped.
+        book.items = book.items.filter((c) => c.key !== key || !c.closed);
+        refresh();
+      }
+    });
+  }
+  /** Keeps this window's copy as a new conversation, beside the stored one. */
+  function keepApart(thread: Thread) {
+    thread.key = crypto.randomUUID();
+    thread.saved = [];
+    thread.rev = 0;
+    thread.apart = false;
+    persist(thread);
+    refresh();
+    write(async () => {
+      const { items } = await request<{ items: Past[] }>("chats", {
+        id: main,
+        op: "list",
+      });
+      addStored(items);
+      refresh();
+    });
+  }
+  /** Writes only what changed. A long conversation is saved whole, in parts. */
+  function persist(thread: Thread) {
+    if (thread.closed || thread.apart) return;
+    const turns = thread.said
+      .map((s) => ({
+        who: s.who,
+        text: spoken(s, {
+          tr: t,
+          verbs,
+          mail: (key) => {
+            const m = find(key),
+              known = thread.read.get(key);
+            return (
+              m &&
+              [
+                m.from || m.sender,
+                m.subject,
+                known?.summary,
+                known?.due && t("Due ", "Para el ") + known.due,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            );
+          },
+          group: (key) => {
+            const known = thread.read.get(key);
+            return known && heads[known.group];
+          },
+        }),
+      }))
+      .filter((s) => s.text);
+    if (!turns.length) return;
+    thread.at = Date.now();
+    write(async () => {
+      if (thread.apart || !held(thread)) return;
+      const marks = turns.map((turn) => JSON.stringify(turn));
+      const send = async (start: number) => {
+        const batch = crypto.randomUUID();
+        let from = start;
+        while (from < turns.length) {
+          let to = from,
+            size = 0;
+          while (to < turns.length && to - from < 64) {
+            size += new Blob([marks[to]]).size;
+            if (size > 120000 && to > from) break;
+            to++;
+          }
+          if (!held(thread)) return;
+          const { rev } = await archive("save", thread.key, {
+            rev: thread.rev,
+            from: start,
+            turns: turns.slice(from, to),
+            batch,
+            skip: from - start,
+            more: to < turns.length,
+          });
+          from = to;
+          if (to < turns.length) continue;
+          thread.rev = rev ?? thread.rev + 1;
+          thread.saved = marks;
+        }
+      };
+      const same = marks.findIndex((mark, i) => mark !== thread.saved[i]);
+      // Something was taken back at the end: write the last one again.
+      const start =
+        same >= 0
+          ? same
+          : thread.saved.length > marks.length
+            ? marks.length - 1
+            : marks.length;
+      await send(start).catch((e) => {
+        if (!isChanged(e)) throw e;
+        thread.apart = true;
+        refresh();
+      });
+    });
+  }
+  async function openThread(key: string) {
+    const thread = book.items.find((c) => c.key === key);
+    if (!thread || work || ask) return;
+    const turn = ++book.opening;
+    // Something else was opened, started or deleted while it was being read.
+    const late = () => turn !== book.opening || !idle.current || !held(thread);
+    if (thread.closed)
+      try {
+        const { turns, rev } = await request<{ turns: Said[]; rev: number }>(
+          "chats",
+          { id: main, op: "get", key },
+        );
+        if (late()) return;
+        thread.said = turns;
+        thread.rev = rev;
+        thread.saved = turns.map(({ who, text }) =>
+          JSON.stringify({ who, text }),
+        );
+        thread.closed = false;
+      } catch (e) {
+        if (late()) return;
+        if (isChanged(e)) {
+          book.items = book.items.filter((c) => c !== thread);
+          fail({
+            text: t(
+              "That conversation was deleted in another window.",
+              "Esa conversación se borró en otra ventana.",
+            ),
+          });
+          return;
+        }
+        fail({
+          text: t(
+            "That conversation could not be opened.",
+            "No se pudo abrir esa conversación.",
+          ),
+          again: () => void openThread(key),
+        });
+        return;
+      }
+    selectThread(thread);
+  }
   function selectThread(thread: Thread) {
     if (work || ask) return;
+    book.opening++;
     book.selected = thread;
     book.items = [
       thread,
-      ...book.items.filter((i) => i !== thread && (i.input || i.said.length)),
-    ].slice(0, 20);
+      ...book.items.filter(
+        (i) => i !== thread && (i.input || i.said.length || i.closed),
+      ),
+    ];
     type(thread.input);
     seePast(false);
     fail(undefined);
-    keep(false);
     refresh();
   }
+  const idle = useRef(true);
+  idle.current = !work && !ask;
   const control = useRef<AbortController>(undefined);
   const latest = useRef(rows);
   latest.current = rows;
@@ -355,7 +529,6 @@ export function MailChat({
   waiting.current = ask;
   useEffect(() => {
     input.current?.focus();
-    if (initial) void send(initial);
     return () => {
       control.current?.abort();
       waiting.current?.answer(false);
@@ -370,6 +543,27 @@ export function MailChat({
       turn.scrollIntoView({ block: "start" });
     else end.current?.scrollIntoView({ block: "end" });
   }, [talk.key, talk.said.length, ask, problem, !!work]);
+  const asked = useRef<object>(undefined);
+  const next = useRef<string>(undefined);
+  // Before the one below, so it waits until the new conversation is on screen.
+  useEffect(() => {
+    const text = next.current;
+    next.current = undefined;
+    if (text) void send(text);
+  }, [talk.key]);
+  useEffect(() => {
+    if (!handed || handed === asked.current) return;
+    asked.current = handed;
+    // Clara is busy: the question waits, written, until the person sends it.
+    if (work || ask || !ready) {
+      type(handed.text);
+      return;
+    }
+    if (handed.fresh && talk.said.length) {
+      next.current = handed.text;
+      selectThread(fresh());
+    } else void send(handed.text);
+  }, [handed]);
   const find = (key: string) =>
     latest.current.find((m) => mailKey(m) === key) ??
     (talk.found.get(key) as Row | undefined);
@@ -435,25 +629,17 @@ export function MailChat({
   function say(s: Said) {
     talk.said.push(s);
     talk.at = Date.now();
-    persist(talk, "save");
+    persist(talk);
     refresh();
   }
   /** Shown in the conversation. Nothing is sent before the answer. */
-  async function confirmed(
-    title: string,
-    detail: string,
-    action: string,
-    offer = false,
-  ) {
-    keep(false);
+  async function confirmed(title: string, detail: string, action: string) {
     const yes = await new Promise<boolean>((answer) =>
-      setAsk({ title, detail, action, remember: offer, answer }),
+      setAsk({ title, detail, action, answer }),
     );
     setAsk(undefined);
     if (!yes) throw new Stopped();
   }
-  const kept = useRef(false);
-  kept.current = remember;
   const links = useRef<{ at: number; kit: Tool[] }>(undefined);
   /** What the person connected in Settings, AI, Tools. */
   async function toolkit() {
@@ -465,53 +651,19 @@ export function MailChat({
     links.current = { at: Date.now(), kit };
     return kit;
   }
-  async function permit(kit: Tool[] = []) {
-    const accounts = [main];
-    const key = JSON.stringify([
-      provider,
-      model,
-      profile!.revision,
-      kit.length ? "mailbox-chat-tools" : "mailbox-chat",
-    ]);
-    const mine = key + main;
-    if (talk.allowed === mine) return;
-    const each = (op: string) =>
-      Promise.all(
-        accounts.map((id) =>
-          request<{ allowed: boolean }>("permissions", { id, key, op }),
-        ),
-      );
-    if ((await each("check")).every((r) => r.allowed)) return;
+  /** Asked once for each AI provider, unless Settings already settled it. */
+  async function permit() {
+    const grant = (op: "check" | "allow") =>
+      request<{ allowed: boolean }>("permissions", { provider, op });
+    if ((await grant("check")).allowed) return;
     await confirmed(
       t("Let ", "¿Permitir que ") +
-        engine +
-        t(" answer about your mail?", " responda sobre tu correo?"),
-      t(
-        "It gets what you write here, your folder names, the account, sender, subject, date and summary of your recent messages and of the ones it searches for, and the full text of up to 5 when a question needs it. ",
-        "Recibe lo que escribas aquí, los nombres de tus carpetas, la cuenta, el remitente, el asunto, la fecha y el resumen de tus correos recientes y de los que busque, y el texto completo de hasta 5 cuando la pregunta lo necesite. ",
-      ) +
-        (kit.length
-          ? t(
-              "Also the tools you connected and what they answer. ",
-              "También las herramientas que conectaste y lo que contesten. ",
-            )
-          : "") +
-        (free
-          ? t(
-              "Everything stays on this computer.",
-              "Todo queda en este equipo.",
-            )
-          : t(
-              "Each message you send usually uses 1 to 4 paid requests, and never more than ",
-              "Cada mensaje tuyo suele usar de 1 a 4 solicitudes con coste, y nunca más de ",
-            ) +
-            (kit.length ? 14 : 10) +
-            "."),
-      t("Allow in this conversation", "Permitir en esta conversación"),
-      true,
+        names[provider as ProviderId] +
+        t(" read your mail to help you?", " lea tu correo para ayudarte?"),
+      aiReach(free, t),
+      t("Allow", "Permitir"),
     );
-    if (kept.current) await each("allow");
-    else talk.allowed = mine;
+    await grant("allow");
   }
   /** Runs one action at a time and turns failures into something readable. */
   async function busy(
@@ -553,6 +705,8 @@ export function MailChat({
       ["chat", "digest"].includes(brief.task)
         ? undefined
         : { cut: () => (cut.current = true) },
+      // This window asks with its own card, before it starts reading.
+      false,
     );
     if (c.signal.aborted) throw new Stopped();
     return value;
@@ -608,44 +762,7 @@ export function MailChat({
     const size = free ? 3 : perRequest;
     const batch = unseen.slice(0, Math.min(most, left * size));
     if (batch.length) {
-      const requests = Math.ceil(batch.length / size);
-      await confirmed(
-        t("Read ", "¿Leer ") +
-          batch.length +
-          t(
-            batch.length === 1 ? " message?" : " messages?",
-            batch.length === 1 ? " correo?" : " correos?",
-          ),
-        (free
-          ? t(
-              "Everything stays on this computer.",
-              "Todo queda en este equipo.",
-            )
-          : engine +
-            t(
-              " gets the sender, subject, date and start of each one. ",
-              " recibe el remitente, el asunto, la fecha y el comienzo de cada uno. ",
-            ) +
-            requests +
-            t(
-              requests === 1 ? " paid request, " : " paid requests, ",
-              requests === 1
-                ? " solicitud con coste, "
-                : " solicitudes con coste, ",
-            ) +
-            t("up to ", "hasta ") +
-            requests * 2 +
-            t(
-              " if an answer has to be repeated.",
-              " si hay que repetir alguna respuesta.",
-            )) +
-          (batch.length < unseen.length
-            ? t(" The newest go first; ", " Empiezo por los más recientes; ") +
-              (unseen.length - batch.length) +
-              t(" stay for later.", " quedan para después.")
-            : ""),
-        t("Read them", "Leerlos"),
-      );
+      await permit();
       let done = 0,
         halt = false,
         stop: unknown;
@@ -977,7 +1094,7 @@ export function MailChat({
   }
   async function answer(said: string, before: string, c: AbortController) {
     const kit = await toolkit();
-    await permit(kit);
+    await permit();
     const tools = kitText(kit, free ? 900 : 6000, es);
     const used: string[] = [];
     const note = () => (used.length ? [...new Set(used)] : undefined);
@@ -1274,6 +1391,7 @@ export function MailChat({
       plan.note = trouble(e);
     } finally {
       shelves.current = undefined;
+      persist(talk);
       changed();
       refresh();
     }
@@ -1293,6 +1411,7 @@ export function MailChat({
       plan.state = before;
       plan.note = trouble(e);
     }
+    persist(talk);
     changed();
     refresh();
   }
@@ -1431,6 +1550,7 @@ export function MailChat({
               <button
                 onClick={() => {
                   plan.state = "no";
+                  persist(talk);
                   refresh();
                 }}
               >
@@ -1719,10 +1839,10 @@ export function MailChat({
               key={c.key}
               disabled={!!work || !!ask}
               aria-pressed={c === talk}
-              onClick={() => selectThread(c)}
-              title={c.said[0]?.text}
+              onClick={() => void openThread(c.key)}
+              title={nameOf(c)}
             >
-              <span>{c.said[0]?.text || t("New", "Nueva")}</span>
+              <span>{nameOf(c) || t("New", "Nueva")}</span>
             </button>
           ))}
           <button
@@ -1735,53 +1855,97 @@ export function MailChat({
           </button>
         </div>
         {past && (
-          <div className="pastTalks">
-            <small>
-              {mailbox.remember && !localOnly
+          <ChatHistory
+            tr={t}
+            items={book.items
+              .filter((c) => c.closed || c.said.length)
+              .map((c) => ({
+                key: c.key,
+                title: nameOf(c),
+                at: c.at,
+                pinned: c.pinned,
+              }))}
+            current={talk.key}
+            disabled={!!work || !!ask}
+            note={
+              mailbox.remember && !localOnly
                 ? t(
-                    "Recent text on this device · up to 20 chats",
-                    "Texto reciente en este equipo · hasta 20 chats",
+                    "Saved on this device until you delete them",
+                    "Se guardan en este equipo hasta que las borres",
                   )
-                : t("This session only", "Solo esta sesión")}
-            </small>
-            {book.items.map((c) => (
-              <div key={c.key}>
-                <button
-                  disabled={!!work || !!ask}
-                  onClick={() => selectThread(c)}
-                >
-                  <span>{c.said[0]?.text || t("New", "Nueva")}</span>
-                  <small>
-                    {new Date(c.at).toLocaleDateString(es ? "es" : "en")}
-                  </small>
-                </button>
-                <button
-                  disabled={!!work || !!ask}
-                  aria-label={
-                    t("Delete conversation", "Eliminar conversación") +
-                    " " +
-                    (c.said[0]?.text ?? "")
-                  }
-                  onClick={() => {
-                    if (
-                      !confirm(
-                        t(
-                          "Delete this conversation from this device?",
-                          "¿Eliminar esta conversación de este equipo?",
+                : t("This session only", "Solo esta sesión")
+            }
+            search={
+              mailbox.remember && !localOnly
+                ? (query) =>
+                    request<{ found: { key: string; text?: string }[] }>(
+                      "chats",
+                      { id: main, op: "search", query },
+                    ).then((r) => r.found)
+                : undefined
+            }
+            open={(key) => void openThread(key)}
+            rename={(key, title) => {
+              book.items.find((c) => c.key === key)!.title = title;
+              label(key, "rename", { title });
+              refresh();
+            }}
+            pin={(key, on) => {
+              book.items.find((c) => c.key === key)!.pinned = on;
+              label(key, "pin", { on });
+              refresh();
+            }}
+            remove={(key) => {
+              const gone = book.items.find((c) => c.key === key);
+              if (!gone) return;
+              book.opening++;
+              book.items = book.items.filter((c) => c !== gone);
+              if (gone === talk) selectThread(fresh());
+              else refresh();
+              write(async () => {
+                try {
+                  await archive("remove", key, { rev: gone.rev });
+                } catch (e) {
+                  // It is still stored, so it is shown again.
+                  if (conversations.get(main) !== book) return;
+                  if (isChanged(e)) {
+                    const { items } = await request<{ items: Past[] }>(
+                      "chats",
+                      { id: main, op: "list" },
+                    );
+                    addStored(items);
+                  } else book.items.push(gone);
+                  fail({
+                    text: isChanged(e)
+                      ? t(
+                          "That conversation has something new from another window. Open it before deleting it.",
+                          "Esa conversación tiene algo nuevo de otra ventana. Ábrela antes de borrarla.",
+                        )
+                      : t(
+                          "That conversation could not be deleted. Try again.",
+                          "No se pudo borrar esa conversación. Inténtalo de nuevo.",
                         ),
-                      )
-                    )
-                      return;
-                    persist(c, "remove");
-                    book.items = book.items.filter((v) => v !== c);
-                    if (c === talk) selectThread(book.items[0] ?? fresh());
-                    else refresh();
-                  }}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
+                  });
+                }
+              });
+            }}
+          />
+        )}
+        {talk.apart && (
+          <div className="chatApart" role="status">
+            <span>
+              {t(
+                "This conversation was changed or deleted in another window. What you write here is not being saved.",
+                "Esta conversación se cambió o se borró en otra ventana. Lo que escribes aquí no se está guardando.",
+              )}
+            </span>
+            <button
+              className="outline"
+              disabled={!!work || !!ask}
+              onClick={() => keepApart(talk)}
+            >
+              {t("Save this copy separately", "Guardar esta copia aparte")}
+            </button>
           </div>
         )}
         {localOnly && (
@@ -1939,19 +2103,6 @@ export function MailChat({
           <div className="chatAsk" role="group" aria-label={ask.title}>
             <b>{ask.title}</b>
             <p>{ask.detail}</p>
-            {ask.remember && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => keep(e.target.checked)}
-                />
-                {t(
-                  "Remember for this account and this model",
-                  "Recordar para estas cuentas y este modelo",
-                )}
-              </label>
-            )}
             <div>
               <button className="primary" onClick={() => ask.answer(true)}>
                 {ask.action}

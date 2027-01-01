@@ -133,7 +133,7 @@ const folders = () => ({
   Papelera: { use: "\\Trash", messages: [letter("Tirado", 3)] },
 });
 
-test("first download keeps lists of every folder and three months of text", async (t) => {
+test("first download keeps every folder and all its text", async (t) => {
   const s = await setup(t, folders());
   await s.download();
   s.asked = [...s.server.log];
@@ -155,9 +155,10 @@ test("first download keeps lists of every folder and three months of text", asyn
   assert.match(body.runs[0].text, /reservado de Contrato/);
   assert.equal(body.reply, "ana@example.test");
   assert.deepEqual(s.sent(), [], "nothing was asked to the server");
-  // Neither old mail nor the trash is downloaded ahead of time.
+  // Old mail and the trash are here too, without anyone opening them.
   const state = await s.call("copy", {});
-  assert.equal(state.accounts[s.id].texts, 3);
+  assert.equal(state.months, 0);
+  assert.equal(state.accounts[s.id].texts, 5);
   assert.equal(state.accounts[s.id].waiting, 0);
   assert.equal(state.accounts[s.id].phase, "ready");
   // Downloading never marks a message as read, nor asks in a way that could.
@@ -169,8 +170,22 @@ test("first download keeps lists of every folder and three months of text", asyn
   assert.ok(!s.on("Clientes")[0].flags.has("\\Seen"));
 });
 
+test("a copy of three months from before is completed, unless it was chosen", async (t) => {
+  const s = await setup(t, folders());
+  s.setting({ on: true, limit: 1000, months: 3 });
+  assert.equal((await s.call("copy", {})).months, 0);
+  const chosen = await s.call("copy", { op: "configure", months: 3 });
+  assert.equal(chosen.months, 3);
+  await s.download();
+  assert.equal((await s.call("copy", {})).accounts[s.id].texts, 4);
+  await s.call("copy", { op: "configure", months: 0 });
+  await s.download();
+  assert.equal((await s.call("copy", {})).accounts[s.id].texts, 5);
+});
+
 test("old mail that someone opens stays too", async (t) => {
   const s = await setup(t, folders());
+  await s.call("copy", { op: "configure", months: 3 });
   await s.download();
   const { epoch } = await s.near("INBOX");
   const open = () => s.call("open", { id: s.id, epoch, message: "1" });
@@ -201,7 +216,7 @@ test("later passes only ask for what changed and forget what was deleted", async
   const page = await s.near("INBOX");
   assert.deepEqual(subjects(page), ["Nuevo", "Reunión", "Antiguo"]);
   assert.equal(page.rows[2].unread, false);
-  assert.equal((await s.call("copy", {})).accounts[s.id].texts, 3);
+  assert.equal((await s.call("copy", {})).accounts[s.id].texts, 5);
 });
 
 test("reading, moving and undoing keep the copy exact without a new download", async (t) => {
@@ -318,6 +333,7 @@ test("older pages extend the saved list without gaps", async (t) => {
       ),
     },
   });
+  await s.call("copy", { op: "configure", months: 3 });
   await s.download();
   const first = await s.near("INBOX");
   assert.equal(first.rows.length, 100);

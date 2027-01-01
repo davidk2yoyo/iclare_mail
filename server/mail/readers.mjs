@@ -211,13 +211,17 @@ export async function imapWork(client, previous, operation, size = 20) {
       { uid: true },
     );
     if (!Array.isArray(existing)) throw Error("changed");
-    if (!existing.length)
-      await client.append(sent.path, operation.raw, ["\\Seen"]);
+    if (
+      !existing.length &&
+      !(await client.append(sent.path, operation.raw, ["\\Seen"]))
+    )
+      throw Error("uncertain");
     return {};
   }
   if (operation?.watch) {
     if (!client.capabilities.has("IDLE")) return { available: false };
     await client.mailboxOpen("INBOX", { readOnly: true });
+    // The window may have closed while this was still signing in.
     if (operation.signal?.aborted) return { available: true, changed: false };
     return await new Promise((resolve) => {
       const done = (changed) => {

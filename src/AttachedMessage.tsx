@@ -2,16 +2,16 @@
 import { useState } from "react";
 import { MailOpen } from "lucide-react";
 import { Panel } from "./FolderPicker";
-import { MailLayout, type MailNode } from "./MailLayout";
+import { MailFrame } from "./MailFrame";
+import { PlainMail } from "./MailLinks";
 import type { Tr } from "./AiSession";
-import { mailText } from "./mail-text";
 
 export type AttachedMessage = {
   subject: string;
   from: string;
   to: string[];
   date: number | null;
-  tree?: MailNode[];
+  html?: string;
   blocked?: boolean;
   text: string;
   attachments: number;
@@ -53,7 +53,7 @@ export function MessagePreview({
         </div>
         <div className="emlTools">
           {t("Protected view", "Vista protegida")}
-          {!!value.tree?.length && (
+          {!!value.html && (
             <button onClick={() => showPlain(!plain)}>
               {plain
                 ? t("View formatting", "Ver formato")
@@ -61,13 +61,18 @@ export function MessagePreview({
             </button>
           )}
         </div>
-        {!plain && value.tree?.length ? (
-          <MailLayout tree={value.tree} blocked={value.blocked} tr={t} />
+        {!plain && value.html ? (
+          <MailFrame html={value.html} blocked={value.blocked} tr={t} />
         ) : (
-          <div className="liveBody" dir="auto">
-            {mailText(value.text, t) ||
-              t("No message text", "Sin texto en el mensaje")}
-          </div>
+          <PlainMail
+            runs={[
+              {
+                text:
+                  value.text || t("No message text", "Sin texto en el mensaje"),
+              },
+            ]}
+            tr={t}
+          />
         )}
         {value.attachments > 0 && (
           <small>

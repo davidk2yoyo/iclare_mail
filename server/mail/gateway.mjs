@@ -6,19 +6,20 @@ import { savedSearches } from "./searches.mjs";
 import { workflows } from "./workflows.mjs";
 import { documentText } from "./pdf.mjs";
 import { chatArchive } from "./chats.mjs";
-import { permission } from "./permissions.mjs";
+import { mayUse, permission } from "./permissions.mjs";
 import { replySettings } from "./replies.mjs";
 import { outgoing } from "./outgoing.mjs";
-import { imageAccess } from "./media.mjs";
+import { imageAccess, load as loadPicture } from "./media.mjs";
 import { folderService } from "./folders.mjs";
 import { mailCopy } from "./copy.mjs";
+import { watchAny } from "./watch.mjs";
 import { mailTools, ToolError } from "./tools.mjs";
 import { mcpService } from "./mcp.mjs";
 import { toolLinks } from "./links.mjs";
 import { automations } from "./automations.mjs";
 import { inboxAgent } from "../../src/inbox-agent.ts";
 import { saveSignature } from "./signature.mjs";
-import { signatureMarkup } from "../../src/signature.ts";
+import { maxPictures, signatureMarkup } from "../../src/signature.ts";
 import { delivery, mailbox } from "./delivery.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -48,6 +49,19 @@ async function browse(url) {
       ? ["rundll32.exe", "url.dll,FileProtocolHandler", url]
       : [process.platform === "darwin" ? "open" : "xdg-open", url];
   await promisify(execFile)(file, args, { timeout: 10000 });
+}
+/** Links of a message: only web pages, and never this same computer. */
+export function openLink(value, launch = browse) {
+  const url = typeof value === "string" && value.length <= 8192 && value;
+  const u = new URL(url || "invalid:");
+  if (
+    !/^https?:$/.test(u.protocol) ||
+    u.username ||
+    u.password ||
+    /^(?:localhost|127\.|0\.|\[::|.*\.localhost$)/i.test(u.hostname)
+  )
+    throw Error("invalid");
+  return launch(u.href);
 }
 // OAuth and previously authorized timed sessions keep their original deadline.
 const expired = (a) =>
@@ -148,6 +162,7 @@ export function mailGateway(
         }
       : undefined,
   );
+  if (manual) ai?.guard?.(mayUse(sessions));
   const flows = workflows(
     sessions,
     accounts,
@@ -306,7 +321,16 @@ export function mailGateway(
   }, 120000);
   scheduler.unref();
   const outbox = delivery();
-  const queue = outgoing(sessions, accounts, socket);
+  const queue = outgoing(sessions, accounts, socket, async (source, sender) => {
+    const a = await turn(source.id);
+    try {
+      if (a.kind !== "imap" || a.address !== sender.address)
+        throw Error("scope");
+      await folders.retireDraft(a, source);
+    } finally {
+      locks.delete(source.id);
+    }
+  });
   const deliveries = setInterval(() => void queue.tick().catch(() => {}), 1000);
   deliveries.unref();
   const remembered = !!(
@@ -503,16 +527,19 @@ export function mailGateway(
             ? 18000000
             : u.pathname === "/api/mail/replies"
               ? 200000
-              : [
-                    "/api/mail/prepare",
-                    "/api/mail/signature",
-                    "/api/mail/tools",
-                    "/api/mail/chats",
-                    "/api/mail/contacts",
-                    "/api/mail/links",
-                  ].includes(u.pathname)
-                ? 160000
-                : 8192)
+              : u.pathname === "/api/mail/chats"
+                ? 400000
+                : u.pathname === "/api/mail/signature"
+                  ? 260000
+                  : [
+                        "/api/mail/prepare",
+                        "/api/mail/signature-pictures",
+                        "/api/mail/tools",
+                        "/api/mail/contacts",
+                        "/api/mail/links",
+                      ].includes(u.pathname)
+                    ? 160000
+                    : 8192)
       )
     )
       return result({ error: "invalid" }, 400);
@@ -622,7 +649,7 @@ export function mailGateway(
       }
       return result({ value: rows.find((r) => r.uid === b.uid)?.value });
     }
-    if (u.pathname === "/api/mail/permissions" && manual && accounts.has(b.id))
+    if (u.pathname === "/api/mail/permissions" && manual)
       return result(permission(sessions, b));
     if (u.pathname === "/api/mail/replies" && manual)
       return result(replies.run(b));
@@ -663,6 +690,27 @@ export function mailGateway(
       outbox.forget(b.id);
       accounts.set(b.id, updated);
       return result(state());
+    }
+    // Pressing "Bring pictures" is what allows these downloads, once.
+    if (u.pathname === "/api/mail/signature-pictures") {
+      if (
+        accounts.get(b.id)?.kind !== "smtp" ||
+        !Array.isArray(b.urls) ||
+        !b.urls.length ||
+        b.urls.length > maxPictures ||
+        b.urls.some((url) => typeof url !== "string" || url.length > 4000)
+      )
+        throw Error("invalid");
+      const signal = AbortSignal.timeout(9000);
+      return result({
+        pictures: await Promise.all(
+          b.urls.map((url) =>
+            loadPicture(url.replace(/^http:/i, "https:"), signal).catch(
+              () => "",
+            ),
+          ),
+        ),
+      });
     }
     if (u.pathname === "/api/mail/keep") {
       const account = accounts.get(b.id);
@@ -717,13 +765,27 @@ export function mailGateway(
         : undefined;
       return result({ ...state(), revoked });
     }
+    // The person saw the address and asked to open it in their own browser.
+    if (u.pathname === "/api/mail/browse" && manual) {
+      await openLink(b.url);
+      return result({ opened: true });
+    }
     if (u.pathname === "/api/mail/images" && manual && accounts.has(b.id))
       return result(await images.read(b));
     if (u.pathname === "/api/mail/watch") {
-      const a = accounts.get(b.id);
-      if (!a || a.kind !== "imap" || !manual || link !== readSocket)
+      const ids = (Array.isArray(b.ids) ? b.ids : [])
+        .filter((id) => accounts.get(id)?.kind === "imap")
+        .slice(0, 10);
+      if (!ids.length || !manual || link !== readSocket)
         return result({ available: false });
-      return result(await socket(a, null, { watch: true, signal: req.signal }));
+      return result(
+        await watchAny(
+          ids,
+          (id, signal) =>
+            socket(accounts.get(id), null, { watch: true, signal }),
+          req.signal,
+        ),
+      );
     }
     if (u.pathname === "/api/mail/defer") {
       const a = accounts.get(b.id);
@@ -789,25 +851,32 @@ export function mailGateway(
       if (!manual || !accounts.has(b.id)) throw Error("expired");
       // What is saved here never waits for a running sync.
       if (b.local === true) {
-        const content = folders.near(b);
+        const content = await folders.near(b);
         if (content.rows) filters.decorate(b.id, b.folder ?? "INBOX", content);
         return result(content);
       }
-      if (b.kind === "body" && !b.part) {
-        const near = copy.body(b.id, b.folder ?? "INBOX", b.epoch, b.message);
-        if (near) return result(images.bind(b.id, near));
-      }
+      const near =
+        b.kind === "body" &&
+        !b.part &&
+        copy.body(b.id, b.folder ?? "INBOX", b.epoch, b.message);
+      if (near && !near.tree) return result(images.bind(b.id, near));
       // Counting runs on its own connection and never delays a click.
       if (b.kind === "counts")
         return result(await folders.run(accounts.get(b.id), b));
       const a = await turn(b.id);
       try {
-        const content = await folders.run(a, b);
+        const content = await folders.run(a, b).catch((e) => {
+          // Saved without its design, but readable while there is no network.
+          if (near) return { ...near, tree: undefined };
+          throw e;
+        });
         if (["rename", "remove", "rescue"].includes(b.kind))
           content.pausedFilters = filters.changed(b.id, b.folder);
         if (b.kind === "view")
           filters.decorate(b.id, b.folder ?? "INBOX", content);
         if (accounts.get(b.id) !== a) throw Error("expired");
+        if (b.kind === "resume")
+          return result({ ...content, draftSource: queue.bindDraft(b) });
         if (b.kind === "body" && b.part && b.preview === "eml")
           return result(await previewMessage(content));
         if (b.kind === "body" && b.part && b.extract === true)
@@ -846,10 +915,11 @@ export function mailGateway(
       );
     }
     const route = u.pathname;
-    if (route === "/api/mail/open" && manual) {
-      const near = copy.body(b.id, "INBOX", b.epoch, b.message);
-      if (near) return result(images.bind(b.id, near));
-    }
+    const near =
+      route === "/api/mail/open" &&
+      manual &&
+      copy.body(b.id, "INBOX", b.epoch, b.message);
+    if (near && !near.tree) return result(images.bind(b.id, near));
     if (
       [
         "/api/mail/older",
@@ -882,12 +952,12 @@ export function mailGateway(
             )
           )
             throw Error("changed");
-          const near = copy.page(b.id, "INBOX", {
+          const saved = copy.page(b.id, "INBOX", {
             before: b.before,
             epoch: b.epoch,
           });
-          const data = near?.complete
-            ? { epoch: near.epoch, rows: near.rows, hasMore: near.hasMore }
+          const data = saved?.complete
+            ? { epoch: saved.epoch, rows: saved.rows, hasMore: saved.hasMore }
             : await socket(a, null, { before: b.before, epoch: b.epoch });
           if (accounts.get(b.id) !== a || expired(a)) throw Error("expired");
           if (data.epoch !== b.epoch || data.rows.length > 100)
@@ -906,7 +976,10 @@ export function mailGateway(
         )
           throw Error("changed");
         const op = { epoch: snap.epoch, message: b.message };
-        if (route === "/api/mail/file") {
+        if (route === "/api/mail/file" && manual && b.kind === "forward") {
+          if (b.part !== undefined) throw Error("invalid");
+          op.kind = "forward";
+        } else if (route === "/api/mail/file") {
           if (typeof b.part !== "string" || !b.part || b.part.length > 1500)
             throw Error("invalid");
           op.part = b.part;
@@ -914,7 +987,11 @@ export function mailGateway(
         await ensureToken(b.id, a);
         const data = a.token
           ? await webContent(a, op, send)
-          : await socket(a, null, op);
+          : await socket(a, null, op).catch((e) => {
+              // Saved without its design, but readable without a network.
+              if (near) return { ...near, tree: undefined };
+              throw e;
+            });
         if (accounts.get(b.id) !== a || expired(a)) throw Error("expired");
         if (op.part && b.preview === "eml")
           return result(await previewMessage(data));
@@ -1100,7 +1177,6 @@ export function mailGateway(
       try {
         const response = await ai.request(req, id, account.remember);
         if (path === "/api/ai/scope" && response.ok) {
-          permission(sessions, { id, op: "reset" });
           flows.revokeAi(id);
         }
         return response;

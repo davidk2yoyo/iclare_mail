@@ -73,6 +73,23 @@ export function checkpoints(path, secret) {
     feature(feature, id) {
       return this.load("v2:" + feature + ":" + id);
     },
+    /** All of it is written, or none. */
+    together(job) {
+      db.exec("BEGIN");
+      try {
+        const value = job();
+        db.exec("COMMIT");
+        return value;
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
+    },
+    dropFeature(feature, id) {
+      db.prepare("DELETE FROM inbox_window_v1 WHERE id=?").run(
+        "v2:" + feature + ":" + id,
+      );
+    },
     clearFeatures(id) {
       db.prepare("DELETE FROM inbox_window_v1 WHERE id LIKE 'v2:%:'||?").run(
         id,

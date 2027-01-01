@@ -1,12 +1,12 @@
 {
-  "version": "0.43.1",
-  "run": 53079185832,
-  "commit": "1de1ac4e167946e8acb9811bb476283adfbe234f",
+  "version": "0.44.0",
+  "run": 53141225997,
+  "commit": "138e00692bc5b1817da8072f543066ac36da7b59",
   "platforms": [
     "windows",
     "linux",
     "mac"
   ],
-  "es": "El instalador de Linux x64 incluye Node.js 24. Puedes instalar el .deb con APT en Ubuntu 22.04, Pop!_OS 22.04 y Ubuntu 24.04.",
-  "en": "The Linux x64 installer now includes Node.js 24. Install the .deb with APT on Ubuntu 22.04, Pop!_OS 22.04, or Ubuntu 24.04."
+  "es": "El correo abre al momento y respeta el diseño del remitente. Bandeja y lectura más claras. Firma con foto, viñetas, listas y enlaces al redactar. Reenviar incluye los adjuntos. Clara responde en el Centro de comandos a toda la ventana, guarda el historial sin límite y pide permiso una sola vez. Si guardaste una firma HTML en una versión anterior, pégala de nuevo.",
+  "en": "Mail opens at once and keeps the sender's design. Clearer inbox and reader. Signatures with a photo, and bullets, lists and links when writing. Forwarding includes attachments. Clara answers in the Command Center using the whole window, keeps your history without a limit and asks for permission once. If you saved an HTML signature in an earlier version, paste it again."
 }

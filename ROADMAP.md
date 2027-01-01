@@ -1,6 +1,12 @@
 # iClare Mail · Estado del producto y prioridades
 
-## 0.43.1 · Beta pública
+## 0.44.0 · Beta pública
+
+Correo más rápido, bandeja y lectura más claras, editor y firmas completos, historial de Clara sin límite y conversación a toda la ventana en el Centro de comandos. Durante la beta, comprobar con cuentas reales autorizadas el reenvío con adjuntos, la continuación de borradores del servidor y la firma con foto en otros lectores de correo.
+
+Quedan pendientes las imágenes dentro del texto al redactar, el ancho ajustable de Clara, los resúmenes de periodos largos y el acceso con Google y Microsoft.
+
+## 0.43.1 · Beta anterior
 
 El instalador Linux incluye Node.js 24 y está pensado para Ubuntu 22.04, Pop!_OS 22.04 y Ubuntu 24.04 en x64. Queda pendiente comprobarlo en el Pop!_OS del usuario.
 

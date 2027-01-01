@@ -31,7 +31,7 @@ const key = randomBytes(32).toString("base64");
 const calls = [];
 const deliveries = [];
 let readAttempts = 0;
-import { mailLayout } from "../server/mail/layout.mjs";
+import { mailHtml } from "../server/mail/html.mjs";
 const newsletter =
   '<table><tr><td style="padding:16px"><h1>Una nueva colección para diciembre</h1><p>Conoce los proyectos que seleccionó nuestro equipo esta semana.</p><a href="https://example.test/cards" style="display:block;text-align:center;background:#1f59dc;color:#fff;padding:14px;border-radius:22px;font-weight:700">Ver la colección</a><img src="https://tracker.invalid/open"><h2>Arquitectura y diseño</h2><p>El nuevo estudio aprovecha la luz natural con grandes ventanales y espacios abiertos.</p></td></tr></table>' +
   "<p>Contenido adicional de la selección semanal.</p>".repeat(16);
@@ -108,7 +108,7 @@ const start = () =>
             process.env.GALLERY === "invoice"
               ? [{ id: "2", name: "Detalle.txt", size: 130 }]
               : [],
-          ...mailLayout(newsletter),
+          ...mailHtml(newsletter),
         };
       assert.equal(account.address, "alex@example.test");
       assert.equal(account.host, account.kind + ".example.test");
@@ -358,7 +358,7 @@ try {
     const retry = page.getByRole("button", { name: /Reintentar/ });
     await page.waitForTimeout(300);
     if (await retry.first().isVisible()) await retry.first().click();
-    await page.locator(".mailDocument h1").waitFor();
+    await page.frameLocator(".mailDocument iframe").locator("h1").waitFor();
     if (dest === "invoice") {
       await button("Revisar · Detalle.txt").click();
       await page.getByText("Los importes cuadran").waitFor();
@@ -395,12 +395,11 @@ try {
       await page.getByText("Guardado. Clara ya lo usa.").waitFor();
       await button("Bandeja").click();
       await page.locator(".liveRow").first().click();
-      await page.locator(".mailDocument h1").waitFor();
+      await page.frameLocator(".mailDocument iframe").locator("h1").waitFor();
       await button("Responder").click();
       await page.locator(".ProseMirror").fill("hola ana como estas");
       await button("Escribir con IA").click();
       await button("Mejorar").click();
-      await button("Autorizar una vez").click();
       await page.locator(".aiPreview").waitFor();
       assert.equal(
         await page.locator(".aiPreview").inputValue(),

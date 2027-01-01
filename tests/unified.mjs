@@ -275,6 +275,54 @@ test("IMAP opens read-only, fetches an individual MIME part, rejects a stale mai
   assert.equal(Buffer.from(result.data, "base64").toString(), "blob");
   assert.deepEqual(fetches, ["1", "2"]);
 });
+test("Forward from POP3 reuses a single approved retrieval without copying Bcc", async () => {
+  const raw = await nodemailer
+    .createTransport({ streamTransport: true, buffer: true })
+    .sendMail({
+      from: address,
+      ...draft,
+      attachments: [{ filename: "test.pdf", content: "PDF" }],
+    });
+  let gets = 0;
+  const pop = {
+    STAT: async () => "1 500",
+    UIDL: async () => ["1", "one"],
+    LIST: async () => ["1", raw.message.length],
+    RETR: async () => {
+      gets++;
+      return Readable.from([raw.message]);
+    },
+  };
+  assert.deepEqual(await popContent(pop, { message: "one", kind: "forward" }), {
+    attachments: [{ name: "test.pdf", data: "UERG" }],
+  });
+  assert.equal(gets, 1);
+});
+
+test("Forward refuses oversized or incomplete attachment sets", async () => {
+  const op = { message: "1", epoch: "3", kind: "forward" };
+  const parts = Array.from({ length: 16 }, (_, i) => ({
+    type: "application/pdf",
+    part: String(i + 1),
+  }));
+  let reads = 0;
+  const client = {
+    mailboxOpen: async () => ({ readOnly: true, uidValidity: 3 }),
+    fetchOne: async () => ({ uid: 1, bodyStructure: { childNodes: parts } }),
+    download: async () => {
+      reads++;
+      return { content: Readable.from([Buffer.alloc(7 * 1024 * 1024)]) };
+    },
+  };
+  await assert.rejects(imapContent(client, op), /size/);
+  assert.equal(reads, 0);
+  parts.length = 2;
+  await assert.rejects(imapContent(client, op), /size/);
+  client.download = async () => {
+    throw Error("offline");
+  };
+  await assert.rejects(imapContent(client, op), /offline/);
+});
 test("POP verifies UIDL and LIST size before RETR and parses MIME", async () => {
   let gets = 0;
   const pop = {
@@ -364,6 +412,11 @@ for (const kind of ["gmail", "microsoft"])
       const f = await webContent(account, { ...op, part: m.files[0].id }, mock);
       assert.equal(Buffer.from(f.data, "base64").toString(), "test");
       assert.equal(downloads, 1);
+      assert.deepEqual(
+        await webContent(account, { ...op, kind: "forward" }, mock),
+        { attachments: [{ name: "Doc", data: "dGVzdA==" }] },
+      );
+      assert.equal(downloads, 2);
     },
   );
 
@@ -670,17 +723,6 @@ test("Signature belongs to the sender and HTML and text are bound to one review"
     (await run("deliver", { id, ticket: preview.ticket })).error,
     "expired",
   );
-});
-test("Reader projects only safe layout, with no tracking requests or active markup", async () => {
-  const { mailLayout } = await import("../server/mail/layout.mjs");
-  const layout = mailLayout(
-    '<h1 style="color:#abc;position:fixed">Heading</h1><a style="background-color:#fac; background-image:url(bad)" href="javascript:bad()">Click</a><svg>bad</svg><img src="https://tracker.invalid"><p hidden>bad</p><script>bad</script><a href="https://example.test/read">Read</a>',
-  );
-  assert.equal(layout.blocked, true);
-  assert.equal(layout.tree[0].style.color, "#abc");
-  assert.equal(layout.tree.at(-1).link, "https://example.test/read");
-  assert.doesNotMatch(JSON.stringify(layout), /bad|tracker|fixed|javascript/);
-  assert.equal(mailLayout("<div>".repeat(52)).tree, undefined);
 });
 
 test("Nodemailer produces matching alternatives, Unicode, threading and no visible Bcc", async (t) => {

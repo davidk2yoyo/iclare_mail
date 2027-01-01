@@ -93,6 +93,11 @@ export function desktopAi(env, device = "local-single-user", send = fetch) {
       { status: 409, headers: { "cache-control": "no-store" } },
     );
   return {
+    /** Every request that leaves asks this first, whoever started it. */
+    guard(allowed) {
+      env.allowed = allowed;
+      volatile.env.allowed = allowed;
+    },
     async request(req, id, remember) {
       const path = new URL(req.url).pathname;
       if (!id) return aiRequest(req, env, device, send);

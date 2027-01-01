@@ -17,7 +17,13 @@ type Ready = {
   subject: string;
 };
 type Card = Ready & { form: Draft; known: string[]; sender?: Account };
-type Flight = { id: string; key: string; at: number; state: string };
+type Flight = {
+  id: string;
+  key: string;
+  at: number;
+  state: string;
+  cleanupFailed?: boolean;
+};
 const call = <T,>(op: string, data: object = {}) =>
   request<T>("outgoing", { op, ...data });
 /** Clara has just left one: do not wait for the next look. */
@@ -129,13 +135,17 @@ export function ReadyMail({ tr: t }: { tr: Tr }) {
       tick(Date.now());
       if (Date.now() < flight.at) return;
       try {
-        const box = await call<{ items: { key: string; state: string }[] }>(
-          "list",
-          { id: flight.id },
-        );
-        const state = box.items.find((i) => i.key === flight.key)?.state;
+        const box = await call<{
+          items: { key: string; state: string; draftCleanupFailed?: boolean }[];
+        }>("list", { id: flight.id });
+        const item = box.items.find((i) => i.key === flight.key);
+        const state = item?.state;
         if (flying.current?.key === flight.key && state !== "scheduled")
-          fly({ ...flight, state: state ?? "verify" });
+          fly({
+            ...flight,
+            state: state ?? "verify",
+            cleanupFailed: item?.draftCleanupFailed,
+          });
       } catch {
         // The next second tries again.
       }
@@ -192,8 +202,9 @@ export function ReadyMail({ tr: t }: { tr: Tr }) {
       const accounts = await senders();
       await call("later", { id: c.id, composeId: c.key });
       show(undefined);
-      const here = () => edit({ form: c.form, accounts });
-      if (!openDraft({ initial: c.form, accounts }, here, () => {})) here();
+      const form = { ...c.form, stored: true };
+      const here = () => edit({ form, accounts });
+      if (!openDraft({ initial: form, accounts }, here, () => {})) here();
     });
   if (editing)
     return (
@@ -213,15 +224,22 @@ export function ReadyMail({ tr: t }: { tr: Tr }) {
       <div className="readyMail small" role="status">
         <b>
           {done
-            ? t("Sent", "Enviado")
-            : flight.state === "verify"
+            ? flight.cleanupFailed
+              ? t("Sent. Check Drafts.", "Enviado, revisa Borradores.")
+              : t("Sent", "Enviado")
+            : flight.state === "draft"
               ? t(
-                  "Check the Sent folder to confirm it left.",
-                  "Revisa la carpeta Enviados para confirmar que salió.",
+                  "Could not connect to send. Saved in Drafts.",
+                  "No se pudo conectar para enviar. Se guardó en Borradores.",
                 )
-              : left
-                ? t("Sending in ", "Se enviará en ") + left + " s"
-                : t("Sending…", "Enviando…")}
+              : flight.state === "verify"
+                ? t(
+                    "Check the Sent folder to confirm it left.",
+                    "Revisa la carpeta Enviados para confirmar que salió.",
+                  )
+                : left
+                  ? t("Sending in ", "Se enviará en ") + left + " s"
+                  : t("Sending…", "Enviando…")}
         </b>
         {flight.state === "scheduled" ? (
           <button
@@ -237,6 +255,33 @@ export function ReadyMail({ tr: t }: { tr: Tr }) {
           >
             {t("Undo", "Deshacer")}
           </button>
+        ) : flight.state === "draft" ? (
+          <>
+            <button
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const [kept, accounts] = await Promise.all([
+                    call<Draft>("get", {
+                      id: flight.id,
+                      composeId: flight.key,
+                    }),
+                    senders(),
+                  ]);
+                  fly(undefined);
+                  const form = { ...kept, stored: true };
+                  const here = () => edit({ form, accounts });
+                  if (!openDraft({ initial: form, accounts }, here, () => {}))
+                    here();
+                })
+              }
+            >
+              {t("Edit", "Editar")}
+            </button>
+            <button onClick={() => fly(undefined)}>
+              {t("Close", "Cerrar")}
+            </button>
+          </>
         ) : (
           <button onClick={() => fly(undefined)}>{t("Close", "Cerrar")}</button>
         )}

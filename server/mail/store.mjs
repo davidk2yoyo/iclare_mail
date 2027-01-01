@@ -22,6 +22,8 @@ const schema = `
   CREATE INDEX IF NOT EXISTS mail_size ON mail(box,want,size);
   CREATE INDEX IF NOT EXISTS body_size ON body(box,uid,size);
 `;
+// Texts saved before this one had lost the design of the message.
+const shape = 2;
 export function mailStore(path, secret) {
   const derive = (use) =>
     Buffer.from(hkdfSync("sha256", secret, "iClare", "mail-copy:" + use, 32));
@@ -32,6 +34,13 @@ export function mailStore(path, secret) {
   db.exec("PRAGMA journal_mode=WAL");
   db.exec("PRAGMA synchronous=NORMAL");
   db.exec(schema);
+  if (
+    !db
+      .prepare("PRAGMA table_info(body)")
+      .all()
+      .some((c) => c.name === "shape")
+  )
+    db.exec("ALTER TABLE body ADD COLUMN shape INTEGER NOT NULL DEFAULT 1");
   const prepared = new Map();
   const sql = (text) => {
     if (!prepared.has(text)) prepared.set(text, db.prepare(text));
@@ -167,13 +176,15 @@ export function mailStore(path, secret) {
       "INSERT OR REPLACE INTO mail (box,uid,flags,want,size,head) VALUES (?,?,?,?,?,?)",
     ).run(id, uid, flags, want, blob.length, blob);
   }
+  const settled = (id, uid) =>
+    sql("UPDATE body SET shape=? WHERE box=? AND uid=?").run(shape, id, uid);
   function setBody(id, uid, content, words) {
     const urls = content[media];
     const a = seal(place("words", id, uid), words),
       b = seal(place("body", id, uid), { content, ...(urls && { urls }) });
     sql(
-      "INSERT OR REPLACE INTO body (box,uid,size,words,content) VALUES (?,?,?,?,?)",
-    ).run(id, uid, a.length + b.length, a, b);
+      "INSERT OR REPLACE INTO body (box,uid,size,words,content,shape) VALUES (?,?,?,?,?,?)",
+    ).run(id, uid, a.length + b.length, a, b, content.tree ? 1 : shape);
   }
   const has = (id, uid) =>
     !!sql("SELECT 1 FROM mail WHERE box=? AND uid=?").get(id, uid);
@@ -223,19 +234,14 @@ export function mailStore(path, secret) {
         seal("check", 1),
       );
     },
-    /** Newest first. `test` sees the decrypted header. */
-    rows(id, { before = Infinity, limit = 100, test } = {}) {
-      const out = [];
+    /** Newest first. */
+    rows(id, { before = Infinity, limit = 100 } = {}) {
       const top = Number.isFinite(before) ? before : 4294967296;
-      for (const r of sql(
-        "SELECT uid,flags,head FROM mail WHERE box=? AND uid<? ORDER BY uid DESC",
-      ).iterate(id, top)) {
-        const row = open(id, r);
-        if (test && !test(row)) continue;
-        out.push(row);
-        if (out.length >= limit) break;
-      }
-      return out;
+      return sql(
+        "SELECT uid,flags,head FROM mail WHERE box=? AND uid<? ORDER BY uid DESC LIMIT ?",
+      )
+        .all(id, top, limit)
+        .map((r) => open(id, r));
     },
     flags: (id) =>
       new Map(
@@ -266,6 +272,24 @@ export function mailStore(path, secret) {
       )
         .all(id, limit)
         .map((r) => r.uid),
+    /** Saved without its design. The old text stays until the new one arrives. */
+    outdated(id, limit) {
+      const found = [];
+      let next = 4294967296;
+      for (;;) {
+        const part = sql(
+          "SELECT b.uid FROM body b JOIN mail m ON m.box=b.box AND m.uid=b.uid WHERE b.box=? AND b.shape<? AND m.want=1 AND b.uid<? ORDER BY b.uid DESC LIMIT 100",
+        ).all(id, shape, next);
+        for (const { uid } of part) {
+          // Plain text lost nothing.
+          if (!body(id, uid)?.tree) settled(id, uid);
+          else if (found.push(uid) === limit) return found;
+        }
+        if (part.length < 100) return found;
+        next = part.at(-1).uid;
+      }
+    },
+    settled,
     /** A moved message keeps what was already downloaded. */
     move(from, uids, to, next) {
       uids.forEach((uid, i) => {

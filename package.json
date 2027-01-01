@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas con agentes de IA bajo tu control. Desarrollado por INNOVALY BUSINESS.",
   "scripts": {
-    "check:mail": "npm run build:desktop && npm test && node scripts/desktop-updates.mjs && node scripts/desktop-restore.mjs && node scripts/desktop-offline.mjs && node scripts/desktop-eml.mjs && node scripts/reader-review.mjs && node scripts/mail-042-ui.mjs && node scripts/desktop-mail.mjs && node scripts/folders-ui.mjs && node scripts/flow-ui.mjs && node scripts/copy-ui.mjs && node scripts/ai-ui.mjs && node scripts/tools-ui.mjs && node scripts/mail-gallery.mjs",
+    "check:mail": "npm run build:desktop && npm test && node scripts/desktop-updates.mjs && node scripts/desktop-restore.mjs && node scripts/desktop-offline.mjs && node scripts/desktop-eml.mjs && node scripts/reader-review.mjs && node scripts/mail-html.mjs && node scripts/mail-042-ui.mjs && node scripts/editor-ui.mjs && node scripts/desktop-mail.mjs && node scripts/folders-ui.mjs && node scripts/flow-ui.mjs && node scripts/copy-ui.mjs && node scripts/speed-ui.mjs && node scripts/ai-ui.mjs && node scripts/tools-ui.mjs && node scripts/mail-gallery.mjs",
     "test": "node --test tests/*.mjs",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
@@ -32,7 +32,12 @@
   "homepage": "https://github.com/davidk2yoyo/iclare_mail#readme",
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/montserrat": "6.0.2",
+    "@fontsource-variable/open-sans": "6.0.2",
+    "@fontsource-variable/roboto": "6.0.1",
+    "@fontsource/lato": "6.0.2",
     "@iconify/react": "6.0.5",
+    "dompurify": "3.5.3",
     "htmlparser2": "12.0.0",
     "imapflow": "2.15.2",
     "libmime": "5.6.5",

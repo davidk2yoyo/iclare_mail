@@ -101,34 +101,30 @@ export function useMailAlerts(
     return () => clearInterval(t);
   }, [items, time]);
   useEffect(() => {
-    let stop = false;
-    const controller = new AbortController();
-    const timers = new Set<number>();
-    async function watch(id: string) {
+    if (!auto.length) return;
+    // The window has six connections in all. This is the only one that stays
+    // open, for every account, and it is released when the screen closes.
+    const stop = new AbortController();
+    let timer: number | undefined;
+    async function watch() {
       let delay = 15000;
       try {
-        const res = await request<{ changed: boolean; available: boolean }>(
+        const res = await request<{ changed?: string; available: boolean }>(
           "watch",
-          { id },
-          controller.signal,
+          { ids: auto },
+          stop.signal,
         );
-        if (stop || !res.available) return;
-        if (res.changed) await latest.current(id);
+        if (stop.signal.aborted || !res.available) return;
+        if (res.changed) await latest.current(res.changed);
         delay = 1500;
       } catch {}
-      if (!stop) {
-        const timer = window.setTimeout(() => {
-          timers.delete(timer);
-          void watch(id);
-        }, delay);
-        timers.add(timer);
-      }
+      if (!stop.signal.aborted)
+        timer = window.setTimeout(() => void watch(), delay);
     }
-    auto.slice(0, 4).forEach((id) => void watch(id));
+    void watch();
     return () => {
-      stop = true;
-      controller.abort();
-      timers.forEach(clearTimeout);
+      stop.abort();
+      clearTimeout(timer);
     };
   }, [auto.join(",")]);
   return {

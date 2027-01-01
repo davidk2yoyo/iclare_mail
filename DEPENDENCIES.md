@@ -5,6 +5,10 @@ Package | Version | License | Scope
 @electric-sql/pglite | 0.6.4 | Apache-2.0 | Development
 @electric-sql/pglite-pgvector | 0.2.0 | Apache-2.0 | Development
 @fontsource-variable/inter | 5.3.2 | OFL-1.1 | Runtime / peer
+@fontsource-variable/montserrat | 6.0.2 | OFL-1.1 | Runtime / peer
+@fontsource-variable/open-sans | 6.0.2 | OFL-1.1 | Runtime / peer
+@fontsource-variable/roboto | 6.0.1 | OFL-1.1 | Runtime / peer
+@fontsource/lato | 6.0.2 | OFL-1.1 | Runtime / peer
 @iconify-json/tabler | 1.2.54 | MIT | Development
 @iconify/react | 6.0.5 | MIT | Runtime / peer
 @iconify/types | 2.0.0 | MIT | Runtime / peer
@@ -29,6 +33,7 @@ Package | Version | License | Scope
 @rolldown/pluginutils | 1.1.2 | MIT | Development
 @types/react | 19.3.4 | MIT | Runtime / peer
 @types/react-dom | 19.3.0 | MIT | Development
+@types/trusted-types | 2.0.7 | MIT | Runtime / peer
 @typescript/typescript-aix-ppc64 | 7.1.2 | Apache-2.0 | Development
 @typescript/typescript-android-arm64 | 7.1.2 | Apache-2.0 | Development
 @typescript/typescript-darwin-arm64 | 7.1.2 | Apache-2.0 | Development
@@ -58,6 +63,7 @@ dom-serializer | 3.2.0 | MIT | Runtime / peer
 entities | 9.0.0 | BSD-2-Clause | Runtime / peer
 domelementtype | 3.0.0 | BSD-2-Clause | Runtime / peer
 domhandler | 6.0.1 | BSD-2-Clause | Runtime / peer
+dompurify | 3.5.3 | (MPL-2.0 OR Apache-2.0) | Runtime / peer
 domutils | 4.1.2 | BSD-2-Clause | Runtime / peer
 encoding-japanese | 2.5.0 | MIT | Runtime / peer
 entities | 8.1.0 | BSD-2-Clause | Runtime / peer

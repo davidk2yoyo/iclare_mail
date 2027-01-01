@@ -1,5 +1,17 @@
 # Verification
 
+## Editor y firma
+
+tests/rich-mail.mjs comprueba el HTML y el texto que salen con listas, citas, alineación y enlaces, que el transporte rechaza enlaces y formas que no conoce, y lo que se conserva al pegar. tests/signature.mjs comprueba la foto a cada lado, las imágenes adjuntas, los límites y que una firma antigua sale igual. scripts/editor-ui.mjs escribe un mensaje con todo, lo mira en claro, oscuro, 390 y 320 px, y compara lo visto con lo que sale. scripts/mail-042-ui.mjs sube una foto de 1600 px, la pone redonda, pega una firma copiada y trae una imagen de la web.
+
+## Un solo permiso para la IA
+
+tests/super-mail.mjs comprueba que otro proveedor no hereda el permiso, que retirarlo detiene también las automatizaciones y que el servicio no deja salir otra petición, ni siquiera para reparar una respuesta a medias. Tras `npm run build:desktop`, scripts/desktop-mail.mjs guarda la IA y escribe sin más preguntas. scripts/ai-ui.mjs comprueba que un «Ahora no» no envía nada, que un «Permitir» basta para chatear y resumir, y que al retirarlo vuelve a preguntar antes de enviar.
+
+## Conexiones reales y correo guardado
+
+Tras `npm run build:desktop`, `node scripts/speed-ui.mjs` abre la aplicación con siete cuentas ficticias sobre conexiones HTTP reales. Los demás recorridos responden dentro del navegador y no pasan por su límite de seis conexiones. Falla si un mensaje guardado tarda más de un segundo (dos en GitHub): al entrar, al volver de Ajustes, mientras se sincroniza y recién abierta la aplicación con un servidor de correo que tarda tres segundos. También comprueba que Ajustes y un mensaje ya visto no esperan a un servicio lento. tests/watch.mjs y tests/turns.mjs cubren la espera única y los turnos.
+
 ## Desktop 0.43.1 · Linux installer
 
 Desktop builds on Ubuntu 22.04, installs the .deb with APT and opens the installed application from /opt with a disposable keyring. For a clean-machine check, run `sudo apt install ./iClare-Mail-Linux.deb` on Ubuntu 22.04 or 24.04 x64 without Node installed. The app should open from the launcher and the bundled runtime should report Node 24.
@@ -42,7 +54,7 @@ Run `node --test tests/desktop-updates.mjs` for channel, architecture, digest, r
 
 ## Desktop 0.34.0
 
-Use `tests/chat-and-dates.mjs` for date fallback, charset handling and transcript limits. The desktop browser journeys cover draft attachments, suggested signatures, chat switching, quick dates, account navigation and Finance actions. With a disposable remembered mailbox on Windows, restart and reopen a chat, check account isolation, remove the chat and restart again. Verify dragging, minimize, restore and close with unsaved text on both windows. Use a nested HTML receipt with remote images disabled. Check the amount at narrow and wide widths. Browser emulation cannot validate native Windows controls.
+Use `tests/chat-and-dates.mjs` for date fallback, charset handling, whole conversations without limit, search, and the move from the older single record. `scripts/ai-ui.mjs` uses a real encrypted store with sixty older conversations and reopens one after a reload. The desktop browser journeys cover draft attachments, suggested signatures, chat switching, quick dates, account navigation and Finance actions. With a disposable remembered mailbox on Windows, restart and reopen a chat, check account isolation, remove the chat and restart again. Verify dragging, minimize, restore and close with unsaved text on both windows. Use a nested HTML receipt with remote images disabled. Check the amount at narrow and wide widths. Browser emulation cannot validate native Windows controls.
 
 Run the 0.33 suite. The tests in `tests/mailbox-ai.mjs` use throwaway encrypted SQLite stores and a fake transport to check per-mailbox credentials and quotas, stale requests, unsupported senders, temporary profiles, restart and disconnect. `tests/ai-nebius.mjs` checks revoked and outdated agent grants. After the desktop build, `WORKSPACE_SHOTS=1 CHROME=/usr/bin/chromium node scripts/folders-ui.mjs` exercises the account switch, confirms scope changes and captures the settings panel at desktop, tablet and mobile widths.
 
@@ -92,7 +104,6 @@ tests/helpers/imap.mjs is an in-memory IMAP server. tests/folders.mjs runs the r
 Use Node 24, the locked dependencies, Chrome and zip. With the prerequisites already installed, npm run check:mail builds the desktop app, runs the Node tests and executes the packaged UI against disposable databases, fake transports and synthetic speech. CHROME may specify the browser executable. No account, microphone or paid service is needed. The previous SMTP review test now clicks Send, cancels during the undo interval and verifies exactly one later delivery. The model fixture returns valid JSON for successful plans. Separate tests reject malformed and unsafe proposals.
 
 The gallery script accepts GALLERY values phase2 through phase6 for individual views, or performance for a 5,000-row paged fixture. The default produces the current inbox in English and Spanish, light and dark themes, at widths 390, 820, 1280 and 1600. The performance run measures a browser reload using restored encrypted mail. It excludes native process startup, real network time and external providers. Separate checks cover licensing, dependency signatures and native packaging. See PROGRESO.md for results.
-
 
 Use Node 24. Run npm ci, npm run licenses, npm audit, npm test and npm run build. The four Node tests cover mock attachment isolation, scope and replay, SQLite and PGlite with vector. No services or environment variables required.
 
@@ -227,3 +238,9 @@ Con la compilación de escritorio lista, `node scripts/copy-ui.mjs` abre la apli
 ## Web · Beta pública
 
 Run `node website/build.mjs` and `CHROME=/usr/bin/chromium node website/check.mjs`. The bilingual tests cover beta and stable ordering, missing assets, drafts, safe rendering of release notes and recovery after a GitHub API error. The publishing job verifies public file downloads against their hashes.
+
+## Aspecto de los correos
+
+`node scripts/mail-html.mjs` abre los correos ficticios de `tests/mails` en la aplicación y compara la posición y el estilo de cada texto con el mismo HTML abierto directamente en el navegador. También comprueba las imágenes bajo permiso, las incrustadas, los diseños anchos, los enlaces y un correo hostil contra cada una de las tres barreras por separado. Las capturas quedan en `screens/mails`.
+
+Con `BROWSER=webkit` usa el motor de Mac y Linux. GitHub lo ejecuta así en ambos sistemas. `tests/mail-html.mjs` cubre la limpieza, la firma, los enlaces y la renovación de textos guardados.

@@ -2,7 +2,18 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
-## Escritorio 0.43.1 · Beta pública
+## Escritorio 0.44.0 · Beta pública
+
+Descarga la [beta 0.44.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.44.0) o selecciona el canal Beta en **Ajustes → Actualizaciones**.
+
+- Los correos guardados abren al momento y se ven con el diseño original.
+- La bandeja y la lectura están más despejadas, y reenviar incluye los adjuntos.
+- Al redactar hay viñetas, listas, enlaces y alineación. La firma admite tu foto.
+- Clara responde en el **Centro de comandos** a toda la ventana, guarda tus conversaciones sin límite y pide permiso una sola vez.
+
+Si guardaste una firma HTML con una versión anterior, pégala de nuevo para recuperar su diseño.
+
+## Escritorio 0.43.1 · Beta anterior
 
 Descarga la [beta 0.43.1 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.43.1) o selecciona el canal Beta en **Ajustes → Actualizaciones**. El instalador de Linux x64 incluye Node.js 24. Puedes instalar el .deb con APT en Ubuntu 22.04, Pop!_OS 22.04 y Ubuntu 24.04.
 
@@ -88,7 +99,7 @@ En GitHub Actions abre la ejecución **Desktop** de la rama `main`, baja **deskt
 6. Abre **Adjuntos** y pulsa un archivo. En Windows espera **Archivo guardado** y comprueba la ruta. Si solo aparece **Descarga iniciada**, revisa Descargas. Puedes plegar tanto los adjuntos como el asistente pulsando su título.
 7. En **Ajustes → IA** está toda la configuración de IA. En **Modelo de IA** guarda tu proveedor y pulsa **Probar todas las funciones**. Si algo falla, **Copiar informe** reúne la causa sin incluir tu clave ni tus correos.
 8. En **Responder → Escribir con IA**, pulsa **Escribir la respuesta**. Puedes añadir antes lo que quieres decir. Ajusta la propuesta y pulsa **Usar este texto**. Para corregir lo que ya escribiste, usa **Mejorar**. Nada se envía hasta pulsar **Enviar**.
-9. El correo de tus cuentas IMAP guardadas se copia cifrado en tu PC: todas las listas y el texto de los últimos tres meses. Bajo la lista verás **Guardando** o **Guardado en tu PC**. En **Ajustes → Correo guardado** eliges el espacio máximo y desde cuándo descargar, y puedes pausar o borrar la copia.
+9. El correo de tus cuentas IMAP guardadas se copia cifrado en tu PC: todas las listas y el texto de todos los mensajes. Los adjuntos se bajan al abrirlos. Bajo la lista verás **Guardando** o **Guardado en tu PC**. En **Ajustes → Correo guardado** eliges el espacio máximo y desde cuándo descargar, y puedes pausar o borrar la copia.
 
 La web pública, el entorno de desarrollo y las funciones anteriores que se describen a continuación tienen alcances distintos. Las indicaciones anteriores corresponden a la aplicación de Windows 0.27.0.
 
@@ -118,7 +129,7 @@ Connect multiple providers in **Settings → Writing and AI**. Use **Save connec
 
 Use **Settings → Accounts → Add account** for another inbox, with optional outgoing SMTP. The plus button in Inbox opens the same blank form. **Settings** also includes **Writing and AI** and **Privacy**. IMAP checks for updates every two minutes while the inbox is visible. Select your account to turn this off. Use **Older messages** for previous pages and **Back to latest** to return. Search covers the displayed page.
 
-**Inbox** keeps Reply, Reply all (when available) and Forward visible above the message. Switch to Plain text for a simpler view. The formatted reader preserves a safe subset of HTML. Remote images stay blocked. Select an HTTPS link to inspect or copy it.
+**Inbox** keeps Reply, Reply all (when available) and Forward visible above the message. Switch to Plain text for a simpler view. The formatted reader keeps the design of the sender inside an isolated frame. Remote images stay blocked until you allow them. Select a link to see where it goes, open it in your browser or copy it.
 
 Use **Settings → Accounts → your address → Email signature** to save a multiline signature with your SMTP sender. Its first line is bold. Toggle it off for a single message in the editor. The formatting toolbar supports font, size, text color, bold, italic, underline, clear formatting, undo and redo. Cc and Bcc expand on demand. Review shows the recipients and formatted body before submission.
 

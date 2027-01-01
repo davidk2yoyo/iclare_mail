@@ -258,48 +258,6 @@
   max-width: 100%;
   font-size: 11px;
 }
-.mailDocument .mail-table {
-  table-layout: auto;
-  max-width: 100%;
-  width: 100%;
-  border-collapse: collapse;
-}
-.mailDocument :is(.mail-td, .mail-th) {
-  overflow-wrap: break-word;
-  word-break: normal;
-  min-width: min(8ch, 22vw);
-}
-.mailDocument .mail-table .mail-table :is(.mail-td, .mail-th) {
-  padding-inline: min(1.4vw, 12px);
-}
-.mailDocument .mail-table .mail-table .mail-table :is(.mail-td, .mail-th) {
-  padding-inline: 4px;
-}
-.mailDocument .mail-td:empty {
-  min-width: 0;
-  padding: 0 !important;
-}
-.mailDocument {
-  container-type: inline-size;
-}
-@container (max-width:440px) {
-  .mailDocument
-    :is(
-      .mail-table,
-      .mail-tr,
-      .mail-td,
-      .mail-th,
-      .mail-tbody,
-      .mail-thead,
-      .mail-tfoot
-    ) {
-    display: block !important;
-    width: auto;
-    min-width: 0;
-    overflow-wrap: anywhere;
-    padding-inline: 3px !important;
-  }
-}
 .talkShelf {
   position: relative;
   flex: none;
@@ -347,13 +305,106 @@
   max-height: min(40vh, 320px);
   overflow: auto;
 }
-.pastTalks button:first-child {
+.pastTalks > div > button:first-child {
   flex: 1;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  text-align: left;
 }
 .pastTalks small {
   color: var(--mid);
   flex: none;
+}
+.pastTalks > div > button:first-child small {
+  font-weight: 400;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chatApart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--hover);
+  font-size: 13px;
+}
+.pastTalks > div > button[aria-current] {
+  background: var(--hover);
+  color: var(--accent);
+}
+.pastTalks > div[data-pinned] > button:first-child {
+  font-weight: 620;
+}
+.pastTalks .icon {
+  flex: none;
+  color: var(--mid);
+}
+.pastTalks > div[data-pinned] .icon:nth-child(2) {
+  color: var(--accent);
+}
+.pastTalks label.pastSearch {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--solid);
+  box-shadow:
+    0 -12px 0 var(--solid),
+    0 0 0 4px var(--solid);
+}
+.pastTalks .pastSearch:focus-within {
+  border-color: var(--accent);
+}
+.pastTalks .pastSearch input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  margin: 0;
+  padding: 8px 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.pastTalks form {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.pastTalks form input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--solid);
+  color: inherit;
+  font-size: 13px;
+}
+.pastTalks p {
+  margin: 10px 0 2px;
+  color: var(--mid);
+  font-size: 13px;
+}
+.pastTalks .pastMore {
+  width: 100%;
+  justify-content: center;
+  color: var(--accent);
 }
 .integrationHub {
   padding: 20px;

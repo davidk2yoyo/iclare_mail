@@ -17,6 +17,10 @@ export default {
     )
       return new Response("Not found", { status: 404 });
     const [type, content] = SITE_ASSETS[path];
+    const { origin } = new URL(req.url);
+    // The sheet where a message is drawn: no network, no forms, an origin of
+    // its own and one program, ours.
+    const sheet = path === "/mail-frame.html";
     return new Response(
       req.method === "HEAD"
         ? null
@@ -29,8 +33,13 @@ export default {
             : "private,no-cache",
           "x-content-type-options": "nosniff",
           "referrer-policy": "no-referrer",
-          "content-security-policy":
-            "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'",
+          // The sheet has its own origin, so its fonts count as someone else's.
+          ...(type.startsWith("font/")
+            ? { "access-control-allow-origin": "*" }
+            : {}),
+          "content-security-policy": sheet
+            ? `default-src 'none'; script-src ${origin}/mail-frame.js; style-src 'unsafe-inline'; img-src data:; font-src ${origin}/fonts/; form-action 'none'; base-uri 'none'; frame-ancestors ${origin}; sandbox allow-scripts`
+            : "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'",
         },
       },
     );

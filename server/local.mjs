@@ -58,7 +58,14 @@ createServer(async (req, res) => {
   try {
     if (
       req.headers.host !== "127.0.0.1:4198" ||
-      (req.headers.origin && req.headers.origin !== origin)
+      (req.headers.origin &&
+        req.headers.origin !== origin &&
+        // The isolated sheet of a message has no origin and only asks for fonts.
+        !(
+          req.headers.origin === "null" &&
+          req.method === "GET" &&
+          /^\/fonts\/[a-z0-9-]+\.woff2$/.test(req.url)
+        ))
     ) {
       res.writeHead(403).end();
       return;
@@ -120,7 +127,7 @@ createServer(async (req, res) => {
       connected = true;
     res.writeHead(response.status, {
       ...Object.fromEntries(response.headers),
-      "x-frame-options": "DENY",
+      "x-frame-options": path === "/mail-frame.html" ? "SAMEORIGIN" : "DENY",
     });
     if (
       response.body &&

@@ -19,7 +19,7 @@
   width: auto;
   padding: 0;
   border-right: 0;
-  flex: 0 0 clamp(356px, 30vw, 476px);
+  flex: 0 0 clamp(320px, 24vw, 410px);
   min-width: 0;
   border-inline-start: 1px solid var(--line);
   color: var(--text);
@@ -141,7 +141,9 @@
 }
 #claraDock .chatMail {
   min-width: 165px;
-  padding: 9px 10px;
+  padding: 9px 12px;
+  justify-content: stretch;
+  grid-template-columns: minmax(0, 1fr);
 }
 #claraDock .chatReply {
   font-size: 12px;
@@ -206,36 +208,45 @@
   padding: 5px 9px;
   font-size: 13px;
 }
-@media (min-width: 1081px) and (max-width: 1439px) {
-  .nativeMail .hasClara .livePanes:not(.focusReader) {
-    grid-template-columns: clamp(276px, 24vw, 330px) minmax(0, 1fr);
-  }
+@media (min-width: 1140px) and (max-width: 1599px) {
   .nativeMail .liveMail .showFolders {
     font-size: 12px;
     gap: 4px;
     color: var(--accent);
   }
   .nativeMail .hasClara .liveReader {
-    --gutter: 16px;
-  }
-  .nativeMail .hasClara .readerCommands :is(.layoutToggle, .replyGroup) span {
-    display: none;
-  }
-  .nativeMail .hasClara .readerCommands button {
-    padding-inline: 7px;
-    gap: 4px;
+    --gutter: 18px;
   }
   .nativeMail .hasClara .liveIndex .quickViews button {
-    padding-inline: 4px;
+    padding-inline: 5px;
   }
   .nativeMail .hasClara .liveIndex .folderHead {
-    padding-inline: 7px;
-    gap: 3px;
+    padding-inline: 8px;
+    gap: 4px;
   }
 }
-@media (min-width: 761px) and (max-width: 1080px) {
-  .nativeMail .hasClara .livePanes {
-    grid-template-columns: minmax(0, 1fr);
+@media (min-width: 1140px) and (max-width: 1359px) {
+  #claraDock {
+    flex-basis: clamp(308px, 27vw, 350px);
+  }
+}
+@media (min-width: 900px) and (max-width: 1139px) {
+  #claraDock {
+    flex-basis: clamp(304px, 31vw, 356px);
+  }
+  .nativeMail .hasClara .liveReader {
+    --gutter: 16px;
+  }
+}
+@media (min-width: 761px) and (max-width: 899px) {
+  #claraDock {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 20;
+    width: min(390px, 88vw);
+    height: 100dvh;
+    box-shadow: -8px 0 32px #0a1f4428;
+    border-inline-start: 1px solid var(--line);
   }
 }
 @media (max-width: 760px) {
@@ -402,7 +413,7 @@
 }
 
 /* Keep folder navigation on the left while Clara uses the right side. */
-@media (min-width: 1081px) and (max-width: 1439px) {
+@media (min-width: 1081px) and (max-width: 1599px) {
   .nativeMail .hasClara .mailPanel.folderDrawer {
     margin: 0;
     height: 100dvh;
@@ -419,4 +430,59 @@
 }
 .nativeMail .ownTree:empty {
   display: none;
+}
+
+/* In the Command Center the conversation uses all the space. */
+.nativeMail .liveMail .claraSpread .livePanes {
+  flex: 0 0 var(--rail, 220px);
+  width: var(--rail, 220px);
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.nativeMail .liveMail .claraSpread.noRail .livePanes {
+  flex-basis: 0;
+  width: 0;
+  border: 0;
+  padding: 0;
+}
+#claraDock.spread {
+  position: static;
+  flex: 1 1 auto;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.claraSpread.noRail #claraDock.spread {
+  border: 0;
+}
+#claraDock.spread > div {
+  width: 100%;
+  max-width: 880px;
+  margin-inline: auto;
+  padding: 0 24px 18px;
+}
+#claraDock.spread .chatTurn > p,
+#claraDock.spread .chatLog .claraAnswer {
+  font-size: 15px;
+}
+#claraDock.spread .chatTurn[data-who="user"] > p {
+  max-width: 75%;
+}
+#claraDock.spread .chatInput textarea {
+  font-size: 15px;
+}
+#claraDock.spread .chatFoot .chatChips {
+  display: flex;
+  flex-wrap: wrap;
+}
+#claraDock.spread .pastTalks {
+  max-height: min(60vh, 520px);
+}
+@media (max-width: 760px) {
+  #claraDock.spread > div {
+    padding: 0 14px 12px;
+  }
 }

@@ -1,5 +1,5 @@
-// Plain projection for assistive actions, separate inert layout for display.
-import { mailLayout, concealed } from "./layout.mjs";
+// Plain projection for assistive actions, separate HTML for the isolated frame.
+import { attachedPictures, cid, concealed, mailHtml } from "./html.mjs";
 import { Parser } from "htmlparser2";
 import PostalMime, { addressParser } from "postal-mime";
 const max = 8 * 1024 * 1024;
@@ -53,7 +53,7 @@ export function safeBody(value, html = false) {
   parser.end(value);
   return runs;
 }
-function file(id, name, size, type = "") {
+function file(id, name, size, type = "", inside = "") {
   const attachedMessage = /^message\/(rfc822|global)(?:;|$)/i.test(type);
   if (attachedMessage && !name) name = "message.eml";
   return {
@@ -64,6 +64,8 @@ function file(id, name, size, type = "") {
       .replace(/^\.+/, "_")
       .slice(0, 150),
     size: Number(size) || 0,
+    // Only pictures can be part of the text.
+    ...(/^image\//i.test(type) && cid(inside) ? { cid: cid(inside) } : {}),
   };
 }
 function content(f, buf) {
@@ -73,6 +75,19 @@ function content(f, buf) {
     ...(f.eml ? { eml: true } : {}),
     data: buf.toString("base64"),
   };
+}
+// Return a complete, editable set or fail. Nothing is added at send time.
+async function composeFiles(files, read) {
+  if (files.length > 15) throw Error("size");
+  const attachments = [];
+  let remaining = 12 * 1024 * 1024;
+  for (const file of files) {
+    const buf = await read(file.id);
+    remaining -= buf.length;
+    if (buf.length > max || remaining < 0) throw Error("size");
+    attachments.push({ name: file.name, data: buf.toString("base64") });
+  }
+  return { attachments };
 }
 // Only suggest a single unambiguous address. Never pick an address out of a display name.
 function email(value) {
@@ -99,19 +114,19 @@ function envelope(from, to, cc, messageId) {
         : undefined,
   };
 }
-function body(reply, value, html, files, headers) {
+function body(reply, value, html, files, headers, inside) {
   const runs = safeBody(value, html);
   return {
     ...headers,
     reply: email(reply),
     runs,
     files,
-    ...(html && mailLayout(value)),
+    ...(html && mailHtml(value, inside)),
   };
 }
 export async function imapContent(
   client,
-  { message, epoch, part, folder = "INBOX" },
+  { message, epoch, part, folder = "INBOX", kind },
 ) {
   const box = await client.mailboxOpen(folder, { readOnly: true });
   if (
@@ -122,11 +137,11 @@ export async function imapContent(
     throw Error("changed");
   const m = await client.fetchOne(message, contentFields, { uid: true });
   if (String(m?.uid) !== message) throw Error("changed");
-  return messageContent(client, m, part);
+  return messageContent(client, m, part, Infinity, kind);
 }
 export const contentFields = { uid: true, envelope: true, bodyStructure: true };
 /** Reads with PEEK, so the message stays unread on the server. */
-export async function messageContent(client, m, part, cap = Infinity) {
+export async function messageContent(client, m, part, cap = Infinity, kind) {
   const message = String(m.uid);
   const files = [],
     texts = [];
@@ -146,7 +161,7 @@ export async function messageContent(client, m, part, cap = Infinity) {
       /^text\/(html|plain)$/i.test(p.type)
     )
       texts.push(p);
-    else files.push(file(p.part || "1", name, p.size, p.type));
+    else files.push(file(p.part || "1", name, p.size, p.type, p.id));
   }
   visit(m.bodyStructure);
   if (texts.some((p) => p.size > cap)) throw Error("size");
@@ -162,6 +177,13 @@ export async function messageContent(client, m, part, cap = Infinity) {
       maxBytes: max + 1,
     });
     return bytes(stream);
+  }
+  if (kind === "forward") return composeFiles(files, read);
+  // Only Continue can read blind recipients. Never include them in a forward.
+  if (kind === "resume") {
+    const bcc = (e.bcc ?? []).map((a) => email(a.address));
+    if (bcc.some((address) => !address)) throw Error("invalid");
+    return { bcc: bcc.join(", "), ...(await composeFiles(files, read)) };
   }
   if (f) return content(f, await read(f.id));
   const html = texts.find((p) => p.type.toLowerCase() === "text/html");
@@ -188,7 +210,7 @@ export async function messageContent(client, m, part, cap = Infinity) {
     headers,
   );
 }
-export async function popContent(client, { message, part }) {
+export async function popContent(client, { message, part, kind }) {
   const total = Number(String(await client.STAT()).split(" ")[0]);
   if (!Number.isSafeInteger(total)) throw Error("invalid");
   for (let i = total; i > Math.max(0, total - 100); i--) {
@@ -201,8 +223,12 @@ export async function popContent(client, { message, part }) {
       forceRfc822Attachments: true,
     });
     const files = m.attachments.map((a, j) =>
-      file(j, a.filename, a.content.byteLength, a.mimeType),
+      file(j, a.filename, a.content.byteLength, a.mimeType, a.contentId),
     );
+    if (kind === "forward")
+      return composeFiles(files, (id) =>
+        Buffer.from(m.attachments[Number(id)].content),
+      );
     if (part) {
       const f = files.find((x) => x.id === part);
       if (!f) throw Error("invalid");
@@ -214,11 +240,12 @@ export async function popContent(client, { message, part }) {
       !!m.html,
       files,
       envelope(m.from?.address, m.to, m.cc, m.messageId),
+      attachedPictures(m.attachments),
     );
   }
   throw Error("changed");
 }
-export async function webContent(a, { message, part }, send) {
+export async function webContent(a, { message, part, kind }, send) {
   if (!a.full) throw Error("scope");
   const google = a.kind === "gmail";
   if (!message || message === "." || message === "..") throw Error("invalid");
@@ -243,24 +270,26 @@ export async function webContent(a, { message, part }, send) {
       "?$select=id,body,from,replyTo,hasAttachments,toRecipients,ccRecipients,internetMessageId",
     );
     if (m.id !== message) throw Error("changed");
-    const items = m.hasAttachments
-      ? (await read("/attachments?$select=id,name,size,contentType&$top=100"))
-          .value
-      : [];
+    const page = m.hasAttachments
+      ? await read("/attachments?$select=id,name,size,contentType&$top=100")
+      : { value: [] };
+    const items = page.value;
     const files = items
       .filter((x) => x["@odata.type"] === "#microsoft.graph.fileAttachment")
       .map((x) => file(x.id, x.name, x.size, x.contentType));
+    const download = (id) => {
+      if (!id || id === "." || id === "..") throw Error("invalid");
+      return read("/attachments/" + encodeURIComponent(id) + "/$value", true);
+    };
+    if (kind === "forward") {
+      if (page["@odata.nextLink"] || items.length !== files.length)
+        throw Error("scope");
+      return composeFiles(files, download);
+    }
     if (part) {
       const f = files.find((x) => x.id === part);
-      if (!f || part === "." || part === ".." || f.size > max)
-        throw Error("invalid");
-      return content(
-        f,
-        await read(
-          "/attachments/" + encodeURIComponent(part) + "/$value",
-          true,
-        ),
-      );
+      if (!f || f.size > max) throw Error("invalid");
+      return content(f, await download(part));
     }
     return body(
       (m.replyTo?.[0] || m.from)?.emailAddress?.address,
@@ -291,14 +320,24 @@ export async function webContent(a, { message, part }, send) {
   }
   visit(m.payload);
   const files = items.map((p, i) =>
-    file(i, p.filename, p.body?.size, p.mimeType),
+    file(
+      i,
+      p.filename,
+      p.body?.size,
+      p.mimeType,
+      p.headers?.find((h) => h.name.toLowerCase() === "content-id")?.value,
+    ),
   );
   async function load(p) {
     const key = p.body.attachmentId;
     if (key && !/^[A-Za-z0-9_-]+$/.test(key)) throw Error("invalid");
     const source = key ? await read("/attachments/" + key) : p.body;
+    if (kind === "forward" && !source.data && p.body.size !== 0)
+      throw Error("changed");
     return Buffer.from(source.data || "", "base64url");
   }
+  if (kind === "forward")
+    return composeFiles(files, (id) => load(items[Number(id)]));
   if (part) {
     const f = files.find((x) => x.id === part);
     if (!f || f.size > max) throw Error("invalid");

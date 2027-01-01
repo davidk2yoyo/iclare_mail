@@ -14,11 +14,11 @@ Navigating back paints the snapshot and rechecks the local service. Account remo
 
 The local gateway captures unread IMAP arrivals before filters move them. It compares UIDs within the same UID validity and keeps notices only for the running process. Saved IMAP accounts can sync in small parallel batches behind mailbox locks. The desktop webview checks the notices and requests system popups when permissions allow. Windows can hide the main window while leaving its service running.
 
-Signature HTML is projected onto an allowlist. PNG logos are attached by content ID, with a plain-text alternative and an exact signature revision checked during review. Contacts for saved accounts use the protected feature store and temporary accounts use memory. A sending identity uses the inbox's address book when the address matches one inbox.
+Signature HTML is projected onto an allowlist of elements, attributes and CSS properties that keeps its typography, spacing and borders. The preview uses the same markup that is sent. PNG logos are attached by content ID, with a plain-text alternative and an exact signature revision checked during review. Contacts for saved accounts use the protected feature store and temporary accounts use memory. A sending identity uses the inbox's address book when the address matches one inbox.
 
 ## Desktop 0.36.1 · Reading and destructive actions
 
-The conversation list follows message identifiers and references within the active account and loaded result set. Prefix stripping only changes display text. Snippets are plain text and respect list privacy. HTML mail remains a bounded tree projected onto supported elements, with constrained numeric dimensions and remote images gated by the existing policy. Clara uses the same account-scoped reply and approval path.
+The conversation list follows message identifiers and references within the active account and loaded result set. Prefix stripping only changes display text. Snippets are plain text and respect list privacy. HTML mail keeps the sender's design. `server/mail/html.mjs` cleans it and replaces every remote address of a picture with a number, DOMPurify cleans it again in the window, and `public/mail-frame.html` draws it in an iframe with `sandbox="allow-scripts"` and no `allow-same-origin`, so it has an opaque origin. Its policy allows one script of the app, inline styles, `data:` pictures and the bundled fonts. The sheet and the window exchange only messages: design and pictures in, height, keys and pressed links out. Stored bodies carry a `shape` number, and the copy fetches again those saved without their design. Clara uses the same account-scoped reply and approval path.
 
 Spam and Trash distinguish selected UIDs from emptying the folder. Selected UIDs must still be present in the same account, folder and UID validity epoch. A read flag change may replace the local page without invalidating these targets. Emptying requires the original server view and count. The server bounds that operation by the newest UID in the reviewed view.
 
@@ -40,7 +40,7 @@ The main window owns one update session across mailbox switches. Language and di
 
 ## Desktop 0.34 · Continuity and message display
 
-Each incoming account has its own in-memory conversation list. For remembered accounts with the Windows vault, the manual gateway accepts list, save and remove through POST /api/mail/chats. It stores up to 20 local transcripts in the encrypted feature store keyed by account. Each has at most 32 turns of 4,000 characters each. The client also bounds the serialized turns. Draft text and generated summaries may be sensitive. Only text and speaker are restored, never approvals, tools, message objects or consent. Removing the account clears its features. A temporary connection keeps its conversations in memory.
+Each incoming account has its own in-memory conversation list. For remembered accounts with the Windows vault, the manual gateway accepts list, save and remove through POST /api/mail/chats. Each conversation is its own encrypted record (`chat:` plus its key) and a light index (`chats`) holds name, date, length and pin, so there is no limit to how many are kept. Listing never opens a conversation. A save sends only the turns that changed, in parts of up to 64 turns and 120 kB. Parts wait in a separate record that expires in an hour, and the stored text and the index change in one transaction with the last one. Every save names the version it last saw. Zero creates, and an older version or a deleted conversation is refused with `changed`, so two windows cannot overwrite each other. The window then keeps its copy, stops saving it and offers to store it as a separate conversation. The single record of versions up to 0.44 is moved over on first use. Search reads the stored text on this computer, newest first, up to 50 results. Removing the account removes every record. `src/transcript.ts` writes each turn as it was seen, up to 100,000 characters: answers, prepared messages, overviews and the result of a plan, without message identifiers, permissions or anything that can act. Draft text and generated summaries may be sensitive. Only text and speaker are restored, never approvals, tools, message objects or consent. Removing the account clears its features. A temporary connection keeps its conversations in memory.
 
 IMAP tries the envelope date, the Date header and then INTERNALDATE, without fabricating a timestamp. On upgrade, local copies revisit up to 100 recent summaries per folder once. The renderer keeps the existing protected document model. The Windows title bar uses four fixed navigation commands per window intercepted by the native host.
 
@@ -104,16 +104,15 @@ The workflow planner accepts only the vocabulary in src/agent-contract.ts. The s
 
 Windows uses the existing DPAPI-protected vault. The optional tray setting changes only the current user's startup entry. Quitting stops synchronization, reminders and scheduled delivery. The hosted demo does not run these desktop workflows.
 
-
 Start with a single React/TypeScript package and explicit provider, command, UI and persistence boundaries. Extract shared packages once a desktop host or authenticated API exists. Production topology below is a proposal. The demo mailbox stays in the browser. The optional Phase 3 local reader runs in Node.
 
 ## Authority and modes
 
-| Mode | Authoritative records | Cache, policy and limits |
-| --- | --- | --- |
-| Provider-backed (default) | Gmail, Graph or IMAP owns provider messages. PostgreSQL owns app records. | Cursor per scope and bounded headers. Fetch bodies and attachments on demand. No server mailbox mirror. |
-| Local-first desktop | Provider owns messages. Desktop SQLite tracks local changes and optional offline windows. | One encrypted file per profile with key in OS keychain. Explicit offline pins only. Browser IndexedDB is a disposable cache. |
-| Authorized cloud | Provider still owns mail. PostgreSQL holds only explicitly scoped projections for persistent jobs. | Require unexpired account, agent, message and operation grants. Separate semantic and external processing grants. Recheck before reads, retries and side effects. No blanket access. |
+| Mode                      | Authoritative records                                                                              | Cache, policy and limits                                                                                                                                                             |
+| ------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Provider-backed (default) | Gmail, Graph or IMAP owns provider messages. PostgreSQL owns app records.                          | Cursor per scope and bounded headers. Fetch bodies and attachments on demand. No server mailbox mirror.                                                                              |
+| Local-first desktop       | Provider owns messages. Desktop SQLite tracks local changes and optional offline windows.          | One encrypted file per profile with key in OS keychain. Explicit offline pins only. Browser IndexedDB is a disposable cache.                                                         |
+| Authorized cloud          | Provider still owns mail. PostgreSQL holds only explicitly scoped projections for persistent jobs. | Require unexpired account, agent, message and operation grants. Separate semantic and external processing grants. Recheck before reads, retries and side effects. No blanket access. |
 
 The browser simulates all three preferences with local fixtures. The Node SQLite harness exercises a bounded, append-only mock delta, checkpoint and expiry. It is independent of the web bundle and unencrypted, for fixtures only. The browser snapshot simulates provider and app state for a small demo. Production must separate disposable cache from durable notes, grants, drafts and events.
 
@@ -290,6 +289,12 @@ La búsqueda unificada lee páginas de cada bandeja IMAP. Para localizar más re
 
 src/AiCenter.tsx con `native` es la única pantalla que cambia ajustes de IA en la aplicación. ClaraSettings.tsx guarda si Clara pregunta antes y retira los permisos recordados. ClaraConnect.tsx gestiona MCP. AgentDesk, MailChat y los asistentes solo leen esos valores y abren la pantalla con `settings`. MailAgent.tsx queda para la demo. Automations.tsx con `old` administra reglas existentes sin crear nuevas.
 
+## Conexiones de la ventana
+
+El navegador da seis conexiones a la ventana. watch.mjs escucha todas las cuentas con una sola petición y termina con la primera que tenga novedades. MailAlerts.tsx la cancela al salir de la bandeja. turns.ts deja tres para el trabajo de fondo (sincronizar, carpetas, contadores y confirmar una lista), de modo que siempre queda sitio para abrir un mensaje. Una petición nueva que dure segundos debe pasar por ahí.
+
+memory.ts guarda en la ventana los últimos 80 mensajes abiertos y las respuestas de Ajustes. Se pierde al cerrar y al desconectar una cuenta. copy.mjs descarga los textos por turnos entre carpetas, de lo más nuevo a lo más antiguo, y se interrumpe cuando llega algo nuevo. Las búsquedas en la copia leen cien filas y ceden el paso.
+
 ## Correo listo y herramientas de fuera
 
 outgoing.mjs guarda en cada borrador quién lo escribió (`by`) y si espera el clic de la persona (`ask`). La operación `waiting` los reúne desde memoria y ReadyMail.tsx la consulta cada dos segundos en cualquier pantalla. Editar o guardar desde la aplicación borra ambas marcas. `find_people` busca en los contactos de envío, la bandeja, la copia local y Enviados, y solo entonces pregunta al servidor. Las listas guardan ahora la dirección de los destinatarios (`rcpt`).
@@ -337,3 +342,11 @@ The desktop reads the existing account color and blends it with theme surfaces. 
 ## Web · Beta pública
 
 The website resolves one GitHub release for the version, notes, checksums and all desktop downloads. The beta publisher promotes selected CI artifacts by commit and digest. No GitHub credentials are sent to visitors.
+
+## Command Center conversation
+
+`LiveMail` mounts one `AgentDesk` per mailbox, always in the same place of the tree. In the Command Center it gets `spread` and takes the space next to the folder rail. Leaving the Center only removes that flag, so the conversation and any request in progress go on beside the mail. A question reaches `MailChat` as an object that is asked once. From the Center it starts a new conversation, and while Clara is working it waits written in the box.
+
+## Writing, signatures and the AI permission
+
+`src/RichBody.tsx` edits runs of text. `src/mail-format.ts` turns them into HTML and a readable plain version, and `src/paste.ts` reduces copied HTML to the same runs. `src/SignatureEditor.tsx` owns the signature. Its pictures are written as `picture:N` in the code and stored apart. Web pictures are only fetched after a click, through `/api/mail/signature-pictures`, and saving waits for that decision. `server/mail/permissions.mjs` holds one permission per AI provider. `server/api.ts` checks it before quota, before budget and at each request a provider adapter makes.

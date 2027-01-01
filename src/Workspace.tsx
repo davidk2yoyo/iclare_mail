@@ -15,6 +15,7 @@ import {
   Workflow,
   Archive,
   Search,
+  MessagesSquare,
 } from "lucide-react";
 import { request, type Account } from "./MailConnections";
 import type { Tr } from "./AiSession";
@@ -164,12 +165,15 @@ export function CommandCenter({
   rows,
   open,
   ask,
+  resume,
   create,
   privateList,
 }: Navigation & {
   rows: Row[];
   open: (row: Row) => void;
   ask: (text: string) => void;
+  /** Returns to the conversation that is still open. */
+  resume?: () => void;
   create: (p: Flow) => void;
   privateList: boolean;
 }) {
@@ -264,6 +268,12 @@ export function CommandCenter({
           </div>
         </form>
         <div className="spaceChips">
+          {resume && (
+            <button onClick={resume}>
+              <MessagesSquare />
+              {t("Continue the conversation", "Seguir la conversación")}
+            </button>
+          )}
           {shortcuts.map(([Icon, label]) => (
             <button key={label} onClick={() => submit(label)}>
               <Icon />

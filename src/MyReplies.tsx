@@ -15,7 +15,7 @@ import {
   stylePrompt,
   renderReply,
 } from "./replies";
-import { isProvider, names } from "./ai-contract";
+import { isProvider } from "./ai-contract";
 import "./replies.css";
 export type Saved = {
   current: Preferences;
@@ -249,20 +249,6 @@ function Settings({ id, tr }: { id: string; tr: Tr }) {
     }
     const text = sample;
     const guide = learn ? "" : stylePrompt(p, v.rules[task], es);
-    if (
-      !confirm(
-        tr(
-          "Share this example and these preferences with ",
-          "¿Compartir el ejemplo y las preferencias con ",
-        ) +
-          names[provider] +
-          "?\n" +
-          text +
-          "\n" +
-          guide,
-      )
-    )
-      return;
     wait(true);
     try {
       const response = await invoke("write", {

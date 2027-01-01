@@ -12,13 +12,16 @@ export class ServiceError extends Error {
   /** Text written before the output limit, when there is any. */
   partial?: string;
   status?: number;
+  /** Who would have received the request, when it needs permission. */
+  provider?: string;
   constructor(
     message: string,
-    extra: { partial?: string; status?: number } = {},
+    extra: { partial?: string; status?: number; provider?: string } = {},
   ) {
     super(message);
     this.partial = extra.partial;
     this.status = extra.status;
+    this.provider = extra.provider;
   }
 }
 export type Transport = typeof fetch;
@@ -128,7 +131,9 @@ async function call(
           : { ...headers, "content-type": "application/json" },
         body: form ? body : JSON.stringify(body),
       });
-    } catch {
+    } catch (error) {
+      // Stopped here for lack of permission, before reaching anyone.
+      if (error instanceof ServiceError) throw error;
       throw new ServiceError(
         controller.signal.aborted ? "timeout" : "unreachable",
       );

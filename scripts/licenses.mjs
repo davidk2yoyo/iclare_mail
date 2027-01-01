@@ -17,7 +17,13 @@ for (const [path, p] of Object.entries(lock.packages)) {
     ) &&
     !(["nodemailer", "postal-mime"].includes(name) && p.license === "MIT-0") &&
     !(name === "@zone-eu/mailsplit" && p.license === "(MIT OR EUPL-1.1+)") &&
-    !(name === "@fontsource-variable/inter" && p.license === "OFL-1.1") &&
+    !(
+      /^@fontsource(?:-variable\/(?:inter|roboto|open-sans|montserrat)|\/lato)$/.test(
+        name,
+      ) && p.license === "OFL-1.1"
+    ) &&
+    // Used under its Apache-2.0 option.
+    !(name === "dompurify" && p.license === "(MPL-2.0 OR Apache-2.0)") &&
     !(p.dev && /^lightningcss(?:-|$)/.test(name) && p.license === "MPL-2.0")
   )
     throw Error("Review required: " + name);

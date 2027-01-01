@@ -2,7 +2,7 @@
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { app, closeStage, openWindow, origin } from "./mail-stage.mjs";
-import { mailLayout } from "../server/mail/layout.mjs";
+import { mailHtml } from "../server/mail/html.mjs";
 const failures = [];
 const dir = "screens/reader/" + (process.env.BASELINE ? "before" : "after");
 mkdirSync(dir, { recursive: true });
@@ -46,6 +46,7 @@ try {
     ][i];
   }
   await page.addInitScript((id) => {
+    if (window !== top) return;
     localStorage.setItem("mail.active", id);
     sessionStorage.setItem("mail.view." + id, "mail");
   }, id);
@@ -60,7 +61,7 @@ try {
         fromAddress: "lucia@example.test",
         to: ["alex@example.test"],
         runs: [{ text: "¿Podemos confirmar la reunión del jueves?" }],
-        ...mailLayout(html),
+        ...mailHtml(html),
       },
     }),
   );
@@ -82,10 +83,9 @@ try {
     await page.locator(".conversationList summary").click();
   }
   await page
-    .locator(".readerExtras")
+    .locator(".claraBottom")
     .evaluate((el) => el.scrollIntoView({ block: "end" }));
   if (!process.env.BASELINE) {
-    await page.locator(".ideas summary").click();
     const reply = page.locator(".claraReply");
     await reply.waitFor();
     assert.equal(
@@ -93,16 +93,14 @@ try {
       "rgb(255, 255, 255)",
     );
     await page
-      .locator(".readerExtras")
+      .locator(".claraBottom")
       .evaluate((el) => el.scrollIntoView({ block: "end" }));
     assert.ok(
-      await page
-        .locator(".readerExtras")
-        .evaluate(
-          (el) =>
-            el.querySelector(".claraReply").getBoundingClientRect().top <
-            el.querySelector(".ideas").getBoundingClientRect().top,
-        ),
+      await page.locator(".claraBottom").evaluate((el) => {
+        const r = el.querySelector(".claraReply").getBoundingClientRect();
+        const i = el.querySelector(".ideas").getBoundingClientRect();
+        return r.top < i.top || (Math.abs(r.top - i.top) <= 8 && r.left < i.left);
+      }),
     );
   }
   await shot("clara");

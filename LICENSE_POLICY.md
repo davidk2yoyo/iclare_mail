@@ -31,3 +31,5 @@ The offline subset in public/providers uses Iconify SVG Logos 1.2.21 (CC0-1.0) f
 ## Windows dictation
 
 Windows x64 builds link the MIT CPU library whisper.cpp 1.9.6 statically with examples, optional accelerators, OpenMP and llamafile disabled. The multilingual Whisper base weights are distributed under OpenAI's MIT terms in GGML format. The pinned archive and model hashes are in licenses/voice.cdx.json. Ship both MIT notices with the helper. The reference recording is used only in CI. No runtime download or hosted speech service is required.
+
+Version 0.44.0 adds DOMPurify 3.5.3 under its Apache-2.0 option, and unmodified WOFF2 files of Roboto, Open Sans, Montserrat (Fontsource variable packages) and Lato (Fontsource) under OFL-1.1. Their notices are in public/licenses.txt.

@@ -377,7 +377,8 @@ try {
           await snap(name + "mover");
           await page.locator(".destination input").fill("");
           await page.keyboard.press("Escape");
-          await page.locator(".liveReader .makeFilter").click();
+          await page.locator(".liveReader .readerMore").click();
+          await page.locator(".readerMenu .makeFilter").click();
           await page.locator(".filterLine input").first().waitFor();
           await page.locator(".pickFilterFolder").click();
           await page
@@ -468,8 +469,11 @@ try {
       await page.locator(".mailFiles summary").click();
       assert.equal(await file.isVisible(), false);
       await page.locator(".mailFiles summary").click();
-      await page.locator(".readerExtras summary").first().click();
-      assert.equal(await page.locator(".readAssist").isVisible(), false);
+      await page.locator(".claraTop").waitFor();
+      await page.locator(".claraBottom").waitFor();
+      await page.locator(".claraTop .askToggle").click();
+      await page.locator(".claraTop .askHint, .claraTop .askMail").first().waitFor();
+      await page.locator(".claraTop .askToggle").click();
       await named("Ocultar carpetas").click();
       assert.equal(await rail.isVisible(), false);
       await named("Ampliar lectura").click();
@@ -539,7 +543,9 @@ try {
       await page.keyboard.press("Escape");
       await row("Contrato").click();
       await page.locator(".liveBody").waitFor();
+      await page.locator(".liveReader .readerMore").click();
       await expect("Crear filtro", named("Crear filtro con correos como este"));
+      await page.keyboard.press("Escape");
       await page.keyboard.press("v");
       await expect("Buscador de Mover", page.locator(".destination input"));
       await page.keyboard.press("Escape");
@@ -641,7 +647,8 @@ try {
     await page.keyboard.press("Escape");
     // Create a scoped filter from the reader in three clicks, then undo one move.
     await row("Presupuesto").click();
-    await page.locator(".liveReader .makeFilter").click();
+    await page.locator(".liveReader .readerMore").click();
+    await page.locator(".readerMenu .makeFilter").click();
     await page.getByText("Coincide con 4 correos").waitFor();
     assert.equal(
       await page.locator(".filterLine input").first().inputValue(),
@@ -653,6 +660,8 @@ try {
       .getByText("Temporal", { exact: true })
       .last()
       .click();
+    assert.equal(await page.locator(".filterSamples input").isChecked(), true);
+    await page.locator(".filterSamples input").uncheck();
     await page.locator(".filterFoot .primary:enabled").click();
     await page.locator(".filterItem").first().waitFor();
     await page.locator(".filterItem").getByText("Pausar").click();

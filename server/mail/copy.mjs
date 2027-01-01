@@ -22,25 +22,42 @@ const flagsOf = (m) =>
   (m.flagged ? STARRED : 0) |
   (m.answered ? ANSWERED : 0);
 const headOf = ({ id, unread, flagged, answered, ...head }) => head;
-const order = ["inbox", "sent", "drafts", "custom", "archive", "all"];
+// The one with every message repeats the others, so it goes last.
+const order = [
+  "inbox",
+  "sent",
+  "drafts",
+  "custom",
+  "archive",
+  "trash",
+  "junk",
+  "all",
+];
 const rank = (f) => {
   const i = order.indexOf(f.role);
   return i < 0 ? order.length : i;
 };
-// Text of these is not downloaded ahead of time. Their lists are.
-const listOnly = ["trash", "junk", "all", "flagged"];
+// A view of messages that live in other folders. Only its list is kept.
+const listOnly = ["flagged"];
+// Raised when more folders keep their text, so a finished copy looks again.
+const wants = 2;
 
 export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
   const jobs = new Map(),
     stamps = new Map();
   let shut = false,
     space;
-  const read = () => ({
-    on: true,
-    limit: 1000,
-    months: 3,
-    ...settings.feature("copy", "device"),
-  });
+  const read = () => {
+    const own = settings.feature("copy", "device");
+    return {
+      on: true,
+      limit: 1000,
+      months: 0,
+      ...own,
+      // Before this version three months was what everyone had without choosing.
+      ...(own && !own.whole && own.months === 3 ? { months: 0 } : {}),
+    };
+  };
   const store = () => settings.mail();
   /** Accounts used only for this session never reach the disk. */
   const usable = (id) => {
@@ -132,6 +149,7 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
           b?.mark &&
           b.summaryVersion === 2 &&
           b.start === since &&
+          b.wants === wants &&
           JSON.stringify(b.mark) === JSON.stringify(mark) &&
           (mark.modseq || Date.now() - b.at < settle)
         )
@@ -145,9 +163,15 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
         }
       }
       j.phase = "texts";
-      for (const f of list)
-        if (!listOnly.includes(f.role)) await texts(id, f, call, alive, j);
-      if (alive()) j.phase = "ready";
+      // Take turns, so recent mail of every folder arrives before the oldest.
+      let left = list.filter((f) => !listOnly.includes(f.role));
+      while (left.length && j.again === undefined) {
+        const more = [];
+        for (const f of left)
+          if (await texts(id, f, call, alive, j)) more.push(f);
+        left = more;
+      }
+      if (alive() && !left.length) j.phase = "ready";
       j.at = Date.now();
     } catch (e) {
       j.failed = e.authenticationFailed ? "auth" : "connection";
@@ -238,15 +262,19 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
       ...state,
       mark,
       summaryVersion: 2,
+      wants,
       at: Date.now(),
     });
   }
   async function texts(id, f, call, alive, j) {
     const b = store().box(id, f.path);
     if (!b) return;
-    for (;;) {
+    for (let i = 0; i < 20; i++) {
+      // Something new arrived. It goes before what is left of the old mail.
+      if (i && j.again !== undefined) return true;
       if (!alive() || (space = await room())) return;
-      const ids = store().pending(b.box, 10);
+      let ids = store().pending(b.box, 10);
+      if (!ids.length) ids = store().outdated(b.box, 10);
       if (!ids.length || !alive()) return;
       let items;
       try {
@@ -269,10 +297,14 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
           if (item?.body)
             store().setBody(b.box, uid, item.body, text(item.body));
           // Too large, or gone: it can still be opened by hand.
-          else store().skip(b.box, uid);
+          else {
+            store().skip(b.box, uid);
+            store().settled(b.box, uid);
+          }
         }
       });
     }
+    return true;
   }
   const text = (body) =>
     plain(
@@ -309,16 +341,40 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
         inText(r, q.text));
   }
   /** A list as the server would give it, from what is already here. */
-  function page(id, folder = "INBOX", { filters = {}, before, epoch } = {}) {
+  function page(id, folder = "INBOX", { before, epoch } = {}) {
     const b = at(id, folder, epoch);
     if (!b) return;
-    const searching = Object.keys(filters).length > 0;
-    const limit = searching ? 1000 : 101;
     const found = store().rows(b.box, {
       before: before ? Number(before) : undefined,
-      limit,
-      test: searching ? tester(b, filters) : undefined,
+      limit: 101,
     });
+    return listOf(b, found, false);
+  }
+  /** Reads a little at a time, so a long search never holds back a click. */
+  async function find(
+    id,
+    folder = "INBOX",
+    { filters = {}, before, epoch } = {},
+  ) {
+    if (!Object.keys(filters).length)
+      return page(id, folder, { before, epoch });
+    const b = at(id, folder, epoch);
+    if (!b) return;
+    const test = tester(b, filters),
+      found = [];
+    let next = before ? Number(before) : undefined;
+    for (;;) {
+      const part = store().rows(b.box, { before: next, limit: 100 });
+      for (const row of part) if (test(row)) found.push(row);
+      if (part.length < 100 || found.length >= 1000) break;
+      next = Number(part.at(-1).id);
+      await new Promise((r) => setImmediate(r));
+      // The account may have left, or the copy been deleted, meanwhile.
+      if (at(id, folder, b.epoch)?.box !== b.box) return;
+    }
+    return listOf(b, found.slice(0, 1000), true);
+  }
+  function listOf(b, found, searching) {
     const rows = found.slice(0, 100);
     return {
       epoch: b.epoch,
@@ -395,7 +451,8 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
             op.change === "star" ? 0 : UNREAD,
           );
         soon(id, 1500);
-      } else if (op.message && !op.part) keep(id, "INBOX", op, r);
+      } else if (op.message && !op.part && op.kind !== "forward")
+        keep(id, "INBOX", op, r);
       return;
     }
     switch (op.kind) {
@@ -573,6 +630,7 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
   }
   return {
     page,
+    find,
     complete,
     body,
     note,
@@ -596,7 +654,7 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
         if (!spans.includes(v.months)) throw Error("invalid");
         next.months = v.months;
       }
-      settings.writeFeature("copy", "device", next);
+      settings.writeFeature("copy", "device", { ...next, whole: true });
       space = undefined;
       for (const id of accounts.keys()) soon(id, 200);
       return state();
