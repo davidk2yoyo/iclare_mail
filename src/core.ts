@@ -13,6 +13,9 @@ export type Run = {
   list?: "bullet" | "number";
   align?: "center" | "right";
   quote?: boolean;
+  /** A picture in the text: PNG or JPEG in base64, and the width it is drawn. */
+  image?: string;
+  width?: number;
 };
 export type LocalFile = {
   id: string;

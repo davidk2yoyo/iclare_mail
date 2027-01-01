@@ -618,3 +618,44 @@ dialog.composer.wide {
 .linkBar small {
   flex-basis: 100%;
 }
+
+/* Pictures inside the text */
+.writing .ProseMirror img,
+.bodyPicture {
+  max-width: 100%;
+  height: auto;
+  vertical-align: bottom;
+  border-radius: 2px;
+}
+.writing .ProseMirror img.ProseMirror-selectednode {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+.pictureBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 0;
+}
+.app .pictureBar button,
+.pictureBar button {
+  width: auto;
+  flex: none;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 13px;
+  background: var(--solid);
+}
+.pictureBar button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.pictureBar button:last-child {
+  margin-left: auto;
+}
+.pictureRefused {
+  display: block;
+  padding: 4px 0;
+  color: light-dark(#a33a1e, #ffb199);
+}

@@ -7,7 +7,12 @@ import {
   type ReactNode,
 } from "react";
 import { Schema, Slice, type Node } from "prosemirror-model";
-import { EditorState, TextSelection, type Command } from "prosemirror-state";
+import {
+  EditorState,
+  NodeSelection,
+  TextSelection,
+  type Command,
+} from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import {
   baseKeymap,
@@ -33,6 +38,8 @@ import {
 import {
   choices,
   formats,
+  imageLimits,
+  imageWidths,
   mailLink,
   plainLines as plain,
   type Format,
@@ -40,6 +47,7 @@ import {
 import { Undo2, Redo2, RemoveFormatting } from "lucide-react";
 import { IconButton } from "./ui";
 import { pastedLines, pasteLimit } from "./paste";
+import { pictureUrl, shrink } from "./signature-pictures";
 import type { Run, Content } from "./core";
 import "prosemirror-view/style/prosemirror.css";
 
@@ -47,7 +55,7 @@ const schema = new Schema({
   nodes: {
     doc: { content: "paragraph+" },
     paragraph: {
-      content: "text*",
+      content: "(text | image)*",
       attrs: {
         list: { default: null },
         align: { default: null },
@@ -64,7 +72,20 @@ const schema = new Schema({
       ],
       parseDOM: [{ tag: "div" }],
     },
-    text: {},
+    text: { inline: true },
+    image: {
+      inline: true,
+      attrs: { data: {}, width: { default: null } },
+      draggable: false,
+      toDOM: ({ attrs }) => [
+        "img",
+        {
+          src: pictureUrl(attrs.data),
+          alt: "",
+          ...(attrs.width ? { width: attrs.width } : {}),
+        },
+      ],
+    },
   },
   marks: {
     font: {
@@ -158,19 +179,28 @@ function doc(lines: Run[][]) {
           quote: line[0].quote ?? null,
         },
         line
-          .filter((run) => run.text)
+          .filter((run) => run.text || run.image)
           .map((run) =>
-            schema.text(run.text, [
-              ...marks
-                .filter((m) => run[m])
-                .map((m) => schema.marks[m].create()),
-              ...(run.link && mailLink(run.link) === run.link
-                ? [schema.marks.link.create({ value: run.link })]
-                : []),
-              ...formats
-                .filter((m) => run[m])
-                .map((m) => schema.marks[m].create({ value: run[m] })),
-            ]),
+            run.image
+              ? schema.node(
+                  "image",
+                  { data: run.image, width: run.width ?? null },
+                  undefined,
+                  run.link && mailLink(run.link) === run.link
+                    ? [schema.marks.link.create({ value: run.link })]
+                    : [],
+                )
+              : schema.text(run.text, [
+                  ...marks
+                    .filter((m) => run[m])
+                    .map((m) => schema.marks[m].create()),
+                  ...(run.link && mailLink(run.link) === run.link
+                    ? [schema.marks.link.create({ value: run.link })]
+                    : []),
+                  ...formats
+                    .filter((m) => run[m])
+                    .map((m) => schema.marks[m].create({ value: run[m] })),
+                ]),
           ),
       ),
     ),
@@ -181,6 +211,17 @@ function content(node: Node) {
   node.forEach((p) => {
     const line: Run[] = [];
     p.forEach((child) => {
+      const linked = schema.marks.link.isInSet(child.marks);
+      if (child.type === schema.nodes.image) {
+        const { data, width } = child.attrs;
+        line.push({
+          text: "",
+          image: data,
+          ...(width ? { width } : {}),
+          ...(linked ? { link: linked.attrs.value } : {}),
+        });
+        return;
+      }
       const run: Run = { text: child.text! };
       for (const m of marks)
         if (schema.marks[m].isInSet(child.marks)) run[m] = true;
@@ -188,8 +229,7 @@ function content(node: Node) {
         const mark = schema.marks[m].isInSet(child.marks);
         if (mark) run[m] = mark.attrs.value;
       }
-      const link = schema.marks.link.isInSet(child.marks);
-      if (link) run.link = link.attrs.value;
+      if (linked) run.link = linked.attrs.value;
       line.push(run);
     });
     const { list, align, quote } = p.attrs;
@@ -210,6 +250,14 @@ export type Writing = {
   focus: () => void;
   insert: (text: string) => void;
   append: (text: string) => void;
+  /** Puts pictures where the cursor is. False when they do not fit. */
+  picture: (files: File[]) => Promise<boolean>;
+};
+const isPicture = (f: File) => /^image\/(png|jpe?g|webp|bmp)$/.test(f.type);
+/** Only pictures, so they belong in the text and not below it. */
+export const onlyPictures = (files: Iterable<File>) => {
+  const all = [...files];
+  return all.length > 0 && all.every(isPicture);
 };
 type Tr = (a: string, b: string) => string;
 export function WritingArea({
@@ -238,6 +286,9 @@ export function WritingArea({
   const [form, reshape] = useState<Shape>({});
   const [link, setLink] = useState<string>();
   const [wrong, mark] = useState(false);
+  const [chosen, choose] = useState<{ at: number; width: number | null }>();
+  const [refused, refuse] = useState(false);
+  const pictures = useRef<HTMLInputElement>(null);
   const linkField = useRef<HTMLInputElement>(null);
   /** The whole link around the cursor, so it can be changed without selecting. */
   function linkAt() {
@@ -356,12 +407,18 @@ export function WritingArea({
           },
         };
       },
+      picture: addPictures,
       replace: (text) => {
         const v = view.current!;
+        // New words do not take the pictures away. They wait below.
+        const kept: Run[][] = content(v.state.doc)
+          .lines.flat()
+          .filter((r) => r.image)
+          .map((r) => [{ text: "", image: r.image, width: r.width }]);
         const tx = v.state.tr.replaceWith(
           0,
           v.state.doc.content.size,
-          doc(plain(text)).content,
+          doc([...plain(text), ...kept]).content,
         );
         v.dispatch(
           tx.setSelection(TextSelection.atEnd(tx.doc)).scrollIntoView(),
@@ -403,6 +460,55 @@ export function WritingArea({
     }),
     [],
   );
+  async function addPictures(files: File[]) {
+    refuse(false);
+    try {
+      const now = view.current!;
+      const there = content(now.state.doc)
+        .lines.flat()
+        .flatMap((r) => r.image ?? []);
+      let left =
+        imageLimits.all - there.reduce((n, picture) => n + picture.length, 0);
+      if (there.length + files.length > imageLimits.count) throw Error("size");
+      const nodes: Node[] = [];
+      for (const file of files) {
+        if (file.size > 30 * 1024 * 1024) throw Error("size");
+        const { data, width } = await shrink(file, {
+          max: 1400,
+          limit: Math.min(imageLimits.each, left),
+        });
+        left -= data.length;
+        nodes.push(
+          schema.node("image", {
+            data,
+            width: Math.max(8, Math.min(width, imageWidths.medium)),
+          }),
+        );
+      }
+      const v = view.current;
+      if (!v || v.isDestroyed) return false;
+      const tx = v.state.tr;
+      for (const node of nodes) tx.replaceSelectionWith(node, false);
+      v.dispatch(tx.scrollIntoView());
+      v.focus();
+      return true;
+    } catch {
+      refuse(true);
+      return false;
+    }
+  }
+  function resize(width?: number) {
+    const v = view.current!;
+    const node = chosen && v.state.doc.nodeAt(chosen.at);
+    if (node?.type !== schema.nodes.image) return;
+    const tx = v.state.tr;
+    if (width) {
+      tx.setNodeMarkup(chosen!.at, undefined, { ...node.attrs, width });
+      tx.setSelection(NodeSelection.create(tx.doc, chosen!.at));
+    } else tx.delete(chosen!.at, chosen!.at + 1);
+    v.dispatch(tx);
+    v.focus();
+  }
   const openLinkRef = useRef(openLink);
   openLinkRef.current = openLink;
   useLayoutEffect(() => {
@@ -500,6 +606,12 @@ export function WritingArea({
         v.updateState(state);
         if (tx.docChanged) latest.current(content(state.doc));
         const { from, to, $from, empty } = state.selection;
+        const held =
+          state.selection instanceof NodeSelection &&
+          state.selection.node.type === schema.nodes.image
+            ? state.selection.node
+            : undefined;
+        choose(held && { at: from, width: held.attrs.width });
         let active = state.storedMarks ?? $from.marks();
         if (!empty) {
           let found = false;
@@ -651,6 +763,26 @@ export function WritingArea({
             >
               <Link2 />
             </IconButton>
+            <IconButton
+              type="button"
+              label={tr("Picture in the text", "Imagen en el texto")}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pictures.current?.click()}
+            >
+              <ImagePlus />
+            </IconButton>
+            <input
+              ref={pictures}
+              type="file"
+              hidden
+              multiple
+              accept="image/png,image/jpeg,image/webp,image/bmp"
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])];
+                e.target.value = "";
+                if (files.length) void addPictures(files);
+              }}
+            />
             <i />
             <IconButton
               type="button"
@@ -745,6 +877,42 @@ export function WritingArea({
             </small>
           )}
         </div>
+      )}
+      {chosen && (
+        <div
+          className="pictureBar"
+          role="group"
+          aria-label={tr("Size of the picture", "Tamaño de la imagen")}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {(
+            [
+              ["small", tr("Small", "Pequeña")],
+              ["medium", tr("Medium", "Mediana")],
+              ["large", tr("Large", "Grande")],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={chosen.width === imageWidths[key]}
+              onClick={() => resize(imageWidths[key])}
+            >
+              {label}
+            </button>
+          ))}
+          <button type="button" onClick={() => resize()}>
+            {tr("Remove picture", "Quitar imagen")}
+          </button>
+        </div>
+      )}
+      {refused && (
+        <small className="pictureRefused" role="alert">
+          {tr(
+            "That picture does not fit in the text. You can attach it instead.",
+            "Esa imagen no cabe en el texto. Puedes adjuntarla.",
+          )}
+        </small>
       )}
       {children}
       <div className="writing" ref={host} />

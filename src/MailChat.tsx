@@ -62,6 +62,7 @@ import {
   type Link,
   type Mail,
   type Person,
+  type Piece,
   type Plan,
   type Said,
   type Shelf,
@@ -100,6 +101,7 @@ export const scopedTool =
 type Props = {
   tr: Tr;
   rows: Row[];
+  current?: Opened;
   /** A question from another part of the app. Each object is asked once. */
   handed?: { text: string; fresh?: boolean };
   open: (
@@ -386,8 +388,11 @@ const fatal = [
   "stale",
 ];
 class Stopped extends Error {}
+/** The message on screen, and the rest of its conversation. */
+export type Opened = { mail: Row; more: Row[] };
 export function MailChat({
   filters,
+  current,
   tr: t,
   rows,
   handed,
@@ -1231,6 +1236,53 @@ export function MailChat({
     });
     lookNow();
   }
+  // Leaving a message out lasts until another one is opened.
+  const [aside, leave] = useState("");
+  const [whole, take] = useState(false);
+  const about =
+    current && current.mail.a.id === main && aside !== mailKey(current.mail)
+      ? current
+      : undefined;
+  /** What "this message" means, and its text when the question is about it. */
+  async function onScreen(said: string, c: AbortController) {
+    if (!about) return { text: "", mails: [] as Row[] };
+    const mails = [about.mail, ...(whole ? about.more.slice(0, 7) : [])];
+    for (const m of mails)
+      if (!latest.current.some((r) => mailKey(r) === mailKey(m)))
+        talk.found.set(mailKey(m), m);
+    const head = es
+      ? "Abierto en pantalla ahora. «Este correo» es el primero" +
+        (mails.length > 1 ? "; «esta conversación», todos" : "") +
+        ":\n"
+      : "Open on screen now. “This message” is the first one" +
+        (mails.length > 1 ? "; “this conversation”, all of them" : "") +
+        ":\n";
+    let text = head + mailList(talk, mails, 2000, es).text;
+    const words = said.normalize("NFD").replace(/\p{M}/gu, "");
+    const pointed =
+      whole ||
+      /\b(est[aeo]|aqui|this|here)\b/i.test(words) ||
+      // A short order without saying which one is about what is on screen.
+      (said.length < 70 &&
+        /^\W*(resum|respond|contest|traduc|explic|que (dice|pide|quiere)|summar|reply|answer|translat|explain|what does)/i.test(
+          words,
+        ));
+    if (pointed) {
+      doing({ label: t("Reading your mail", "Leyendo tu correo") });
+      for (const m of mails) {
+        text +=
+          (es ? "\n\nTexto del correo " : "\n\nText of message ") +
+          numberOf(talk, mailKey(m)) +
+          ":\n" +
+          excerpt(
+            await body(m),
+            Math.floor((free ? 2000 : 9000) / mails.length),
+          );
+        if (c.signal.aborted) throw new Stopped();
+      }
+    }
+    return { text, mails };
+  }
   async function answer(said: string, before: string, c: AbortController) {
     const kit = await toolkit();
     await permit();
@@ -1239,6 +1291,8 @@ export function MailChat({
     const note = () => (used.length ? [...new Set(used)] : undefined);
     doing({ label: t("Thinking", "Pensando") });
     const places = await folders();
+    const here = await onScreen(said, c);
+    doing({ label: t("Thinking", "Pensando") });
     const shelf = Object.entries(places)
       .map(
         ([, all]) =>
@@ -1260,7 +1314,11 @@ export function MailChat({
     for (let round = 0; round < rounds; round++) {
       const found = results.join("\n\n").slice(-(free ? 2000 : 9000));
       const room =
-        (free ? 4500 : 23000) - shelf.length - found.length - tools.length;
+        (free ? 4500 : 23000) -
+        shelf.length -
+        found.length -
+        tools.length -
+        here.text.length;
       const list = mailList(talk, latest.current, room, es);
       turn = readTurn(
         JSON.parse(
@@ -1271,6 +1329,7 @@ export function MailChat({
               context: [
                 shelf,
                 tools,
+                here.text,
                 found,
                 (es ? "Entrada, más recientes:\n" : "Inbox, newest:\n") +
                   (list.text || (es ? "(sin correos)" : "(no messages)")),
@@ -1459,6 +1518,7 @@ export function MailChat({
           count: preview.count,
           ticket: preview.ticket,
           examples: preview.examples,
+          others: await elsewhere(s).catch(() => []),
         });
         if (c.signal.aborted) throw new Stopped();
       }
@@ -1471,6 +1531,39 @@ export function MailChat({
       ["read", "unread", "star", "unstar"].includes(steps[0].do)
     )
       await carry(plan);
+  }
+  /** Mail that fits the same filter and lives in the person's other folders. */
+  async function elsewhere(s: Step): Promise<Piece[]> {
+    const all = (await folders())[s.account] ?? [];
+    const open = new Set(
+      all
+        .filter((f) => ["custom", "archive"].includes(f.role))
+        .map((f) => f.path),
+    );
+    const r = await tool<{ messages: Found[] }>("search_mail", {
+      folder: "all",
+      limit: 100,
+      ...(s.from ? { from: s.from } : {}),
+      ...(s.subject ? { subject: s.subject } : {}),
+      ...(s.contains ? { text: s.contains } : {}),
+    });
+    const wanted = s.from.toLowerCase();
+    return r.messages
+      .filter(
+        (m) =>
+          open.has(m.folder) &&
+          m.folder !== s.folder &&
+          m.folder !== "INBOX" &&
+          (!wanted ||
+            (m.from + " " + m.address).toLowerCase().includes(wanted)),
+      )
+      .map((m) => ({
+        key: m.id,
+        ref: m.id,
+        from: m.from || m.address || "",
+        address: m.address ?? "",
+        subject: m.subject,
+      }));
   }
   const terms = (s: Step) =>
     Object.fromEntries(
@@ -1491,7 +1584,11 @@ export function MailChat({
         if (s.do === "folder")
           await tool("create_folder", { account: s.account, name: s.folder });
         else if (s.do === "filter") {
-          const saved = await tool<{ filter?: string }>("create_filter", {
+          const saved = await tool<{
+            filter?: string;
+            action?: string;
+            can_undo?: boolean;
+          }>("create_filter", {
             ticket: s.ticket,
             account: s.account,
             ...terms(s),
@@ -1500,6 +1597,25 @@ export function MailChat({
             apply_to_existing: !!s.existing && !!s.count,
           });
           s.savedFilter = saved.filter;
+          if (saved.action && saved.can_undo) plan.undo.unshift(saved.action);
+          if (s.otherwhere && s.others?.length) {
+            const r = await tool<Done>("move_mail", {
+              ids: s.others.map((m) => m.ref),
+              folder: s.folder,
+              create: true,
+            });
+            plan.undo.unshift(
+              ...r.actions.filter((x) => x.can_undo).map((x) => x.action),
+            );
+            if (r.actions.some((x) => x.incomplete || x.status !== "done")) {
+              plan.state = "part";
+              plan.note = t(
+                "Check Activity before continuing.",
+                "Revisa Actividad antes de continuar.",
+              );
+              return;
+            }
+          }
         } else if (!ids.length) continue;
         else {
           const r = await tool<Done>(
@@ -1650,6 +1766,22 @@ export function MailChat({
                       )}
                     </label>
                   )}
+                  {!!s.others?.length && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        disabled={!asking || s.off}
+                        checked={!!s.otherwhere}
+                        onChange={(e) => {
+                          s.otherwhere = e.target.checked;
+                          refresh();
+                        }}
+                      />
+                      {t("Also the ", "También los ")}
+                      {s.others.length}
+                      {t(" in other folders", " de otras carpetas")}
+                    </label>
+                  )}
                 </p>
               )}
               {!!s.mails.length && (
@@ -1727,15 +1859,23 @@ export function MailChat({
                 {t("Preview again", "Volver a revisar")}
               </button>
             )}
-          {plan.state === "undone" && t("Undone", "Deshecho")}
-          {["done", "part"].includes(plan.state) && (
+          {plan.state === "undone" &&
+            (plan.steps.some((s) => s.savedFilter)
+              ? t(
+                  "The messages are back. The filter is still on for new mail.",
+                  "Los correos volvieron. El filtro sigue activo para los nuevos.",
+                )
+              : t("Undone", "Deshecho"))}
+          {["done", "part", "undone"].includes(plan.state) && (
             <>
-              <span>
-                <Check />
-                {plan.state === "done"
-                  ? t("Done", "Hecho")
-                  : t("Partly done", "Hecho en parte")}
-              </span>
+              {plan.state !== "undone" && (
+                <span>
+                  <Check />
+                  {plan.state === "done"
+                    ? t("Done", "Hecho")
+                    : t("Partly done", "Hecho en parte")}
+                </span>
+              )}
               {filters && plan.steps.some((s) => s.savedFilter) && (
                 <button
                   onClick={() => {
@@ -1750,7 +1890,7 @@ export function MailChat({
                   {t("Manage saved filters", "Gestionar filtros guardados")}
                 </button>
               )}
-              {!!plan.undo.length && (
+              {!!plan.undo.length && plan.state !== "undone" && (
                 <button onClick={() => void revert(plan)}>
                   <Undo2 />
                   {t("Undo", "Deshacer")}
@@ -2332,6 +2472,36 @@ export function MailChat({
             </button>
           )}
         </div>
+        {about && (
+          <div className="chatAbout">
+            <MailOpen />
+            <span title={about.mail.subject}>
+              {t("About ", "Sobre ")}
+              <b>{about.mail.subject || t("this message", "este correo")}</b>
+            </span>
+            {!!about.more.length && (
+              <select
+                aria-label={t("What Clara reads", "Qué lee Clara")}
+                value={whole ? "all" : "one"}
+                onChange={(e) => take(e.target.value === "all")}
+              >
+                <option value="one">{t("This email", "Este correo")}</option>
+                <option value="all">
+                  {t("Whole conversation", "Toda la conversación")} (
+                  {Math.min(8, about.more.length + 1)})
+                </option>
+              </select>
+            )}
+            <button
+              type="button"
+              aria-label={t("Do not include it", "No incluirlo")}
+              title={t("Do not include it", "No incluirlo")}
+              onClick={() => leave(mailKey(about.mail))}
+            >
+              <X />
+            </button>
+          </div>
+        )}
         <form
           className="chatInput"
           onSubmit={(e) => {

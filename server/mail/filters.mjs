@@ -455,6 +455,45 @@ export function mailFilters(store, accounts, cache, socket) {
         ];
     }
   };
+  /**
+   * One way back for everything a rule has just moved, or nothing when the
+   * list is not complete or each message needs several steps.
+   */
+  function way(id, ruleId, count) {
+    const mine = get(id).events.filter(
+      (e) => e.rule === ruleId && e.status === "done",
+    );
+    if (
+      !count ||
+      mine.length !== count ||
+      mine.some((e) => e.undo.length !== 1)
+    )
+      return [];
+    const groups = new Map();
+    for (const { undo } of mine) {
+      const { ids, ...rest } = undo[0];
+      const key = JSON.stringify(rest);
+      if (!groups.has(key)) groups.set(key, { ...rest, ids: [] });
+      groups.get(key).ids.push(...ids);
+    }
+    // The server takes them back in small batches.
+    return [...groups.values()].flatMap((g) =>
+      Array.from({ length: Math.ceil(g.ids.length / 50) }, (_, i) => ({
+        ...g,
+        ids: g.ids.slice(i * 50, i * 50 + 50),
+      })),
+    );
+  }
+  /** What was moved up to that moment has returned. */
+  function reverted(id, ruleId, until) {
+    const s = get(id);
+    for (const e of s.events)
+      if (e.rule === ruleId && e.status === "done" && e.at <= until) {
+        e.status = "undone";
+        delete e.label;
+      }
+    save(id, s);
+  }
   /** Messages a person put back are not sorted again. */
   function restored(id, epoch, uids) {
     const s = get(id);
@@ -469,6 +508,8 @@ export function mailFilters(store, accounts, cache, socket) {
     registry,
     sync,
     restored,
+    way,
+    reverted,
     isRestored: (id, epoch, uid) =>
       !!get(id).restored?.includes(epoch + ":" + uid),
     decorate,

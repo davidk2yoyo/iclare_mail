@@ -1,6 +1,7 @@
 import { formatMail } from "../../src/mail-format.ts";
-import { addSignature } from "./signature.mjs";
-import { randomBytes } from "node:crypto";
+import { addSignature, checkPicture } from "./signature.mjs";
+import { pictureType } from "../../src/signature.ts";
+import { randomBytes, randomUUID } from "node:crypto";
 export function mailbox(value) {
   if (
     typeof value !== "string" ||
@@ -21,7 +22,12 @@ function normalize(data) {
     !subject.trim() ||
     subject.length > 300 ||
     typeof text !== "string" ||
-    !text.trim() ||
+    // A picture alone is also a message.
+    (!text.trim() &&
+      !(
+        Array.isArray(data.lines) &&
+        data.lines.some((l) => Array.isArray(l) && l.some((r) => r?.image))
+      )) ||
     text.length > 32000 ||
     /[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(subject + to + cc + bcc)
   )
@@ -88,7 +94,30 @@ export function delivery() {
             style?.revision !== data.expectedSignatureRevision)
         )
           throw Error("invalid");
-        const rich = formatMail(draft.text, data.lines, style ? "" : signature);
+        const inside = new Map();
+        const rich = formatMail(
+          draft.text,
+          data.lines,
+          style ? "" : signature,
+          (picture) => {
+            if (!inside.has(picture)) {
+              checkPicture(picture, picture.length, 4096);
+              const contentType = pictureType(picture);
+              inside.set(picture, {
+                filename:
+                  "imagen-" +
+                  (inside.size + 1) +
+                  (contentType === "image/png" ? ".png" : ".jpg"),
+                contentType,
+                content: picture,
+                encoding: "base64",
+                cid: randomUUID() + "@iclare-mail",
+              });
+            }
+            return "cid:" + inside.get(picture).cid;
+          },
+        );
+        if (inside.size) draft.attachments = [...inside.values()];
         draft.text = rich.text;
         draft.html = rich.html;
         lines = rich.lines;

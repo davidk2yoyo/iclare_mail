@@ -1,4 +1,8 @@
 import type { Run } from "./core";
+import { pictureType } from "./signature.ts";
+/** Pictures inside one message. Together they travel with every copy of it. */
+export const imageLimits = { count: 12, each: 1400000, all: 6000000 };
+export const imageWidths = { small: 180, medium: 360, large: 600 };
 export const choices = {
   font: [
     "Arial",
@@ -90,6 +94,7 @@ function validate(value: unknown, index: number): Run {
     typeof value.text !== "string" ||
     // An item of a list can still be empty.
     (!value.text &&
+      !("image" in value) &&
       !(first && ("list" in value || "align" in value || "quote" in value))) ||
     /[\r\n\0]/.test(value.text)
   )
@@ -103,6 +108,26 @@ function validate(value: unknown, index: number): Run {
     } else if (name === "font" || name === "size" || name === "color") {
       if (typeof v !== "string" || !choices[name].includes(v)) invalid();
       run[name] = v;
+    } else if (name === "image") {
+      if (
+        value.text ||
+        typeof v !== "string" ||
+        v.length > imageLimits.each ||
+        !pictureType(v) ||
+        !/^[A-Za-z0-9+/]+={0,2}$/.test(v)
+      )
+        invalid();
+      run.image = v;
+    } else if (name === "width") {
+      if (
+        !("image" in value) ||
+        typeof v !== "number" ||
+        !Number.isInteger(v) ||
+        v < 8 ||
+        v > imageWidths.large
+      )
+        invalid();
+      run.width = v;
     } else if (name === "link") {
       if (typeof v !== "string" || mailLink(v) !== v) invalid();
       run.link = v;
@@ -120,7 +145,13 @@ function validate(value: unknown, index: number): Run {
   return run;
 }
 // The transport only accepts markup generated from these validated runs.
-export function formatMail(text: string, input: unknown, signature: string) {
+export function formatMail(
+  text: string,
+  input: unknown,
+  signature: string,
+  /** Gives the address of a picture that travels inside the message. */
+  place?: (picture: string) => string,
+) {
   const source = input === undefined ? plainLines(text) : input;
   if (!Array.isArray(source) || !source.length || source.length > 3000)
     invalid();
@@ -129,6 +160,12 @@ export function formatMail(text: string, input: unknown, signature: string) {
     if (!Array.isArray(line) || (count += line.length) > 4000) invalid();
     return line.map(validate);
   });
+  const pictures = lines.flat().flatMap((r) => r.image ?? []);
+  if (
+    pictures.length > imageLimits.count ||
+    pictures.reduce((n, p) => n + p.length, 0) > imageLimits.all
+  )
+    invalid();
   const plain = () =>
     lines.map((line) => line.map((r) => r.text).join("")).join("\n");
   if (plain() !== text.replaceAll("\r\n", "\n")) invalid();
@@ -148,6 +185,7 @@ export function formatMail(text: string, input: unknown, signature: string) {
         (list === "bullet" ? "• " : list === "number" ? number + ". " : "") +
         line
           .map((r, i) => {
+            if (r.image) return "[image]";
             if (!r.link || line[i + 1]?.link === r.link) return r.text;
             // The address is written unless the words already say all of it.
             let label = r.text;
@@ -170,6 +208,19 @@ export function formatMail(text: string, input: unknown, signature: string) {
   const inner = (line: Run[]) =>
     line
       .map((run) => {
+        if (run.image) {
+          const src = place?.(run.image);
+          if (!src) return "";
+          const img =
+            '<img src="' +
+            escape(src) +
+            '" alt=""' +
+            (run.width ? ' width="' + run.width + '"' : "") +
+            ' style="max-width:100%;height:auto">';
+          return run.link
+            ? '<a href="' + escape(run.link) + '">' + img + "</a>"
+            : img;
+        }
         let chunk = escape(run.text);
         if (run.bold) chunk = "<strong>" + chunk + "</strong>";
         if (run.italic) chunk = "<em>" + chunk + "</em>";

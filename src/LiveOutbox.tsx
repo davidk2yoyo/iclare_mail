@@ -191,7 +191,7 @@ export function useOutbox(
   async function send() {
     if (freeze.current) return;
     if (
-      !form.text.trim() ||
+      (!form.text.trim() && !form.lines?.some((l) => l.some((r) => r.image))) ||
       /\{\{[^}]*\}\}|\[(PENDIENTE|PENDING|MISSING)/i.test(
         form.text + form.subject,
       )

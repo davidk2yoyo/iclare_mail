@@ -809,7 +809,7 @@ export function mailTools({
           apply: v.apply_to_existing === true,
         });
         const made = s.rules.find((r) => !known.has(r.id));
-        write(id, {
+        const entry = {
           id: randomUUID(),
           at: Date.now(),
           by: ctx.by,
@@ -817,14 +817,20 @@ export function mailTools({
           count: v.apply_to_existing ? p.count : 0,
           folder: target?.path,
           subjects: [],
-          undo: [],
+          undo:
+            made && !made.paused && v.apply_to_existing
+              ? filters.way(id, made.id, p.count)
+              : [],
+          ...(made ? { rule: made.id } : {}),
           status: made?.paused ? "uncertain" : "done",
-        });
+        };
+        write(id, entry);
         return {
           account: a.address,
           ...(made ? rule(made) : {}),
           matched_now: p.count,
           applied: v.apply_to_existing === true ? p.count : 0,
+          ...(entry.undo.length ? { action: entry.id, can_undo: true } : {}),
         };
       });
     },
@@ -886,6 +892,7 @@ export function mailTools({
               )
             : e;
         }
+        if (entry.rule) filters.reverted(id, entry.rule, entry.at);
         write(id, { ...entry, undo: [], status: "undone" });
         const before = cache.load(id);
         const next = await socket(a, before, undefined, 100);

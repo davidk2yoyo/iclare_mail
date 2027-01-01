@@ -3,7 +3,12 @@ import type { SignatureStyle } from "./signature";
 import { WindowFrame, framed } from "./WindowFrame";
 import { useOutbox } from "./LiveOutbox";
 import { ExternalLink } from "lucide-react";
-import { WritingArea, type Writing, type TextRange } from "./RichBody";
+import {
+  onlyPictures,
+  WritingArea,
+  type Writing,
+  type TextRange,
+} from "./RichBody";
 import { MessageBody } from "./MessageBody";
 import type { Run } from "./core";
 import { PenLine, ChevronDown, ChevronUp } from "lucide-react";
@@ -138,6 +143,17 @@ export function LiveComposer({
       save: out.saveNow,
     });
   });
+  /** Pictures left on the text go inside it. Anything else is attached. */
+  function bring(files: FileList, target: EventTarget) {
+    if (
+      writer.current &&
+      onlyPictures(files) &&
+      target instanceof Element &&
+      target.closest(".writing")
+    )
+      void writer.current.picture([...files]);
+    else void out.attach(files);
+  }
   const allowedAccounts = form.draftSource
     ? accounts.filter(
         (a) =>
@@ -200,7 +216,11 @@ export function LiveComposer({
         return;
       }
       if (!preview) {
-        if (!form.text.trim() || form.text.length > 32000) {
+        if (
+          (!form.text.trim() &&
+            !form.lines?.some((l) => l.some((r) => r.image))) ||
+          form.text.length > 32000
+        ) {
           fail(
             tr(
               "Write a message of up to 32,000 characters.",
@@ -328,14 +348,14 @@ export function LiveComposer({
         if (native && e.dataTransfer.files.length) {
           e.preventDefault();
           e.stopPropagation();
-          void out.attach(e.dataTransfer.files);
+          bring(e.dataTransfer.files, e.target);
         }
       }}
       onPasteCapture={(e) => {
         if (native && e.clipboardData.files.length) {
           e.preventDefault();
           e.stopPropagation();
-          void out.attach(e.clipboardData.files);
+          bring(e.clipboardData.files, e.target);
         }
       }}
       className={

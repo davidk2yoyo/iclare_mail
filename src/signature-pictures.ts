@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-import { picturesLimit } from "./signature.ts";
+import { picturesLimit, pictureType } from "./signature.ts";
+
+export const pictureUrl = (data: string) =>
+  "data:" + (pictureType(data) ?? "image/png") + ";base64," + data;
 
 const image =
   /<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi;

@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  ChevronsLeft,
+  ChevronsRight,
   Minus,
   PanelRight,
   Settings,
@@ -10,9 +12,10 @@ import {
 } from "lucide-react";
 import type { Account, Header } from "./MailConnections";
 import type { Tr } from "./AiSession";
-import { MailChat } from "./MailChat";
+import { MailChat, type Opened } from "./MailChat";
 import { Studio } from "./Flows";
 import type { AiPart } from "./AiCenter";
+import { DockEdge, useDockWidth } from "./DockEdge";
 import "./desk.css";
 type Props = {
   tr: Tr;
@@ -29,6 +32,8 @@ type Props = {
   ) => void;
   changed: () => void;
   filters?: (id: string, rule?: string) => void;
+  /** The message on screen, and the rest of its conversation. */
+  current?: Opened;
   /** Opens the AI settings, the only place where they are changed. */
   settings: (part?: AiPart) => void;
 };
@@ -46,6 +51,7 @@ export function AgentDesk(
   },
 ) {
   const { tr: t, close, accounts, launch, spread } = props;
+  const dock = useDockWidth();
   const [id, pick] = useState(props.initial || accounts[0].id);
   const [mode, view] = useState<"chat" | "agents">("chat");
   // Text handed from one side to the other. The key starts it only once.
@@ -70,6 +76,11 @@ export function AgentDesk(
       className={"mailAgent desk" + (spread ? " spread" : "")}
       aria-label="Clara"
       hidden={props.minimized}
+      style={
+        dock.width && !spread
+          ? ({ "--dock": dock.width + "px" } as React.CSSProperties)
+          : undefined
+      }
       onKeyDown={(e) => {
         if (
           e.key === "Escape" &&
@@ -81,6 +92,7 @@ export function AgentDesk(
         }
       }}
     >
+      {!spread && <DockEdge t={t} width={dock.width} change={dock.change} />}
       <div>
         <div className="agentHeading">
           {spread && (
@@ -111,6 +123,24 @@ export function AgentDesk(
           >
             <Settings />
           </button>
+          {!spread && (
+            <button
+              className="dockWide"
+              aria-label={
+                dock.wide
+                  ? t("Narrower", "Más estrecha")
+                  : t("Wider", "Más ancha")
+              }
+              title={
+                dock.wide
+                  ? t("Narrower", "Más estrecha")
+                  : t("Wider", "Más ancha")
+              }
+              onClick={() => dock.change(dock.wide ? undefined : 620)}
+            >
+              {dock.wide ? <ChevronsRight /> : <ChevronsLeft />}
+            </button>
+          )}
           {!spread && (
             <button
               aria-label={t("Minimize Clara", "Minimizar Clara")}
@@ -152,6 +182,7 @@ export function AgentDesk(
             mailbox={accounts.find((a) => a.id === id)!}
             changed={props.changed}
             filters={props.filters}
+            current={props.current}
             handed={handed}
             automate={(text) => pass("agents", text)}
             settings={props.settings}

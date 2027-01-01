@@ -830,6 +830,20 @@ export function LiveReader({
                       {tr("This email only", "Solo este correo")}
                     </button>
                   </span>
+                ) : canThread ? (
+                  <span className="claraContext">
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => void includeThread()}
+                    >
+                      {tr(
+                        "Use the whole conversation",
+                        "Usar toda la conversación",
+                      )}{" "}
+                      ({Math.min(8, related.length + 1)})
+                    </button>
+                  </span>
                 ) : undefined
               }
               message={{

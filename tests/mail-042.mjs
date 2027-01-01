@@ -85,6 +85,44 @@ test("signature HTML is inert, inline logo is attached once and changed revision
     attachments: [{ name: "example.txt", data: "SG9sYQ==" }],
   });
   assert.equal(mailed.attachments.length, 2);
+  // A picture in the text travels inside, next to the logo and the files.
+  const lines = [
+    [{ text: "Mira " }, { text: "", image: png, width: 180 }],
+    [{ text: "", image: png, link: "https://example.test/", align: "center" }],
+  ];
+  const shown = envelope("a", sender, {
+    ...data,
+    text: "Mira \n",
+    lines,
+    composeId: "1".repeat(32),
+    attachments: [{ name: "example.txt", data: "SG9sYQ==" }],
+  });
+  assert.equal(shown.attachments.length, 3);
+  const { cid } = shown.attachments[0];
+  assert.equal(shown.html.split("cid:" + cid).length, 3);
+  assert.match(shown.html, /width="180"/);
+  assert.match(shown.text, /^Mira \[image\]\n\[image\]/);
+  // Alone it is a message. Something that is not a picture is refused.
+  const only = (image, extra) => ({
+    ...data,
+    includeSignature: false,
+    text: "",
+    lines: [[{ text: "", image, ...extra }]],
+  });
+  assert.ok(delivery().prepare("a", sender, only(png)).draft.html);
+  for (const bad of [
+    only("SG9sYQ=="),
+    only('iVBORw0KGgo" onerror="x'),
+    only("iVBORw0KGgoAAAA"),
+    only(png, { width: 5000 }),
+    {
+      ...only(png),
+      lines: Array(13).fill([{ text: "", image: png }]),
+      text: "\n".repeat(12),
+    },
+    { ...data, text: "  ", lines: undefined },
+  ])
+    assert.throws(() => delivery().prepare("a", sender, bad));
 });
 
 test("vCards round-trip, imports preserve existing contacts and a unique sending identity shares its address book", () => {

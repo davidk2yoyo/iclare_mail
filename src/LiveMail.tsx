@@ -41,7 +41,7 @@ import {
   rowKey as key,
   type Row,
 } from "./MailFolders";
-import { dayGroup, humanDate } from "./mail-tools";
+import { dayGroup, humanDate, thread } from "./mail-tools";
 import type { Arrival } from "./ArrivalCenter";
 import { Reminder, useMailAlerts } from "./MailAlerts";
 
@@ -1333,7 +1333,19 @@ function Mailbox({
       );
     arrivalOpened?.();
   }, [arrival, chosen, saved, !!draft, syncing]);
+  const placed = (m: Row) =>
+    folders.page || folders.multi ? { folder: folders.folder, ...m } : m;
   const deskProps: React.ComponentProps<typeof AgentDesk> = {
+    current:
+      selected && !privateList && selected.a.kind !== "pop"
+        ? {
+            mail: placed(selected),
+            more: thread(
+              visible.filter((r) => r.a.id === selected.a.id),
+              selected,
+            ).map(placed),
+          }
+        : undefined,
     filters: (id, rule) => filterFor({ initial: id, rule }),
     minimize: minimizeClara,
     minimized,

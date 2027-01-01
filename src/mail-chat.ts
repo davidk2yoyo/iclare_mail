@@ -37,6 +37,9 @@ export type Step = {
   ticket?: string;
   examples?: { from: string; subject: string }[];
   existing?: boolean;
+  /** For a filter: the same mail in other folders, only if the person asks. */
+  others?: Piece[];
+  otherwhere?: boolean;
   savedFilter?: string;
   off?: boolean;
 };
