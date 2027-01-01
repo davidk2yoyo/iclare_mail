@@ -78,12 +78,12 @@ async function tour(theme) {
     await page.setViewportSize({ width, height });
     // A message that was open stays open when the window gets narrow.
     if (!(await row("Factura 2041").isVisible()))
-      await button("Volver").click();
+      await button("Volver a la lista").click();
     await shot("12-bandeja-" + width);
     await row("Factura 2041").click();
     await page.locator(".liveBody").waitFor();
     await shot("13-lectura-" + width);
-    if (width < 1081) await button("Volver").click();
+    if (width < 1081) await button("Volver a la lista").click();
   }
   await page.setViewportSize({ width: 1360, height: 860 });
   await button("Ajustes").click();
