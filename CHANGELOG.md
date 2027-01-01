@@ -1,11 +1,11 @@
 # iClare Mail
 
-## 0.44.1 · En preparación
+## 0.44.1 · Beta pública
 
 - Si abres otro correo, Ajustes u otra cuenta mientras respondes, la respuesta pasa a su propia ventana con el texto, los archivos y la hora elegida. Antes tapaba la aplicación y se perdía lo escrito. Si la ventana no se puede abrir, el texto sigue delante.
 - Cerrar una respuesta que ya tenía texto al pasar a su ventana siempre pregunta. Pulsar **Responder** otra vez sigue con la misma.
 
-## 0.44.0 · Beta pública
+## 0.44.0 · Beta anterior
 
 - La bandeja y la lectura se reordenan: primero quién escribe y el asunto, los botones en una sola línea y el resto en **Más**. Clara ocupa una línea arriba para resumir y preguntar, y otra al final para responder. En ventanas medianas, con Clara abierta, el correo conserva su espacio. Las fechas y los importes salen en tu idioma.
 - Reenviar incluye los adjuntos originales. Seguir un borrador del servidor recupera sus destinatarios ocultos y sus adjuntos, y al enviarlo se retira el original.
