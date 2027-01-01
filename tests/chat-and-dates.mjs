@@ -32,7 +32,7 @@ test("Snippet decoding preserves accents with UTF-8 and legacy headers", () => {
       "Miércoles, reunión",
     );
 });
-test("Local chat history is scoped, bounded and cannot replay a proposal or consent", (t) => {
+test("Local chat history is scoped, unlimited and cannot replay a proposal or consent", (t) => {
   const vault = checkpoints();
   t.after(() => vault.close());
   const list = (id) => chatArchive(vault, { id, op: "list" }).items;
@@ -40,17 +40,20 @@ test("Local chat history is scoped, bounded and cannot replay a proposal or cons
     { who: "user", text: "facturas", allowed: "yes", plan: { action: "move" } },
     { who: "ai", text: "Listo", draft: { key: "x" } },
   ];
-  for (let i = 0; i < 23; i++)
+  const open = (id, key) => chatArchive(vault, { id, op: "get", key }).turns;
+  for (let i = 0; i < 123; i++)
     chatArchive(vault, {
       id: "a",
       op: "save",
       key: crypto.randomUUID(),
       turns,
     });
-  assert.equal(list("a").length, 20);
+  assert.equal(list("a").length, 123);
   assert.equal(list("b").length, 0);
-  const { key, turns: restored } = list("a")[0];
-  assert.deepEqual(restored, [
+  const { key, title, count } = list("a")[0];
+  assert.deepEqual([title, count], ["facturas", 2]);
+  assert.throws(() => open("b", key));
+  assert.deepEqual(open("a", key), [
     { who: "user", text: "facturas" },
     { who: "ai", text: "Listo" },
   ]);
@@ -63,9 +66,78 @@ test("Local chat history is scoped, bounded and cannot replay a proposal or cons
     }),
   );
   chatArchive(vault, { id: "a", op: "remove", key });
-  assert.equal(list("a").length, 19);
+  assert.equal(list("a").length, 122);
+  const left = list("a")[0].key;
   vault.clearFeatures("a");
   assert.equal(list("a").length, 0);
+  // Its text goes with the account, not only its entry in the list.
+  assert.ok(!vault.feature("chat:" + left, "a"));
+});
+test("A long conversation is kept whole and can be found, named and pinned", (t) => {
+  const vault = checkpoints();
+  t.after(() => vault.close());
+  const run = (op, extra) => chatArchive(vault, { id: "a", op, ...extra });
+  const key = crypto.randomUUID(),
+    other = crypto.randomUUID();
+  const turn = (i) => ({ who: i % 2 ? "ai" : "user", text: "mensaje " + i });
+  for (let from = 0; from < 300; from += 50)
+    run("save", {
+      key,
+      from,
+      turns: Array.from({ length: 50 }, (_, i) => turn(from + i)),
+    });
+  assert.deepEqual(
+    run("get", { key }).turns,
+    Array.from({ length: 300 }, (_, i) => turn(i)),
+  );
+  // The end can change, for example when an overview is completed.
+  run("save", { key, from: 299, turns: [{ who: "ai", text: "La cigüeña" }] });
+  assert.equal(run("get", { key }).turns.length, 300);
+  assert.throws(
+    () => run("save", { key, from: 400, turns: [turn(0)] }),
+    /changed/,
+  );
+  run("save", { key: other, turns: [{ who: "user", text: "Otra cosa" }] });
+  assert.deepEqual(run("search", { query: "ciguena" }).found, [
+    { key, text: "La cigüeña" },
+  ]);
+  assert.deepEqual(run("search", { query: "OTRA" }).found, [{ key: other }]);
+  run("rename", { key, title: "  Aves\n" });
+  run("pin", { key, on: true });
+  run("save", { key, from: 300, turns: [turn(0)] });
+  const { title, pinned, count } = run("list").items[0];
+  assert.deepEqual([title, pinned, count], ["Aves", true, 301]);
+  for (const bad of [
+    ["rename", { key, title: " " }],
+    ["pin", { key, on: 1 }],
+    ["get", { key: crypto.randomUUID() }],
+    ["get", { key: "../x" }],
+    ["search", { query: "" }],
+    ["save", { key, from: -1, turns: [turn(0)] }],
+    ["save", { key, turns: [{ who: "user", text: "x".repeat(12001) }] }],
+    ["nothing", { key }],
+  ])
+    assert.throws(() => run(...bad), JSON.stringify(bad).slice(0, 60));
+});
+test("The twenty conversations of older versions move over once", (t) => {
+  const vault = checkpoints();
+  t.after(() => vault.close());
+  const old = Array.from({ length: 20 }, (_, i) => ({
+    key: crypto.randomUUID(),
+    at: 1000 - i,
+    turns: [{ who: "user", text: "Antigua " + i }],
+  }));
+  vault.writeFeature("chat", "a", old);
+  const run = (op, extra) => chatArchive(vault, { id: "a", op, ...extra });
+  assert.deepEqual(
+    run("list").items.map((c) => c.title),
+    old.map((c) => c.turns[0].text),
+  );
+  assert.deepEqual(run("get", { key: old[7].key }).turns, old[7].turns);
+  assert.ok(!vault.feature("chat", "a"));
+  // Deleting one is final: the old record does not bring it back.
+  run("remove", { key: old[0].key });
+  assert.equal(run("list").items.length, 19);
 });
 
 test("A remembered account can resume its encrypted transcript after restart", (t) => {
@@ -86,10 +158,9 @@ test("A remembered account can resume its encrypted transcript after restart", (
   assert.ok(!readFileSync(path).includes(turns[0].text));
   const restored = chatArchive(vault, { id, op: "list" }).items;
   assert.equal(restored[0].key, key);
-  assert.deepEqual(restored[0].turns, turns);
+  assert.deepEqual(chatArchive(vault, { id, op: "get", key }).turns, turns);
   chatArchive(vault, { id, op: "remove", key });
   vault.close();
   vault = checkpoints(path, secret);
   assert.deepEqual(chatArchive(vault, { id, op: "list" }).items, []);
 });
-

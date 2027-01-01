@@ -12,6 +12,8 @@ import { imapServer } from "../tests/helpers/imap.mjs";
 import { gateway, fake } from "../tests/helpers/gateway.mjs";
 import { answers, letter, nebius } from "../tests/helpers/nebius.mjs";
 import { aiRequest, automationAi } from "../server/api.ts";
+import { chatArchive } from "../server/mail/chats.mjs";
+import { checkpoints } from "../server/mail/cache.mjs";
 import { defaults } from "../src/ai-contract.ts";
 
 const address = "alex@example.test",
@@ -132,6 +134,32 @@ const browser = await chromium.launch({
       : undefined),
 });
 const failures = [];
+// Conversations go to a real encrypted store, as with a remembered account.
+// It starts with the single record that older versions kept.
+const vault = checkpoints();
+let owner;
+const chats = (b) => {
+  if (!owner) {
+    owner = b.id;
+    vault.writeFeature(
+      "chat",
+      owner,
+      Array.from({ length: 60 }, (_, i) => ({
+        key: crypto.randomUUID(),
+        at: Date.now() - (i + 1) * 86400000,
+        turns: [
+          { who: "user", text: "Consulta antigua " + (i + 1) },
+          { who: "ai", text: i === 47 ? "El código es cigüeña." : "Listo." },
+        ],
+      })),
+    );
+  }
+  try {
+    return Response.json(chatArchive(vault, b));
+  } catch (e) {
+    return Response.json({ error: e.message }, { status: 400 });
+  }
+};
 let page;
 try {
   page = await browser.newPage({
@@ -156,11 +184,20 @@ try {
       headers,
       body: body ?? undefined,
     });
-    const res = url.pathname.startsWith("/api/mail/")
-      ? await mail.request(req)
-      : url.pathname.startsWith("/api/ai/")
-        ? await aiRequest(req, env, "alice", provider.send)
-        : await worker.fetch(req, env);
+    let res =
+      url.pathname === "/api/mail/chats"
+        ? chats(r.postDataJSON())
+        : url.pathname.startsWith("/api/mail/")
+          ? await mail.request(req)
+          : url.pathname.startsWith("/api/ai/")
+            ? await aiRequest(req, env, "alice", provider.send)
+            : await worker.fetch(req, env);
+    if (url.pathname === "/api/mail/inbox" && res.ok) {
+      const inbox = await res.json();
+      for (const a of inbox.accounts ?? [])
+        if (a.kind === "imap") a.remember = true;
+      res = Response.json(inbox);
+    }
     await route.fulfill({
       status: res.status,
       headers: Object.fromEntries(res.headers),
@@ -612,13 +649,43 @@ try {
     .click();
   assert.equal(await chat.locator(".chatTurn").count(), 0);
   await chat.getByRole("button", { name: "Historial", exact: true }).click();
-  await shot("historial");
-  await chat
-    .locator(".pastTalks > div")
-    .nth(1)
-    .getByRole("button")
+  const past = chat.locator(".pastTalks");
+  // The sixty older ones came along, and the list grows on request.
+  assert.equal(await past.locator("> div").count(), 40);
+  await past.getByRole("button", { name: /^Ver más · 21/ }).click();
+  assert.equal(await past.locator("> div").count(), 61);
+  await shot("historial-largo");
+  // Words that only appear inside a conversation that was never opened.
+  await past.getByLabel("Buscar conversaciones").fill("ciguena");
+  await past.getByText("El código es cigüeña.").waitFor();
+  assert.equal(await past.locator("> div").count(), 1);
+  await past.getByRole("button", { name: /^Consulta antigua 48/ }).click();
+  await chat.getByText("El código es cigüeña.").waitFor();
+  assert.equal(await chat.locator(".chatTurn").count(), 2);
+  await chat.getByRole("button", { name: "Historial", exact: true }).click();
+  await past
+    .getByRole("button", { name: "Eliminar conversación Consulta antigua 60" })
+    .or(past.getByRole("button", { name: /^Ver más/ }))
     .first()
     .click();
+  await past
+    .getByRole("button", { name: "Eliminar conversación Consulta antigua 60" })
+    .click();
+  await past
+    .getByRole("button", { name: /^Cambiar nombre de/ })
+    .first()
+    .click();
+  await past.getByLabel("Nombre de la conversación").fill("Boletines de enero");
+  await past.getByRole("button", { name: "Guardar", exact: true }).click();
+  await past.getByRole("button", { name: "Fijar Boletines de enero" }).click();
+  await past
+    .getByRole("button", { name: "Soltar Boletines de enero" })
+    .waitFor();
+  await past.getByLabel("Buscar conversaciones").fill("zzz");
+  await past.getByText("No hay conversaciones con esas palabras.").waitFor();
+  await past.getByLabel("Buscar conversaciones").fill("BOLETINES");
+  await shot("historial");
+  await past.locator("> div").first().getByRole("button").first().click();
   assert.equal(await chat.locator(".chatTurn").count(), turns);
   // Everything that can be configured is in one place, one click away.
   await button("Ajustes de IA").click();
@@ -725,6 +792,24 @@ try {
   // Settings: the self-test runs every feature with fictional text.
   await page.reload();
   await page.locator(".liveRows").waitFor();
+  // After starting again, the whole conversation is still there.
+  const stored = chatArchive(vault, { id: owner, op: "list" }).items;
+  assert.ok(!stored.some((c) => c.title === "Consulta antigua 60"));
+  const mine = stored.find((c) => c.title === "Boletines de enero");
+  assert.ok(mine.pinned && mine.count > turns);
+  await button("Clara").click();
+  await chat.getByRole("button", { name: "Historial", exact: true }).click();
+  await chat
+    .locator(".pastTalks > div")
+    .first()
+    .getByRole("button", { name: /^Boletines de enero/ })
+    .click();
+  await chat.locator(".chatTurn").first().waitFor();
+  assert.equal(await chat.locator(".chatTurn").count(), mine.count);
+  // What was saved is text. Nothing in it can be pressed again.
+  assert.equal(await chat.locator(".chatPlan, .chatDraft").count(), 0);
+  await shot("historial-abierto");
+  await desk.getByRole("button", { name: "Cerrar", exact: true }).click();
   await button("Ajustes").click();
   await button("IA").click();
   script = (task) => (task === "summary" ? { status: 503 } : {});

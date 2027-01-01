@@ -1,25 +1,121 @@
 // SPDX-License-Identifier: Apache-2.0
-// Encrypted, local transcripts. Restoring a transcript never restores a capability.
-export function chatArchive(store, b) {
-  const saved = store.feature("chat", b.id) ?? [];
-  if (b.op === "list") return { items: saved };
-  if (typeof b.key !== "string" || !/^[0-9a-f-]{36}$/.test(b.key))
-    throw Error("invalid");
-  const rest = saved.filter((c) => c.key !== b.key);
-  if (b.op === "save") {
-    if (!Array.isArray(b.turns) || !b.turns.length || b.turns.length > 32)
-      throw Error("invalid");
-    const turns = b.turns.map((x) => {
-      if (
-        !["user", "ai"].includes(x?.who) ||
-        typeof x.text !== "string" ||
-        x.text.length > 4000
-      )
-        throw Error("invalid");
-      return { who: x.who, text: x.text };
+// Encrypted, local conversations. Restoring one never restores a capability.
+// Each conversation is its own row, so there is no limit to how many are kept.
+// A light index lists them without opening any.
+const valid = (ok) => {
+  if (!ok) throw Error("invalid");
+};
+const words = 12000;
+const clean = (value, max) =>
+  value
+    .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]+/g, " ")
+    .trim()
+    .slice(0, max);
+const row = (key) => "chat:" + key;
+const titleOf = (turns) =>
+  clean((turns.find((t) => t.who === "user") ?? turns[0]).text, 80);
+const plain = (text) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+function readIndex(store, id) {
+  const index = store.feature("chats", id) ?? [];
+  // Up to 0.44 the last twenty lived together in one record.
+  const old = store.feature("chat", id);
+  if (!old?.length) return index;
+  for (const c of old) {
+    if (!c.turns?.length || index.some((i) => i.key === c.key)) continue;
+    store.writeFeature(row(c.key), id, c.turns);
+    index.push({
+      key: c.key,
+      title: titleOf(c.turns),
+      at: c.at,
+      count: c.turns.length,
     });
-    rest.unshift({ key: b.key, turns, at: Date.now() });
-  } else if (b.op !== "remove") throw Error("invalid");
-  store.writeFeature("chat", b.id, rest.slice(0, 20));
+  }
+  index.sort((a, b) => b.at - a.at);
+  store.writeFeature("chats", id, index);
+  store.dropFeature("chat", id);
+  return index;
+}
+export function chatArchive(store, b) {
+  const { id, op, key } = b;
+  const index = readIndex(store, id);
+  const keep = () => store.writeFeature("chats", id, index);
+  if (op === "list") return { items: index };
+  if (op === "search") {
+    valid(typeof b.query === "string" && b.query.length <= 200);
+    const query = plain(b.query.trim());
+    valid(query);
+    const found = [];
+    for (const item of index) {
+      if (found.length === 50) break;
+      if (plain(item.title).includes(query)) {
+        found.push({ key: item.key });
+        continue;
+      }
+      const turn = (store.feature(row(item.key), id) ?? []).find((t) =>
+        plain(t.text).includes(query),
+      );
+      if (!turn) continue;
+      const at = Math.max(0, plain(turn.text).indexOf(query) - 30);
+      found.push({ key: item.key, text: clean(turn.text.slice(at), 120) });
+    }
+    return { found };
+  }
+  valid(typeof key === "string" && /^[0-9a-f-]{36}$/.test(key));
+  const item = index.find((c) => c.key === key);
+  if (op === "save") {
+    const { turns, from = 0 } = b;
+    valid(Array.isArray(turns) && turns.length && turns.length <= 64);
+    const kept = item && from ? (store.feature(row(key), id) ?? []) : [];
+    valid(Number.isSafeInteger(from) && from >= 0);
+    // Another window went further. The sender starts again from the beginning.
+    if (from > kept.length) throw Error("changed");
+    const all = [
+      ...kept.slice(0, from),
+      ...turns.map((x) => {
+        valid(
+          ["user", "ai"].includes(x?.who) &&
+            typeof x.text === "string" &&
+            x.text.length <= words,
+        );
+        return { who: x.who, text: x.text };
+      }),
+    ];
+    store.writeFeature(row(key), id, all);
+    const next = {
+      ...item,
+      key,
+      title: item?.named ? item.title : titleOf(all),
+      at: Date.now(),
+      count: all.length,
+    };
+    if (item) index.splice(index.indexOf(item), 1);
+    index.unshift(next);
+    keep();
+    return { ok: true };
+  }
+  if (op === "remove") {
+    if (item) {
+      index.splice(index.indexOf(item), 1);
+      keep();
+    }
+    store.dropFeature(row(key), id);
+    return { ok: true };
+  }
+  valid(item);
+  if (op === "get") return { turns: store.feature(row(key), id) ?? [] };
+  if (op === "rename") {
+    valid(typeof b.title === "string" && b.title.length <= 200);
+    const title = clean(b.title, 80);
+    valid(title);
+    item.title = title;
+    item.named = true;
+  } else if (op === "pin") {
+    valid(typeof b.on === "boolean");
+    if (b.on) item.pinned = true;
+    else delete item.pinned;
+  } else throw Error("invalid");
+  keep();
   return { ok: true };
 }

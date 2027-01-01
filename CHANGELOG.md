@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- Las conversaciones con Clara se guardan enteras y sin límite en las cuentas recordadas en este equipo. Antes se quedaban las veinte últimas y cortadas. En **Historial** puedes buscar por nombre o por lo que se dijo, cambiar el nombre, fijar las importantes y borrarlas. Las que ya tenías pasan solas. Una conversación solo se borra cuando la borras tú o cuando quitas la cuenta.
 - La IA pide permiso una sola vez, al guardarla en **Ajustes → IA**. Vale para todas las cuentas, para leer y para escribir. Solo vuelve a preguntar si eliges otra empresa. También desaparecen los avisos al mejorar la firma, probar tus respuestas y dibujar automatizaciones. Se retira en **Ajustes → IA → Clara**, y desde ese momento no sale ninguna petición más, tampoco de las automatizaciones. Enviar y los cambios en tu correo siguen esperando tu clic.
 - Al redactar hay viñetas, listas numeradas, enlaces, texto centrado o a la derecha y citas. Escribir un guion y un espacio empieza una lista. Lo que pegas de una web, Word o Google Docs conserva listas, enlaces, negritas y títulos.
 - La firma admite tu foto, a la izquierda, a la derecha o arriba, en cinco tamaños y también redonda. Las fotos grandes se reducen solas. Puedes pegar una firma de otro programa con su diseño, y sus imágenes viajan dentro del correo.
@@ -200,7 +201,6 @@
 - El porcentaje de IVA ya no se confunde con su importe, y las retenciones o el envío no generan un aviso falso. Los textos que hablan de un usuario no se descartan. El envío se detiene también ante [PENDING].
 - Revisión local de documentos y comprobación de sumas simples. El lector identifica el adjunto y separa el permiso para compartir su texto con IA del permiso del mensaje.
 
-
 - Folders load for every IMAP account, retry after a busy or failed connection and stay visible in the unified inbox. Personal folders appear as a tree with short names and unread totals.
 - Create, rename and remove empty folders. Mark a folder as read. Empty Trash or Spam and delete permanently after confirmation.
 - Archive, trash, spam, star, read and move work on one or many messages, across accounts. The screen updates at once and restores the message if the server refuses. Undo stays visible for 20 seconds and brings the message back to the inbox.
@@ -216,7 +216,6 @@
 - Per-account writing profiles, reusable replies, instructions, revision history and opt-in fixed vacation text.
 - Scoped AI choices, validated workflow proposals, local PDF text extraction, reminders and per-item approvals. Existing rules and follow-ups remain available from the same entry.
 - Provider hints, optional OAuth renewal through the encrypted desktop store, Windows tray and opt-in startup. No production deployment.
-
 
 ## 0.18.0 · Independent drafts and live dictation
 
@@ -247,7 +246,6 @@ Windows keeps saved password connections encrypted until disconnect. Unsaved con
 ## Windows account setup
 
 Added incoming and optional outgoing mail settings on one screen and a single save action. SMTP setup now enables a reviewed sender. The original storage deadline was removed in 0.11.0. Failed SMTP setup can be retried independently.
-
 
 First fictional agent workflow, bilingual responsive shell, mailbox, notes, drafts, local history and export, provisional branding, storage migrations and tests, reuse evaluation, security plan, notices and verification workflow. No production integrations.
 

@@ -305,13 +305,94 @@
   max-height: min(40vh, 320px);
   overflow: auto;
 }
-.pastTalks button:first-child {
+.pastTalks > div > button:first-child {
   flex: 1;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  text-align: left;
 }
 .pastTalks small {
   color: var(--mid);
   flex: none;
+}
+.pastTalks > div > button:first-child small {
+  font-weight: 400;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pastTalks > div > button[aria-current] {
+  background: var(--hover);
+  color: var(--accent);
+}
+.pastTalks > div[data-pinned] > button:first-child {
+  font-weight: 620;
+}
+.pastTalks .icon {
+  flex: none;
+  color: var(--mid);
+}
+.pastTalks > div[data-pinned] .icon:nth-child(2) {
+  color: var(--accent);
+}
+.pastTalks label.pastSearch {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--solid);
+  box-shadow:
+    0 -12px 0 var(--solid),
+    0 0 0 4px var(--solid);
+}
+.pastTalks .pastSearch:focus-within {
+  border-color: var(--accent);
+}
+.pastTalks .pastSearch input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  margin: 0;
+  padding: 8px 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.pastTalks form {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+.pastTalks form input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--solid);
+  color: inherit;
+  font-size: 13px;
+}
+.pastTalks p {
+  margin: 10px 0 2px;
+  color: var(--mid);
+  font-size: 13px;
+}
+.pastTalks .pastMore {
+  width: 100%;
+  justify-content: center;
+  color: var(--accent);
 }
 .integrationHub {
   padding: 20px;
