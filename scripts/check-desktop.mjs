@@ -14,12 +14,8 @@ for (const file of files) {
 }
 assert.ok(files.some((f) => f.replaceAll("\\", "/") === "pino/pino.js"));
 assert.ok(!files.some((f) => f.endsWith("generate-benchmark-doc.js")));
-const node =
-  process.platform === "win32"
-    ? resolve(cwd, "node.exe")
-    : process.platform === "darwin"
-      ? resolve(cwd, "node")
-      : process.execPath;
+const node = resolve(cwd, process.platform === "win32" ? "node.exe" : "node");
+assert.match(execFileSync(node, ["--version"], { encoding: "utf8" }), /^v24\./);
 // Startup intentionally does not import providers and message parsers.
 // Exercise the shipped dependency graph separately, without credentials.
 execFileSync(

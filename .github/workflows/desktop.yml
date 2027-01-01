@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-latest]
+        os: [ubuntu-22.04, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -94,14 +94,16 @@ jobs:
       - if: runner.os != 'Windows'
         run: bash distribution/package.sh
       - if: runner.os == 'Linux'
-        name: Open the application with a system keyring
+        name: Install the Debian package and open it with a system keyring
         env:
           LIBGL_ALWAYS_SOFTWARE: 1
           WEBKIT_DISABLE_COMPOSITING_MODE: 1
         run: |
+          sudo apt-get install -y ./packages/iClare-Mail-Linux.deb
+          dpkg-query -W iclare-mail
           xvfb-run -a dbus-run-session -- bash -euo pipefail -c '
             printf disposable | gnome-keyring-daemon --unlock --components=secrets > /dev/null
-            node scripts/desktop-native.mjs unpacked/opt/iclare-mail/iclare-mail'
+            node scripts/desktop-native.mjs /opt/iclare-mail/iclare-mail'
       - if: runner.os == 'macOS'
         name: Open the application with the Keychain
         run: |

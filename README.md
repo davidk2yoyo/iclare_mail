@@ -2,9 +2,13 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
-## Escritorio 0.43.0 · Beta pública
+## Escritorio 0.43.1 · Beta pública
 
-Descarga la [beta 0.43.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.43.0) o selecciona el canal Beta en **Ajustes → Actualizaciones**. Consulta las huellas de los instaladores en `SHA256SUMS.txt`.
+Descarga la [beta 0.43.1 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.43.1) o selecciona el canal Beta en **Ajustes → Actualizaciones**. El instalador de Linux x64 incluye Node.js 24. Puedes instalar el .deb con APT en Ubuntu 22.04, Pop!_OS 22.04 y Ubuntu 24.04.
+
+## Escritorio 0.43.0 · Beta anterior
+
+Descarga la [beta 0.43.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.43.0). Consulta las huellas de los instaladores en `SHA256SUMS.txt`.
 
 Al volver a una bandeja o a Ajustes verás la última información disponible en esa ventana mientras se actualiza. Si pierdes internet, puedes consultar los mensajes que ya se guardaron en el equipo. Para revisar la cobertura de cada cuenta, abre **Ajustes → Correo guardado**. Las cuentas IMAP con sincronización automática se actualizan al recuperar la conexión.
 
@@ -210,7 +214,7 @@ In the desktop app, select IMAP or POP3 and fill in the incoming server. To send
 
 For Windows x64, download and open **iClare-Mail-Setup.exe**. Setup installs for the current user, includes its own Node runtime and can download WebView2 if missing. Open **iClare Mail** from Start. The installer is unsigned. Stop if Windows blocks it. [Instrucciones en español](CONEXIONES.md#escritorio).
 
-The macOS Apple Silicon .pkg includes its own Node runtime. Install Node.js 24 before opening the Ubuntu 24.04 x64 .deb. Linux requires WebKitGTK 4.1 and, to keep accounts after closing, a keyring such as GNOME Keyring. Keep port 4198 free. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for native build steps.
+The macOS Apple Silicon .pkg includes Node.js 24. Starting with 0.43.1, the Linux x64 package includes Node.js 24 for Ubuntu 22.04 and 24.04. Install it with `sudo apt install ./iClare-Mail-Linux.deb`. Linux requires WebKitGTK 4.1 and, to keep accounts after closing, a keyring such as GNOME Keyring. Keep port 4198 free. See [.github/workflows/desktop.yml](.github/workflows/desktop.yml) for native build steps.
 
 ## Inbox agent · version 9
 

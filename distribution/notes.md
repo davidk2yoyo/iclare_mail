@@ -6,7 +6,7 @@ Guided account setup and optional SMTP sending. Authorized connections stay encr
 
 - Windows x64 · Setup.exe · Node.js 24 incluido / bundled
 - macOS 13.5 Apple Silicon · .pkg · Node.js 24 incluido / bundled
-- Ubuntu 24.04 x64 · .deb · requiere / requires Node.js 24
+- Ubuntu 22.04 / 24.04 x64 · .deb · Node.js 24 incluido / bundled
 
 El paquete de macOS está firmado y notarizado por Apple. Los de Windows y Linux no tienen firma de editor. Comprueba SHA256SUMS.txt antes de instalar. No desactives las protecciones del sistema.
 

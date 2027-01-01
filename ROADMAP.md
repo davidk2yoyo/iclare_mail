@@ -1,6 +1,10 @@
 # iClare Mail · Estado del producto y prioridades
 
-## 0.43.0 · Beta pública
+## 0.43.1 · Beta pública
+
+El instalador Linux incluye Node.js 24 y está pensado para Ubuntu 22.04, Pop!_OS 22.04 y Ubuntu 24.04 en x64. Queda pendiente comprobarlo en el Pop!_OS del usuario.
+
+## 0.43.0 · Beta anterior
 
 Navegación con la última copia disponible y actualización en segundo plano. Durante la beta, probar en los clientes instalados con dos cuentas autorizadas, pérdida y recuperación de red, y una cuenta con sincronización manual. Comprobar también el arranque sin red con el almacén cifrado del sistema y el cierre de sesión.
 

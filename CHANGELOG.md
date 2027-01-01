@@ -12,7 +12,12 @@
 - Los enlaces se pueden abrir en el navegador. Antes de abrirlos se muestra la dirección y se avisa si el texto nombra otro sitio. En los correos de texto las direcciones largas se acortan.
 - Roboto, Open Sans, Lato y Montserrat vienen incluidas, para leer y para escribir. Si quien recibe el correo no las tiene, ve Arial.
 
-## 0.43.0 · Beta pública
+## 0.43.1 · Beta pública
+
+- El instalador Linux para Ubuntu 22.04 y 24.04 x64 incluye Node.js 24. APT instala las bibliotecas gráficas de la distribución.
+- La prueba de Linux instala el .deb con APT y abre la aplicación desde el directorio instalado.
+
+## 0.43.0 · Beta anterior
 
 - Al cambiar de cuenta o volver de Ajustes se muestran las últimas cabeceras disponibles. Las carpetas recientes conservan su primera página durante la sesión.
 - Cuentas, IA, Correo guardado, Contactos, Mis respuestas y Filtros reutilizan los datos ya consultados de la cuenta mientras comprueban la copia local.

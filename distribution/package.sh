@@ -8,6 +8,8 @@ mkdir packages
 case $(uname -s) in
 Linux)
   test "$(dpkg --print-architecture)" = amd64
+  test -x desktop-out/runtime/node
+  test -s desktop-out/runtime/NODE-LICENSE.txt
   root=package-root
   mkdir -p "$root"/{DEBIAN,opt,usr/share/applications,usr/share/icons/hicolor/512x512/apps}
   cp -R desktop-out "$root/opt/iclare-mail"
@@ -17,7 +19,8 @@ Package: iclare-mail
 Version: $version
 Architecture: amd64
 Maintainer: INNOVALY BUSINESS <noreply@users.noreply.github.com>
-Depends: nodejs (>= 24), libsecret-1-0, libwebkit2gtk-4.1-0, libayatana-appindicator3-1, libgtk-3-0t64
+Installed-Size: $(du -sk "$root/opt" "$root/usr" | awk '{size += $1} END {print size}')
+Depends: libsecret-1-0, libwebkit2gtk-4.1-0, libayatana-appindicator3-1, libstdc++6, libgtk-3-0 | libgtk-3-0t64
 Description: iClare Mail desktop client
 META
   cat > "$root/usr/share/applications/iclare-mail.desktop" <<META

@@ -22,7 +22,7 @@ The website distributes selected Fluent Color and LobeHub icons under MIT and SV
 
 The launcher directly uses windows-sys 0.61.2, already in the locked Rust inventory, under its MIT option. The Foundation and Security Cryptography features expose the Windows system RNG and current-user DPAPI. No additional binary or JavaScript dependency is bundled.
 
-On macOS the launcher calls the system Security framework. On Linux it links dynamically to the distribution's libsecret (LGPL-2.1-or-later), which is a declared package dependency and is not bundled. The macOS package includes the official Node.js 24 binary with its license in runtime/NODE-LICENSE.txt.
+On macOS the launcher calls the system Security framework. On Linux it links dynamically to the distribution's libsecret (LGPL-2.1-or-later), which is a declared package dependency and is not bundled. The macOS and Linux packages include the unmodified official Node.js 24 binary with its full license in runtime/NODE-LICENSE.txt and its version in runtime/node-version.txt. The Linux package keeps Node private to the app and uses the host’s shared libraries.
 
 ## Provider marks
 
