@@ -1228,3 +1228,14 @@
   border: 1px solid light-dark(#f0c987, #6b4c1d);
   border-radius: 10px;
 }
+.nativeMail .filterSamples .applyExisting {
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  background: color-mix(in srgb, var(--accent) 7%, var(--solid));
+  font-weight: 550;
+  color: var(--text);
+}
+.nativeMail .filterSamples .applyExisting strong {
+  color: var(--accent);
+}

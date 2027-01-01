@@ -170,12 +170,6 @@ export function MailFilters(p: Props) {
                 </button>
               )}
             </div>
-            <small>
-              {t(
-                "Filters work while the app is open, including in the background.",
-                "Los filtros funcionan con la aplicación abierta, incluso en segundo plano.",
-              )}
-            </small>
             <Editor
               key={id}
               {...p}
@@ -217,7 +211,7 @@ function Editor({
     ),
     [rule, select] = useState<string>(),
     [preview, see] = useState<Preview>(),
-    [apply, include] = useState(false),
+    [apply, include] = useState(true),
     [picker, choose] = useState(false),
     [busy, wait] = useState(false),
     [error, warn] = useState(""),
@@ -227,7 +221,7 @@ function Editor({
   function start(input?: Spec, key?: string) {
     select(key);
     see(undefined);
-    include(false);
+    include(!key);
     warn("");
     change(input);
   }
@@ -321,7 +315,6 @@ function Editor({
   function patch(v: Partial<Spec>) {
     warn("");
     see(undefined);
-    include(false);
     change({ ...edit!, ...v });
   }
   const labels = {
@@ -484,17 +477,19 @@ function Editor({
                       </small>
                     )}
                     {!!preview.count && (
-                      <label>
+                      <label className="applyExisting">
                         <input
                           type="checkbox"
                           checked={apply}
                           onChange={(e) => include(e.target.checked)}
                         />
-                        {t(
-                          "Also apply to existing messages",
-                          "Aplicar también a los correos que ya tengo",
-                        )}{" "}
-                        ({preview.count})
+                        <span>
+                          {t(
+                            "Also apply to existing messages",
+                            "Aplicar también a los correos que ya tengo",
+                          )}{" "}
+                          <strong>({preview.count})</strong>
+                        </span>
                       </label>
                     )}
                   </>
@@ -507,8 +502,8 @@ function Editor({
                 )}
                 <small>
                   {t(
-                    "Activation allows these actions on future matches without asking again.",
-                    "Al activar, autorizas estas acciones en las próximas coincidencias sin volver a preguntar.",
+                    "Applies automatically to future matches.",
+                    "Se aplicará también a los correos futuros que coincidan.",
                   )}
                 </small>
               </div>
@@ -610,7 +605,10 @@ function Editor({
                       {r.source === "clara"
                         ? t("Created by Clara", "Creado por Clara")
                         : r.source === "agent"
-                          ? t("Created by an agent", "Creado por un agente")
+                          ? t(
+                              "Created by an automation",
+                              "Creado por una automatización",
+                            )
                           : r.source === "integration"
                             ? t(
                                 "Created by an integration",
@@ -709,8 +707,8 @@ function Editor({
                       "Todavía no hay correos procesados",
                     )
                   : t(
-                      "No filters for this account. Saved Clara filters appear here. Agents are managed in Automations.",
-                      "Esta cuenta no tiene filtros. Los filtros guardados por Clara aparecen aquí. Los agentes se gestionan en Automatizaciones.",
+                      "No filters for this account. Filters created with Clara appear here.",
+                      "Esta cuenta no tiene filtros. Los filtros creados con Clara aparecen aquí.",
                     )}
               </p>
             )}
