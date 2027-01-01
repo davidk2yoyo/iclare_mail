@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chatArchive } from "../server/mail/chats.mjs";
+import { spoken } from "../src/transcript.ts";
 import { checkpoints } from "../server/mail/cache.mjs";
 import { receivedAt, decodePreview } from "../server/mail/folders.mjs";
 test("A missing envelope date uses the original header then the IMAP arrival time", () => {
@@ -83,6 +84,7 @@ test("A long conversation is kept whole and can be found, named and pinned", (t)
   for (let from = 0; from < 300; from += 50)
     run("save", {
       key,
+      rev: from / 50,
       from,
       turns: Array.from({ length: 50 }, (_, i) => turn(from + i)),
     });
@@ -91,10 +93,15 @@ test("A long conversation is kept whole and can be found, named and pinned", (t)
     Array.from({ length: 300 }, (_, i) => turn(i)),
   );
   // The end can change, for example when an overview is completed.
-  run("save", { key, from: 299, turns: [{ who: "ai", text: "La cigüeña" }] });
+  run("save", {
+    key,
+    rev: 6,
+    from: 299,
+    turns: [{ who: "ai", text: "La cigüeña" }],
+  });
   assert.equal(run("get", { key }).turns.length, 300);
   assert.throws(
-    () => run("save", { key, from: 400, turns: [turn(0)] }),
+    () => run("save", { key, rev: 7, from: 400, turns: [turn(0)] }),
     /changed/,
   );
   run("save", { key: other, turns: [{ who: "user", text: "Otra cosa" }] });
@@ -104,20 +111,164 @@ test("A long conversation is kept whole and can be found, named and pinned", (t)
   assert.deepEqual(run("search", { query: "OTRA" }).found, [{ key: other }]);
   run("rename", { key, title: "  Aves\n" });
   run("pin", { key, on: true });
-  run("save", { key, from: 300, turns: [turn(0)] });
+  run("save", { key, rev: 7, from: 300, turns: [turn(0)] });
   const { title, pinned, count } = run("list").items[0];
   assert.deepEqual([title, pinned, count], ["Aves", true, 301]);
   for (const bad of [
     ["rename", { key, title: " " }],
     ["pin", { key, on: 1 }],
     ["get", { key: crypto.randomUUID() }],
+    ["save", { key, rev: 1.5, turns: [turn(0)] }],
     ["get", { key: "../x" }],
     ["search", { query: "" }],
     ["save", { key, from: -1, turns: [turn(0)] }],
-    ["save", { key, turns: [{ who: "user", text: "x".repeat(12001) }] }],
+    ["save", { key, turns: [{ who: "user", text: "x".repeat(40001) }] }],
     ["nothing", { key }],
   ])
     assert.throws(() => run(...bad), JSON.stringify(bad).slice(0, 60));
+});
+test("A save that stops halfway leaves the previous conversation intact", (t) => {
+  const vault = checkpoints();
+  t.after(() => vault.close());
+  const run = (op, extra) => chatArchive(vault, { id: "a", op, ...extra });
+  const key = crypto.randomUUID(),
+    batch = crypto.randomUUID();
+  const many = (n, word) =>
+    Array.from({ length: n }, (_, i) => ({ who: "user", text: word + i }));
+  run("save", { key, turns: many(64, "viejo ") });
+  const part = { key, rev: 1, batch };
+  run("save", { ...part, skip: 0, more: true, turns: many(64, "nuevo ") });
+  assert.deepEqual(run("get", { key }), {
+    turns: many(64, "viejo "),
+    rev: 1,
+  });
+  // A part that does not follow the previous one is refused.
+  assert.throws(() => run("save", { ...part, skip: 10, turns: many(1, "x") }));
+  run("save", { ...part, skip: 64, more: true, turns: many(64, "nuevo ") });
+  run("save", { ...part, skip: 128, turns: many(2, "nuevo ") });
+  assert.equal(run("get", { key }).turns.length, 130);
+  assert.equal(run("list").items[0].count, 130);
+  assert.ok(!vault.feature("chat-part:" + batch, "a"));
+  // If the index cannot be written, the text is not written either.
+  const other = crypto.randomUUID();
+  const broken = {
+    ...vault,
+    writeFeature(feature, ...rest) {
+      if (feature === "chats") throw Error("disk");
+      return vault.writeFeature(feature, ...rest);
+    },
+  };
+  assert.throws(
+    () =>
+      chatArchive(broken, {
+        id: "a",
+        op: "save",
+        key: other,
+        turns: many(1, "y"),
+      }),
+    /disk/,
+  );
+  assert.ok(!vault.feature("chat:" + other, "a"));
+  assert.equal(run("list").items.length, 1);
+});
+test("The history keeps what was seen, without anything that can act", () => {
+  const words = {
+    tr: (en, es) => es,
+    verbs: { move: "Mover a " },
+    mail: (key) =>
+      key === "secreto-1" ? "Ana · Contrato · Pide firmar" : undefined,
+    group: () => "Por responder",
+  };
+  const said = {
+    who: "ai",
+    text: "1 correo",
+    digest: { range: "all", keys: ["secreto-1"], more: 0 },
+    mail: {
+      to: "ana@example.test",
+      cc: "",
+      subject: "Plan",
+      text: "Hola Ana",
+      draft: "secreto-2",
+    },
+    plan: {
+      state: "done",
+      undo: ["secreto-3"],
+      steps: [
+        {
+          do: "move",
+          folder: "Clientes",
+          account: "secreto-4",
+          ticket: "secreto-5",
+          mails: [
+            {
+              key: "secreto-6",
+              ref: "secreto-7",
+              from: "Luis",
+              subject: "Hola",
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const text = spoken(said, words);
+  for (const part of [
+    "Por responder\n- Ana · Contrato · Pide firmar",
+    "Para ana@example.test\nPlan\nHola Ana",
+    "Hecho:\n- Mover a Clientes · 1 correo\n- Luis · Hola",
+  ])
+    assert.ok(text.includes(part), text);
+  assert.ok(!text.includes("secreto"));
+  // Archiving the message later does not erase what the overview said.
+  assert.equal(spoken(said, { ...words, mail: () => undefined }), text);
+});
+test("Two windows never overwrite each other or bring back a deleted one", (t) => {
+  const vault = checkpoints();
+  t.after(() => vault.close());
+  const run = (op, extra) => chatArchive(vault, { id: "a", op, ...extra });
+  const key = crypto.randomUUID();
+  const say = (...words) => words.map((text) => ({ who: "user", text }));
+  run("save", { key, turns: say("uno", "dos") });
+  const a = run("get", { key }),
+    b = run("get", { key });
+  assert.equal(a.rev, b.rev);
+  const first = run("save", {
+    key,
+    rev: a.rev,
+    from: 2,
+    turns: say("desde A"),
+  });
+  const stale = { key, rev: b.rev, turns: say("desde B") };
+  // Adding, replacing text of the same length and starting over are refused.
+  for (const from of [2, 1, 0])
+    assert.throws(() => run("save", { ...stale, from }), /changed/);
+  assert.throws(() => run("save", { key, turns: say("nueva") }), /changed/);
+  assert.deepEqual(
+    run("get", { key }).turns.map((x) => x.text),
+    ["uno", "dos", "desde A"],
+  );
+  // A name given elsewhere is not a conflict with what is being written.
+  run("rename", { key, title: "Mi nombre" });
+  const second = run("save", {
+    key,
+    rev: first.rev,
+    from: 3,
+    turns: say("sigue"),
+  });
+  assert.equal(run("list").items[0].title, "Mi nombre");
+  run("remove", { key });
+  for (const rev of [b.rev, second.rev])
+    assert.throws(
+      () => run("save", { key, rev, from: 0, turns: say("vuelve") }),
+      /changed/,
+    );
+  for (const [op, extra] of [
+    ["get", {}],
+    ["rename", { title: "x" }],
+    ["pin", { on: true }],
+  ])
+    assert.throws(() => run(op, { key, ...extra }), /changed/);
+  assert.deepEqual(run("list").items, []);
 });
 test("The twenty conversations of older versions move over once", (t) => {
   const vault = checkpoints();

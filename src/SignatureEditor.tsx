@@ -306,8 +306,20 @@ export function SignatureEditor({
       wait(false);
     }
   }
-  const save = () =>
-    work(
+  const save = () => {
+    const before = design.current?.code ?? "";
+    if (
+      !html &&
+      /<(?:table|img)\b|style=/i.test(before) &&
+      !confirm(
+        tr(
+          "Only the words will be saved. The design and its pictures will be lost. To keep them, cancel and go back to HTML.",
+          "Se guardarán solo las palabras. Se perderán el diseño y sus imágenes. Para conservarlos, cancela y vuelve a HTML.",
+        ),
+      )
+    )
+      return;
+    return work(
       async () => {
         const kept = tidy(content, html ? look.pictures : []);
         const style = {
@@ -323,6 +335,7 @@ export function SignatureEditor({
         });
         const current = response.accounts.find((a) => a.id === account.id);
         const next = current?.signatureStyle;
+        design.current = undefined;
         saved(response);
         const code = !!next?.html && !next.simple;
         format(code);
@@ -336,6 +349,7 @@ export function SignatureEditor({
       },
       tr("Could not save the signature.", "No se pudo guardar la firma."),
     );
+  };
   const pick = (
     label: string,
     choose: (file: File) => void,

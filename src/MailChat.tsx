@@ -69,6 +69,7 @@ import { lookNow } from "./ReadyMail";
 import "./mail-chat.css";
 import { ChatHistory, type Past } from "./ChatHistory";
 import { ClaraAnswer } from "./ClaraAnswer";
+import { spoken } from "./transcript";
 type Row = Header & { a: Account; epoch: string; folder?: string };
 type Found = {
   id: string;
@@ -130,6 +131,10 @@ type Thread = ReturnType<typeof newTalk> & {
   closed?: boolean;
   /** What the disk already has, so only the rest is written. */
   saved: string[];
+  /** The stored version this window knows. Zero is not stored yet. */
+  rev: number;
+  /** Another window changed or deleted it. Nothing is written until decided. */
+  apart?: boolean;
 };
 const nameOf = (c: Thread) =>
   c.title ?? (c.said[0]?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -139,12 +144,15 @@ const fresh = (): Thread => ({
   input: "",
   at: Date.now(),
   saved: [],
+  rev: 0,
 });
 type Book = {
   items: Thread[];
   selected: Thread;
   loaded: boolean;
   writes: Promise<void>;
+  /** The latest conversation asked for. An earlier answer is ignored. */
+  opening: number;
 };
 const conversations = new Map<string, Book>();
 function bookFor(id: string) {
@@ -156,6 +164,7 @@ function bookFor(id: string) {
       selected: first,
       loaded: false,
       writes: Promise.resolve(),
+      opening: 0,
     };
     conversations.set(id, book);
   }
@@ -304,9 +313,7 @@ export function MailChat({
     void request<{ items: Past[] }>("chats", { id: main, op: "list" })
       .then(({ items }) => {
         if (!live) return;
-        for (const c of items)
-          if (!book.items.some((i) => i.key === c.key))
-            book.items.push({ ...fresh(), ...c, closed: true });
+        addStored(items);
         book.loaded = true;
         refresh();
       })
@@ -317,6 +324,13 @@ export function MailChat({
       live = false;
     };
   }, [main]);
+  function addStored(items: Past[]) {
+    for (const { key, title, at, pinned } of items)
+      if (!book.items.some((i) => i.key === key))
+        book.items.push({ ...fresh(), key, title, at, pinned, closed: true });
+  }
+  const isChanged = (e: unknown) =>
+    e instanceof Error && e.message === "changed";
   /** One write after another, and never after the account was removed. */
   function write(job: () => Promise<void>) {
     if (!mailbox.remember || conversations.get(main) !== book) return;
@@ -326,25 +340,80 @@ export function MailChat({
       })
       .catch(() => warnLocal(true));
   }
+  /** Still this account's conversations, and this one among them. */
+  const held = (thread: Thread) =>
+    conversations.get(main) === book && book.items.includes(thread);
   const archive = (op: string, key: string, extra: object = {}) =>
-    request("chats", { id: main, op, key, ...extra });
+    request<{ rev?: number }>("chats", { id: main, op, key, ...extra });
+  /** A name or a pin. The conversation may be gone from another window. */
+  function label(key: string, op: "rename" | "pin", extra: object) {
+    write(async () => {
+      try {
+        await archive(op, key, extra);
+      } catch (e) {
+        if (!isChanged(e)) throw e;
+        // Not stored yet, or deleted elsewhere. Only an unread one is dropped.
+        book.items = book.items.filter((c) => c.key !== key || !c.closed);
+        refresh();
+      }
+    });
+  }
+  /** Keeps this window's copy as a new conversation, beside the stored one. */
+  function keepApart(thread: Thread) {
+    thread.key = crypto.randomUUID();
+    thread.saved = [];
+    thread.rev = 0;
+    thread.apart = false;
+    persist(thread);
+    refresh();
+    write(async () => {
+      const { items } = await request<{ items: Past[] }>("chats", {
+        id: main,
+        op: "list",
+      });
+      addStored(items);
+      refresh();
+    });
+  }
   /** Writes only what changed. A long conversation is saved whole, in parts. */
   function persist(thread: Thread) {
-    if (thread.closed) return;
+    if (thread.closed || thread.apart) return;
     const turns = thread.said
       .map((s) => ({
         who: s.who,
-        text: [s.text, s.draft?.text]
-          .filter(Boolean)
-          .join("\n")
-          .slice(0, 12000),
+        text: spoken(s, {
+          tr: t,
+          verbs,
+          mail: (key) => {
+            const m = find(key),
+              known = thread.read.get(key);
+            return (
+              m &&
+              [
+                m.from || m.sender,
+                m.subject,
+                known?.summary,
+                known?.due && t("Due ", "Para el ") + known.due,
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            );
+          },
+          group: (key) => {
+            const known = thread.read.get(key);
+            return known && heads[known.group];
+          },
+        }),
       }))
       .filter((s) => s.text);
     if (!turns.length) return;
     thread.at = Date.now();
     write(async () => {
+      if (thread.apart || !held(thread)) return;
       const marks = turns.map((turn) => JSON.stringify(turn));
-      const send = async (from: number) => {
+      const send = async (start: number) => {
+        const batch = crypto.randomUUID();
+        let from = start;
         while (from < turns.length) {
           let to = from,
             size = 0;
@@ -353,12 +422,19 @@ export function MailChat({
             if (size > 120000 && to > from) break;
             to++;
           }
-          await archive("save", thread.key, {
-            from,
+          if (!held(thread)) return;
+          const { rev } = await archive("save", thread.key, {
+            rev: thread.rev,
+            from: start,
             turns: turns.slice(from, to),
+            batch,
+            skip: from - start,
+            more: to < turns.length,
           });
           from = to;
-          thread.saved = marks.slice(0, to);
+          if (to < turns.length) continue;
+          thread.rev = rev ?? thread.rev + 1;
+          thread.saved = marks;
         }
       };
       const same = marks.findIndex((mark, i) => mark !== thread.saved[i]);
@@ -370,27 +446,43 @@ export function MailChat({
             ? marks.length - 1
             : marks.length;
       await send(start).catch((e) => {
-        if (!(e instanceof Error) || e.message !== "changed") throw e;
-        return send(0);
+        if (!isChanged(e)) throw e;
+        thread.apart = true;
+        refresh();
       });
     });
   }
   async function openThread(key: string) {
     const thread = book.items.find((c) => c.key === key);
     if (!thread || work || ask) return;
+    const turn = ++book.opening;
+    // Something else was opened, started or deleted while it was being read.
+    const late = () => turn !== book.opening || !idle.current || !held(thread);
     if (thread.closed)
       try {
-        const { turns } = await request<{ turns: Said[] }>("chats", {
-          id: main,
-          op: "get",
-          key,
-        });
+        const { turns, rev } = await request<{ turns: Said[]; rev: number }>(
+          "chats",
+          { id: main, op: "get", key },
+        );
+        if (late()) return;
         thread.said = turns;
+        thread.rev = rev;
         thread.saved = turns.map(({ who, text }) =>
           JSON.stringify({ who, text }),
         );
         thread.closed = false;
-      } catch {
+      } catch (e) {
+        if (late()) return;
+        if (isChanged(e)) {
+          book.items = book.items.filter((c) => c !== thread);
+          fail({
+            text: t(
+              "That conversation was deleted in another window.",
+              "Esa conversación se borró en otra ventana.",
+            ),
+          });
+          return;
+        }
         fail({
           text: t(
             "That conversation could not be opened.",
@@ -404,6 +496,7 @@ export function MailChat({
   }
   function selectThread(thread: Thread) {
     if (work || ask) return;
+    book.opening++;
     book.selected = thread;
     book.items = [
       thread,
@@ -416,6 +509,8 @@ export function MailChat({
     fail(undefined);
     refresh();
   }
+  const idle = useRef(true);
+  idle.current = !work && !ask;
   const control = useRef<AbortController>(undefined);
   const latest = useRef(rows);
   latest.current = rows;
@@ -1267,6 +1362,7 @@ export function MailChat({
       plan.note = trouble(e);
     } finally {
       shelves.current = undefined;
+      persist(talk);
       changed();
       refresh();
     }
@@ -1286,6 +1382,7 @@ export function MailChat({
       plan.state = before;
       plan.note = trouble(e);
     }
+    persist(talk);
     changed();
     refresh();
   }
@@ -1424,6 +1521,7 @@ export function MailChat({
               <button
                 onClick={() => {
                   plan.state = "no";
+                  persist(talk);
                   refresh();
                 }}
               >
@@ -1760,22 +1858,55 @@ export function MailChat({
             open={(key) => void openThread(key)}
             rename={(key, title) => {
               book.items.find((c) => c.key === key)!.title = title;
-              write(async () => void (await archive("rename", key, { title })));
+              label(key, "rename", { title });
               refresh();
             }}
             pin={(key, on) => {
               book.items.find((c) => c.key === key)!.pinned = on;
-              write(async () => void (await archive("pin", key, { on })));
+              label(key, "pin", { on });
               refresh();
             }}
             remove={(key) => {
               const gone = book.items.find((c) => c.key === key);
-              write(async () => void (await archive("remove", key)));
+              if (!gone) return;
+              book.opening++;
               book.items = book.items.filter((c) => c !== gone);
               if (gone === talk) selectThread(fresh());
               else refresh();
+              write(async () => {
+                try {
+                  await archive("remove", key);
+                } catch {
+                  // It is still stored, so it is shown again.
+                  if (conversations.get(main) !== book) return;
+                  book.items.push(gone);
+                  fail({
+                    text: t(
+                      "That conversation could not be deleted. Try again.",
+                      "No se pudo borrar esa conversación. Inténtalo de nuevo.",
+                    ),
+                  });
+                }
+              });
             }}
           />
+        )}
+        {talk.apart && (
+          <div className="chatApart" role="status">
+            <span>
+              {t(
+                "This conversation was changed or deleted in another window. What you write here is not being saved.",
+                "Esta conversación se cambió o se borró en otra ventana. Lo que escribes aquí no se está guardando.",
+              )}
+            </span>
+            <button
+              className="outline"
+              disabled={!!work || !!ask}
+              onClick={() => keepApart(talk)}
+            >
+              {t("Save this copy separately", "Guardar esta copia aparte")}
+            </button>
+          </div>
         )}
         {localOnly && (
           <small role="status">

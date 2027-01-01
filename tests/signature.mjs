@@ -107,7 +107,7 @@ test("Pasting a link keeps the words around it, and an address is not code", () 
 });
 test("Only pictures are renumbered when unused ones are dropped", () => {
   const code =
-    '<p>picture:1 <a href="https://x.test/picture:1">x</a><img alt="a" src="picture:1"></p>';
+    '<p>picture:1 <a href="https://x.test/picture:1">x</a><img alt="picture:1" src="picture:1"></p>';
   assert.deepEqual(tidy(code, ["AAA", "BBB"]), {
     html: code.replace('src="picture:1"', 'src="picture:0"'),
     pictures: ["BBB"],

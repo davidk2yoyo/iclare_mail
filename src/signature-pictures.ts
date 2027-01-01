@@ -79,7 +79,10 @@ export function tidy(html: string, pictures: string[]) {
     if (!data) return tag;
     let at = used.indexOf(data);
     if (at < 0) at = used.push(data) - 1;
-    return tag.replace(/\bpicture:\d/, "picture:" + at);
+    return tag.replace(
+      /(?<![\w-])(src\s*=\s*["']?\s*)picture:\d/i,
+      "$1picture:" + at,
+    );
   });
   return { html: next, pictures: used };
 }

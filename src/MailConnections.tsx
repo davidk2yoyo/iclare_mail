@@ -354,8 +354,8 @@ export function MailConnections({
       type === "disconnect" &&
       !confirm(
         tr(
-          "Remove this connection and its saved credentials from this device? Other connections will stay active.",
-          "¿Eliminar esta conexión y sus credenciales guardadas de este equipo? Las demás conexiones seguirán activas.",
+          "Remove this connection from this device? Its saved credentials and its conversations with Clara are deleted too. Other connections will stay active.",
+          "¿Eliminar esta conexión de este equipo? También se borran sus credenciales guardadas y sus conversaciones con Clara. Las demás conexiones seguirán activas.",
         ),
       )
     )

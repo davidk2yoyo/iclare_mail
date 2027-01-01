@@ -5,7 +5,8 @@
 const valid = (ok) => {
   if (!ok) throw Error("invalid");
 };
-const words = 12000;
+const uuid = /^[0-9a-f-]{36}$/;
+const words = 40000;
 const clean = (value, max) =>
   value
     .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]+/g, " ")
@@ -30,6 +31,7 @@ function readIndex(store, id) {
       title: titleOf(c.turns),
       at: c.at,
       count: c.turns.length,
+      rev: 1,
     });
   }
   index.sort((a, b) => b.at - a.at);
@@ -37,7 +39,9 @@ function readIndex(store, id) {
   store.dropFeature("chat", id);
   return index;
 }
-export function chatArchive(store, b) {
+/** The text and the index change together. */
+export const chatArchive = (store, b) => store.together(() => run(store, b));
+function run(store, b) {
   const { id, op, key } = b;
   const index = readIndex(store, id);
   const keep = () => store.writeFeature("chats", id, index);
@@ -62,26 +66,46 @@ export function chatArchive(store, b) {
     }
     return { found };
   }
-  valid(typeof key === "string" && /^[0-9a-f-]{36}$/.test(key));
+  valid(typeof key === "string" && uuid.test(key));
   const item = index.find((c) => c.key === key);
   if (op === "save") {
-    const { turns, from = 0 } = b;
+    const { turns, from = 0, rev = 0 } = b;
+    valid(Number.isSafeInteger(rev) && rev >= 0);
     valid(Array.isArray(turns) && turns.length && turns.length <= 64);
     const kept = item && from ? (store.feature(row(key), id) ?? []) : [];
     valid(Number.isSafeInteger(from) && from >= 0);
-    // Another window went further. The sender starts again from the beginning.
-    if (from > kept.length) throw Error("changed");
-    const all = [
-      ...kept.slice(0, from),
-      ...turns.map((x) => {
-        valid(
-          ["user", "ai"].includes(x?.who) &&
-            typeof x.text === "string" &&
-            x.text.length <= words,
-        );
-        return { who: x.who, text: x.text };
-      }),
-    ];
+    // Zero creates. Anything else must be the version the writer last saw, so
+    // another window is never overwritten and a deleted one never comes back.
+    if (rev !== (item?.rev ?? 0) || from > kept.length) throw Error("changed");
+    let fresh = turns.map((x) => {
+      valid(
+        ["user", "ai"].includes(x?.who) &&
+          typeof x.text === "string" &&
+          x.text.length <= words,
+      );
+      return { who: x.who, text: x.text };
+    });
+    // A long one arrives in parts. What was stored stays until the last.
+    const { batch, skip = 0, more = false } = b;
+    if (more || skip) {
+      valid(
+        typeof batch === "string" &&
+          uuid.test(batch) &&
+          Number.isSafeInteger(skip) &&
+          skip >= 0 &&
+          typeof more === "boolean",
+      );
+      const part = "chat-part:" + batch;
+      const held = skip ? store.feature(part, id) : { key, turns: [] };
+      valid(held?.key === key && held.turns.length === skip);
+      fresh = [...held.turns, ...fresh];
+      if (more) {
+        store.writeFeature(part, id, { key, turns: fresh }, 3600000);
+        return { ok: true, rev };
+      }
+      store.dropFeature(part, id);
+    }
+    const all = [...kept.slice(0, from), ...fresh];
     store.writeFeature(row(key), id, all);
     const next = {
       ...item,
@@ -89,11 +113,12 @@ export function chatArchive(store, b) {
       title: item?.named ? item.title : titleOf(all),
       at: Date.now(),
       count: all.length,
+      rev: rev + 1,
     };
     if (item) index.splice(index.indexOf(item), 1);
     index.unshift(next);
     keep();
-    return { ok: true };
+    return { ok: true, rev: next.rev };
   }
   if (op === "remove") {
     if (item) {
@@ -103,8 +128,9 @@ export function chatArchive(store, b) {
     store.dropFeature(row(key), id);
     return { ok: true };
   }
-  valid(item);
-  if (op === "get") return { turns: store.feature(row(key), id) ?? [] };
+  if (!item) throw Error("changed");
+  if (op === "get")
+    return { turns: store.feature(row(key), id) ?? [], rev: item.rev };
   if (op === "rename") {
     valid(typeof b.title === "string" && b.title.length <= 200);
     const title = clean(b.title, 80);

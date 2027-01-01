@@ -687,6 +687,34 @@ try {
   await shot("historial");
   await past.locator("> div").first().getByRole("button").first().click();
   assert.equal(await chat.locator(".chatTurn").count(), turns);
+  // Another window deletes the conversation that is open in this one.
+  const inStore = (op, extra) =>
+    chatArchive(vault, { id: owner, op, ...extra });
+  const lost = inStore("list").items.find(
+    (c) => c.title === "Consulta antigua 2",
+  );
+  await chat.getByRole("button", { name: "Historial", exact: true }).click();
+  await past.getByRole("button", { name: /^Consulta antigua 2 / }).click();
+  await chat.getByText("Listo.", { exact: true }).waitFor();
+  inStore("remove", { key: lost.key });
+  await say("sigo aquí");
+  await chat.locator(".chatApart").waitFor();
+  assert.ok(!inStore("list").items.some((c) => c.key === lost.key));
+  await shot("historial-conflicto");
+  await chat.getByRole("button", { name: "Guardar esta copia aparte" }).click();
+  await chat.locator(".chatApart").waitFor({ state: "detached" });
+  let copy;
+  for (let i = 0; i < 40 && !copy; i++) {
+    copy = inStore("list").items.find((c) => c.title === "Consulta antigua 2");
+    if (!copy) await page.waitForTimeout(50);
+  }
+  assert.ok(copy && copy.key !== lost.key);
+  assert.ok(
+    inStore("get", { key: copy.key }).turns.some((x) => x.text === "sigo aquí"),
+  );
+  await chat.getByRole("button", { name: "Historial", exact: true }).click();
+  await past.getByRole("button", { name: /^Boletines de enero/ }).click();
+  assert.equal(await chat.locator(".chatTurn").count(), turns);
   // Everything that can be configured is in one place, one click away.
   await button("Ajustes de IA").click();
   const rail = page.locator(".providerRail"),
@@ -808,6 +836,11 @@ try {
   assert.equal(await chat.locator(".chatTurn").count(), mine.count);
   // What was saved is text. Nothing in it can be pressed again.
   assert.equal(await chat.locator(".chatPlan, .chatDraft").count(), 0);
+  // The overview kept its summaries, not only how many there were.
+  await chat
+    .getByText(/Por responder/)
+    .first()
+    .waitFor();
   await shot("historial-abierto");
   await desk.getByRole("button", { name: "Cerrar", exact: true }).click();
   await button("Ajustes").click();
