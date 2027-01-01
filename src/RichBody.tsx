@@ -164,7 +164,7 @@ function doc(lines: Run[][]) {
               ...marks
                 .filter((m) => run[m])
                 .map((m) => schema.marks[m].create()),
-              ...(run.link
+              ...(run.link && mailLink(run.link) === run.link
                 ? [schema.marks.link.create({ value: run.link })]
                 : []),
               ...formats

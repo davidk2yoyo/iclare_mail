@@ -17,6 +17,8 @@ export type SignatureStyle = {
   revision: string;
 };
 export const signatureLimit = 30000;
+/** What is read of a copied design. Larger copies are refused, never cut. */
+export const markupLimit = 400000;
 /** All the pictures of one signature together travel in every message. */
 export const logoLimit = 96000;
 export const picturesLimit = 160000;
@@ -162,7 +164,7 @@ export function signatureMarkup(source: string, picture = own) {
     if (node.name === "hr") return "<hr" + attrs + ">";
     return "<" + node.name + attrs + ">" + children + "</" + node.name + ">";
   }
-  const html = parseDocument(source.slice(0, 400000))
+  const html = parseDocument(source.slice(0, markupLimit))
     .children.map((node) => render(node, 0))
     .join("");
   return { html, text: text.replace(/\n{3,}/g, "\n\n").trim() };

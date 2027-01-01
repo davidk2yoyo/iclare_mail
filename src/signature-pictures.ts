@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { picturesLimit } from "./signature";
+import { picturesLimit } from "./signature.ts";
 
 const image =
   /<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi;
@@ -72,12 +72,14 @@ export function adopt(tag: string, index: number, width: number) {
 /** Forgets the pictures the code no longer uses. */
 export function tidy(html: string, pictures: string[]) {
   const used: string[] = [];
-  const next = html.replace(/\bpicture:(\d)\b/g, (all, n) => {
-    const data = pictures[Number(n)];
-    if (!data) return all;
+  // Only inside a picture. The same words in the text are just words.
+  const next = html.replace(image, (tag, a, b, c) => {
+    const index = /^picture:(\d)$/.exec((a ?? b ?? c ?? "").trim())?.[1];
+    const data = index && pictures[Number(index)];
+    if (!data) return tag;
     let at = used.indexOf(data);
     if (at < 0) at = used.push(data) - 1;
-    return "picture:" + at;
+    return tag.replace(/\bpicture:\d/, "picture:" + at);
   });
   return { html: next, pictures: used };
 }

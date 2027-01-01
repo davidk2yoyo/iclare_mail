@@ -196,6 +196,14 @@ try {
   assert.match(await field.inputValue(), /src="picture:0"/);
   // The one on the web waits for the person.
   assert.equal(await drawn.locator("img").count(), 1);
+  await page.getByText(/en pictures\.example\.test/).waitFor();
+  assert.ok(await button("Guardar firma").isDisabled());
+  // Looking at the words alone does not lose the design.
+  const code = await field.inputValue();
+  await button("Texto").click();
+  await button("HTML").click();
+  assert.equal(await field.inputValue(), code);
+  await shot("firma-web");
   let asked;
   await page.route("**/api/mail/signature-pictures", (route) => {
     asked = route.request().postDataJSON().urls;

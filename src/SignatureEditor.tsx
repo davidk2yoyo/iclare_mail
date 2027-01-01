@@ -9,6 +9,7 @@ import {
   codeBetween,
   logoLimit,
   looksLikeCode,
+  markupLimit,
   maxPictures,
   picturesLimit,
   places,
@@ -51,6 +52,8 @@ export function SignatureEditor({
   const [status, report] = useState("");
   const [busy, wait] = useState(false);
   const source = useRef<Blob>(undefined);
+  /** The design, while the person looks at the words alone. */
+  const design = useRef<{ code: string; words: string }>(undefined);
   const editor = useRef<HTMLTextAreaElement>(null);
   const { profile, invoke } = useAi();
 
@@ -58,6 +61,17 @@ export function SignatureEditor({
   const content = html ? value : plainSignatureHTML(value.trim());
   const named = html ? picturesIn(value) : [];
   const web = named.filter((p) => /^https?:/i.test(p.src));
+  const sites = [
+    ...new Set(
+      web.map((p) => {
+        try {
+          return new URL(p.src).hostname;
+        } catch {
+          return p.src.slice(0, 60);
+        }
+      }),
+    ),
+  ];
   const lost = named.filter((p) => !webPicture(p.src));
   const drawn = signatureMarkup(content).html.includes("<img");
   const filled = !!(plain || look.logo || drawn);
@@ -141,8 +155,9 @@ export function SignatureEditor({
     });
   };
   /** Nothing changes unless all of it fits. */
-  function fits(next: string) {
+  function fits(next: string, copied = "") {
     const ok =
+      copied.length <= markupLimit &&
       next.length <= signatureLimit &&
       signatureMarkup(next).text.length <= 1500;
     if (!ok)
@@ -182,15 +197,23 @@ export function SignatureEditor({
     void work(
       async () => {
         const held = await embed(code, inside);
+        const gone = picturesIn(held.code).some((p) => !webPicture(p.src));
         const clean = signatureMarkup(held.code, webPicture).html;
         const next = html
           ? value.slice(0, from) + clean + value.slice(to)
           : codeBetween(value, from, to, clean);
-        if (!fits(next)) return;
+        if (!fits(next, held.code)) return;
         draw((old) => ({ ...old, pictures: held.pictures }));
         edit(next);
         format(true);
         suggest("");
+        if (gone)
+          report(
+            tr(
+              "Some pictures could not be copied. Add them with Insert picture.",
+              "Algunas imágenes no se pudieron copiar. Añádelas con Insertar imagen.",
+            ),
+          );
       },
       tr("Could not paste the signature.", "No se pudo pegar la firma."),
     );
@@ -433,8 +456,16 @@ export function SignatureEditor({
           aria-pressed={!html}
           onClick={() => {
             if (html) {
+              design.current = { code: value, words: plain };
               edit(plain);
               format(false);
+              if (/<(?:table|img)\b|style=/i.test(value))
+                report(
+                  tr(
+                    "Here you only see the words. Go back to HTML without changing them to keep the design.",
+                    "Aquí solo ves las palabras. Vuelve a HTML sin cambiarlas para conservar el diseño.",
+                  ),
+                );
             }
           }}
         >
@@ -446,8 +477,14 @@ export function SignatureEditor({
           aria-pressed={html}
           onClick={() => {
             if (!html) {
-              edit(plainSignatureHTML(value));
+              const kept = design.current;
+              edit(
+                kept && kept.words === value
+                  ? kept.code
+                  : plainSignatureHTML(value),
+              );
               format(true);
+              report("");
             }
           }}
         >
@@ -494,10 +531,20 @@ export function SignatureEditor({
       {web.length > 0 && (
         <div className="signatureWeb">
           <span>
-            {tr(
-              "Some pictures are on a web page. Bring them so they travel inside your mail. That page will see one visit from this computer.",
-              "Hay imágenes en una página web. Tráelas para que viajen dentro del correo. Esa página verá una visita desde este equipo.",
-            )}
+            {web.length +
+              tr(
+                web.length === 1
+                  ? " picture is on the web, at "
+                  : " pictures are on the web, at ",
+                web.length === 1
+                  ? " imagen está en la web, en "
+                  : " imágenes están en la web, en ",
+              ) +
+              sites.join(", ") +
+              tr(
+                ". Bring them so they travel inside your mail. Those sites, or the ones they lead to, will see this computer. Decide before saving.",
+                ". Tráelas para que viajen dentro del correo. Esos sitios, o los que enlacen, verán este equipo. Decide antes de guardar.",
+              )}
           </span>
           <button
             type="button"
@@ -507,6 +554,17 @@ export function SignatureEditor({
           >
             <CloudDownload size={15} />
             {tr("Bring pictures", "Traer imágenes")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              let code = value;
+              for (const { tag } of web) code = code.replace(tag, "");
+              edit(code);
+            }}
+          >
+            {tr("Leave them out", "Seguir sin ellas")}
           </button>
         </div>
       )}
@@ -540,6 +598,17 @@ export function SignatureEditor({
             type="button"
             className="primary"
             onClick={() => {
+              if (
+                html &&
+                /<(?:table|img)\b/i.test(value) &&
+                !confirm(
+                  tr(
+                    "The suggestion replaces the design and the pictures inside it. Continue?",
+                    "La sugerencia sustituye el diseño y las imágenes que tiene dentro. ¿Seguir?",
+                  ),
+                )
+              )
+                return;
               edit(html ? plainSignatureHTML(idea) : idea);
               suggest("");
             }}
@@ -562,7 +631,7 @@ export function SignatureEditor({
       </button>
       <button
         className="outline"
-        disabled={busy || !!idea || unchanged}
+        disabled={busy || !!idea || unchanged || web.length > 0}
         onClick={() => void save()}
       >
         {filled || !original

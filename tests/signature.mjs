@@ -10,6 +10,8 @@ import {
   webPicture,
 } from "../src/signature.ts";
 
+import { tidy } from "../src/signature-pictures.ts";
+
 const png =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lF8AAAAASUVORK5CYII=";
 const jpeg = Buffer.concat([
@@ -102,6 +104,14 @@ test("Pasting a link keeps the words around it, and an address is not code", () 
     '<a href="https://x.test">web</a>',
   );
   assert.equal(signatureMarkup(html).text, text);
+});
+test("Only pictures are renumbered when unused ones are dropped", () => {
+  const code =
+    '<p>picture:1 <a href="https://x.test/picture:1">x</a><img alt="a" src="picture:1"></p>';
+  assert.deepEqual(tidy(code, ["AAA", "BBB"]), {
+    html: code.replace('src="picture:1"', 'src="picture:0"'),
+    pictures: ["BBB"],
+  });
 });
 test("While editing, pictures on the web stay in the code but never in a message", () => {
   const code =
