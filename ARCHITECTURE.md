@@ -1,5 +1,9 @@
 # Architecture and storage decision
 
+## Desktop 0.43.1 · Linux package
+
+The Linux desktop uses the bundled Node.js executable next to the local gateway. The Debian package is built on Ubuntu 22.04 for compatibility with Jammy-based distributions. It declares the host GTK, WebKitGTK and Secret Service libraries.
+
 ## Desktop 0.43 · Local reads during navigation
 
 The desktop gateway restores sessions and the encrypted IMAP copy at startup. Each window then keeps its last desktop status, recent headers, public AI profiles, settings already read, folder trees and up to eight unfiltered first pages in memory. Folder pages are marked local until confirmed. Keys include mailbox identity and folder path. The window never persists this snapshot to browser storage. The existing copy service handles saved bodies and attachments remain on demand.

@@ -89,7 +89,24 @@
       link.querySelector(".fileSize").textContent = bytes
         ? " · " + size.format(bytes / 1000000) + " MB"
         : "";
-      link.parentElement.querySelector(".requirements").hidden = !bytes;
+      const requirements = link.parentElement.querySelector(".requirements");
+      requirements.hidden = !bytes;
+      if (link.parentElement.dataset.system === "linux") {
+        const bundlesNode =
+          current && rank(current, { key: [0, 43, 1, 0] }) <= 0;
+        link.querySelector(".packageFormat").textContent = bundlesNode
+          ? "Ubuntu 22.04 / 24.04 x64 · .deb"
+          : "Ubuntu 24.04 x64 · .deb";
+        requirements.textContent = bundlesNode
+          ? t(
+              "Incluye Node.js 24. Instala el .deb con APT.",
+              "Includes Node.js 24. Install the .deb with APT.",
+            )
+          : t(
+              "Requiere Node.js 24 instalado como paquete del sistema.",
+              "Requires Node.js 24 installed as a system package.",
+            );
+      }
       link.parentElement.classList.toggle(
         "preferred",
         !!bytes && link.parentElement.dataset.system === system,

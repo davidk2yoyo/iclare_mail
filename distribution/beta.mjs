@@ -18,9 +18,9 @@ const { repository: repo, packages } = config;
 const { version, run, commit, platforms, es, en } = beta;
 const tag = "beta-" + version;
 const jobs = {
-  windows: ["Windows", "windows-latest"],
-  linux: ["Linux", "ubuntu-24.04"],
-  mac: ["macOS", "macos-15", "sign-mac"],
+  windows: ["Windows", ["windows-latest"]],
+  linux: ["Linux", ["ubuntu-22.04", "ubuntu-24.04"]],
+  mac: ["macOS", ["macos-15"], "sign-mac"],
 };
 assert.equal(repo, "davidk2yoyo/iclare_mail");
 assert.match(version, /^\d+\.\d+\.\d+$/);
@@ -67,10 +67,12 @@ const digest = async (file) => {
 const sums = new Map();
 for (const id of platforms) {
   assert.ok(Object.hasOwn(jobs, id));
-  const [os, runner, signer] = jobs[id];
+  const [os, runners, signer] = jobs[id];
   assert.ok(
     native.some(
-      (j) => j.name === "native (" + runner + ")" && j.conclusion === "success",
+      (j) =>
+        runners.some((runner) => j.name === "native (" + runner + ")") &&
+        j.conclusion === "success",
     ),
     "Missing successful build: " + os,
   );
