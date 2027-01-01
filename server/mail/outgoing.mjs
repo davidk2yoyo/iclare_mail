@@ -89,8 +89,9 @@ export function envelope(id, a, data) {
   ];
   return draft;
 }
-export function outgoing(store, accounts, socket) {
+export function outgoing(store, accounts, socket, retireDraft) {
   const active = new Map(),
+    sources = new Map(),
     wake = new Map(),
     ready = new Map();
   const nextTime = (s) =>
@@ -99,6 +100,15 @@ export function outgoing(store, accounts, socket) {
     );
   const load = (id) =>
     store.feature("outgoing", id) ?? { items: [], contacts: [] };
+  // Issued only after reading the exact UID from a validated Drafts view.
+  // Once saved, the binding travels with the encrypted queue across restarts.
+  function bindDraft({ id, folder, epoch, message, composeId }) {
+    requireValid(typeof composeId === "string" && uid.test(composeId));
+    const ticket = randomUUID();
+    sources.set(ticket, { id, folder, epoch, message, composeId, ticket });
+    if (sources.size > 100) sources.delete(sources.keys().next().value);
+    return ticket;
+  }
   // What an assistant left ready. The text stays in the store until asked for.
   const asked = (s) =>
     s.items
@@ -131,15 +141,20 @@ export function outgoing(store, accounts, socket) {
     if (op === "list")
       return {
         contacts: s.contacts,
-        items: s.items.map(({ key, state, at, subject, by, ask }) => ({
-          key,
-          state:
-            state === "verify" && active.get(id) === key ? "scheduled" : state,
-          at,
-          subject,
-          ...(by ? { by } : {}),
-          ...(ask ? { ask } : {}),
-        })),
+        items: s.items.map(
+          ({ key, state, at, subject, by, ask, draftCleanupFailed }) => ({
+            key,
+            state:
+              state === "verify" && active.get(id) === key
+                ? "scheduled"
+                : state,
+            at,
+            subject,
+            ...(by ? { by } : {}),
+            ...(ask ? { ask } : {}),
+            ...(draftCleanupFailed ? { draftCleanupFailed } : {}),
+          }),
+        ),
       };
     requireValid(typeof key === "string" && uid.test(key));
     if (op === "get") {
@@ -190,6 +205,21 @@ export function outgoing(store, accounts, socket) {
       expires: Date.now() + 14 * day,
       ...(by && op === "save" ? { by, ask: b.ask === true } : {}),
     };
+    if (item?.source || form.draftSource !== undefined) {
+      const source = item?.source ?? sources.get(form.draftSource);
+      const inbox = accounts.get(source?.id);
+      requireValid(
+        !by &&
+          source &&
+          source.ticket === form.draftSource &&
+          source.composeId === key &&
+          form.composeId === key &&
+          source.id === form.inbox &&
+          inbox?.kind === "imap" &&
+          inbox.address === a.address,
+      );
+      next.source = source;
+    }
     if (op === "send") {
       // Undoing brings the same card back.
       if (item?.by && b.card === true)
@@ -209,6 +239,7 @@ export function outgoing(store, accounts, socket) {
     s.items = [next, ...s.items.filter((i) => i !== item)];
     requireValid(JSON.stringify(s.items).length <= 55 * 1024 * 1024);
     save(id, s);
+    if (next.source) sources.delete(next.source.ticket);
     return { at: next.at, state: next.state };
   }
   async function tick(now = Date.now()) {
@@ -254,7 +285,11 @@ export function outgoing(store, accounts, socket) {
         if (
           accounts.get(id) !== a ||
           receipt.rejected?.length ||
-          !receipt.accepted?.length
+          !receipt.accepted?.length ||
+          (item.source &&
+            ![...draft.to, ...draft.cc, ...draft.bcc].every((address) =>
+              receipt.accepted.includes(address),
+            ))
         )
           continue;
         const latest = load(id);
@@ -262,6 +297,7 @@ export function outgoing(store, accounts, socket) {
         if (done?.state !== "verify") continue;
         done.state = "sent";
         delete done.form;
+        delete done.source;
         done.expires = now + 7 * day;
         if (draft.inReplyTo) {
           done.repliedTo = draft.inReplyTo;
@@ -282,6 +318,19 @@ export function outgoing(store, accounts, socket) {
           ...new Set([...draft.to, ...draft.cc, ...latest.contacts]),
         ].slice(0, 160);
         save(id, latest);
+        if (item.source) {
+          try {
+            await retireDraft(item.source, a);
+          } catch {
+            // SMTP succeeded. A failed IMAP move must never trigger a resend.
+            const updated = load(id);
+            const sent = updated.items.find((i) => i.key === item.key);
+            if (sent?.state === "sent" && accounts.get(id) === a) {
+              sent.draftCleanupFailed = true;
+              save(id, updated);
+            }
+          }
+        }
         const incoming = [...accounts.values()].filter(
           (x) => x.address === a.address && x.kind === "imap",
         );
@@ -310,5 +359,11 @@ export function outgoing(store, accounts, socket) {
   }
   /** Contacts and states, for the assistant. */
   const peek = (id) => run({ id, op: "list" });
-  return { run, tick, peek, drop: (id) => ready.delete(id) };
+  function drop(id) {
+    ready.delete(id);
+    wake.delete(id);
+    for (const [ticket, source] of sources)
+      if (source.id === id) sources.delete(ticket);
+  }
+  return { run, tick, peek, drop, bindDraft };
 }

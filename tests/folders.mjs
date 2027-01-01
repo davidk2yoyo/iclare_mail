@@ -25,7 +25,9 @@ async function setup(t, options) {
   const pool = connectionPool(2000);
   const socket = (a, previous, op, size) =>
     a.kind === "smtp"
-      ? Promise.resolve({ epoch: "verify", rows: [] })
+      ? op?.draft
+        ? options.submit(op.draft)
+        : Promise.resolve({ epoch: "verify", rows: [] })
       : pool.use(
           a.address,
           async () => {
@@ -121,6 +123,155 @@ const standard = () => ({
   Clientes: { noselect: true },
   "Clientes/Norte": { messages: letters(130) },
 });
+
+async function resumeDraft(t, submit) {
+  const folders = standard();
+  folders.Borradores = {
+    use: "\\Drafts",
+    messages: letters(2, {
+      cc: "team@example.test",
+      bcc: "hidden@example.test",
+      eml: "Subject: Attached\r\n\r\nNotes",
+    }),
+  };
+  const s = await setup(t, { folders, submit });
+  const { selected: id } = await s.call("sync", {
+    kind: "smtp",
+    enable: true,
+    host: "smtp.example.test",
+    approvedHost: "smtp.example.test:465",
+    address: "alex@example.test",
+    password: "fictional",
+  });
+  const composeId = "c".repeat(32);
+  const { view, epoch } = await s.folder({
+    kind: "view",
+    folder: "Borradores",
+  });
+  const source = { view, epoch, folder: "Borradores", message: "2", composeId };
+  const body = await s.folder({ ...source, kind: "body" });
+  assert.equal(body.bcc, undefined);
+  const resumed = await s.folder({ ...source, kind: "resume" });
+  assert.equal(resumed.bcc, "hidden@example.test");
+  assert.deepEqual(resumed.attachments, [
+    {
+      name: "original.eml",
+      data: Buffer.from(folders.Borradores.messages[1].eml).toString("base64"),
+    },
+  ]);
+  assert.ok(resumed.draftSource);
+  const form = {
+    id,
+    inbox: s.id,
+    composeId,
+    to: body.to.join(", "),
+    cc: body.cc.join(", "),
+    subject: "Edited",
+    text: "New contents",
+    ...resumed,
+  };
+  const run = (op, changes = {}) =>
+    s.call("outgoing", {
+      id,
+      composeId,
+      op,
+      form,
+      delay: 1,
+      at: 0,
+      ...changes,
+    });
+  return { ...s, source, form, run };
+}
+
+test("Continuing an IMAP draft preserves Bcc and files and retires only the accepted draft", async (t) => {
+  const pending = Promise.withResolvers();
+  const submitted = Promise.withResolvers();
+  const s = await resumeDraft(t, (draft) => {
+    submitted.resolve(draft);
+    return pending.promise;
+  });
+  const { run, form, source } = s;
+  await assert.rejects(s.folder({ ...source, kind: "resume", message: "99" }));
+  const other = await s.folder({ kind: "view", folder: "Enviados" });
+  await assert.rejects(
+    s.folder({
+      ...source,
+      kind: "resume",
+      message: "1",
+      folder: "Enviados",
+      view: other.view,
+      epoch: other.epoch,
+    }),
+  );
+  await assert.rejects(run("send", { form: { ...form, inbox: "other" } }));
+  await assert.rejects(run("send", { composeId: "b".repeat(32) }));
+  await assert.rejects(
+    run("send", { form: { ...form, draftSource: "forged" } }),
+  );
+  await run("save");
+  await run("send");
+  assert.deepEqual(await run("undo"), form);
+  assert.deepEqual(s.subjects("Borradores"), ["Mensaje 1", "Mensaje 2"]);
+  await run("send");
+  const draft = await submitted.promise;
+  assert.deepEqual(draft.bcc, [form.bcc]);
+  assert.equal(draft.attachments[0].content, form.attachments[0].data);
+  assert.equal(s.subjects("Borradores").length, 2);
+  pending.resolve({
+    accepted: [...draft.to, ...draft.cc, ...draft.bcc],
+    rejected: [],
+  });
+  await t.waitFor(() => assert.equal(s.subjects("Borradores").length, 1), {
+    timeout: 6000,
+  });
+  assert.deepEqual(s.subjects("Borradores"), ["Mensaje 1"]);
+  assert.deepEqual(s.subjects("Papelera"), ["Mensaje 2"]);
+  assert.equal((await run("list")).items[0].state, "sent");
+});
+
+test("A partial SMTP receipt keeps the server draft", async (t) => {
+  const s = await resumeDraft(t, async (draft) => ({
+    accepted: draft.to,
+    rejected: draft.bcc,
+  }));
+  await s.run("send");
+  await t.waitFor(
+    async () => assert.equal((await s.run("list")).items[0].state, "verify"),
+    { timeout: 6000 },
+  );
+  assert.deepEqual(await s.run("get"), s.form);
+  assert.equal(s.subjects("Borradores").length, 2);
+});
+
+for (const change of ["new epoch", "missing trash", "changed folder role"])
+  test(
+    "Keep the draft without replay after acceptance: " + change,
+    async (t) => {
+      let sends = 0;
+      const s = await resumeDraft(t, async (draft) => {
+        sends++;
+        if (change === "new epoch") s.server.boxes.get("Borradores").validity++;
+        if (change === "missing trash")
+          s.server.boxes.get("Papelera").use = undefined;
+        if (change === "changed folder role")
+          s.server.boxes.get("Borradores").use = undefined;
+        return {
+          accepted: [...draft.to, ...draft.cc, ...draft.bcc],
+          rejected: [],
+        };
+      });
+      await s.run("send");
+      await t.waitFor(
+        async () =>
+          assert.ok((await s.run("list")).items[0].draftCleanupFailed),
+        { timeout: 6000 },
+      );
+      assert.equal((await s.run("list")).items[0].state, "sent");
+      await assert.rejects(s.run("send"));
+      assert.equal(sends, 1);
+      assert.equal(s.subjects("Borradores").length, 2);
+    },
+  );
 
 test("Folders list, tree, counts, paging, reading and search work over the real protocol", async (t) => {
   const { server, folder } = await setup(t, { folders: standard() });

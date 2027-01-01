@@ -138,8 +138,8 @@ export async function imapServer({
               p,
               p,
               people(m.to),
-              "NIL",
-              "NIL",
+              people(m.cc),
+              people(m.bcc),
               "NIL",
               q(m.messageId || "<" + m.uid + "." + m.date + "@example.test>"),
             ].join(" ") +

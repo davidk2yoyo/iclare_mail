@@ -351,11 +351,24 @@ async function manageFolder(client, op) {
 const roleFolder = { archive: "Archive", trash: "Trash", junk: "Junk" };
 export async function folderOperation(client, op) {
   if (op.kind === "folders") return listFolders(client);
+  // Display roles may be guessed from localized names. Never use a guess
+  // to move a draft automatically, even if the path still exists.
+  if (op.kind === "draftTarget") {
+    const listed = (await client.list()).filter(
+      (f) => !has(f, "\\noselect") && !has(f, "\\nonexistent"),
+    );
+    const trash = listed.filter((f) => has(f, "\\trash"));
+    check(
+      trash.length === 1 &&
+        listed.some((f) => f.path === op.folder && has(f, "\\drafts")),
+    );
+    return trash[0].path;
+  }
   if (op.kind === "counts") return countFolders(client, op.paths);
   if (op.kind === "marks") return folderMarks(client, op.paths);
   if (["create", "rename", "remove"].includes(op.kind))
     return manageFolder(client, op);
-  if (op.kind === "body")
+  if (op.kind === "body" || op.kind === "resume")
     return (await import("./content.mjs")).imapContent(client, op);
   const write = ["edit", "seen", "empty"].includes(op.kind);
   const box = await client.mailboxOpen(op.folder, { readOnly: !write });
@@ -788,6 +801,12 @@ export function folderService(socket, cache, history, copy) {
         throw Error("invalid");
       return call({ kind, folder, epoch: b.epoch, upto: page.newest });
     }
+    if (kind === "resume") {
+      check(
+        current?.role === "drafts" && page.rows.some((m) => m.id === b.message),
+      );
+      return call({ kind, folder, message: b.message, epoch: b.epoch });
+    }
     if (kind === "body") {
       check(page.rows.some((m) => m.id === b.message));
       return call({
@@ -853,5 +872,23 @@ export function folderService(socket, cache, history, copy) {
     );
     return { undo: op && !b.automatic ? key : undefined, target };
   }
-  return { run, near, drop };
+  // Internal only. Never accept a target or a list of UIDs from a compose form.
+  async function retireDraft(a, { folder, epoch, message }) {
+    const target = await socket(a, null, {
+      folderOp: true,
+      kind: "draftTarget",
+      folder,
+    });
+    check(target && target !== folder);
+    await socket(a, null, {
+      folderOp: true,
+      kind: "edit",
+      folder,
+      epoch,
+      ids: [message],
+      target,
+      strict: true,
+    });
+  }
+  return { run, near, drop, retireDraft };
 }

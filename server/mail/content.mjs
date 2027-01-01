@@ -113,7 +113,7 @@ function body(reply, value, html, files, headers, inside) {
 }
 export async function imapContent(
   client,
-  { message, epoch, part, folder = "INBOX" },
+  { message, epoch, part, folder = "INBOX", kind },
 ) {
   const box = await client.mailboxOpen(folder, { readOnly: true });
   if (
@@ -124,11 +124,11 @@ export async function imapContent(
     throw Error("changed");
   const m = await client.fetchOne(message, contentFields, { uid: true });
   if (String(m?.uid) !== message) throw Error("changed");
-  return messageContent(client, m, part);
+  return messageContent(client, m, part, Infinity, kind);
 }
 export const contentFields = { uid: true, envelope: true, bodyStructure: true };
 /** Reads with PEEK, so the message stays unread on the server. */
-export async function messageContent(client, m, part, cap = Infinity) {
+export async function messageContent(client, m, part, cap = Infinity, kind) {
   const message = String(m.uid);
   const files = [],
     texts = [];
@@ -164,6 +164,22 @@ export async function messageContent(client, m, part, cap = Infinity) {
       maxBytes: max + 1,
     });
     return bytes(stream);
+  }
+  // Only the explicit Continue action reads blind recipients or file bytes.
+  // The normal reader and the encrypted offline copy never receive them.
+  if (kind === "resume") {
+    const bcc = (e.bcc ?? []).map((a) => email(a.address));
+    if (bcc.some((address) => !address)) throw Error("invalid");
+    if (files.length > 15) throw Error("size");
+    const attachments = [];
+    let remaining = 12 * 1024 * 1024;
+    for (const file of files) {
+      const buf = await read(file.id);
+      remaining -= buf.length;
+      if (remaining < 0) throw Error("size");
+      attachments.push({ name: file.name, data: buf.toString("base64") });
+    }
+    return { bcc: bcc.join(", "), attachments };
   }
   if (f) return content(f, await read(f.id));
   const html = texts.find((p) => p.type.toLowerCase() === "text/html");

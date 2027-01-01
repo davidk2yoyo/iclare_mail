@@ -320,7 +320,16 @@ export function mailGateway(
   }, 120000);
   scheduler.unref();
   const outbox = delivery();
-  const queue = outgoing(sessions, accounts, socket);
+  const queue = outgoing(sessions, accounts, socket, async (source, sender) => {
+    const a = await turn(source.id);
+    try {
+      if (a.kind !== "imap" || a.address !== sender.address)
+        throw Error("scope");
+      await folders.retireDraft(a, source);
+    } finally {
+      locks.delete(source.id);
+    }
+  });
   const deliveries = setInterval(() => void queue.tick().catch(() => {}), 1000);
   deliveries.unref();
   const remembered = !!(
@@ -841,6 +850,8 @@ export function mailGateway(
         if (b.kind === "view")
           filters.decorate(b.id, b.folder ?? "INBOX", content);
         if (accounts.get(b.id) !== a) throw Error("expired");
+        if (b.kind === "resume")
+          return result({ ...content, draftSource: queue.bindDraft(b) });
         if (b.kind === "body" && b.part && b.preview === "eml")
           return result(await previewMessage(content));
         if (b.kind === "body" && b.part && b.extract === true)
