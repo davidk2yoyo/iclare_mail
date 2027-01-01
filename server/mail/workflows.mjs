@@ -192,6 +192,7 @@ export function workflows(
         },
         undefined,
         now.revision,
+        !p.ai.single,
       );
     } catch (e) {
       throw new AiError(e.message);
@@ -825,6 +826,12 @@ export function workflows(
       snap = cache.load(id);
     check(a && a.kind === "imap");
     const s = list(id);
+    // From now on an automation follows the one permission of its provider.
+    const reviewed = (plan) => {
+      const p = validate(plan);
+      if (p.ai) p.ai = { ...p.ai, single: true };
+      return p;
+    };
     const newJob = (p) => ({
       ...p,
       id: randomUUID(),
@@ -856,7 +863,7 @@ export function workflows(
         if (op === "update") {
           check(b.confirm === true);
           s.jobs[index] = {
-            ...newJob(validate(b.plan)),
+            ...newJob(reviewed(b.plan)),
             paused: !!s.jobs[index].paused,
           };
         } else s.jobs.splice(index, 1);
@@ -872,11 +879,13 @@ export function workflows(
       }
       save(id, s);
     } else if (op === "create") {
-      const p = validate(b.plan);
+      const p = reviewed(b.plan);
       check(s.jobs.length < 30 && b.confirm === true);
       // The same drawing twice is one automation, whatever its block numbers.
       const plain = (v) =>
-        JSON.stringify(v, (k, x) => (k === "id" ? undefined : x));
+        JSON.stringify(v, (k, x) =>
+          ["id", "single"].includes(k) ? undefined : x,
+        );
       const twin = s.jobs.find(
         ({ paused, cursor, ...j }) => plain(j) === plain(p),
       );
@@ -894,7 +903,7 @@ export function workflows(
         });
       save(id, s);
     } else if (op === "preview" || op === "once") {
-      const p = validate(b.plan);
+      const p = reviewed(b.plan);
       const row = snap?.rows.find((r) => r.id === b.message);
       check(row && snap.epoch === b.epoch);
       if (op === "preview")

@@ -304,14 +304,20 @@ test("One permission for each AI provider lasts until it is taken back", () => {
 test("No AI request leaves after the permission is taken back, not even a repair", async () => {
   const store = grants();
   let sent = 0,
+    status = 200,
     after = () => {};
   const { env, close } = localAi();
   const ai = desktopAi(env, undefined, async () => {
     sent++;
     after();
-    return Response.json({
-      choices: [{ message: { content: "no es JSON" }, finish_reason: "stop" }],
-    });
+    return Response.json(
+      {
+        choices: [
+          { message: { content: "no es JSON" }, finish_reason: "stop" },
+        ],
+      },
+      { status },
+    );
   });
   try {
     ai.guard(mayUse(store));
@@ -363,14 +369,27 @@ test("No AI request leaves after the permission is taken back, not even a repair
     }
     assert.equal(sent, 0);
     const automation = ai.forAccount("box", false);
+    // Only an automation approved before this permission existed goes on.
+    await assert.rejects(automation.write(brief), /consent/);
+    assert.equal(sent, 0);
     permission(store, { provider: "nebius", op: "allow" });
     // The answer is not valid, so it would be repaired. It was taken back.
     after = () => permission(store, { op: "reset" });
     assert.equal((await call("write", brief)).error, "consent");
     assert.equal(sent, 1);
     await assert.rejects(automation.write(brief), /consent/);
+    await assert.rejects(
+      automation.write(brief, undefined, undefined, true),
+      /consent/,
+    );
+    // Nebius retries without optional parameters. That retry is a request too.
+    permission(store, { provider: "nebius", op: "allow" });
+    status = 422;
     assert.equal((await call("write", brief)).error, "consent");
-    assert.equal(sent, 1);
+    assert.equal(sent, 2);
+    status = 200;
+    assert.equal((await call("write", brief)).error, "consent");
+    assert.equal(sent, 2);
   } finally {
     ai.close();
     close();

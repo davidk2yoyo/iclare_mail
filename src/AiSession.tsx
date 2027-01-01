@@ -226,20 +226,32 @@ const permissions = (op: "check" | "allow", provider: ProviderId) =>
   });
 type Question = { provider: ProviderId; answer: (yes: boolean) => void };
 let show: ((q?: Question) => void) | undefined;
-let waiting: Promise<boolean> | undefined;
-/** Several requests at once share the same question. */
+const waiting = new Map<ProviderId, Promise<boolean>>();
+let last: Promise<unknown> = Promise.resolve();
+/** Requests to one provider share its question. Each provider has its own. */
 function askConsent(provider: ProviderId) {
-  waiting ??= new Promise<boolean>((done) => {
-    if (show) show({ provider, answer: done });
-    else done(false);
-  })
+  const known = waiting.get(provider);
+  if (known) return known;
+  const question = last
+    .then(
+      () =>
+        new Promise<boolean>((done) => {
+          if (show) show({ provider, answer: done });
+          else done(false);
+        }),
+    )
     .then((yes) => yes && permissions("allow", provider))
     .finally(() => {
-      waiting = undefined;
+      waiting.delete(provider);
       show?.();
     });
-  return waiting;
+  waiting.set(provider, question);
+  last = question.catch(() => {});
+  return question;
 }
+/** For work the service does later: settles the permission beforehand. */
+export const allowAi = async (provider: ProviderId) =>
+  (await permissions("check", provider)) || askConsent(provider);
 /** The one question, above whatever is open. Mounted once for each window. */
 export function AiConsent() {
   const tr: Tr = (en, es) => (document.documentElement.lang === "en" ? en : es);

@@ -131,7 +131,9 @@ async function call(
           : { ...headers, "content-type": "application/json" },
         body: form ? body : JSON.stringify(body),
       });
-    } catch {
+    } catch (error) {
+      // Stopped here for lack of permission, before reaching anyone.
+      if (error instanceof ServiceError) throw error;
       throw new ServiceError(
         controller.signal.aborted ? "timeout" : "unreachable",
       );

@@ -16,7 +16,7 @@ import {
   Zap,
 } from "lucide-react";
 import { request, type Account, type Header } from "./MailConnections";
-import { errorText, useAi, type Tr } from "./AiSession";
+import { allowAi as settle, errorText, useAi, type Tr } from "./AiSession";
 import { isProvider, names } from "./ai-contract";
 import { calendar } from "./MailAgent";
 import { pendingChats, scopedTool } from "./MailChat";
@@ -251,6 +251,15 @@ export function Studio({
     wait(true);
     say("");
     try {
+      if (
+        ["create", "update", "preview", "once"].includes(op) &&
+        withAi &&
+        provider &&
+        !(await settle(provider))
+      ) {
+        say(errorText(Error("consent"), t));
+        return;
+      }
       const data = {
         ...(op === "update" ? { job: editing } : {}),
         ...(plan

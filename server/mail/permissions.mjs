@@ -28,6 +28,6 @@ export function permission(store, b) {
  * answer. An automation approved by an older version keeps working until the
  * person takes the permission back.
  */
-export const mayUse = (store) => (provider, automatic) =>
+export const mayUse = (store) => (provider, older) =>
   granted(store).includes(provider) ||
-  (automatic && store.feature("permissions", off) !== true);
+  (older && store.feature("permissions", off) !== true);
