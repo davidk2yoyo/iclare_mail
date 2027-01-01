@@ -495,6 +495,7 @@ try {
     }),
   );
   // The shortcuts ask too, not only the written messages.
+  await chat.locator(".digestHelp > summary").click();
   await chat.getByRole("button", { name: /^Cargados \d/ }).click();
   await chat.getByText(/¿Permitir que Nebius/).waitFor();
   await button("Ahora no").click();
@@ -561,6 +562,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 860 });
   // The same overview again costs nothing.
   before = provider.calls.length;
+  await chat.locator(".digestHelp > summary").click();
   await chat.getByRole("button", { name: /^Cargados \d/ }).click();
   await page.waitForFunction(
     () => document.querySelectorAll('.chatTurn[data-who="user"]').length === 4,

@@ -78,6 +78,10 @@ A `Choice` is a step with a name, a prompt and up to six results, each with its 
 
 Pictures inside the text are runs with `image` and `width`. `delivery.mjs` checks the bytes again and attaches them by content identifier.
 
+## Desktop 0.47 · Summaries of a period
+
+`src/periods.ts` turns "last three months" or "December" into dates without a model, and only when the request is a summary of a period and nothing narrower. `MailChat` gathers the headers from the mail server with `search_mail`, page by page, up to 1,000. Automatic mail is left out. Messages are read in the same batches and with the same results as the other overviews, 100 at a time, so going on does not read them again. One last request puts the one-line summaries together, never the whole messages.
+
 ## Desktop 0.28–0.32 · Per-mailbox workspace
 
 `LiveMail` selects one receiving identity from the gateway. The local preference stores an opaque identity or an explicit unified selection. Switching remounts the mailbox so folder state, reading buffers, queued replies and the Clara dock cannot be reused by the next account. The all-mail view has no agent authority. The same profile can still synchronize several accounts in the background. The desktop account picker is a context selector within an authenticated device, not an authorization boundary between different people.

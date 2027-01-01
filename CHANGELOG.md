@@ -1,5 +1,12 @@
 # iClare Mail
 
+## 0.47.0 · En preparación
+
+- Clara resume periodos largos: el último mes, tres meses, un año o las fechas que elijas. También puedes escribirlo: «resume el mes pasado» o «resume diciembre». Cuenta qué pasó por temas y qué sigue pendiente, y debajo quedan los correos.
+- Antes de leer muchos correos dice cuántos son y cuántas solicitudes de tu IA gasta. Los automáticos, como boletines y avisos, no se leen. Si son más de 100, puedes seguir con los demás.
+- Los botones de resumir están en un menú de una línea, **Resumir y organizar**, y la conversación gana espacio.
+- Cada grupo de un resumen enseña tres correos y **Ver más**.
+
 ## 0.46.0 · En preparación
 
 - **Mensajes personalizados**: pega en Clara una lista de clientes y dile qué quieres contarles, o usa **Uno para cada persona** al redactar. También lee Excel y CSV y los grupos de tus contactos. Clara escribe el modelo y cada persona recibe su propio correo, con su nombre y su empresa. Tu lista no se envía a la IA.

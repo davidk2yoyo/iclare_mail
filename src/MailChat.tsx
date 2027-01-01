@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { back, dayOf, spanIn, validSpan, type Span } from "./periods";
 import type { LetterStart } from "./Letters";
 import { readPeople, withoutPeople } from "./people";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -25,6 +26,7 @@ import {
   X,
   Wrench,
   Undo2,
+  ChevronDown,
 } from "lucide-react";
 import { useAi, errorText, type Tr } from "./AiSession";
 import {
@@ -310,6 +312,8 @@ export function clearChats(id: string) {
   halt(book);
   announce();
 }
+/** Cards of a group shown at first. */
+const few = 3;
 const perRequest = 10;
 const most = 100;
 /** What went wrong with another service, in the person's words. */
@@ -860,6 +864,8 @@ export function MailChat({
     if (c.signal.aborted) throw new Stopped();
     return value;
   }
+  const sums = useRef<HTMLDetailsElement>(null);
+  const hide = () => sums.current?.removeAttribute("open");
   const cut = useRef(false);
   async function body(m: Row) {
     if (m.a.kind === "pop") return "";
@@ -882,10 +888,144 @@ export function MailChat({
     new Date().toLocaleDateString(language, { dateStyle: "full" });
 
   // ---- Overview: read messages in batches and sort them by what they need.
-  async function overview(range: Range, c: AbortController) {
-    const all = inRange(latest.current, range) as Row[];
+  const spanTitle = (v: Span) => {
+    const show = (day: string, less = 0) => {
+      const [y, m, d] = day.split("-").map(Number);
+      return new Date(y, m - 1, d - less).toLocaleDateString(language, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+    };
+    return (
+      t("From ", "Del ") +
+      show(v.since) +
+      (v.before
+        ? t(" to ", " al ") + show(v.before, 1)
+        : t(" to today", " a hoy"))
+    );
+  };
+  /** Every message of the period, page by page, from the mail server. */
+  async function gather(v: Span, c: AbortController) {
+    const rows: Row[] = [];
+    let total = 0,
+      cursor: string | undefined;
+    do {
+      const r = await tool<{
+        total: number;
+        next_cursor?: string;
+        messages: (Found & { automatic?: boolean })[];
+      }>("search_mail", {
+        folder: "INBOX",
+        since: v.since,
+        ...(v.before ? { before: v.before } : {}),
+        limit: 100,
+        ...(cursor ? { cursor } : {}),
+      });
+      if (c.signal.aborted) throw new Stopped();
+      total = Math.max(total, r.total);
+      for (const m of r.messages) {
+        const row = rowOf(m);
+        if (row && !rows.some((x) => mailKey(x) === mailKey(row)))
+          rows.push({ ...row, robot: m.automatic });
+      }
+      cursor = r.next_cursor;
+    } while (cursor && rows.length < 1000);
+    for (const row of rows)
+      if (!latest.current.some((x) => mailKey(x) === mailKey(row)))
+        talk.found.set(mailKey(row), row);
+    return { rows, total };
+  }
+  /** What happened in the period, by topics, from what was read in it. */
+  async function story(rows: Row[], v: Span, c: AbortController) {
+    doing({ label: t("Putting it together", "Juntando lo importante") });
+    const lines: string[] = [];
+    let size = 0;
+    for (const m of rows) {
+      const line = [
+        m.date ? dayOf(new Date(m.date)) : "",
+        m.from.slice(0, 60),
+        m.subject.slice(0, 120),
+        talk.read.get(mailKey(m))!.summary,
+      ].join(" · ");
+      if ((size += line.length + 1) > 23000) break;
+      lines.push(line);
+    }
+    return ai(
+      {
+        provider: provider as Brief["provider"],
+        task: "ask",
+        text: es
+          ? "Resume este periodo para quien no leyó los correos. Agrupa por temas, como mucho seis, cada uno en una o dos líneas que empiecen por su nombre. Di qué pasó, qué se acordó, importes y fechas. Termina con lo que sigue pendiente. Usa solo estos datos y no cites frases."
+          : "Summarize this period for someone who did not read the mail. Group it by topics, at most six, each in one or two lines starting with its name. Say what happened, what was agreed, amounts and dates. End with what is still pending. Use only this data and do not quote sentences.",
+        context: lines.join("\n"),
+        today: now().slice(0, 60),
+      },
+      c,
+    );
+  }
+  async function overview(range: Range, c: AbortController, span?: Span) {
+    let all: Row[],
+      automatic = 0;
+    if (span) {
+      doing({ label: t("Looking for the mail", "Buscando los correos") });
+      const found = (await gather(span, c)).rows;
+      // Newsletters and notices would cost the most and say the least.
+      all = found.filter((m) => !m.robot);
+      automatic = found.length - all.length;
+      const fresh = all.filter((m) => !talk.read.has(mailKey(m))).length;
+      if (!all.length) {
+        say({
+          who: "ai",
+          text: automatic
+            ? t(
+                "Only automatic mail arrived in that period.",
+                "En ese periodo solo llegaron correos automáticos.",
+              )
+            : t(
+                "There is no mail in that period.",
+                "No hay correos en ese periodo.",
+              ),
+        });
+        return;
+      }
+      if (fresh > 20) {
+        const now = Math.min(fresh, most),
+          asks = Math.ceil(now / (free ? 3 : perRequest)) + 1;
+        await confirmed(
+          t("Read ", "¿Leer ") + now + t(" messages?", " correos?"),
+          spanTitle(span) +
+            ". " +
+            t(`There are ${all.length}`, `Hay ${all.length}`) +
+            (automatic
+              ? t(
+                  `, without ${automatic} automatic ones`,
+                  `, sin contar ${automatic} automáticos`,
+                )
+              : "") +
+            ". " +
+            (free
+              ? t(
+                  "Your computer reads them. It can take a while.",
+                  "Los lee tu equipo. Puede tardar un rato.",
+                )
+              : t(
+                  `It uses about ${asks} requests of your AI.`,
+                  `Gasta unas ${asks} solicitudes de tu IA.`,
+                )) +
+            (fresh > most
+              ? t(
+                  " Afterwards you can go on with the rest.",
+                  " Después puedes seguir con los demás.",
+                )
+              : ""),
+          t("Read them", "Leerlos"),
+        );
+      }
+    } else all = inRange(latest.current, range) as Row[];
     if (
       !all.length &&
+      !span &&
       range === "today" &&
       inRange(latest.current, "pending").length
     ) {
@@ -996,12 +1136,28 @@ export function MailChat({
             ) +
             (stop ? errorText(stop, t) : ""),
           again: () =>
-            void busy(t("Preparing", "Preparando"), (x) => overview(range, x)),
+            void busy(t("Preparing", "Preparando"), (x) =>
+              overview(range, x, span),
+            ),
         });
     }
     const read = all.filter((m) => talk.read.has(mailKey(m)));
     // Trying again completes the previous overview instead of repeating it.
-    if (talk.said.at(-1)?.digest?.range === range) talk.said.pop();
+    const last = talk.said.at(-1)?.digest;
+    if (
+      last?.range === range &&
+      JSON.stringify(last.span) === JSON.stringify(span)
+    )
+      talk.said.pop();
+    // Without the overall view, each message is still there.
+    const whole =
+      span && read.length > 1 && !c.signal.aborted
+        ? await story(read, span, c).catch((e) => {
+            if (e instanceof Stopped || c.signal.aborted) return "";
+            fail({ text: errorText(e, t) });
+            return "";
+          })
+        : "";
     const order = (m: Row) => groups.indexOf(talk.read.get(mailKey(m))!.group);
     say({
       who: "ai",
@@ -1012,9 +1168,11 @@ export function MailChat({
           read.length === 1 ? " correo" : " correos",
         ) +
         " · " +
-        titles[range],
+        (span ? spanTitle(span) : titles[range]) +
+        (whole ? "\n\n" + whole : ""),
       digest: {
         range,
+        ...(span ? { span } : {}),
         keys: read.sort((a, b) => order(a) - order(b)).map(mailKey),
         more: all.length - read.length,
       },
@@ -1065,6 +1223,21 @@ export function MailChat({
       draft: { key, text: value, cut: cut.current },
     });
   }
+  function rowOf(m: Found) {
+    const [short, epoch, uid] = m.id.split(":");
+    if (!mailbox.id.startsWith(short)) return;
+    return {
+      id: decodeURIComponent(uid),
+      epoch,
+      from: m.from,
+      sender: m.address,
+      subject: m.subject,
+      date: m.date ? Date.parse(m.date) : null,
+      unread: m.unread,
+      folder: m.folder,
+      a: mailbox,
+    };
+  }
   /** Looks on the mail server, first in the inbox and then everywhere. */
   async function look(q: Find) {
     const { folder, unread, ...words } = q;
@@ -1081,20 +1254,8 @@ export function MailChat({
       r = await tool("search_mail", { ...args, folder: "all" });
     const keys: string[] = [];
     for (const m of r.messages) {
-      const [short, epoch, uid] = m.id.split(":");
-      const a = mailbox.id.startsWith(short) ? mailbox : undefined;
-      if (!a) continue;
-      const row = {
-        id: decodeURIComponent(uid),
-        epoch,
-        from: m.from,
-        sender: m.address,
-        subject: m.subject,
-        date: m.date ? Date.parse(m.date) : null,
-        unread: m.unread,
-        folder: m.folder,
-        a,
-      };
+      const row = rowOf(m);
+      if (!row) continue;
       const key = mailKey(row);
       if (!latest.current.some((x) => mailKey(x) === key))
         talk.found.set(key, row);
@@ -1934,6 +2095,11 @@ export function MailChat({
       </div>
     );
   }
+  function period(v: Span) {
+    if (work || !validSpan(v)) return;
+    say({ who: "user", text: spanTitle(v) });
+    void busy(t("Preparing", "Preparando"), (c) => overview("all", c, v));
+  }
   async function send(value: string) {
     const said = value.trim().slice(0, 2000);
     if (!said || work) return;
@@ -1965,6 +2131,11 @@ export function MailChat({
     const before = history(talk, es);
     say({ who: "user", text: said });
     type("");
+    const span = mailbox.kind === "imap" ? spanIn(said) : undefined;
+    if (span) {
+      await busy(t("Preparing", "Preparando"), (c) => overview("all", c, span));
+      return;
+    }
     await busy(t("Thinking", "Pensando"), (c) => answer(said, before, c));
   }
   const titles: Record<Range, string> = {
@@ -2082,7 +2253,17 @@ export function MailChat({
                 <summary>
                   {heads[g]} <span>{keys.length}</span>
                 </summary>
-                <ul>{keys.map((k) => card(k, g === "info"))}</ul>
+                <ul>{keys.slice(0, few).map((k) => card(k, g === "info"))}</ul>
+                {keys.length > few && (
+                  <details className="chatRest">
+                    <summary>
+                      {t("See ", "Ver ")}
+                      {keys.length - few}
+                      {t(" more", " más")}
+                    </summary>
+                    <ul>{keys.slice(few).map((k) => card(k, g === "info"))}</ul>
+                  </details>
+                )}
               </details>
             )
           );
@@ -2091,7 +2272,7 @@ export function MailChat({
           <button
             className="chatMore"
             disabled={!!work}
-            onClick={() => start(d.range)}
+            onClick={() => (d.span ? period(d.span) : start(d.range))}
           >
             {t("Continue with ", "Seguir con ")}
             {d.more}
@@ -2443,53 +2624,115 @@ export function MailChat({
         <div ref={end} />
       </div>
       <div className="chatFoot">
-        <details className="digestHelp">
+        <details className="digestHelp" ref={sums}>
           <summary>
             <ListChecks size={15} />
-            {t("Summarize emails", "Resumir correos")}
-            <Info size={14} />
+            {t("Summarize and organize", "Resumir y organizar")}
+            <ChevronDown size={14} />
           </summary>
+          <div className="chatChips">
+            {(Object.keys(titles) as Range[]).map((r) => {
+              const n = counts.get(r);
+              const RangeIcon = {
+                today: CalendarClock,
+                week: CalendarDays,
+                all: Inbox,
+                unread: MailOpen,
+                pending: ListChecks,
+              }[r];
+              return !n ? null : (
+                <button
+                  key={r}
+                  disabled={!!work}
+                  onClick={() => {
+                    hide();
+                    start(r);
+                  }}
+                >
+                  <RangeIcon size={14} />
+                  {titles[r]} <span>{n}</span>
+                </button>
+              );
+            })}
+            {!!talk.said.length && (
+              <button
+                disabled={!!work}
+                onClick={() => {
+                  hide();
+                  void send(
+                    t(
+                      "Organize my inbox into folders",
+                      "Organízame la bandeja en carpetas",
+                    ),
+                  );
+                }}
+              >
+                <FolderTree />
+                {t("Suggest folders", "Proponer carpetas")}
+              </button>
+            )}
+          </div>
+          {mailbox.kind === "imap" && (
+            <div className="chatPeriods">
+              {([1, 3, 12] as const).map((n) => (
+                <button
+                  key={n}
+                  disabled={!!work}
+                  onClick={() => {
+                    hide();
+                    period({ since: dayOf(back(new Date(), n)) });
+                  }}
+                >
+                  {n === 1
+                    ? t("Last month", "Último mes")
+                    : n === 3
+                      ? t("3 months", "3 meses")
+                      : t("1 year", "1 año")}
+                </button>
+              ))}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const v = new FormData(e.currentTarget),
+                    until = String(v.get("until")),
+                    next = until ? new Date(until + "T12:00") : undefined;
+                  next?.setDate(next.getDate() + 1);
+                  const span = {
+                    since: String(v.get("since")),
+                    ...(next ? { before: dayOf(next) } : {}),
+                  };
+                  if (!validSpan(span)) {
+                    fail({ text: t("Check the dates.", "Revisa las fechas.") });
+                    return;
+                  }
+                  hide();
+                  period(span);
+                }}
+              >
+                <input
+                  type="date"
+                  name="since"
+                  required
+                  max={dayOf(new Date())}
+                  aria-label={t("From", "Desde")}
+                />
+                <input
+                  type="date"
+                  name="until"
+                  max={dayOf(new Date())}
+                  aria-label={t("Until", "Hasta")}
+                />
+                <button disabled={!!work}>{t("Summarize", "Resumir")}</button>
+              </form>
+            </div>
+          )}
           <p>
             {t(
-              "Numbers count loaded messages. Groups can overlap. To review includes the last 7 days plus unread, non-automated mail from the last 30 days.",
-              "Cada grupo cuenta correos cargados y puede coincidir con otro. «Por revisar» incluye todo lo de los últimos 7 días. También suma los correos sin leer de los últimos 30 días que no sean automáticos.",
+              "The numbers count loaded mail. To review: the last 7 days and the unread of a month.",
+              "Los números cuentan correos cargados. Por revisar: los últimos 7 días y lo sin leer de un mes.",
             )}
           </p>
         </details>
-        <div className="chatChips">
-          {(Object.keys(titles) as Range[]).map((r) => {
-            const n = counts.get(r);
-            const RangeIcon = {
-              today: CalendarClock,
-              week: CalendarDays,
-              all: Inbox,
-              unread: MailOpen,
-              pending: ListChecks,
-            }[r];
-            return !n ? null : (
-              <button key={r} disabled={!!work} onClick={() => start(r)}>
-                <RangeIcon size={14} />
-                {titles[r]} <span>{n}</span>
-              </button>
-            );
-          })}
-          {!!talk.said.length && (
-            <button
-              disabled={!!work}
-              onClick={() =>
-                void send(
-                  t(
-                    "Organize my inbox into folders",
-                    "Organízame la bandeja en carpetas",
-                  ),
-                )
-              }
-            >
-              <FolderTree />
-              {t("Suggest folders", "Proponer carpetas")}
-            </button>
-          )}
-        </div>
         {about && (
           <div className="chatAbout">
             <MailOpen />

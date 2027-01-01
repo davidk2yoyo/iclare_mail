@@ -11,6 +11,29 @@ const failures = [],
 mkdirSync("screens/clara", { recursive: true });
 ai.script = (task, _, body) => {
   prompts.push([task, body.messages[0].content]);
+  if (task === "digest") {
+    const groups = ["urgent", "reply", "pay", "info", "info"];
+    return {
+      text: JSON.stringify({
+        items: [
+          ...new Set(
+            [
+              ...body.messages[0].content.matchAll(/\[(\d+)\]\\n(?:De|From):/g),
+            ].map((m) => m[1]),
+          ),
+        ].map((id, i) => ({
+          id,
+          group: groups[i % groups.length],
+          summary: "Resumen del correo " + id,
+          due: "",
+        })),
+      }),
+    };
+  }
+  if (task === "ask")
+    return {
+      text: "Contratos: Ana espera el contrato firmado.\nFacturas: llegó la 2041 y está sin pagar.\nPendiente: confirmar la visita de Marcos.",
+    };
   return {};
 };
 let page;
@@ -101,6 +124,35 @@ try {
     prompts.filter(([task]) => task === "chat").at(-1)[1],
     /Abierto en pantalla/,
   );
+  // A longer period: looked up on the server, read and put together.
+  await page.evaluate(() => localStorage.setItem("clara.width", "520"));
+  const menu = dock.locator(".digestHelp > summary");
+  await menu.click();
+  await shot("06-menu");
+  await dock.getByRole("button", { name: "1 año", exact: true }).click();
+  const go = dock.getByRole("button", { name: "Leerlos", exact: true });
+  const story = dock.getByText(/Ana espera el contrato firmado/);
+  await Promise.race([go.waitFor(), story.waitFor()]);
+  if (await go.isVisible()) {
+    await shot("07-cuantos");
+    await go.click();
+  }
+  await story.waitFor();
+  await dock.getByText(/^Del /).first().waitFor();
+  assert.ok(
+    prompts.some(([task, p]) => task === "ask" && /Resumen del correo/.test(p)),
+  );
+  await dock
+    .getByText(/^Ver \d+ más$/)
+    .first()
+    .waitFor({ state: "attached" });
+  await shot("08-periodo");
+  // The same, in the person's words.
+  const asked = prompts.length;
+  await box2.fill("Resume el último mes");
+  await page.keyboard.press("Enter");
+  await story.nth(1).waitFor();
+  assert.ok(!prompts.slice(asked).some(([task]) => task === "chat"));
   // A picture in the text: chosen, resized, and sent inside the message.
   await page.getByRole("button", { name: "Redactar", exact: true }).click();
   const editor = page.locator(".ProseMirror");
