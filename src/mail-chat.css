@@ -600,3 +600,51 @@ dialog.mailAgent.desk:has(.mailChat) {
   padding: 0;
   background: none;
 }
+.chatRest > summary {
+  color: var(--accent);
+  font-size: 13px;
+}
+.chatRest > ul {
+  margin-top: 8px;
+}
+.chatFoot .digestHelp[open] {
+  padding: 4px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--solid);
+}
+.chatPeriods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+#claraDock .chatPeriods button {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--solid);
+  font-size: 12px;
+}
+#claraDock .chatPeriods button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.chatPeriods form {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 100%;
+  gap: 5px;
+}
+.chatPeriods input {
+  flex: 1 1 118px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}

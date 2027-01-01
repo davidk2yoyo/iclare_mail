@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Conversation about the inbox. No network here: the screen decides what is sent.
+import type { Span } from "./periods.ts";
 import type { Deed, Item, Letter, Range } from "./agent-contract.ts";
 export type Mail = {
   id: string;
@@ -55,7 +56,13 @@ export type Said = {
   /** Message keys, in the order shown. */
   mails?: string[];
   draft?: { key: string; text: string; cut?: boolean };
-  digest?: { range: Range; keys: string[]; more: number };
+  digest?: {
+    range: Range;
+    /** A longer period, looked up in the mailbox instead of the loaded list. */
+    span?: Span;
+    keys: string[];
+    more: number;
+  };
   plan?: Plan;
   /** A new message, already waiting for the person's click. */
   mail?: Letter & { draft: string };

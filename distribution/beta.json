@@ -1,12 +1,12 @@
 {
-  "version": "0.46.0",
-  "run": 53172934497,
-  "commit": "4862e2ef7067a9e55f7ee83f3bcf61109c409a5e",
+  "version": "0.47.0",
+  "run": 53174652306,
+  "commit": "ec6954f89dcb5cc710d0a51d04c3c282d772a9bf",
   "platforms": [
     "windows",
     "linux",
     "mac"
   ],
-  "es": "Pega una lista de clientes y Clara escribe un correo para cada uno, con su nombre y su empresa. Los lees, los apruebas una vez y salen uno a uno. Crea también tus propios bloques en Automatizaciones, que responden, reenvían o avisan a otra app con tu aprobación. El panel de Clara se ensancha y las imágenes van dentro del texto.",
-  "en": "Paste a list of customers and Clara writes an email for each one, with their name and company. You read them, approve once and they leave one by one. You can also create your own blocks in Automations that answer, forward or notify another app with your approval. Clara's panel can be widened and pictures go inside the text."
+  "es": "Clara resume periodos largos: el último mes, tres meses, un año o las fechas que elijas. Cuenta qué pasó por temas y qué sigue pendiente, y te dice antes cuántos correos va a leer. Además, la conversación con Clara gana espacio.",
+  "en": "Clara summarizes long periods: the last month, three months, a year or the dates you choose. She tells what happened by topics and what is still pending, and says first how many emails she will read. The chat with Clara also gains space."
 }
