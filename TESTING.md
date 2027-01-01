@@ -2,6 +2,8 @@
 
 ## Editor y firma
 
+scripts/reply-ui.mjs responde, cambia de correo al instante y abre Ajustes, y comprueba que el texto, el archivo y la hora pasan a la ventana. También cierra guardando y descartando, prueba sin ventana disponible y durante la cuenta atrás del envío.
+
 tests/rich-mail.mjs comprueba el HTML y el texto que salen con listas, citas, alineación y enlaces, que el transporte rechaza enlaces y formas que no conoce, y lo que se conserva al pegar. tests/signature.mjs comprueba la foto a cada lado, las imágenes adjuntas, los límites y que una firma antigua sale igual. scripts/editor-ui.mjs escribe un mensaje con todo, lo mira en claro, oscuro, 390 y 320 px, y compara lo visto con lo que sale. scripts/mail-042-ui.mjs sube una foto de 1600 px, la pone redonda, pega una firma copiada y trae una imagen de la web.
 
 ## Un solo permiso para la IA

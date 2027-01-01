@@ -55,14 +55,21 @@ import {
 import { inboxAgent } from "./inbox-agent";
 import { Automations } from "./Automations";
 import { MailAgent } from "./MailAgent";
-import { Fragment, useState, useEffect, useRef, useMemo } from "react";
+import {
+  Fragment,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useMemo,
+} from "react";
 import { MailboxAi, type Tr } from "./AiSession";
 import { SymbolIcon as Icon } from "./Icons";
 import { Avatar } from "./ui";
 import { request, type Account, type Header } from "./MailConnections";
 import { keepLetter, letter, place } from "./memory";
 import { openDraft } from "./DraftWindow";
-import { LiveComposer, type Draft } from "./LiveComposer";
+import { LiveComposer, type Draft, type Held } from "./LiveComposer";
 import type { sample } from "./live-sample";
 import "./live.css";
 import "./reading.css";
@@ -185,6 +192,12 @@ function Mailbox({
     [online, setOnline] = useState(navigator.onLine),
     [auto, enable] = useState<string[]>([]),
     [draft, write] = useState<Draft>();
+  const held = useRef<Held>(undefined);
+  /** The message whose reply is being written below it. */
+  const [replying, answer] = useState("");
+  const anchored = useRef(false);
+  const busy = useRef(false);
+  busy.current = !!draft;
   const { color: swatch, change, temporary } = useMailboxColors();
   const [flows, manage] = useState<{ id: string; subject: string }>();
   const [minimized, minimize] = useState(false);
@@ -817,6 +830,27 @@ function Mailbox({
     profile?: string,
   ) {
     if (openingCompose.current) return;
+    if (inline && !suggested && draft?.mode === kind) {
+      // It is already open. Asking again must not start it over.
+      const open = document.querySelector<HTMLElement>(".inlineReply");
+      open?.scrollIntoView({ block: "nearest" });
+      open?.querySelector<HTMLElement>(".ProseMirror")?.focus();
+      return;
+    }
+    // One reply at a time beside the message. The other goes to its window.
+    if (draft) {
+      const last = held.current;
+      if (!setAside()) {
+        // Without a window, it waits in Drafts and the new one opens.
+        if (!last || !(await last.save())) return;
+        note(
+          tr(
+            "Your other reply is in Drafts and outbox.",
+            "Tu otra respuesta está en Borradores y salida.",
+          ),
+        );
+      }
+    }
     const saved = kind === "draft";
     const mode = saved ? undefined : kind;
     if (!senders.length) {
@@ -1042,7 +1076,69 @@ function Mailbox({
     )
       return;
     original(context);
+    answer(mode ? active : "");
     write(initial);
+  }
+  /**
+   * Takes the open message to its own window with everything written in it.
+   * False when it has to stay here because no window could open.
+   */
+  function setAside(empty = false) {
+    const last = held.current;
+    held.current = undefined;
+    anchored.current = false;
+    if (!draft || !last || last.value.composeId !== draft.composeId)
+      return !draft;
+    const value = last.value;
+    const done = () => {
+      answer("");
+      original(undefined);
+      write(undefined);
+    };
+    if (last.leaving()) {
+      done();
+      note(
+        tr(
+          "Sending continues. Follow it in Drafts and outbox.",
+          "El envío continúa. Síguelo en Borradores y salida.",
+        ),
+      );
+      return true;
+    }
+    if (!empty && !value.written && !value.text.trim()) {
+      if (!value.stored) void last.discard();
+      done();
+      return true;
+    }
+    const context = source;
+    if (
+      openDraft(
+        { initial: value, accounts: senders, source: context },
+        () => {
+          // The window never answered. Come back with the same words.
+          if (busy.current) {
+            note(
+              tr(
+                "Your reply is in Drafts and outbox.",
+                "Tu respuesta está en Borradores y salida.",
+              ),
+            );
+            return;
+          }
+          original(context);
+          write(value);
+        },
+        afterCompose,
+      )
+    ) {
+      // Also on this device, whatever happens to that window.
+      void last.save();
+      done();
+      return true;
+    }
+    answer("");
+    write(value);
+    return false;
   }
   useEffect(() => {
     if (pendingReply && pendingReply.key === active && body) {
@@ -1055,8 +1151,24 @@ function Mailbox({
     draft?.mode &&
     draft.mode !== "forward" &&
     selected &&
-    body &&
-    draft.inReplyTo === body.messageId
+    (replying === active ||
+      (body && draft.inReplyTo && draft.inReplyTo === body.messageId))
+  );
+  // Another message was opened while writing.
+  const moving = !!draft && !inline && anchored.current;
+  useLayoutEffect(() => {
+    if (moving) setAside();
+    else anchored.current = !!draft && inline;
+  });
+  const leave = useRef(setAside);
+  leave.current = setAside;
+  useLayoutEffect(
+    () => () => {
+      // Settings and another account close the whole inbox, not just the message.
+      const last = held.current;
+      if (anchored.current && !leave.current()) void last?.save();
+    },
+    [],
   );
   const composer = draft && (
     <LiveComposer
@@ -1067,23 +1179,12 @@ function Mailbox({
       local={local}
       accounts={senders}
       tr={tr}
-      popout={
-        inline
-          ? (v) => {
-              if (
-                openDraft(
-                  { initial: v, accounts: senders, source },
-                  () => {
-                    write(v);
-                  },
-                  afterCompose,
-                )
-              )
-                write(undefined);
-            }
-          : undefined
-      }
+      hold={(v) => {
+        held.current = v;
+      }}
+      popout={inline ? () => void setAside(true) : undefined}
       close={(s) => {
+        answer("");
         original(undefined);
         write(undefined);
         afterCompose(s);
@@ -2529,7 +2630,7 @@ function Mailbox({
           }}
         />
       )}
-      {draft && !inline && composer}
+      {draft && !inline && !moving && composer}
     </div>
   );
   return <MailboxAi mailbox={owner?.id}>{content}</MailboxAi>;
