@@ -1,5 +1,5 @@
-import { MessagesSquare, ChevronDown } from "lucide-react";
-import { useEffect, useState } from "react";
+import { PenLine } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { type Tr } from "./AiSession";
 import { useReplies } from "./MyReplies";
 import { category, choose, expand, renderReply, stylePrompt } from "./replies";
@@ -22,8 +22,9 @@ export function ReplyIdeas({
   const id = row.a.id,
     data = useReplies(id),
     [intent, type] = useState(""),
-    [manual, pick] = useState(""),
-    [saved, note] = useState("");
+    [customOpen, setCustomOpen] = useState(false),
+    [saved, note] = useState(""),
+    inputRef = useRef<HTMLInputElement>(null);
   if (!data) return null;
   const settings = data.current;
   const kind = category(row.subject + " " + body);
@@ -32,7 +33,7 @@ export function ReplyIdeas({
     row.sender ?? row.from,
     kind,
     row.a.address,
-    manual,
+    "",
   );
   const ideas =
     kind === "meeting"
@@ -83,7 +84,7 @@ export function ReplyIdeas({
     reply(renderReply(p, text, tr("en", "es") === "es"), p.name);
   if (sent)
     return (
-      <div className="ideas">
+      <div className="ideas quickLine">
         <button
           disabled={!!saved}
           onClick={async () => {
@@ -116,44 +117,59 @@ export function ReplyIdeas({
       </div>
     );
   return (
-    <details
-      className="ideas"
-      open={["suggest", "draft"].includes(settings.levels[kind])}
+    <div
+      className="ideas quickLine"
+      role="group"
+      aria-label={tr("Quick replies", "Respuestas rápidas")}
     >
-      <summary>
-        <MessagesSquare size={17} aria-hidden />
-        {tr("Quick replies", "Respuestas rápidas")}
-        <ChevronDown size={15} aria-hidden />
-      </summary>
-      <div className="quickComposer">
-        <label>
-          {tr("Writing profile", "Perfil de escritura")}{" "}
-          <select value={p.name} onChange={(e) => pick(e.target.value)}>
-            {settings.profiles.map((x) => (
-              <option key={x.name}>{x.name}</option>
-            ))}
-          </select>
-        </label>
-        <div className="ideaChoices">
-          {ideas.map((label, i) => (
-            <button key={i} onClick={() => start(content[i])}>
-              {label}
-            </button>
-          ))}
-        </div>
-        <div className="customIdea">
+      {ideas.map((label, i) => (
+        <button key={i} type="button" onClick={() => start(content[i])}>
+          {label}
+        </button>
+      ))}
+      <button
+        type="button"
+        className="customToggle"
+        aria-expanded={customOpen}
+        onClick={() => {
+          const next = !customOpen;
+          setCustomOpen(next);
+          if (next)
+            requestAnimationFrame(() =>
+              inputRef.current?.focus({ preventScroll: true }),
+            );
+        }}
+      >
+        <PenLine size={14} aria-hidden />
+        {tr("Other idea…", "Otra idea…")}
+      </button>
+      {customOpen && (
+        <form
+          className="customIdea"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (intent.trim()) start(intent.trim());
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.stopPropagation();
+              setCustomOpen(false);
+            }
+          }}
+        >
           <input
+            ref={inputRef}
             aria-label={tr("I want to say", "Quiero decir")}
             placeholder={tr("I want to say…", "Quiero decir…")}
             value={intent}
             onChange={(e) => type(e.target.value)}
           />
-          <button disabled={!intent.trim()} onClick={() => start(intent)}>
+          <button type="submit" disabled={!intent.trim()}>
             {tr("Draft", "Redactar")}
           </button>
-        </div>
-      </div>
-    </details>
+        </form>
+      )}
+    </div>
   );
 }
 export function ProfileTools({

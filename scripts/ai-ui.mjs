@@ -229,7 +229,8 @@ try {
     hasText: "Registro privado 781",
   });
   await archived.click();
-  await page.locator(".liveReader .makeFilter").click();
+  await page.locator(".liveReader .readerMore").click();
+  await page.locator(".readerMenu .makeFilter").click();
   await page.locator(".pickFilterFolder").click();
   await page
     .locator(".destination .pickerList")
@@ -244,7 +245,7 @@ try {
   assert.equal(imap.boxes.get("ArchivoPersonal").messages.length, 1);
   assert.equal(provider.calls.length, 0);
   await page.locator(".liveRows").getByText("Contrato").first().click();
-  await page.locator(".readAssist").waitFor();
+  await page.locator(".claraTop").waitFor();
 
   // Reading: summary, a question, and a suggested reply.
   const consent = page.locator("dialog.aiConsent");
@@ -261,12 +262,13 @@ try {
   // From here on nothing asks again, in any function.
   await page.getByText(answers.summary, { exact: true }).waitFor();
   await shot("resumen");
-  await page.getByLabel("Preguntar sobre este correo").fill("¿Para cuándo?");
   await button("Preguntar").click();
+  await page.getByLabel("Preguntar sobre este correo").fill("¿Para cuándo?");
+  await page.locator(".askMail button[type='submit']").click();
   await page.getByText(answers.ask, { exact: true }).waitFor();
   await button("Responder con Clara").click();
   await page
-    .locator(".readAssist .readerText")
+    .locator(".claraBottom .readerText")
     .getByText(/firmado/)
     .waitFor();
 

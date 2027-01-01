@@ -539,8 +539,10 @@ try {
     .click();
   await page.getByText("https://example.test/cards", { exact: true }).waitFor();
   await page.locator(".linkReview button").last().click();
+  await page.locator(".liveReader .readerMore").click();
   await button("Texto plano").click();
   await page.getByText("Texto de la colección", { exact: true }).waitFor();
+  await page.locator(".liveReader .readerMore").click();
   await button("Ver con formato").click();
   await page
     .locator(".liveReader")

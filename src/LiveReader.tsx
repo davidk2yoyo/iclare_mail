@@ -2,21 +2,32 @@
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { MessagePreview, type AttachedMessage } from "./AttachedMessage";
 import { ReplyIdeas } from "./ReplyIdeas";
-import { Attention } from "./Attention";
+import { Attention, formatDueBadge, useAttention } from "./Attention";
 import { Avatar } from "./ui";
 import { SymbolIcon as Icon } from "./Icons";
 import { ReadingAssistant } from "./WritingAssistant";
 import { request, type Account } from "./MailConnections";
 import type { Tr } from "./AiSession";
-import type { Row, useFolders } from "./MailFolders";
+import { perform, type Row, type useFolders } from "./MailFolders";
 import { snippetPreview } from "./MailRow";
 import { thread } from "./mail-tools";
 import { readMailbox } from "./mail-read";
 import {
+  Archive,
+  Clock,
+  Flag,
+  FolderInput,
+  FunnelPlus,
+  Inbox,
+  Mail,
   MessagesSquare,
+  MoreHorizontal,
   ChevronDown,
   MailOpen,
-  Sparkles,
+  ShieldAlert,
+  ShieldCheck,
+  Star,
+  Trash2,
   ReplyAll,
   Reply,
   Forward,
@@ -52,6 +63,9 @@ const key = (m: Row) => JSON.stringify([m.a.id, m.epoch, m.id]);
 export function LiveReader({
   privateList,
   actions,
+  canAct = false,
+  onSnooze,
+  onFilter,
   viewButton,
   visible,
   selected,
@@ -79,6 +93,9 @@ export function LiveReader({
   /** Star, archive, move and the rest, in the same bar as the replies. */
   privateList: boolean;
   actions?: ReactNode;
+  canAct?: boolean;
+  onSnooze?: () => void;
+  onFilter?: () => void;
   viewButton: ReactNode;
   visible: Row[];
   selected: Row;
@@ -134,7 +151,17 @@ export function LiveReader({
       name: string;
       text: string;
     }>(),
-    [problem, warn] = useState("");
+    [problem, warn] = useState(""),
+    [threadText, setThreadText] = useState(""),
+    [threadStatus, setThreadStatus] = useState(""),
+    [moreMenu, setMoreMenu] = useState<{
+      width: number;
+    }>();
+  const barRef = useRef<HTMLDivElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const moreWrapRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const topClaraRef = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
   useEffect(
     () => () => {
@@ -142,6 +169,176 @@ export function LiveReader({
     },
     [],
   );
+  useEffect(() => {
+    if (!moreMenu) return;
+    requestAnimationFrame(() => {
+      menuRef.current
+        ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+        ?.focus({ preventScroll: true });
+    });
+    const onPointerDown = (e: PointerEvent) => {
+      if (!moreWrapRef.current?.contains(e.target as Node))
+        setMoreMenu(undefined);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setMoreMenu(undefined);
+        requestAnimationFrame(() =>
+          moreRef.current?.focus({ preventScroll: true }),
+        );
+        return;
+      }
+      if (e.key === "Tab") {
+        setMoreMenu(undefined);
+        return;
+      }
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+      const items = Array.from(
+        menuRef.current?.querySelectorAll<HTMLButtonElement>(
+          "button:not(:disabled)",
+        ) ?? [],
+      );
+      if (!items.length) return;
+      e.preventDefault();
+      const i = items.indexOf(document.activeElement as HTMLButtonElement);
+      const next =
+        e.key === "Home"
+          ? 0
+          : e.key === "End"
+            ? items.length - 1
+            : (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) %
+              items.length;
+      items[next]?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [moreMenu]);
+  const bodyText = body
+    ? body.runs
+        .map((r) => r.text)
+        .join("")
+        .slice(0, 24000)
+    : "";
+  const uid = JSON.stringify([folders.folder, selected.epoch, selected.id]);
+  const attention = useAttention({
+    enabled: restore && !!body,
+    id: selected.a.id,
+    uid,
+    body: attachment?.text || bodyText,
+    tr,
+  });
+  const canArchive = ["inbox", "custom"].includes(folders.role);
+  const canInbox = ["junk", "trash", "archive", "all"].includes(folders.role);
+  const canJunk = ["inbox", "custom", "archive"].includes(folders.role);
+  const forever = ["trash", "junk"].includes(folders.role);
+  const isDraftFolder = !!(senders.length && folders.page && folders.role === "drafts");
+  const canReplyAll = !!(body?.reply && copies.length > 0 && copies.length < 25);
+  const starLabel = selected.flagged
+    ? tr("Unstar", "Quitar destacado")
+    : tr("Star", "Destacar");
+  const readLabel = selected.unread
+    ? tr("Mark read", "Marcar leído")
+    : tr("Mark unread", "Marcar no leído");
+  const trashLabel = forever
+    ? tr("Delete permanently", "Eliminar definitivamente")
+    : tr("Move to trash", "Mover a papelera");
+  const inboxLabel =
+    folders.role === "junk"
+      ? tr("Not spam", "No es spam")
+      : tr("Move to inbox", "Mover a entrada");
+  const priorityLabel = attention.high
+    ? tr("Mark normal", "Marcar normal")
+    : tr("Prioritize", "Dar prioridad");
+  const filterLabel = tr(
+    "Create filter from messages like this",
+    "Crear filtro con correos como este",
+  );
+  const formatLabel = plain
+    ? tr("Formatted view", "Ver con formato")
+    : tr("Plain text", "Texto plano");
+  const closeMenu = (restoreFocus = false) => {
+    setMoreMenu(undefined);
+    if (restoreFocus)
+      requestAnimationFrame(() =>
+        moreRef.current?.focus({ preventScroll: true }),
+      );
+  };
+  const openMore = () => {
+    if (moreMenu) {
+      closeMenu(true);
+      return;
+    }
+    const width =
+      barRef.current?.closest(".liveReader")?.clientWidth ?? window.innerWidth;
+    setMoreMenu({ width });
+  };
+  const hasMore =
+    canAct ||
+    !!body?.html ||
+    (senders.length > 0 && !isDraftFolder) ||
+    (restore && !!body);
+  const canThread = !!(
+    restore &&
+    !attachment &&
+    !folders.page &&
+    selected.a.kind === "imap" &&
+    related.length > 0 &&
+    body
+  );
+  async function includeThread() {
+    if (!body) return;
+    if (threadText) {
+      setThreadText("");
+      setThreadStatus("");
+      return;
+    }
+    setThreadStatus(tr("Reading conversation…", "Leyendo conversación…"));
+    try {
+      const items = [selected, ...related.slice(0, 7)].sort(
+        (a, b) => (a.date ?? 0) - (b.date ?? 0),
+      );
+      const lines: string[] = [];
+      for (const r of items) {
+        const data =
+          r === selected
+            ? body
+            : await readMailbox<Content>("open", {
+                id: r.a.id,
+                message: r.id,
+                epoch: r.epoch,
+              });
+        lines.push(
+          (r.from + " · " + data.runs.map((t) => t.text).join("")).slice(
+            0,
+            2900,
+          ),
+        );
+      }
+      setThreadText(lines.join("\n"));
+      setThreadStatus(
+        tr(
+          "Conversation loaded. Choose Summarize or Ask.",
+          "Conversación cargada. Pulsa Resumir o Preguntar.",
+        ),
+      );
+      requestAnimationFrame(() =>
+        topClaraRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+        }),
+      );
+    } catch {
+      setThreadStatus(
+        tr("Couldn't read the thread", "No se pudo leer la conversación"),
+      );
+    }
+  }
   const designed = !plain && !!body?.html;
   // A picture that the text already shows is not listed again below.
   const inside = (body?.files ?? []).filter(
@@ -165,19 +362,24 @@ export function LiveReader({
         />
       )}
       {problem && <p role="alert">{problem}</p>}{" "}
-      <div className="readerCommands">
-        <button className="liveBack" onClick={clear}>
+      <div className="readerCommands" ref={barRef}>
+        <button
+          className="liveBack"
+          title={tr("Back to list", "Volver a la lista")}
+          aria-label={tr("Back to list", "Volver a la lista")}
+          onClick={clear}
+        >
           <Icon name="chevron-right" />
-          {tr("Back", "Volver")}
+          <span>{tr("Back", "Volver")}</span>
         </button>
-        {senders.length && folders.page && folders.role === "drafts" ? (
+        {isDraftFolder ? (
           <button
             className="primary"
             disabled={!body}
             onClick={() => compose("draft")}
           >
             <FileText size={17} />
-            {tr("Continue draft", "Continuar borrador")}
+            <span>{tr("Continue draft", "Continuar borrador")}</span>
           </button>
         ) : senders.length ? (
           <>
@@ -187,9 +389,9 @@ export function LiveReader({
               onClick={() => compose("reply")}
             >
               <Reply size={17} />
-              {tr("Reply", "Responder")}
+              <span>{tr("Reply", "Responder")}</span>
             </button>
-            {body?.reply && copies.length > 0 && copies.length < 25 && (
+            {canReplyAll && (
               <button
                 className="outline replyGroup"
                 aria-label={tr("Reply all", "Responder a todos")}
@@ -212,56 +414,316 @@ export function LiveReader({
             </button>
           </>
         ) : (
-          <button className="outline" onClick={setup}>
+          <button className="outline setupSend" onClick={setup}>
             <Reply size={17} />
-            {tr("Set up sending to reply", "Configurar envío para responder")}
-          </button>
-        )}
-        {actions}
-        {body?.html ? (
-          <button
-            className="layoutToggle"
-            title={
-              plain
-                ? tr("Formatted view", "Ver con formato")
-                : tr("Plain text", "Texto plano")
-            }
-            onClick={() => plainView(!plain)}
-            aria-label={
-              plain
-                ? tr("Formatted view", "Ver con formato")
-                : tr("Plain text", "Texto plano")
-            }
-          >
-            {plain ? <PanelsTopLeft size={17} /> : <FileText size={17} />}
             <span>
-              {plain
-                ? tr("Formatted view", "Ver con formato")
-                : tr("Plain text", "Texto plano")}
+              {tr("Set up sending to reply", "Configurar envío para responder")}
             </span>
           </button>
-        ) : null}
-        {viewButton}
+        )}
+        {canAct || (restore && body) ? (
+          <div className="messageActions mailTools">
+            {canAct && canArchive && (
+              <button
+                title={tr("Archive", "Archivar")}
+                aria-label={tr("Archive", "Archivar")}
+                onClick={() => perform(folders, [selected], "archive", tr)}
+              >
+                <Archive size={16} />
+              </button>
+            )}
+            {canAct && canInbox && (
+              <button
+                title={inboxLabel}
+                aria-label={inboxLabel}
+                onClick={() => perform(folders, [selected], "inbox", tr)}
+              >
+                {folders.role === "junk" ? (
+                  <ShieldCheck size={16} />
+                ) : (
+                  <Inbox size={16} />
+                )}
+              </button>
+            )}
+            {canAct && (
+              <button
+                title={trashLabel}
+                aria-label={trashLabel}
+                onClick={() => perform(folders, [selected], "trash", tr)}
+              >
+                <Trash2 size={16} />
+              </button>
+            )}
+            {canAct && (
+              <button
+                title={readLabel}
+                aria-label={readLabel}
+                onClick={() => perform(folders, [selected], "read", tr)}
+              >
+                {selected.unread ? <MailOpen size={16} /> : <Mail size={16} />}
+              </button>
+            )}
+            {canAct && (
+              <button
+                className="barStar"
+                title={starLabel}
+                aria-label={starLabel}
+                aria-pressed={!!selected.flagged}
+                onClick={() => perform(folders, [selected], "star", tr)}
+              >
+                <Star
+                  size={16}
+                  fill={selected.flagged ? "currentColor" : "none"}
+                />
+              </button>
+            )}
+            {restore && body && (
+              <button
+                className="barPriority"
+                title={priorityLabel}
+                aria-label={priorityLabel}
+                aria-pressed={attention.high}
+                onClick={attention.togglePriority}
+              >
+                <Flag
+                  size={16}
+                  fill={attention.high ? "currentColor" : "none"}
+                />
+              </button>
+            )}
+            {canAct && (
+              <button
+                className="barMove"
+                title={tr("Move to… (V)", "Mover a… (V)")}
+                aria-label={tr("Move to…", "Mover a…")}
+                onClick={() => folders.move([selected])}
+              >
+                <FolderInput size={16} />
+              </button>
+            )}
+          </div>
+        ) : (
+          actions
+        )}
+        <div className="readerEnd">
+          {hasMore && (
+            <div className="readerMoreWrap" ref={moreWrapRef}>
+              <button
+                ref={moreRef}
+                type="button"
+                className="readerMore"
+                title={tr("More actions", "Más acciones")}
+                aria-label={tr("More actions", "Más acciones")}
+                aria-haspopup="menu"
+                aria-expanded={!!moreMenu}
+                onClick={openMore}
+              >
+                <MoreHorizontal size={17} />
+              </button>
+              {moreMenu && (
+                <div
+                  ref={menuRef}
+                  role="group"
+                  className="readerMenu"
+                  aria-label={tr("More actions", "Más acciones")}
+                >
+                  {moreMenu.width <= 560 &&
+                    senders.length > 0 &&
+                    !isDraftFolder && (
+                      <>
+                        {canReplyAll && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              closeMenu();
+                              compose("all");
+                            }}
+                          >
+                            <ReplyAll size={16} />
+                            <span>{tr("Reply all", "Responder a todos")}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={!body}
+                          onClick={() => {
+                            closeMenu();
+                            compose("forward");
+                          }}
+                        >
+                          <Forward size={16} />
+                          <span>{tr("Forward", "Reenviar")}</span>
+                        </button>
+                      </>
+                    )}
+                  {moreMenu.width <= 480 && canAct && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMenu();
+                        folders.move([selected]);
+                      }}
+                    >
+                      <FolderInput size={16} />
+                      <span>{tr("Move to…", "Mover a…")}</span>
+                    </button>
+                  )}
+                  {moreMenu.width <= 440 && canAct && (
+                    <button
+                      type="button"
+                      aria-pressed={!!selected.flagged}
+                      onClick={() => {
+                        closeMenu();
+                        perform(folders, [selected], "star", tr);
+                      }}
+                    >
+                      <Star
+                        size={16}
+                        fill={selected.flagged ? "currentColor" : "none"}
+                      />
+                      <span>{starLabel}</span>
+                    </button>
+                  )}
+                  {moreMenu.width <= 440 && restore && body && (
+                    <button
+                      type="button"
+                      aria-pressed={attention.high}
+                      onClick={() => {
+                        closeMenu();
+                        attention.togglePriority();
+                      }}
+                    >
+                      <Flag
+                        size={16}
+                        fill={attention.high ? "currentColor" : "none"}
+                      />
+                      <span>{priorityLabel}</span>
+                    </button>
+                  )}
+                  {canAct && onSnooze && folders.role === "inbox" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMenu();
+                        onSnooze();
+                      }}
+                    >
+                      <Clock size={16} />
+                      <span>{tr("Snooze", "Posponer")}</span>
+                    </button>
+                  )}
+                  {canAct && canJunk && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMenu();
+                        perform(folders, [selected], "junk", tr);
+                      }}
+                    >
+                      <ShieldAlert size={16} />
+                      <span>{tr("Mark as spam", "Marcar como spam")}</span>
+                    </button>
+                  )}
+                  {canAct && onFilter && (
+                    <button
+                      type="button"
+                      className="makeFilter"
+                      onClick={() => {
+                        closeMenu();
+                        onFilter();
+                      }}
+                    >
+                      <FunnelPlus size={16} />
+                      <span>{filterLabel}</span>
+                    </button>
+                  )}
+                  {body?.html && (
+                    <button
+                      type="button"
+                      className="layoutToggle"
+                      onClick={() => {
+                        closeMenu();
+                        plainView(!plain);
+                      }}
+                    >
+                      {plain ? (
+                        <PanelsTopLeft size={16} />
+                      ) : (
+                        <FileText size={16} />
+                      )}
+                      <span>{formatLabel}</span>
+                    </button>
+                  )}
+                  {canThread && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeMenu();
+                        void includeThread();
+                      }}
+                    >
+                      <MessagesSquare size={16} />
+                      <span>
+                        {threadText
+                          ? tr("Use only this email", "Usar solo este correo")
+                          : tr(
+                              "Include thread in Clara",
+                              "Incluir conversación en Clara",
+                            )}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          {viewButton}
+        </div>
       </div>
       {inline && composer}
-      {restore && (
+      <div className="mailHeader">
+        <div className="liveSender">
+          <Avatar name={selected.from || "?"} />
+          <div>
+            <b dir="auto">{selected.from}</b>
+            {body?.fromAddress && !selected.from.includes(body.fromAddress) && (
+              <small dir="auto">{body.fromAddress}</small>
+            )}
+            {body?.reply && body.reply !== body.fromAddress && (
+              <small>
+                {tr("Reply to ", "Responder a ")}
+                {body.reply}
+              </small>
+            )}
+          </div>
+          <time>{date(selected.date, true)}</time>
+        </div>
         <h2 dir="auto">{selected.subject || tr("No subject", "Sin asunto")}</h2>
-      )}
-      <div className="liveMeta">
-        <small>
-          <i style={{ background: color(selected.a) }} />
-          {selected.a.address}
-        </small>
-        <small
-          title={tr("Remote images blocked", "Imágenes remotas bloqueadas")}
-        >
-          <Icon name="shield-check" />
-          {tr("Protected view", "Vista protegida")}
-        </small>
+        <div className="liveMeta">
+          {!!body?.to?.length && (
+            <details className="recipientInfo">
+              <summary>
+                {tr("Recipients", "Destinatarios")} ·{" "}
+                {body.to.length + (body.cc?.length ?? 0)}
+              </summary>
+              <p>
+                {tr("To", "Para")} · {body.to.join(", ")}
+              </p>
+              {!!body.cc?.length && <p>Cc · {body.cc.join(", ")}</p>}
+            </details>
+          )}
+          <small>
+            <i style={{ background: color(selected.a) }} />
+            {selected.a.address}
+          </small>
+          <small
+            title={tr("Remote images blocked", "Imágenes remotas bloqueadas")}
+          >
+            <Icon name="shield-check" />
+            {tr("Protected view", "Vista protegida")}
+          </small>
+        </div>
       </div>
-      {!restore && (
-        <h2 dir="auto">{selected.subject || tr("No subject", "Sin asunto")}</h2>
-      )}
       {!!related.length && (
         <details className="conversationList">
           <summary>
@@ -292,34 +754,6 @@ export function LiveReader({
             ))}
         </details>
       )}
-      <div className="liveSender">
-        <Avatar name={selected.from || "?"} />
-        <div>
-          <b dir="auto">{selected.from}</b>
-          {body?.fromAddress && !selected.from.includes(body.fromAddress) && (
-            <small dir="auto">{body.fromAddress}</small>
-          )}
-          {body?.reply && body.reply !== body.fromAddress && (
-            <small>
-              {tr("Reply to ", "Responder a ")}
-              {body.reply}
-            </small>
-          )}
-        </div>
-        <time>{date(selected.date, true)}</time>
-      </div>
-      {!!body?.to?.length && (
-        <details className="recipientInfo">
-          <summary>
-            {tr("Recipients", "Destinatarios")} ·{" "}
-            {body.to.length + (body.cc?.length ?? 0)}
-          </summary>
-          <p>
-            {tr("To", "Para")} · {body.to.join(", ")}
-          </p>
-          {!!body.cc?.length && <p>Cc · {body.cc.join(", ")}</p>}
-        </details>
-      )}
       {loading && (
         <p role="status" className="lateWait">
           {tr("Loading…", "Cargando…")}
@@ -337,6 +771,78 @@ export function LiveReader({
       )}
       {body && (
         <>
+          <div className="claraTopWrap" ref={topClaraRef}>
+            <ReadingAssistant
+              mode="top"
+              live={!restore}
+              key={JSON.stringify([
+                "top",
+                active,
+                attachment?.id ?? "",
+                threadText ? "thread" : "single",
+              ])}
+              inbox={restore ? selected.a.id : undefined}
+              source={
+                attachment ? "document" : threadText ? "thread" : "message"
+              }
+              tr={tr}
+              due={
+                attention.proof?.due
+                  ? formatDueBadge(attention.proof.due, tr)
+                  : undefined
+              }
+              contextBadge={
+                attachment ? (
+                  <span className="claraContext">
+                    <b>{attachment.name}</b>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        generation.current++;
+                        extract(undefined);
+                        warn("");
+                      }}
+                    >
+                      {tr("Back to email", "Volver al correo")}
+                    </button>
+                  </span>
+                ) : threadText ? (
+                  <span className="claraContext">
+                    <b>{tr("Conversation", "Conversación")}</b>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        setThreadText("");
+                        setThreadStatus("");
+                      }}
+                    >
+                      {tr("This email only", "Solo este correo")}
+                    </button>
+                  </span>
+                ) : undefined
+              }
+              message={{
+                from: selected.from,
+                subject: selected.subject,
+                body: attachment?.text || threadText || bodyText,
+              }}
+              reply={(text) => compose("reply", text)}
+            />
+            {(threadStatus || attention.msg) && (
+              <p className="claraStatus" role="status">
+                {threadStatus || attention.msg}
+              </p>
+            )}
+            {restore && (
+              <Attention
+                from={selected.from}
+                proof={attention.proof}
+                tr={tr}
+              />
+            )}
+          </div>
           {designed ? (
             <MailFrame
               html={body.html!}
@@ -439,153 +945,96 @@ export function LiveReader({
           )}
           {restore &&
             selected.a.kind === "imap" &&
-            body.files
-              .filter((f) => /\.(pdf|txt|csv)$/i.test(f.name))
-              .map((f) => (
-                <button
-                  className="outline"
-                  key={"pdf" + f.id}
-                  onClick={async () => {
-                    const seq = ++generation.current;
-                    warn("");
-                    try {
-                      const result = await request<{ text: string }>(
-                        folders.page ? "folder" : "file",
-                        {
-                          ...(folders.page
-                            ? {
-                                view: folders.page.view,
-                                folder: folders.folder,
-                                kind: "body",
-                              }
-                            : {}),
-                          id: selected.a.id,
-                          message: selected.id,
-                          epoch: selected.epoch,
-                          part: f.id,
-                          extract: true,
-                        },
-                      );
-                      if (seq === generation.current) {
-                        if (!result.text.trim()) throw Error();
-                        extract({ id: f.id, name: f.name, text: result.text });
-                      }
-                    } catch {
-                      if (seq === generation.current)
-                        warn(
-                          tr(
-                            "Use a text PDF or a UTF-8 text file.",
-                            "Usa un PDF con texto o un archivo de texto UTF-8.",
-                          ),
-                        );
-                    }
-                  }}
-                >
-                  {tr("Review", "Revisar")} · {f.name}
-                </button>
-              ))}
-          {attachment && (
-            <p className="sourceBar">
-              <b>{attachment.name}</b>{" "}
-              <button
-                className="outline"
-                onClick={() => {
-                  generation.current++;
-                  extract(undefined);
-                  warn("");
-                }}
-              >
-                {tr("Back to email", "Volver al correo")}
-              </button>
-            </p>
-          )}
-          <details key={attachment?.id} className="readerExtras" open>
-            <summary>
-              <Sparkles size={17} aria-hidden /> Clara{" "}
-              <span>
-                {attachment
-                  ? tr("Selected document", "Documento seleccionado")
-                  : tr("This email", "Este correo")}
-              </span>
-              <ChevronDown size={16} />
-            </summary>{" "}
-            {restore ? (
-              <Attention
-                key={JSON.stringify([active, attachment?.id])}
-                document={!!attachment}
-                tr={tr}
-                id={selected.a.id}
-                uid={JSON.stringify([
-                  folders.folder,
-                  selected.epoch,
-                  selected.id,
-                ])}
-                from={selected.from}
-                body={
-                  attachment?.text ||
-                  body.runs
-                    .map((r) => r.text)
-                    .join("")
-                    .slice(0, 24000)
-                }
-                reply={(text) => compose("reply", text)}
-                conversation={
-                  !attachment &&
-                  !folders.page &&
-                  selected.a.kind === "imap" &&
-                  related.length
-                    ? async () => {
-                        const items = [selected, ...related.slice(0, 7)].sort(
-                          (a, b) => (a.date ?? 0) - (b.date ?? 0),
-                        );
-                        const lines: string[] = [];
-                        for (const r of items) {
-                          const data =
-                            r === selected
-                              ? body
-                              : await readMailbox<Content>("open", {
-                                  id: r.a.id,
-                                  message: r.id,
-                                  epoch: r.epoch,
-                                });
-                          lines.push(
-                            (
-                              r.from +
-                              " · " +
-                              data.runs.map((t) => t.text).join("")
-                            ).slice(0, 2900),
+            body.files.some((f) => /\.(pdf|txt|csv)$/i.test(f.name)) && (
+              <div className="reviewDocs">
+                {body.files
+                  .filter((f) => /\.(pdf|txt|csv)$/i.test(f.name))
+                  .map((f) => (
+                    <button
+                      className="outline"
+                      key={"pdf" + f.id}
+                      onClick={async () => {
+                        const seq = ++generation.current;
+                        warn("");
+                        try {
+                          const result = await request<{ text: string }>(
+                            folders.page ? "folder" : "file",
+                            {
+                              ...(folders.page
+                                ? {
+                                    view: folders.page.view,
+                                    folder: folders.folder,
+                                    kind: "body",
+                                  }
+                                : {}),
+                              id: selected.a.id,
+                              message: selected.id,
+                              epoch: selected.epoch,
+                              part: f.id,
+                              extract: true,
+                            },
                           );
+                          if (seq === generation.current) {
+                            if (!result.text.trim()) throw Error();
+                            setThreadText("");
+                            setThreadStatus("");
+                            extract({
+                              id: f.id,
+                              name: f.name,
+                              text: result.text,
+                            });
+                            requestAnimationFrame(() =>
+                              topClaraRef.current?.scrollIntoView({
+                                behavior: "smooth",
+                                block: "nearest",
+                              }),
+                            );
+                          }
+                        } catch {
+                          if (seq === generation.current)
+                            warn(
+                              tr(
+                                "Use a text PDF or a UTF-8 text file.",
+                                "Usa un PDF con texto o un archivo de texto UTF-8.",
+                              ),
+                            );
                         }
-                        return lines.join("\n");
-                      }
-                    : undefined
-                }
-              />
-            ) : (
-              <ReadingAssistant
-                live
-                key={active}
-                tr={tr}
-                message={{
-                  from: selected.from,
-                  body: body.runs.map((r) => r.text).join(""),
-                }}
-                reply={(text) => compose("reply", text)}
-              />
+                      }}
+                    >
+                      {tr("Review", "Revisar")} · {f.name}
+                    </button>
+                  ))}
+              </div>
             )}
-            {restore && (
-              <ReplyIdeas
-                key={"idea" + active}
-                row={selected}
-                sent={
-                  !!folders.page && ["sent", "drafts"].includes(folders.role)
-                }
-                body={body.runs.map((r) => r.text).join("")}
-                tr={tr}
-                reply={(text, p) => compose("reply", text, p)}
-              />
-            )}
-          </details>
+          <div className="claraBottomWrap">
+            <ReadingAssistant
+              mode="bottom"
+              live={!restore}
+              key={"bottom-" + active}
+              inbox={restore ? selected.a.id : undefined}
+              source="message"
+              tr={tr}
+              message={{
+                from: selected.from,
+                subject: selected.subject,
+                body: bodyText,
+              }}
+              reply={(text) => compose("reply", text)}
+            >
+              {restore && (
+                <ReplyIdeas
+                  key={"idea" + active}
+                  row={selected}
+                  sent={
+                    !!folders.page && ["sent", "drafts"].includes(folders.role)
+                  }
+                  body={bodyText}
+                  tr={tr}
+                  reply={(text, p) => compose("reply", text, p)}
+                />
+              )}
+            </ReadingAssistant>
+          </div>
         </>
       )}
     </>

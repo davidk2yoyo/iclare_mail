@@ -993,23 +993,30 @@ function Mailbox({
   const [options, setOptions] = useState(false);
   const [drawer, setDrawer] = useState(false),
     [compact, setCompact] = useState(
-      () => matchMedia("(max-width: 1439px)").matches,
+      () => matchMedia("(max-width: 1599px)").matches,
+    ),
+    [medium, setMedium] = useState(
+      () => matchMedia("(max-width: 1139px)").matches,
     ),
     [narrow, setNarrow] = useState(
       () => matchMedia("(max-width: 1080px)").matches,
     );
   useEffect(() => {
     const media = matchMedia("(max-width: 1080px)");
-    const small = matchMedia("(max-width: 1439px)");
+    const mid = matchMedia("(max-width: 1139px)");
+    const small = matchMedia("(max-width: 1599px)");
     const listener = () => {
       setCompact(small.matches);
+      setMedium(mid.matches);
       setNarrow(media.matches);
       setDrawer(false);
     };
     media.addEventListener("change", listener);
+    mid.addEventListener("change", listener);
     small.addEventListener("change", listener);
     return () => {
       small.removeEventListener("change", listener);
+      mid.removeEventListener("change", listener);
       media.removeEventListener("change", listener);
     };
   }, []);
@@ -1146,6 +1153,7 @@ function Mailbox({
     },
   };
   const railDrawer = narrow || (docked && compact);
+  const claraSingle = docked && medium;
   const railInline = hasRail && !railDrawer && !folded;
   const composeButton = (
     <button className="primary" id="liveWrite" onClick={() => compose()}>
@@ -1199,8 +1207,8 @@ function Mailbox({
     />
   );
   useEffect(() => {
-    if (!selected || narrow) expand(false);
-  }, [!!selected, narrow]);
+    if (!selected || narrow || claraSingle) expand(false);
+  }, [!!selected, narrow, claraSingle]);
   useEffect(() => setOptions(false), [scope]);
   const reading = expanded && !!selected && !narrow;
   useEffect(() => {
@@ -1628,6 +1636,7 @@ function Mailbox({
               (hasRail && (narrow || (!railDrawer && !folded))
                 ? " withRail"
                 : "") +
+              (claraSingle ? " claraSingle" : "") +
               (reading ? " focusReader" : "")
             }
           >
@@ -2222,22 +2231,21 @@ function Mailbox({
                                   void load(selected, part, false, onOpen)
                               : undefined
                           }
-                          actions={
-                            folders.on &&
-                            selected.a.kind === "imap" && (
-                              <div className="messageActions">
-                                <MailTools
-                                  state={folders}
-                                  rows={[selected]}
-                                  tr={tr}
-                                  snooze={() => schedule(true)}
-                                />
-                                {makeFilter(selected, true)}
-                              </div>
-                            )
+                          canAct={folders.on && selected.a.kind === "imap"}
+                          onSnooze={() => schedule(true)}
+                          onFilter={() =>
+                            filterFor({
+                              initial: selected.a.id,
+                              sender:
+                                selected.sender ||
+                                (selected.from.includes("@")
+                                  ? selected.from
+                                  : ""),
+                            })
                           }
                           viewButton={
                             !narrow &&
+                            !claraSingle &&
                             restore && (
                               <button
                                 className="wideRead"

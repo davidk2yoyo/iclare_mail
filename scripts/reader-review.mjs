@@ -83,10 +83,9 @@ try {
     await page.locator(".conversationList summary").click();
   }
   await page
-    .locator(".readerExtras")
+    .locator(".claraBottom")
     .evaluate((el) => el.scrollIntoView({ block: "end" }));
   if (!process.env.BASELINE) {
-    await page.locator(".ideas summary").click();
     const reply = page.locator(".claraReply");
     await reply.waitFor();
     assert.equal(
@@ -94,16 +93,14 @@ try {
       "rgb(255, 255, 255)",
     );
     await page
-      .locator(".readerExtras")
+      .locator(".claraBottom")
       .evaluate((el) => el.scrollIntoView({ block: "end" }));
     assert.ok(
-      await page
-        .locator(".readerExtras")
-        .evaluate(
-          (el) =>
-            el.querySelector(".claraReply").getBoundingClientRect().top <
-            el.querySelector(".ideas").getBoundingClientRect().top,
-        ),
+      await page.locator(".claraBottom").evaluate((el) => {
+        const r = el.querySelector(".claraReply").getBoundingClientRect();
+        const i = el.querySelector(".ideas").getBoundingClientRect();
+        return r.top < i.top || (Math.abs(r.top - i.top) <= 8 && r.left < i.left);
+      }),
     );
   }
   await shot("clara");
