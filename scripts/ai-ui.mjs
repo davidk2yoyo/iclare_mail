@@ -138,7 +138,9 @@ const failures = [];
 // It starts with the single record that older versions kept.
 const vault = checkpoints();
 let owner;
-const chats = (b) => {
+const chats = async (b) => {
+  // Reading from a slow disk must not change what the person sees.
+  if (b.op === "get") await new Promise((r) => setTimeout(r, 400));
   if (!owner) {
     owner = b.id;
     vault.writeFeature(
@@ -186,7 +188,7 @@ try {
     });
     let res =
       url.pathname === "/api/mail/chats"
-        ? chats(r.postDataJSON())
+        ? await chats(r.postDataJSON())
         : url.pathname.startsWith("/api/mail/")
           ? await mail.request(req)
           : url.pathname.startsWith("/api/ai/")
@@ -662,7 +664,8 @@ try {
   await past.getByText("El código es cigüeña.").waitFor();
   assert.equal(await past.locator("> div").count(), 1);
   await past.getByRole("button", { name: /^Consulta antigua 48/ }).click();
-  await chat.getByText("El código es cigüeña.").waitFor();
+  // The same words are in the list, so wait for the conversation itself.
+  await chat.locator(".chatTurn").getByText("El código es cigüeña.").waitFor();
   assert.equal(await chat.locator(".chatTurn").count(), 2);
   await chat.getByRole("button", { name: "Historial", exact: true }).click();
   await past
