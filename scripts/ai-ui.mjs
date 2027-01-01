@@ -637,12 +637,14 @@ try {
   await shot("chat-buscar");
   await kept.click();
   await page.locator(".liveBody").getByText("Solo para archivo 781.").waitFor();
-  // The unsent reply is still there. Close it to go on.
-  await page
-    .locator(".liveEditor[open]")
+  // The unsent reply is still there with its words, so closing it asks.
+  const unsent = page.locator(".liveEditor[open]");
+  assert.ok((await unsent.locator(".ProseMirror").innerText()).trim());
+  await unsent
     .getByRole("button", { name: "Cerrar", exact: true })
     .first()
     .click();
+  await unsent.getByRole("button", { name: "Descartar", exact: true }).click();
   await desk.getByRole("button", { name: "Minimizar Clara" }).click();
   await button("Clara").click();
   assert.equal(await desk.getByText(/Organizar sin preguntarme/).count(), 0);

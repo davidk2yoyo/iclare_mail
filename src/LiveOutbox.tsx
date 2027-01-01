@@ -74,7 +74,7 @@ export function useOutbox(
   expectedSignatureRevision?: string,
 ) {
   const [contacts, list] = useState<string[]>([]),
-    [when, set] = useState(""),
+    [when, set] = useState(form.later ?? ""),
     [at, queue] = useState(0),
     [seconds, count] = useState(0),
     [saved, status] = useState(false);
@@ -86,6 +86,7 @@ export function useOutbox(
   const value = {
     ...form,
     composeId: key,
+    later: when || undefined,
     includeSignature: !!(signature || expectedSignatureRevision) && include,
     expectedSignatureRevision: include ? expectedSignatureRevision : undefined,
     expectedSignature: include ? signature : undefined,
@@ -304,6 +305,8 @@ export function useOutbox(
     attach,
     saveNow,
     value,
+    /** It is on its way, so the outbox has the only copy that counts. */
+    leaving: () => freeze.current,
     discard: async () => {
       if (enabled && id && !at) {
         freeze.current = true;

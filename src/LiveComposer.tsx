@@ -9,7 +9,7 @@ import type { Run } from "./core";
 import { PenLine, ChevronDown, ChevronUp } from "lucide-react";
 import { WritingAssistant } from "./WritingAssistant";
 import { Dictation } from "./Dictation";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import { request, type Account } from "./MailConnections";
 import { SymbolIcon as Icon } from "./Icons";
 import { MailboxAi, type Tr } from "./AiSession";
@@ -27,6 +27,10 @@ export type Draft = {
   readOnly?: boolean;
   /** It was already saved when it was opened. Closing it must not delete it. */
   stored?: boolean;
+  /** It came from another window with words in it. Closing it must ask. */
+  written?: boolean;
+  /** The time chosen in Send later. */
+  later?: string;
   quote?: string;
   refs?: string[];
   mismatch?: boolean;
@@ -55,6 +59,13 @@ type Preview = {
     text: string;
   };
 };
+/** What the composer holds right now, for whoever has to move it. */
+export type Held = {
+  value: Draft;
+  leaving: () => boolean;
+  discard: () => Promise<void>;
+  save: () => Promise<boolean>;
+};
 export function LiveComposer({
   initial,
   source,
@@ -65,6 +76,7 @@ export function LiveComposer({
   detached = false,
   native = detached,
   popout,
+  hold,
 }: {
   initial: Draft;
   source?: string;
@@ -73,7 +85,8 @@ export function LiveComposer({
   local: boolean;
   detached?: boolean;
   native?: boolean;
-  popout?: (v: Draft) => void;
+  popout?: () => void;
+  hold?: (v: Held) => void;
   close: (status?: string) => void;
 }) {
   const [composeId] = useState(
@@ -114,6 +127,17 @@ export function LiveComposer({
     signature,
     signatureStyle?.revision,
   );
+  const touched =
+    !!initial.written || JSON.stringify(form) !== JSON.stringify(initial);
+  // Opening another message can take this editor off the screen at any time.
+  useLayoutEffect(() => {
+    hold?.({
+      value: { ...out.value, written: touched || undefined },
+      leaving: out.leaving,
+      discard: out.discard,
+      save: out.saveNow,
+    });
+  });
   const allowedAccounts = form.draftSource
     ? accounts.filter(
         (a) =>
@@ -152,7 +176,7 @@ export function LiveComposer({
       return;
     }
     const same = JSON.stringify(form) === JSON.stringify(initial);
-    if (blocked || same) {
+    if (blocked || (same && (initial.stored || !initial.written))) {
       if (blocked || !initial.stored) void out.discard();
       close();
       return;
@@ -339,7 +363,7 @@ export function LiveComposer({
               <button
                 type="button"
                 aria-label={tr("Open in window", "Abrir en ventana")}
-                onClick={() => popout(out.value)}
+                onClick={() => popout()}
               >
                 <ExternalLink size={17} />
               </button>
