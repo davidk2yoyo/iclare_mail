@@ -1,6 +1,10 @@
 # iClare Mail · Estado del producto y prioridades
 
-## 0.46.0 · Beta pública
+## 0.47.0 · Beta pública
+
+Resúmenes de periodos largos en Clara. Durante la beta, probarlos con buzones grandes y modelos de IA reales. Lo siguiente es entrar con Google y Microsoft y sus calendarios, que necesita registrar la aplicación en los dos servicios.
+
+## 0.46.0 · Beta anterior
 
 Mensajes personalizados para hasta 50 personas, con una sola aprobación y envíos separados, y bloques propios en Automatizaciones con acciones que envían. Durante la beta, probarlos con cuentas reales y listas pequeñas, porque cada proveedor tiene su límite diario, y con modelos de IA y un n8n reales. Solo funcionan con la aplicación abierta.
 
