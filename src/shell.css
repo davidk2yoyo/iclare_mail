@@ -1182,6 +1182,49 @@
 }
 
 /* A dialog paints its buttons with the text colour. Blue ones stay white. */
-.nativeMail .liveEditor .liveFoot .primary {
+.nativeMail .liveEditor .liveFoot .primary,
+.nativeMail .liveEditor .closeChoice .primary {
   color: #fff;
+}
+.nativeMail .liveEditor .closeChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--hover);
+  font-size: 13.5px;
+}
+.nativeMail .liveEditor .closeChoice > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nativeMail .liveEditor .closeChoice button {
+  padding: 7px 12px;
+  min-height: 34px;
+  font-size: 13px;
+}
+.nativeMail .liveEditor .closeChoice .danger {
+  color: light-dark(#b4233f, #ff99a8);
+  border: 1px solid light-dark(#f2b8c4, #6b2837);
+  background: var(--solid);
+}
+.nativeMail .liveEditor .readOnlyNotice,
+.nativeMail .liveEditor .sendMissing {
+  margin: 0;
+  padding: 10px 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  background: light-dark(#fff7e6, #352712);
+  color: light-dark(#7c4300, #ffd491);
+  border-bottom: 1px solid var(--line);
+}
+.nativeMail .liveEditor .sendMissing {
+  margin: 4px 0 8px;
+  padding: 8px 12px;
+  border: 1px solid light-dark(#f0c987, #6b4c1d);
+  border-radius: 10px;
 }

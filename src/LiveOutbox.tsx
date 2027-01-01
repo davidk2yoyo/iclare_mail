@@ -4,7 +4,13 @@ import type { Contact } from "./contacts";
 import type { Draft } from "./LiveComposer";
 import type { Tr } from "./AiSession";
 import { Paperclip, Clock, FilePen } from "lucide-react";
-type Item = { state: string; subject: string; at: number; key: string };
+type Item = {
+  state: string;
+  subject: string;
+  at: number;
+  key: string;
+  draftCleanupFailed?: boolean;
+};
 type Box = { contacts: string[]; items: Item[] };
 const call = <T,>(id: string, op: string, composeId?: string, data?: object) =>
   request<T>("outgoing", { id, op, composeId, ...data });
@@ -140,13 +146,31 @@ export function useOutbox(
           live = false;
           close(
             item.state === "sent"
-              ? tr("Sent", "Enviado")
-              : tr(
-                  "Sent. Check the Sent folder.",
-                  "Enviado. Revisa la copia en Enviados.",
-                ),
+              ? item.draftCleanupFailed
+                ? tr("Sent. Check Drafts.", "Enviado, revisa Borradores.")
+                : tr("Sent", "Enviado")
+              : item.draftCleanupFailed
+                ? tr(
+                    "Sent. Check Sent and Drafts.",
+                    "Enviado. Revisa Enviados y Borradores.",
+                  )
+                : tr(
+                    "Sent. Check the Sent folder.",
+                    "Enviado. Revisa la copia en Enviados.",
+                  ),
+          );
+        } else if (item.state === "draft") {
+          live = false;
+          freeze.current = false;
+          queue(0);
+          fail(
+            tr(
+              "Could not connect to send. Your draft is saved so you can try again.",
+              "No se pudo conectar para enviar. Tu borrador sigue guardado para intentarlo de nuevo.",
+            ),
           );
         } else if (item.state === "verify") {
+          live = false;
           fail(
             tr(
               "Check delivery in Sent before taking further action.",
@@ -230,6 +254,7 @@ export function useOutbox(
       const all = [...(form.attachments ?? [])];
       if (
         files.length + all.length > 15 ||
+        [...files].some((f) => f.size > 8 * 1024 * 1024) ||
         [...files].reduce((n, f) => n + f.size, 0) +
           all.reduce((n, f) => n + f.data.length * 0.75, 0) >
           12582912
@@ -248,16 +273,36 @@ export function useOutbox(
     } catch {
       fail(
         tr(
-          "Attach up to 15 files, 12 MB total.",
-          "Adjunta hasta 15 archivos, 12 MB en total.",
+          "Attach up to 15 files (8 MB each, 12 MB total).",
+          "Adjunta hasta 15 archivos (8 MB cada uno, 12 MB en total).",
         ),
       );
+    }
+  }
+  async function saveNow() {
+    if (!enabled || !id || at) return false;
+    freeze.current = true;
+    await pending.current;
+    try {
+      await call(id, "save", key, { form: value });
+      status(true);
+      return true;
+    } catch {
+      freeze.current = false;
+      fail(
+        tr(
+          "Draft not saved. Check storage.",
+          "No se guardó el borrador. Revisa el almacenamiento.",
+        ),
+      );
+      return false;
     }
   }
   return {
     at,
     send,
     attach,
+    saveNow,
     value,
     discard: async () => {
       if (enabled && id && !at) {
@@ -436,7 +481,7 @@ export function DraftList({
         {items.map((i) => (
           <button
             key={i.key}
-            disabled={!["draft", "scheduled"].includes(i.state)}
+            disabled={!["draft", "scheduled", "verify"].includes(i.state)}
             onClick={async () => {
               try {
                 const form = await call<Draft>(
@@ -445,7 +490,7 @@ export function DraftList({
                   i.key,
                 );
                 ref.current?.close();
-                open(form);
+                open(i.state === "verify" ? { ...form, readOnly: true } : form);
               } catch {
                 fail(true);
                 void refresh();
@@ -456,10 +501,12 @@ export function DraftList({
             {i.state === "scheduled"
               ? tr("Cancel", "Cancelar") + " " + new Date(i.at).toLocaleString()
               : i.state === "sent"
-                ? tr("Sent", "Enviado")
+                ? i.draftCleanupFailed
+                  ? tr("Sent · check Drafts", "Enviado · revisa Borradores")
+                  : tr("Sent", "Enviado")
                 : i.state === "draft"
                   ? tr("Edit", "Editar")
-                  : tr("Verify", "Verificar")}
+                  : tr("View (verify delivery)", "Ver (verificar entrega)")}
           </button>
         ))}
       </dialog>
