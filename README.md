@@ -2,7 +2,18 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
-## Escritorio 0.43.1 · Beta pública
+## Escritorio 0.44.0 · Beta pública
+
+Descarga la [beta 0.44.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.44.0) o selecciona el canal Beta en **Ajustes → Actualizaciones**.
+
+- Los correos guardados abren al momento y se ven con el diseño original.
+- La bandeja y la lectura están más despejadas, y reenviar incluye los adjuntos.
+- Al redactar hay viñetas, listas, enlaces y alineación. La firma admite tu foto.
+- Clara responde en el **Centro de comandos** a toda la ventana, guarda tus conversaciones sin límite y pide permiso una sola vez.
+
+Si guardaste una firma HTML con una versión anterior, pégala de nuevo para recuperar su diseño.
+
+## Escritorio 0.43.1 · Beta anterior
 
 Descarga la [beta 0.43.1 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.43.1) o selecciona el canal Beta en **Ajustes → Actualizaciones**. El instalador de Linux x64 incluye Node.js 24. Puedes instalar el .deb con APT en Ubuntu 22.04, Pop!_OS 22.04 y Ubuntu 24.04.
 
