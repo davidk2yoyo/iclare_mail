@@ -6,6 +6,24 @@ const requireValid = (value) => {
   if (!value) throw Error("invalid");
 };
 const uid = /^[a-f0-9]{32}$/;
+// Nodemailer also labels timeouts *after* DATA as CONN. Only a failure
+// known to precede submission can safely unlock the original compose id.
+function beforeSubmission(error) {
+  return (
+    error?.syscall === "connect" ||
+    [
+      "ENOTFOUND",
+      "EAI_AGAIN",
+      "EDNS",
+      "ECONNREFUSED",
+      "ENETUNREACH",
+      "EHOSTUNREACH",
+    ].includes(error?.originalCode ?? error?.code) ||
+    ["CONNECT_TIMEOUT", "GREETING_TIMEOUT", "UPGRADE_TIMEOUT"].includes(
+      error?.timeoutType,
+    )
+  );
+}
 export function envelope(id, a, data) {
   requireValid(
     uid.test(data.composeId) &&
@@ -72,7 +90,7 @@ export function envelope(id, a, data) {
   return draft;
 }
 export function outgoing(store, accounts, socket) {
-  const active = new Set(),
+  const active = new Map(),
     wake = new Map(),
     ready = new Map();
   const nextTime = (s) =>
@@ -115,7 +133,8 @@ export function outgoing(store, accounts, socket) {
         contacts: s.contacts,
         items: s.items.map(({ key, state, at, subject, by, ask }) => ({
           key,
-          state,
+          state:
+            state === "verify" && active.get(id) === key ? "scheduled" : state,
           at,
           subject,
           ...(by ? { by } : {}),
@@ -124,7 +143,7 @@ export function outgoing(store, accounts, socket) {
       };
     requireValid(typeof key === "string" && uid.test(key));
     if (op === "get") {
-      requireValid(item?.state === "draft");
+      requireValid(item?.form && ["draft", "verify"].includes(item.state));
       return item.form;
     }
     // "Not now": it stays in Drafts and stops asking.
@@ -144,6 +163,7 @@ export function outgoing(store, accounts, socket) {
       return item.form;
     }
     if (op === "discard") {
+      requireValid(active.get(id) !== key);
       requireValid(!item || ["draft", "sent", "verify"].includes(item.state));
       s.items = s.items.filter((i) => i !== item);
       save(id, s);
@@ -208,17 +228,29 @@ export function outgoing(store, accounts, socket) {
         save(id, s);
         continue;
       }
-      active.add(id);
+      active.set(id, item.key);
       const draft = item.draft;
       // Persist the uncertain state BEFORE the first network write. Never replay it.
       item.state = "verify";
       delete item.ask;
       delete item.draft;
-      delete item.form;
-      item.expires = now + 7 * day;
+      item.expires = now + 14 * day;
       try {
         save(id, s);
-        const receipt = await socket(a, null, { draft });
+        let receipt;
+        try {
+          receipt = await socket(a, null, { draft });
+        } catch (error) {
+          if (accounts.get(id) === a && beforeSubmission(error)) {
+            const latest = load(id);
+            const failed = latest.items.find((i) => i.key === item.key);
+            if (failed?.state === "verify") {
+              failed.state = "draft";
+              save(id, latest);
+            }
+          }
+          continue;
+        }
         if (
           accounts.get(id) !== a ||
           receipt.rejected?.length ||
@@ -227,8 +259,10 @@ export function outgoing(store, accounts, socket) {
           continue;
         const latest = load(id);
         const done = latest.items.find((i) => i.key === item.key);
-        if (!done) continue;
+        if (done?.state !== "verify") continue;
         done.state = "sent";
+        delete done.form;
+        done.expires = now + 7 * day;
         if (draft.inReplyTo) {
           done.repliedTo = draft.inReplyTo;
           const recent = (store.feature("answered", id) ?? []).filter(
