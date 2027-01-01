@@ -660,6 +660,8 @@ try {
       .getByText("Temporal", { exact: true })
       .last()
       .click();
+    assert.equal(await page.locator(".filterSamples input").isChecked(), true);
+    await page.locator(".filterSamples input").uncheck();
     await page.locator(".filterFoot .primary:enabled").click();
     await page.locator(".filterItem").first().waitFor();
     await page.locator(".filterItem").getByText("Pausar").click();

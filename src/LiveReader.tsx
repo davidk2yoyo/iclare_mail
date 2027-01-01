@@ -237,7 +237,14 @@ export function LiveReader({
   const canInbox = ["junk", "trash", "archive", "all"].includes(folders.role);
   const canJunk = ["inbox", "custom", "archive"].includes(folders.role);
   const forever = ["trash", "junk"].includes(folders.role);
-  const isDraftFolder = !!(senders.length && folders.page && folders.role === "drafts");
+  const canSend = senders.some(
+    (s) => s.address.toLowerCase() === selected.a.address.toLowerCase(),
+  );
+  const isDraftFolder = !!(
+    canSend &&
+    folders.page &&
+    folders.role === "drafts"
+  );
   const canReplyAll = !!(body?.reply && copies.length > 0 && copies.length < 25);
   const starLabel = selected.flagged
     ? tr("Unstar", "Quitar destacado")
@@ -281,7 +288,7 @@ export function LiveReader({
   const hasMore =
     canAct ||
     !!body?.html ||
-    (senders.length > 0 && !isDraftFolder) ||
+    (canSend && !isDraftFolder) ||
     (restore && !!body);
   const canThread = !!(
     restore &&
@@ -381,7 +388,7 @@ export function LiveReader({
             <FileText size={17} />
             <span>{tr("Continue draft", "Continuar borrador")}</span>
           </button>
-        ) : senders.length ? (
+        ) : canSend ? (
           <>
             <button
               className="primary"
@@ -528,7 +535,7 @@ export function LiveReader({
                   aria-label={tr("More actions", "Más acciones")}
                 >
                   {moreMenu.width <= 560 &&
-                    senders.length > 0 &&
+                    canSend &&
                     !isDraftFolder && (
                       <>
                         {canReplyAll && (

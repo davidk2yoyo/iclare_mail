@@ -771,8 +771,8 @@ export function MailConnections({
                       )
                     : native && !web && !smtp
                       ? tr(
-                          "Your mail stays on its server. This computer keeps an encrypted copy so it opens instantly.",
-                          "Tu correo sigue en su servidor. Este PC guarda una copia cifrada para abrirlo al instante.",
+                          "Mail stays on your server with an encrypted local copy on this PC.",
+                          "Tu correo sigue en su servidor, con una copia cifrada en este equipo.",
                         )
                       : description[kind]}{" "}
                 {!smtp &&

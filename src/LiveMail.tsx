@@ -793,26 +793,152 @@ function Mailbox({
       return true;
     },
   );
-  function compose(
-    request?: "reply" | "forward" | "all" | "draft",
+  const openingCompose = useRef(false);
+  function afterCompose(status?: string) {
+    if (status) note(status);
+    if (
+      status &&
+      folders.page &&
+      folders.role === "drafts" &&
+      /^(Sent|Enviado)/i.test(status)
+    ) {
+      void folders.visit(
+        folders.folder,
+        folders.page.filters,
+        undefined,
+        folders.page.id,
+      );
+      folders.recount(folders.page.id, 300);
+    }
+  }
+  async function compose(
+    kind?: "reply" | "forward" | "all" | "draft",
     suggested = "",
     profile?: string,
   ) {
-    const saved = request === "draft";
-    const mode = saved ? undefined : request;
+    if (openingCompose.current) return;
+    const saved = kind === "draft";
+    const mode = saved ? undefined : kind;
     if (!senders.length) {
       note(
         tr(
-          "Enable SMTP in account setup to send mail.",
-          "Habilita SMTP en Ajustes → Cuentas para enviar correo.",
+          "Set up sending in Settings → Accounts to send mail.",
+          "Falta configurar el envío en Ajustes → Cuentas.",
         ),
       );
       return;
     }
-    const origin = request ? selected?.a : account;
+    const origin = kind ? selected?.a : account;
     const sender =
-      senders.find((s) => s.address === origin?.address) ??
-      (!origin && senders.length === 1 ? senders[0] : undefined);
+      senders.find(
+        (s) => s.address.toLowerCase() === origin?.address.toLowerCase(),
+      ) ?? (!origin && senders.length === 1 ? senders[0] : undefined);
+    if (kind && origin && !sender) {
+      note(
+        tr(
+          "Set up sending for " +
+            origin.address +
+            " in Settings → Accounts.",
+          "Falta configurar el envío para " +
+            origin.address +
+            " en Ajustes → Cuentas.",
+        ),
+      );
+      return;
+    }
+    const composeId = crypto.randomUUID().replaceAll("-", "");
+    let attachments: { name: string; data: string }[] | undefined;
+    let bcc = "";
+    let draftSource: string | undefined;
+    openingCompose.current = true;
+    try {
+      if (saved && selected && body && folders.page && folders.role === "drafts") {
+        note(tr("Opening draft…", "Abriendo borrador…"));
+        const resumed = await readMailbox<{
+          bcc?: string[];
+          attachments?: { name: string; data: string }[];
+          draftSource?: string;
+        }>("folder", {
+          kind: "resume",
+          id: selected.a.id,
+          folder: folders.page.folder,
+          view: folders.page.view,
+          epoch: selected.epoch,
+          message: selected.id,
+          composeId,
+        });
+        bcc = (resumed.bcc ?? []).join(", ");
+        attachments = resumed.attachments?.length
+          ? resumed.attachments
+          : undefined;
+        draftSource = resumed.draftSource;
+        note("");
+      } else if (
+        mode === "forward" &&
+        selected &&
+        body &&
+        body.files.length > 0 &&
+        local
+      ) {
+        const pop = selected.a.kind === "pop";
+        if (
+          pop &&
+          !confirm(
+            tr(
+              "POP3 retrieves the entire message with attachments (up to 8 MiB) to forward it. Continue?",
+              "POP3 descarga el mensaje completo con adjuntos (hasta 8 MiB) para reenviarlo. ¿Continuar?",
+            ),
+          )
+        )
+          return;
+        note(tr("Loading attachments…", "Cargando adjuntos…"));
+        const sourcePage =
+          folders.page ??
+          folders.multi?.pages.find((p) => p.id === selected.a.id);
+        try {
+          const forwarded = sourcePage
+            ? await readMailbox<{
+                attachments?: { name: string; data: string }[];
+              }>("folder", {
+                kind: "forward",
+                id: selected.a.id,
+                folder: sourcePage.folder,
+                view: sourcePage.view,
+                epoch: selected.epoch,
+                message: selected.id,
+              })
+            : await request<{
+                attachments?: { name: string; data: string }[];
+              }>("file", {
+                kind: "forward",
+                id: selected.a.id,
+                epoch: selected.epoch,
+                message: selected.id,
+                ...(pop ? { retrieve: true } : {}),
+              });
+          attachments = forwarded.attachments?.length
+            ? forwarded.attachments
+            : undefined;
+          note("");
+        } catch (e) {
+          note(reason(e, tr));
+          if (
+            !confirm(
+              tr(
+                "Could not load the original attachments. Forward without them?",
+                "No se pudieron cargar los adjuntos originales. ¿Reenviar sin adjuntos?",
+              ),
+            )
+          )
+            return;
+        }
+      }
+    } catch (e) {
+      note(reason(e, tr));
+      return;
+    } finally {
+      openingCompose.current = false;
+    }
     const context =
       (mode === "reply" || mode === "all") && body && selected
         ? (
@@ -823,12 +949,14 @@ function Mailbox({
         : undefined;
     const initial: Draft = {
       // Each message has its own identity. A new one never reuses open fields.
-      composeId: crypto.randomUUID().replaceAll("-", ""),
+      composeId,
       inbox: origin?.id ?? single?.id,
       account: origin?.address ?? single?.address,
       contact: selected?.from,
       profile,
       mode,
+      ...(attachments ? { attachments } : {}),
+      ...(draftSource ? { draftSource } : {}),
       ...(context
         ? {
             quote: context.slice(0, 4001),
@@ -849,7 +977,7 @@ function Mailbox({
         : mode === "all"
           ? copies.join(", ")
           : "",
-      bcc: "",
+      bcc,
       subject: mode
         ? (
             (mode === "forward"
@@ -904,7 +1032,7 @@ function Mailbox({
               "No se pudo abrir la ventana. Vuelve a intentarlo.",
             ),
           ),
-        note,
+        afterCompose,
       )
     )
       return;
@@ -943,7 +1071,7 @@ function Mailbox({
                   () => {
                     write(v);
                   },
-                  note,
+                  afterCompose,
                 )
               )
                 write(undefined);
@@ -953,7 +1081,7 @@ function Mailbox({
       close={(s) => {
         original(undefined);
         write(undefined);
-        if (s) note(s);
+        afterCompose(s);
       }}
     />
   );
@@ -1429,13 +1557,14 @@ function Mailbox({
               tr={tr}
               open={(v) => {
                 if (
+                  v.readOnly ||
                   !openDraft(
                     { initial: v, accounts: senders },
                     () =>
                       note(
                         tr("Reopen the draft", "Vuelve a abrir el borrador"),
                       ),
-                    note,
+                    afterCompose,
                   )
                 )
                   write(v);

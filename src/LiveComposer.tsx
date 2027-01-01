@@ -23,6 +23,8 @@ export type Draft = {
   guide?: string;
   personalSignature?: string;
   composeId?: string;
+  draftSource?: string;
+  readOnly?: boolean;
   quote?: string;
   refs?: string[];
   mismatch?: boolean;
@@ -83,7 +85,10 @@ export function LiveComposer({
     [preview, review] = useState<Preview>(),
     [busy, lock] = useState(false),
     [error, fail] = useState(""),
-    [blocked, block] = useState(false);
+    [blocked, block] = useState(false),
+    [closing, askClose] = useState(false),
+    [copied, setCopied] = useState(false);
+  const readOnly = !!initial.readOnly;
   const writer = useRef<Writing>(null);
   const [copies, showCopies] = useState(!!(initial.cc || initial.bcc));
   const [include, sign] = useState(initial.includeSignature ?? true);
@@ -96,7 +101,7 @@ export function LiveComposer({
     ? undefined
     : accounts.find((a) => a.id === form.id)?.signatureStyle;
   const out = useOutbox(
-    native,
+    native && !readOnly,
     form,
     edit,
     composeId,
@@ -107,6 +112,13 @@ export function LiveComposer({
     signature,
     signatureStyle?.revision,
   );
+  const allowedAccounts = form.draftSource
+    ? accounts.filter(
+        (a) =>
+          !form.account ||
+          a.address.toLowerCase() === form.account.toLowerCase(),
+      )
+    : accounts;
   const labels = {
     to: tr("To", "Para"),
     cc: "Cc",
@@ -129,15 +141,24 @@ export function LiveComposer({
   });
   function cancel() {
     if (busy) return;
-    if (out.at) {
+    if (closing) {
+      askClose(false);
+      return;
+    }
+    if (readOnly || out.at) {
       close();
       return;
     }
-    if (
-      blocked ||
-      JSON.stringify(form) === JSON.stringify(initial) ||
-      confirm(tr("Discard changes?", "¿Descartar cambios?"))
-    ) {
+    if (blocked || JSON.stringify(form) === JSON.stringify(initial)) {
+      void out.discard();
+      close();
+      return;
+    }
+    if (native) {
+      askClose(true);
+      return;
+    }
+    if (confirm(tr("Discard changes?", "¿Descartar cambios?"))) {
       void out.discard();
       close();
     }
@@ -234,7 +255,10 @@ export function LiveComposer({
                 "Check the addresses and content. Use up to 25 unique addresses, separated by commas.",
                 "Revisa direcciones y contenido. Usa hasta 25 direcciones únicas separadas por comas.",
               )
-            : tr("Check your SMTP connection.", "Comprueba la conexión SMTP."),
+            : tr(
+                "Could not connect to the sending server.",
+                "No se pudo conectar con el servidor de envío.",
+              ),
         );
       else if (e instanceof Error && e.message === "expired") {
         review(undefined);
@@ -257,15 +281,17 @@ export function LiveComposer({
       lock(false);
     }
   }
-  const title = preview
-    ? tr("Review message", "Revisar mensaje")
-    : initial.mode === "all"
-      ? tr("Reply all", "Responder a todos")
-      : initial.mode === "reply"
-        ? tr("Reply", "Responder")
-        : initial.mode === "forward"
-          ? tr("Forward", "Reenviar")
-          : tr("New message", "Nuevo mensaje");
+  const title = readOnly
+    ? tr("Verify delivery", "Verificar entrega")
+    : preview
+      ? tr("Review message", "Revisar mensaje")
+      : initial.mode === "all"
+        ? tr("Reply all", "Responder a todos")
+        : initial.mode === "reply"
+          ? tr("Reply", "Responder")
+          : initial.mode === "forward"
+            ? tr("Forward", "Reenviar")
+            : tr("New message", "Nuevo mensaje");
   return (
     <dialog
       onDragOver={(e) => {
@@ -325,23 +351,41 @@ export function LiveComposer({
             </button>
           </div>
         )}
+        {readOnly && (
+          <p className="readOnlyNotice" role="status">
+            {tr(
+              "Delivery could not be confirmed. Check Sent before sending again. You can copy your text below.",
+              "No pudimos confirmar si se envió. Revisa tu carpeta Enviados antes de volver a enviarlo. Puedes copiar el texto abajo.",
+            )}
+          </p>
+        )}
         <form
-          inert={!!out.at || busy}
+          inert={!!out.at || busy || closing}
           className="liveFields"
           id="mailForm"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!preview && !assistant) void submit();
+            if (!readOnly && !preview && !assistant) void submit();
           }}
         >
           <label>
             <span>{tr("From", "De")}</span>
-            {preview ? (
+            {readOnly ? (
+              <b>
+                {accounts.find((a) => a.id === form.id)?.address ||
+                  form.account ||
+                  "—"}
+              </b>
+            ) : preview ? (
               <b>{preview.from}</b>
             ) : (
               <select
                 required
-                disabled={dictating || assistant}
+                disabled={
+                  dictating ||
+                  assistant ||
+                  (!!form.draftSource && allowedAccounts.length <= 1)
+                }
                 value={form.id}
                 onChange={(e) => {
                   sign(true);
@@ -349,17 +393,29 @@ export function LiveComposer({
                 }}
               >
                 <option value="">
-                  {tr("Choose SMTP account", "Elige cuenta SMTP")}
+                  {tr("Choose sending account", "Elige cuenta de envío")}
                 </option>
-                {accounts.map((a) => (
+                {allowedAccounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.address} · {a.host}
+                    {a.address}
                   </option>
                 ))}
               </select>
             )}
           </label>
-          {!preview && (
+          {!readOnly && !preview && !form.id && form.account && (
+            <p className="sendMissing" role="status">
+              {tr(
+                "Sending is not set up for " +
+                  form.account +
+                  ". Configure it in Settings → Accounts or pick another account.",
+                "Falta configurar el envío para " +
+                  form.account +
+                  " en Ajustes → Cuentas, o elige otra cuenta.",
+              )}
+            </p>
+          )}
+          {!readOnly && !preview && (
             <button
               type="button"
               className="copyToggle"
@@ -373,14 +429,18 @@ export function LiveComposer({
           {fields.map((key) => {
             if (
               (key === "cc" || key === "bcc") &&
-              (preview ? !preview.draft[key].length : !copies && !form[key])
+              (readOnly
+                ? !form[key]
+                : preview
+                  ? !preview.draft[key].length
+                  : !copies && !form[key])
             )
               return null;
-            const value = preview?.draft[key];
+            const value = readOnly ? form[key] : preview?.draft[key];
             return (
               <label key={key} className={"header-" + key}>
                 <span>{labels[key]}</span>
-                {preview ? (
+                {readOnly || preview ? (
                   <b dir="auto">
                     {(Array.isArray(value) ? value.join(", ") : value) || "—"}
                   </b>
@@ -411,7 +471,25 @@ export function LiveComposer({
               </label>
             );
           })}
-          {preview ? (
+          {readOnly ? (
+            <>
+              <div className="liveBody outgoingPreview" dir="auto">
+                <MessageBody
+                  value={{ lines: form.lines, body: form.text }}
+                  tr={tr}
+                />
+              </div>
+              {!!form.attachments?.length && (
+                <div className="outFiles composeTools">
+                  {form.attachments.map((f, i) => (
+                    <span key={i} className="filePill">
+                      {f.name}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : preview ? (
             <div className="liveBody outgoingPreview" dir="auto">
               <MessageBody
                 value={{ lines: preview.lines, body: preview.draft.text }}
@@ -475,9 +553,57 @@ export function LiveComposer({
             </>
           )}
         </form>
-        {native && !preview && !out.at && <div inert={busy}>{out.tools}</div>}
+        {native && !readOnly && !preview && !out.at && (
+          <div inert={busy || closing}>{out.tools}</div>
+        )}
+        {closing && (
+          <div
+            className="closeChoice"
+            role="alertdialog"
+            aria-label={tr("Close this message?", "¿Cerrar este mensaje?")}
+          >
+            <strong>{tr("Close this message?", "¿Cerrar este mensaje?")}</strong>
+            <div>
+              {form.id && (
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={async () => {
+                    lock(true);
+                    const ok = await out.saveNow();
+                    lock(false);
+                    if (ok) close(tr("Draft saved", "Borrador guardado"));
+                    else askClose(false);
+                  }}
+                >
+                  {tr("Save draft", "Guardar borrador")}
+                </button>
+              )}
+              <button
+                type="button"
+                className="danger"
+                disabled={busy}
+                onClick={() => {
+                  void out.discard();
+                  close();
+                }}
+              >
+                {tr("Discard", "Descartar")}
+              </button>
+              <button
+                type="button"
+                className="outline"
+                disabled={busy}
+                onClick={() => askClose(false)}
+              >
+                {tr("Keep writing", "Seguir")}
+              </button>
+            </div>
+          </div>
+        )}
         {error && <p role="alert">{error}</p>}
-        {!preview && assistant && (
+        {!readOnly && !preview && assistant && (
           <MailboxAi mailbox={aiInbox}>
             <WritingAssistant
               inbox={aiInbox ?? form.inbox}
@@ -503,7 +629,27 @@ export function LiveComposer({
             />
           </MailboxAi>
         )}
-        {out.at ? (
+        {readOnly ? (
+          <div className="liveFoot">
+            <button
+              type="button"
+              className="outline"
+              onClick={() => {
+                void navigator.clipboard
+                  ?.writeText(form.text)
+                  .then(() => setCopied(true))
+                  .catch(() => {});
+              }}
+            >
+              {copied
+                ? tr("Text copied", "Texto copiado")
+                : tr("Copy text", "Copiar texto")}
+            </button>
+            <button type="button" className="primary" onClick={() => close()}>
+              {tr("Close", "Cerrar")}
+            </button>
+          </div>
+        ) : out.at ? (
           out.undo
         ) : (
           <div className="liveFoot">
