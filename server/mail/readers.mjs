@@ -211,8 +211,11 @@ export async function imapWork(client, previous, operation, size = 20) {
       { uid: true },
     );
     if (!Array.isArray(existing)) throw Error("changed");
-    if (!existing.length)
-      await client.append(sent.path, operation.raw, ["\\Seen"]);
+    if (
+      !existing.length &&
+      !(await client.append(sent.path, operation.raw, ["\\Seen"]))
+    )
+      throw Error("uncertain");
     return {};
   }
   if (operation?.watch) {
