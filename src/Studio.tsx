@@ -326,9 +326,7 @@ export function Connections({
             <button onClick={() => ai("dictation")}>
               <Brand id="voice" />
               <span>
-                <b>
-                  {tr("Dictation", "Dictado")}
-                </b>
+                <b>{tr("Dictation", "Dictado")}</b>
                 <span>
                   {profile && profile.voice !== "local"
                     ? tr("Selected", "Seleccionado")

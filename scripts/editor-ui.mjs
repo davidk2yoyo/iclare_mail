@@ -139,6 +139,28 @@ try {
     /• Revisar el contrato\n• Llamar a Luis\n1\. Lunes\n2\. Martes/,
   );
   assert.match(text, /propuesta \(https:\/\/www\.example\.test\/plan\) hoy/);
+  // A saved draft that is only looked at is still there afterwards.
+  const tap = (name) =>
+    page.getByRole("button", { name, exact: true }).first().click();
+  await page.locator(".liveEditor[open]").waitFor({ state: "detached" });
+  await page.locator("#liveWrite").click();
+  const open = page.locator(".liveEditor[open]");
+  await open.locator(".header-subject input").fill("Solo mirar");
+  await open.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await tap("Guardar borrador");
+  await open.waitFor({ state: "detached" });
+  const kept = page.locator("dialog.commandList[open]");
+  for (let i = 0; i < 2; i++) {
+    await tap("Borradores y salida");
+    await kept.getByRole("button", { name: /Solo mirar/ }).click();
+    await open.waitFor();
+    // Long enough for the automatic save.
+    await page.waitForTimeout(700);
+    await open.getByRole("button", { name: "Cerrar", exact: true }).click();
+    await open.waitFor({ state: "detached" });
+  }
+  await tap("Borradores y salida");
+  await kept.getByRole("button", { name: /Solo mirar/ }).waitFor();
   assert.deepEqual(failures, []);
   console.log("Editor journey passed: lists, links, alignment, quote, paste");
 } catch (error) {

@@ -245,7 +245,11 @@ export function LiveReader({
     folders.page &&
     folders.role === "drafts"
   );
-  const canReplyAll = !!(body?.reply && copies.length > 0 && copies.length < 25);
+  const canReplyAll = !!(
+    body?.reply &&
+    copies.length > 0 &&
+    copies.length < 25
+  );
   const starLabel = selected.flagged
     ? tr("Unstar", "Quitar destacado")
     : tr("Star", "Destacar");
@@ -534,35 +538,33 @@ export function LiveReader({
                   className="readerMenu"
                   aria-label={tr("More actions", "Más acciones")}
                 >
-                  {moreMenu.width <= 560 &&
-                    canSend &&
-                    !isDraftFolder && (
-                      <>
-                        {canReplyAll && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              closeMenu();
-                              compose("all");
-                            }}
-                          >
-                            <ReplyAll size={16} />
-                            <span>{tr("Reply all", "Responder a todos")}</span>
-                          </button>
-                        )}
+                  {moreMenu.width <= 560 && canSend && !isDraftFolder && (
+                    <>
+                      {canReplyAll && (
                         <button
                           type="button"
-                          disabled={!body}
                           onClick={() => {
                             closeMenu();
-                            compose("forward");
+                            compose("all");
                           }}
                         >
-                          <Forward size={16} />
-                          <span>{tr("Forward", "Reenviar")}</span>
+                          <ReplyAll size={16} />
+                          <span>{tr("Reply all", "Responder a todos")}</span>
                         </button>
-                      </>
-                    )}
+                      )}
+                      <button
+                        type="button"
+                        disabled={!body}
+                        onClick={() => {
+                          closeMenu();
+                          compose("forward");
+                        }}
+                      >
+                        <Forward size={16} />
+                        <span>{tr("Forward", "Reenviar")}</span>
+                      </button>
+                    </>
+                  )}
                   {moreMenu.width <= 480 && canAct && (
                     <button
                       type="button"
@@ -843,11 +845,7 @@ export function LiveReader({
               </p>
             )}
             {restore && (
-              <Attention
-                from={selected.from}
-                proof={attention.proof}
-                tr={tr}
-              />
+              <Attention from={selected.from} proof={attention.proof} tr={tr} />
             )}
           </div>
           {designed ? (

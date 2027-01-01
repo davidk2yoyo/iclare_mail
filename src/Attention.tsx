@@ -72,8 +72,7 @@ export function formatDueBadge(iso: string, tr: Tr) {
 
 export function formatAmount(value: string, currency: string, tr: Tr) {
   const n = Number(value);
-  if (!Number.isFinite(n))
-    return [value, currency].filter(Boolean).join(" ");
+  if (!Number.isFinite(n)) return [value, currency].filter(Boolean).join(" ");
   const opts = {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,

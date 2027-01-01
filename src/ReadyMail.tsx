@@ -202,8 +202,9 @@ export function ReadyMail({ tr: t }: { tr: Tr }) {
       const accounts = await senders();
       await call("later", { id: c.id, composeId: c.key });
       show(undefined);
-      const here = () => edit({ form: c.form, accounts });
-      if (!openDraft({ initial: c.form, accounts }, here, () => {})) here();
+      const form = { ...c.form, stored: true };
+      const here = () => edit({ form, accounts });
+      if (!openDraft({ initial: form, accounts }, here, () => {})) here();
     });
   if (editing)
     return (
@@ -260,7 +261,7 @@ export function ReadyMail({ tr: t }: { tr: Tr }) {
               disabled={busy}
               onClick={() =>
                 void run(async () => {
-                  const [form, accounts] = await Promise.all([
+                  const [kept, accounts] = await Promise.all([
                     call<Draft>("get", {
                       id: flight.id,
                       composeId: flight.key,
@@ -268,6 +269,7 @@ export function ReadyMail({ tr: t }: { tr: Tr }) {
                     senders(),
                   ]);
                   fly(undefined);
+                  const form = { ...kept, stored: true };
                   const here = () => edit({ form, accounts });
                   if (!openDraft({ initial: form, accounts }, here, () => {}))
                     here();

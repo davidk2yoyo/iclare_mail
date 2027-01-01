@@ -836,9 +836,7 @@ function Mailbox({
     if (kind && origin && !sender) {
       note(
         tr(
-          "Set up sending for " +
-            origin.address +
-            " in Settings → Accounts.",
+          "Set up sending for " + origin.address + " in Settings → Accounts.",
           "Falta configurar el envío para " +
             origin.address +
             " en Ajustes → Cuentas.",
@@ -852,7 +850,13 @@ function Mailbox({
     let draftSource: string | undefined;
     openingCompose.current = true;
     try {
-      if (saved && selected && body && folders.page && folders.role === "drafts") {
+      if (
+        saved &&
+        selected &&
+        body &&
+        folders.page &&
+        folders.role === "drafts"
+      ) {
         note(tr("Opening draft…", "Abriendo borrador…"));
         const resumed = await readMailbox<{
           bcc?: string[];

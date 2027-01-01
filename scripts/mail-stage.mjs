@@ -155,7 +155,12 @@ export const network = { delay: 0, down: false };
 export const sent = [];
 const pool = connectionPool(3000);
 const socket = async (a, previous, op, size) => {
-  if (op?.draft) sent.push(op.draft);
+  if (op?.draft) {
+    sent.push(op.draft);
+    // A real server answers for each recipient.
+    const { to = [], cc = [], bcc = [] } = op.draft;
+    return { accepted: [...to, ...cc, ...bcc], rejected: [] };
+  }
   if (network.delay) await new Promise((r) => setTimeout(r, network.delay));
   if (network.down)
     throw Object.assign(Error("connection"), { code: "ECONNREFUSED" });

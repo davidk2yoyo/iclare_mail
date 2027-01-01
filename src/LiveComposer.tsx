@@ -25,6 +25,8 @@ export type Draft = {
   composeId?: string;
   draftSource?: string;
   readOnly?: boolean;
+  /** It was already saved when it was opened. Closing it must not delete it. */
+  stored?: boolean;
   quote?: string;
   refs?: string[];
   mismatch?: boolean;
@@ -149,8 +151,9 @@ export function LiveComposer({
       close();
       return;
     }
-    if (blocked || JSON.stringify(form) === JSON.stringify(initial)) {
-      void out.discard();
+    const same = JSON.stringify(form) === JSON.stringify(initial);
+    if (blocked || same) {
+      if (blocked || !initial.stored) void out.discard();
       close();
       return;
     }
@@ -562,7 +565,9 @@ export function LiveComposer({
             role="alertdialog"
             aria-label={tr("Close this message?", "¿Cerrar este mensaje?")}
           >
-            <strong>{tr("Close this message?", "¿Cerrar este mensaje?")}</strong>
+            <strong>
+              {tr("Close this message?", "¿Cerrar este mensaje?")}
+            </strong>
             <div>
               {form.id && (
                 <button

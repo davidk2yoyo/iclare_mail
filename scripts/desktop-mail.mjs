@@ -311,8 +311,8 @@ try {
     });
   await button("Dictar mensaje").click();
   await button("Cancelar dictado").click();
-  page.once("dialog", (d) => d.accept());
   await page.keyboard.press("Escape");
+  await button("Descartar").click();
   await check("inbox");
   await button("Mensajes anteriores").click();
   await page.getByText("Archivo de abril").click();
@@ -706,10 +706,14 @@ try {
     await two.locator(".ProseMirror").innerText(),
     "Segundo borrador",
   );
-  for (const win of [one, two]) {
-    win.once("dialog", (d) => d.accept());
+  // Closing the window asks what to do with the message.
+  for (const [win, choice] of [
+    [one, "Guardar borrador"],
+    [two, "Descartar"],
+  ]) {
     const closed = win.waitForEvent("close");
     await win.evaluate(() => window.dispatchEvent(new Event("iclare-close")));
+    await win.getByRole("button", { name: choice, exact: true }).click();
     await closed;
   }
   assert.equal(await page.locator(".nativeOptions select").count(), 1);

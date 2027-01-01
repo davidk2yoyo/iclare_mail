@@ -490,7 +490,11 @@ export function DraftList({
                   i.key,
                 );
                 ref.current?.close();
-                open(i.state === "verify" ? { ...form, readOnly: true } : form);
+                open(
+                  i.state === "verify"
+                    ? { ...form, readOnly: true }
+                    : { ...form, stored: true },
+                );
               } catch {
                 fail(true);
                 void refresh();
