@@ -447,7 +447,9 @@ function Editor({
                   {preview
                     ? t("Matches ", "Coincide con ") +
                       preview.count +
-                      t(" messages", " correos")
+                      (preview.count === 1
+                        ? t(" message", " correo")
+                        : t(" messages", " correos"))
                     : hasConditions
                       ? error
                         ? t("Check the filter", "Revisa el filtro")
