@@ -1,6 +1,10 @@
 # iClare Mail · Estado del producto y prioridades
 
-## 0.44.2 · Beta pública
+## 0.46.0 · Beta pública
+
+Mensajes personalizados para hasta 50 personas, con una sola aprobación y envíos separados, y bloques propios en Automatizaciones con acciones que envían. Durante la beta, probarlos con cuentas reales y listas pequeñas, porque cada proveedor tiene su límite diario, y con modelos de IA y un n8n reales. Solo funcionan con la aplicación abierta.
+
+## 0.44.2 · Beta anterior
 
 Clara trabaja aparte de su ventana, las firmas pasan de una cuenta a otra y las carpetas muestran su nombre. Durante la beta, comprobarlo con cuentas y proveedores de IA reales. Clara no sigue con la aplicación cerrada.
 

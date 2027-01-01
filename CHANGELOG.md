@@ -1,6 +1,6 @@
 # iClare Mail
 
-## 0.46.0 · En preparación
+## 0.46.0 · Beta pública
 
 - **Mensajes personalizados**: pega en Clara una lista de clientes y dile qué quieres contarles, o usa **Uno para cada persona** al redactar. También lee Excel y CSV y los grupos de tus contactos. Clara escribe el modelo y cada persona recibe su propio correo, con su nombre y su empresa. Tu lista no se envía a la IA.
 - Si a alguien le falta el nombre o la empresa, se señala y tú decides qué poner. Nada se inventa.
@@ -20,7 +20,7 @@
 - Nueva pregunta **Fuera de mi horario**, con tus días y tus horas.
 - En **Actividad** se ve qué salió, a quién y qué no se pudo enviar.
 
-## 0.44.2 · Beta pública
+## 0.44.2 · Beta anterior
 
 - Clara sigue trabajando si abres otro correo, otra cuenta o Ajustes. Arriba se ve **Clara está trabajando** y después **Clara terminó**, que vuelve a la conversación. Al lado está **Detener**. Si necesita tu permiso, espera y lo dice. Cerrar la aplicación sí la detiene.
 - **Usar la firma de** copia en una cuenta la firma de otra, con sus imágenes. También puedes copiar el código. Si el código no dice dónde están las imágenes, se explica.

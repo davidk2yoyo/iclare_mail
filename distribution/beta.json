@@ -1,12 +1,12 @@
 {
-  "version": "0.44.2",
-  "run": 53165127675,
-  "commit": "9ffa1bd8843d960ae72cd5d402e26eae3bd34544",
+  "version": "0.46.0",
+  "run": 53172934497,
+  "commit": "4862e2ef7067a9e55f7ee83f3bcf61109c409a5e",
   "platforms": [
     "windows",
     "linux",
     "mac"
   ],
-  "es": "Clara sigue trabajando si cambias de correo, de cuenta o abres Ajustes, avisa arriba al terminar y se puede detener. La firma de una cuenta se copia a otra con sus imágenes. Las carpetas se ven con su nombre y puedes crearlas al elegirlas. Más sitio para escribir en ventanas bajas.",
-  "en": "Clara keeps working when you change message or account or open Settings, tells you above when she finishes, and can be stopped there. Use one account's signature in another with its pictures. Folders show their own name and can be created while choosing. More room to write in low windows."
+  "es": "Pega una lista de clientes y Clara escribe un correo para cada uno, con su nombre y su empresa. Los lees, los apruebas una vez y salen uno a uno. Crea también tus propios bloques en Automatizaciones, que responden, reenvían o avisan a otra app con tu aprobación. El panel de Clara se ensancha y las imágenes van dentro del texto.",
+  "en": "Paste a list of customers and Clara writes an email for each one, with their name and company. You read them, approve once and they leave one by one. You can also create your own blocks in Automations that answer, forward or notify another app with your approval. Clara's panel can be widened and pictures go inside the text."
 }
