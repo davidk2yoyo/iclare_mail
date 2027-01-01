@@ -2,7 +2,9 @@
 
 ## Editor y firma
 
-scripts/reply-ui.mjs responde, cambia de correo al instante y abre Ajustes, y comprueba que el texto, el archivo y la hora pasan a la ventana. También cierra guardando y descartando, prueba sin ventana disponible y durante la cuenta atrás del envío.
+scripts/reply-ui.mjs responde, cambia de correo al instante y abre Ajustes, y comprueba que el texto, el archivo y la hora pasan a la ventana. También cierra guardando y descartando, prueba sin ventana disponible y durante la cuenta atrás del envío. En una ventana de 640 px de alto comprueba que la ayuda de IA deja sitio para escribir y deja pasar la rueda.
+
+scripts/signature-ui.mjs pega tres veces una firma con seis imágenes, la copia a otra cuenta por su código y con **Usar la firma de**, y comprueba que se dibujan todas. tests/folder-names.mjs comprueba los nombres de carpeta. scripts/ai-ui.mjs deja a Clara trabajando mientras abre otro correo, Ajustes y otra cuenta, vuelve desde el aviso y la detiene desde arriba.
 
 tests/rich-mail.mjs comprueba el HTML y el texto que salen con listas, citas, alineación y enlaces, que el transporte rechaza enlaces y formas que no conoce, y lo que se conserva al pegar. tests/signature.mjs comprueba la foto a cada lado, las imágenes adjuntas, los límites y que una firma antigua sale igual. scripts/editor-ui.mjs escribe un mensaje con todo, lo mira en claro, oscuro, 390 y 320 px, y compara lo visto con lo que sale. scripts/mail-042-ui.mjs sube una foto de 1600 px, la pone redonda, pega una firma copiada y trae una imagen de la web.
 

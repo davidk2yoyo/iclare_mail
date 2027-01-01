@@ -61,7 +61,7 @@ const light = async ({ page, shot, flows, button, block }) => {
     .getByRole("button", { name: "Mover a una carpeta" })
     .click();
   assert.ok(await button("Activar").isDisabled());
-  await button("Carpeta nueva").click();
+  await flows.locator(".flowPanel select").selectOption("+");
   await flows.getByLabel("Carpeta nueva").fill("Pagos");
   await button("Crear").click();
   await block("Mover a Pagos").waitFor();

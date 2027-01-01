@@ -1,3 +1,4 @@
+import { ClaraStatus } from "./MailChat";
 import { MailFilters } from "./MailFilters";
 import { Contacts } from "./AddressBook";
 import { BookUser } from "lucide-react";
@@ -127,6 +128,11 @@ function Desktop() {
     show(next);
   }
   useEffect(() => {
+    const show = () => go("inbox");
+    window.addEventListener("iclare-clara", show);
+    return () => window.removeEventListener("iclare-clara", show);
+  });
+  useEffect(() => {
     if (!page || page === "inbox") return;
     const narrow = matchMedia("(max-width: 760px)");
     const reveal = () => {
@@ -195,6 +201,7 @@ function Desktop() {
               brand
             )}
             <div className="nativeOptions">
+              <ClaraStatus tr={tr} />
               <span id="settingsNotifications" />
               <select
                 aria-label={tr("Language", "Idioma")}

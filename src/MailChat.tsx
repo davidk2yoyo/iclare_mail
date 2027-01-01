@@ -18,6 +18,9 @@ import {
   Reply,
   Send,
   Square,
+  ShieldQuestion,
+  CircleAlert,
+  X,
   Wrench,
   Undo2,
 } from "lucide-react";
@@ -67,6 +70,7 @@ import {
 } from "./mail-chat";
 import { lookNow } from "./ReadyMail";
 import "./mail-chat.css";
+import { folderLabel } from "./mail-tools";
 import { ChatHistory, type Past } from "./ChatHistory";
 import { ClaraAnswer } from "./ClaraAnswer";
 import { spoken } from "./transcript";
@@ -114,6 +118,8 @@ type Props = {
   filters?: (id: string, rule?: string) => void;
   /** Opens the AI settings. */
   settings: (part?: AiPart) => void;
+  /** False while Clara is minimized. */
+  visible?: boolean;
 };
 type Ask = {
   title: string;
@@ -154,8 +160,110 @@ type Book = {
   writes: Promise<void>;
   /** The latest conversation asked for. An earlier answer is ignored. */
   opening: number;
+  /** What Clara does now. It goes on while another window is on screen. */
+  work?: { label: string; done?: number; all?: number };
+  ask?: Ask;
+  problem?: { text: string; again?: () => void; setup?: boolean };
+  control: { current?: AbortController };
+  latest: { current: Row[] };
+  changed: { current: () => void };
+  /** Its conversation is on screen. Otherwise the result is announced. */
+  visible: boolean;
+  news?: "done" | "problem";
 };
 const conversations = new Map<string, Book>();
+const watchers = new Set<() => void>();
+const announce = () => watchers.forEach((see) => see());
+function useClaraNews() {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const see = () => redraw((n) => n + 1);
+    watchers.add(see);
+    see();
+    return () => void watchers.delete(see);
+  }, []);
+}
+function halt(book: Book) {
+  book.control.current?.abort();
+  book.ask?.answer(false);
+}
+let wanted: string | undefined;
+/** The account whose conversation was asked for from anywhere in the app. */
+export const claraWanted = () => wanted;
+export const claraShown = () => {
+  wanted = undefined;
+};
+/** Above everything: what Clara is doing, with its stop, and when she ends. */
+export function ClaraStatus({ tr: t }: { tr: Tr }) {
+  useClaraNews();
+  const busy = [...conversations].filter(([, b]) => b.work || b.ask);
+  const [id, book] =
+    busy.find(([, b]) => b.ask) ??
+    busy[0] ??
+    [...conversations].find(([, b]) => b.news) ??
+    [];
+  // The live region stays in the page, so that a change in it is read aloud.
+  return (
+    <span className="claraStatus" role="status">
+      {id && book && !(book.visible && book.ask) && (
+        <>
+          <button
+            type="button"
+            className="claraNews"
+            data-news={book.work || book.ask ? undefined : book.news}
+            title={t("Open the conversation", "Abrir la conversación")}
+            onClick={() => {
+              wanted = id;
+              book.news = undefined;
+              announce();
+              window.dispatchEvent(new Event("iclare-clara"));
+            }}
+          >
+            {book.ask ? (
+              <ShieldQuestion />
+            ) : book.work ? (
+              <LoaderCircle className="spin" />
+            ) : book.news === "done" ? (
+              <Check />
+            ) : (
+              <CircleAlert />
+            )}
+            <span>
+              {book.ask
+                ? t("Clara needs your answer", "Clara necesita tu respuesta")
+                : book.work
+                  ? t("Clara is working", "Clara está trabajando") +
+                    (busy.length > 1 ? " · " + busy.length : "")
+                  : book.news === "done"
+                    ? t("Clara finished", "Clara terminó")
+                    : t("Clara could not finish", "Clara no pudo terminar")}
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-label={
+              book.work || book.ask
+                ? t("Stop Clara", "Detener a Clara")
+                : t("Dismiss", "Quitar aviso")
+            }
+            title={
+              book.work || book.ask
+                ? t("Stop Clara", "Detener a Clara")
+                : t("Dismiss", "Quitar aviso")
+            }
+            onClick={() => {
+              if (book.work || book.ask) halt(book);
+              else book.news = undefined;
+              announce();
+            }}
+          >
+            {book.work || book.ask ? <Square /> : <X />}
+          </button>
+        </>
+      )}
+    </span>
+  );
+}
 function bookFor(id: string) {
   let book = conversations.get(id);
   if (!book) {
@@ -166,6 +274,10 @@ function bookFor(id: string) {
       loaded: false,
       writes: Promise.resolve(),
       opening: 0,
+      control: {},
+      latest: { current: [] },
+      changed: { current: () => {} },
+      visible: false,
     };
     conversations.set(id, book);
   }
@@ -182,11 +294,15 @@ export function pendingChats(id: string) {
   );
 }
 export function retainChats(ids: string[]) {
-  for (const key of conversations.keys())
-    if (!ids.includes(key)) conversations.delete(key);
+  for (const key of [...conversations.keys()])
+    if (!ids.includes(key)) clearChats(key);
 }
 export function clearChats(id: string) {
+  const book = conversations.get(id);
+  if (!book) return;
   conversations.delete(id);
+  halt(book);
+  announce();
 }
 const perRequest = 10;
 const most = 100;
@@ -276,10 +392,11 @@ export function MailChat({
   rows,
   handed,
   mailbox,
-  changed,
+  changed: onChange,
   open,
   automate,
   settings,
+  visible = true,
 }: Props) {
   const main = mailbox.id;
   const tool = scopedTool(main);
@@ -293,18 +410,37 @@ export function MailChat({
   const model = ready ? profile!.models[provider] : "";
   const free = provider === "ollamaLocal";
   const engine = ready ? names[provider] + " · " + model : "";
-  const [, redraw] = useState(0);
-  const refresh = () => redraw((n) => n + 1);
+  useClaraNews();
+  const refresh = announce;
+  const { work, ask, problem, control, latest } = book;
+  const doing = (value: Book["work"]) => {
+    book.work = value;
+    announce();
+  };
+  const setAsk = (value?: Ask) => {
+    book.ask = value;
+    announce();
+  };
+  const fail = (value: Book["problem"]) => {
+    book.problem = value;
+    announce();
+  };
+  // Work that started here ends in whatever window is open by then.
+  book.changed.current = onChange;
+  const changed = () => book.changed.current();
+  useEffect(() => {
+    book.visible = visible;
+    if (visible && book.news) {
+      book.news = undefined;
+      announce();
+    }
+    return () => {
+      book.visible = false;
+    };
+  }, [book, visible]);
   const [past, seePast] = useState(false);
   const [localOnly, warnLocal] = useState(false);
-  const [text, type] = useState(talk.input),
-    [work, doing] = useState<{ label: string; done?: number; all?: number }>(),
-    [ask, setAsk] = useState<Ask>(),
-    [problem, fail] = useState<{
-      text: string;
-      again?: () => void;
-      setup?: boolean;
-    }>();
+  const [text, type] = useState(talk.input);
   useEffect(() => {
     talk.input = text;
   }, [talk, text]);
@@ -518,21 +654,16 @@ export function MailChat({
     fail(undefined);
     refresh();
   }
-  const idle = useRef(true);
-  idle.current = !work && !ask;
-  const control = useRef<AbortController>(undefined);
-  const latest = useRef(rows);
+  const idle = {
+    get current() {
+      return !book.work && !book.ask;
+    },
+  };
   latest.current = rows;
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
-  const waiting = useRef<Ask>(undefined);
-  waiting.current = ask;
   useEffect(() => {
     input.current?.focus();
-    return () => {
-      control.current?.abort();
-      waiting.current?.answer(false);
-    };
   }, []);
   useEffect(() => {
     const log = end.current?.parentElement,
@@ -673,10 +804,13 @@ export function MailChat({
     const c = new AbortController();
     control.current = c;
     fail(undefined);
+    book.news = undefined;
     doing({ label });
+    let declined = false;
     try {
       await job(c);
     } catch (e) {
+      declined = e instanceof Stopped;
       if (!(e instanceof Stopped) && !c.signal.aborted)
         fail({
           text:
@@ -691,8 +825,13 @@ export function MailChat({
         });
     } finally {
       if (control.current === c) {
+        if (!book.visible && !c.signal.aborted && !declined)
+          book.news = book.problem ? "problem" : "done";
         doing(undefined);
-        input.current?.focus();
+        // Never takes the cursor from a message being written meanwhile.
+        const at = document.activeElement;
+        if (!at || at === document.body || at.closest("#claraDock"))
+          input.current?.focus();
       }
     }
   }
@@ -1451,7 +1590,9 @@ export function MailChat({
                 <span>
                   <b>
                     {verbs[s.do]}
-                    {["move", "folder", "filter"].includes(s.do) && s.folder}
+                    {["move", "folder", "filter"].includes(s.do) &&
+                      s.folder &&
+                      folderLabel(s.folder)}
                   </b>
                   {s.fresh && s.do !== "folder" && (
                     <em>{t("new folder", "carpeta nueva")}</em>
@@ -1733,7 +1874,9 @@ export function MailChat({
                   })}
                 </em>
               )}
-              {m.folder && m.folder !== "INBOX" && <span>{m.folder}</span>}
+              {m.folder && m.folder !== "INBOX" && (
+                <span>{folderLabel(m.folder)}</span>
+              )}
               {many && m.a.address}
             </span>
           )}

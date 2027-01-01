@@ -166,6 +166,28 @@ try {
     sent.map((m) => m.text.trim().split("\n")[0]),
     ["Ya va de camino"],
   );
+  // In a low window the AI panel leaves room to write, and the wheel passes.
+  await page.setViewportSize({ width: 1366, height: 640 });
+  await reply("Factura 2041", "Con la ayuda abierta");
+  await named(open, "Escribir con IA").click();
+  const card = open.locator(".aiCard");
+  await card.waitFor();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: "screens/reply/ia-ventana-baja.png" });
+  const letters = await open.locator(".ProseMirror").boundingBox();
+  assert.ok(letters.height >= 90, JSON.stringify(letters));
+  const reader = page.locator(".liveReader");
+  const top = () => reader.evaluate((e) => e.scrollTop);
+  await reader.evaluate((e) => (e.scrollTop = 0));
+  await card.hover();
+  const from = await top();
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(500);
+  const down = await top();
+  assert.ok(down > from, "The wheel stops over the AI panel");
+  await page.mouse.wheel(0, -200);
+  await page.waitForTimeout(500);
+  assert.ok((await top()) < down);
   assert.deepEqual(failures, []);
   console.log("Reply journey passed: nothing written is lost");
 } finally {

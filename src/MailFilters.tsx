@@ -12,7 +12,7 @@ import {
 import { request, type Account, type Status } from "./MailConnections";
 import type { Tr } from "./AiSession";
 import { Panel, FolderPicker } from "./FolderPicker";
-import type { Folder } from "./mail-tools";
+import { folderLabel, type Folder } from "./mail-tools";
 import { readMailbox, reason } from "./mail-read";
 import { Automations } from "./Automations";
 type Spec = {
@@ -330,7 +330,7 @@ function Editor({
       v.star && t("Star", "Destacar"),
       v.archive && t("Archive", "Archivar"),
       v.trash && t("Move to trash", "Enviar a papelera"),
-      v.move && t("Move to ", "Mover a ") + v.move,
+      v.move && t("Move to ", "Mover a ") + folderLabel(v.move),
       v.label?.trim() && t("Label ", "Etiqueta ") + v.label,
     ]
       .filter(Boolean)
@@ -408,7 +408,9 @@ function Editor({
                     onClick={() => void chooseFolder()}
                   >
                     <FolderInput size={16} />
-                    {edit.move || t("Move to…", "Mover a…")}
+                    {edit.move
+                      ? folderLabel(edit.move)
+                      : t("Move to…", "Mover a…")}
                   </button>
                   {edit.move && (
                     <button onClick={() => patch({ move: "" })}>×</button>
@@ -499,7 +501,8 @@ function Editor({
                 <p>{actions(edit)}</p>
                 {preview?.target && (
                   <b>
-                    {t("Destination", "Destino")} · {preview.target}
+                    {t("Destination", "Destino")} ·{" "}
+                    {folderLabel(preview.target)}
                   </b>
                 )}
                 <small>
@@ -575,7 +578,9 @@ function Editor({
                     </b>
                     <small>
                       {new Date(e.at).toLocaleString()} ·{" "}
-                      {e.folder || e.label || t("Inbox", "Entrada")}
+                      {(e.folder && folderLabel(e.folder)) ||
+                        e.label ||
+                        t("Inbox", "Entrada")}
                     </small>
                     {e.status === "done" ? (
                       <button onClick={() => run("undo", { key: e.key })}>

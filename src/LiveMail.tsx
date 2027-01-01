@@ -87,7 +87,7 @@ export type Inbox = {
 
 import { ClaraConnect } from "./ClaraConnect";
 import { ClaraTools } from "./ClaraTools";
-import { retainChats } from "./MailChat";
+import { ClaraStatus, claraShown, claraWanted, retainChats } from "./MailChat";
 type LiveProps = {
   startup?: Inbox;
   arrival?: Arrival;
@@ -111,6 +111,7 @@ type LiveProps = {
 export function LiveMail(props: LiveProps) {
   const [chosen, select] = useState(
     () =>
+      claraWanted() ??
       props.arrival?.id ??
       (props.restore ? (localStorage.getItem("mail.active") ?? "") : ""),
   );
@@ -123,6 +124,14 @@ export function LiveMail(props: LiveProps) {
   useEffect(() => {
     if (props.arrival) select(props.arrival.id);
   }, [props.arrival]);
+  useEffect(() => {
+    const show = () => {
+      const id = claraWanted();
+      if (id) select(id);
+    };
+    window.addEventListener("iclare-clara", show);
+    return () => window.removeEventListener("iclare-clara", show);
+  }, []);
   return (
     <Mailbox
       key={chosen}
@@ -1217,6 +1226,18 @@ function Mailbox({
           ?.focus({ preventScroll: true }),
       );
   };
+  const showClara = () => {
+    if (!owner || claraWanted() !== owner.id) return;
+    claraShown();
+    if (view === "home") fill(true);
+    workspace(true);
+    minimize(false);
+  };
+  useEffect(() => {
+    showClara();
+    window.addEventListener("iclare-clara", showClara);
+    return () => window.removeEventListener("iclare-clara", showClara);
+  });
   const minimizeClara = () => {
     minimize(true);
     requestAnimationFrame(() =>
@@ -1728,6 +1749,7 @@ function Mailbox({
               <span>{tr("Automations", "Automatizaciones")}</span>
             </button>
           )}
+          {restore && <ClaraStatus tr={tr} />}
           <button
             className="agentLaunch"
             aria-expanded={docked}

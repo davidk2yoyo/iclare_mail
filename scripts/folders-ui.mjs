@@ -294,11 +294,11 @@ try {
     .click();
   await studioButton("Mover a una carpeta").click();
   await studio
-    .locator("select option", { hasText: "Clientes/Norte" })
+    .locator("select option", { hasText: "Clientes › Norte" })
     .waitFor({ state: "attached" });
   await studio.locator(".flowPanel select").selectOption("Clientes/Norte");
   await studio
-    .locator(".flowBlock", { hasText: "Mover a Clientes/Norte" })
+    .locator(".flowBlock", { hasText: "Mover a Clientes › Norte" })
     .waitFor();
   await shot("finance-folder");
   await studio.getByLabel("Nombre de la automatización").fill("Solo Alex");

@@ -59,6 +59,13 @@ export async function shrink(
     bitmap.close();
   }
 }
+/** Enough detail for the size it is drawn at, also on a sharp screen. */
+export function neededWidth(tag: string) {
+  const width = Number(
+    /\bwidth\s*[=:]\s*["']?\s*(\d{1,4})(?![\d%])/i.exec(tag)?.[1],
+  );
+  return width ? Math.min(480, Math.max(48, width * 3)) : 480;
+}
 /** Points a tag to a stored picture, with the size it was meant to have. */
 export function adopt(tag: string, index: number, width: number) {
   const next = tag.replace(

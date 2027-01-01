@@ -45,6 +45,15 @@ export type Folder = {
   delimiter?: string;
   closed?: boolean;
 };
+/**
+ * The name a person gave it. Some servers keep every folder inside INBOX and
+ * put dots between them: "INBOX.Clientes.Norte" reads "Clientes › Norte".
+ */
+export function folderLabel(path: string) {
+  const inside = /^INBOX([./])(?=.)/i.exec(path);
+  const mark = inside?.[1] ?? "/";
+  return (inside ? path.slice(6) : path).split(mark).join(" › ");
+}
 export type Leaf = Folder & { label: string; depth: number };
 const order = [
   "inbox",

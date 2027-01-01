@@ -35,7 +35,6 @@
   scrollbar-width: thin;
   border-radius: 14px;
   font-size: 13px;
-  overscroll-behavior: contain;
 }
 .liveEditor .aiCard:has(.aiPreview, .transferReview, .writingProgress) {
   max-height: 44dvh;

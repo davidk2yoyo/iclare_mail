@@ -347,6 +347,12 @@ The website resolves one GitHub release for the version, notes, checksums and al
 
 `LiveMail` mounts one `AgentDesk` per mailbox, always in the same place of the tree. In the Command Center it gets `spread` and takes the space next to the folder rail. Leaving the Center only removes that flag, so the conversation and any request in progress go on beside the mail. A question reaches `MailChat` as an object that is asked once. From the Center it starts a new conversation, and while Clara is working it waits written in the box.
 
+The request in progress, its question and its error belong to the in-memory book of each account in `MailChat`, not to the component. Changing the message, the account or the page does not cancel them, and `ClaraStatus` shows them above with a stop. A change that needs approval waits for the person in any case. Disconnecting the account aborts the request and refuses the question. Closing the application ends it.
+
+## Folder names and shared signatures
+
+`folderLabel` only changes what is read on screen. Every request keeps the path of the server. Names such as `picture:0` have a meaning only inside the signature that stores them, so pasted code takes its pictures from the one account whose signature matches, and never from another by position.
+
 ## Writing, signatures and the AI permission
 
 `src/RichBody.tsx` edits runs of text. `src/mail-format.ts` turns them into HTML and a readable plain version, and `src/paste.ts` reduces copied HTML to the same runs. `src/SignatureEditor.tsx` owns the signature. Its pictures are written as `picture:N` in the code and stored apart. Web pictures are only fetched after a click, through `/api/mail/signature-pictures`, and saving waits for that decision. `server/mail/permissions.mjs` holds one permission per AI provider. `server/api.ts` checks it before quota, before budget and at each request a provider adapter makes.

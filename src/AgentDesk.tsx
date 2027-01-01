@@ -155,6 +155,7 @@ export function AgentDesk(
             handed={handed}
             automate={(text) => pass("agents", text)}
             settings={props.settings}
+            visible={!props.minimized}
           />
         ) : (
           <>
