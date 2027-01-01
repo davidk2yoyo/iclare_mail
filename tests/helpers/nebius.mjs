@@ -36,6 +36,10 @@ export const answers = {
     note: "",
     digest: "",
   }),
+  letter: JSON.stringify({
+    subject: "Feliz Navidad, {{primer nombre}}",
+    text: "Hola {{nombre}}:\n\nGracias por confiar en nosotros este año. Os deseamos felices fiestas a ti y a {{empresa}}.\n\nUn abrazo",
+  }),
   block: JSON.stringify({
     name: "Servicio al cliente",
     ways: [
@@ -91,6 +95,7 @@ const marks = [
   ["translate", "Traduce el texto"],
   ["workflow", "Dibuja una automatización"],
   ["block", "Diseña un bloque reutilizable"],
+  ["letter", "Escribe un correo modelo"],
 ];
 export const taskOf = (prompt) =>
   marks.find(([, m]) => prompt.includes(m))?.[0];

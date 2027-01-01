@@ -139,6 +139,7 @@ export const serverFiles = [
   "server/mail/pool.mjs",
   "server/mail/searches.mjs",
   "server/mail/outgoing.mjs",
+  "server/mail/letters.mjs",
   "server/mail/outbound.mjs",
   "server/mail/replies.mjs",
   "src/replies.ts",

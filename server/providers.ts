@@ -287,7 +287,7 @@ function room(brief: Brief | null, local: boolean, attempt: number) {
       ? 128
       : ["summary", "plan", "rule", "workflow", "block"].includes(brief.task)
         ? 1800
-        : ["write", "reply"].includes(brief.task)
+        : ["write", "reply", "letter"].includes(brief.task)
           ? 2048
           : brief.task === "digest"
             ? 3600
@@ -303,6 +303,7 @@ const deep = (task: string) =>
     "ask",
     "workflow",
     "block",
+    "letter",
     "agent",
     "digest",
     "chat",

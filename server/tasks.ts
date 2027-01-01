@@ -57,6 +57,7 @@ export const schemas: Record<string, object> = {
     name: text,
     ways: { type: "array", items: object({ name: text, hint: text, steps }) },
   }),
+  letter: object({ subject: text, text }),
   agent: object({
     type: {
       type: "string",
@@ -143,6 +144,21 @@ export function structured(task: string) {
       if (task === "block") {
         const block = readBlock(raw);
         return block && JSON.stringify(block);
+      }
+      if (task === "letter") {
+        const { subject, text } = raw as Record<string, unknown>;
+        if (typeof subject !== "string" || typeof text !== "string") return;
+        const title = subject.replace(/\s+/g, " ").trim(),
+          body = text.replace(/\r\n?/g, "\n").trim();
+        return title &&
+          body &&
+          title.length <= 300 &&
+          body.length <= 12000 &&
+          !/[\u0000-\u0008\u000b-\u001f\u202a-\u202e\u2066-\u2069]/.test(
+            title + body,
+          )
+          ? JSON.stringify({ subject: title, text: body })
+          : undefined;
       }
       const v = pick(raw, fields[task]);
       if (!v || Object.keys(v).length !== fields[task].length) return;

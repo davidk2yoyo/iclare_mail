@@ -192,7 +192,9 @@ export function outgoing(store, accounts, socket, retireDraft) {
     requireValid(
       ["save", "send"].includes(op) &&
         (!item || item.state === "draft") &&
-        (item || s.items.filter((i) => i.state !== "sent").length < 50),
+        (item ||
+          s.items.filter((i) => i.state !== "sent" && !i.batch === !b.batch)
+            .length < (b.batch ? 100 : 50)),
     );
     const form = b.form;
     requireValid(
@@ -209,6 +211,7 @@ export function outgoing(store, accounts, socket, retireDraft) {
       form,
       expires: Date.now() + 14 * day,
       ...(by && op === "save" ? { by, ask: b.ask === true } : {}),
+      ...(b.batch === true || item?.batch ? { batch: true } : {}),
     };
     if (item?.source || form.draftSource !== undefined) {
       const source = item?.source ?? sources.get(form.draftSource);

@@ -4,6 +4,7 @@ import { updater } from "./updates.mjs";
 import { mailFilters } from "./filters.mjs";
 import { savedSearches } from "./searches.mjs";
 import { workflows } from "./workflows.mjs";
+import { letters } from "./letters.mjs";
 import { outbound } from "./outbound.mjs";
 import { documentText } from "./pdf.mjs";
 import { chatArchive } from "./chats.mjs";
@@ -325,6 +326,7 @@ export function mailGateway(
   }, 120000);
   scheduler.unref();
   const outbox = delivery();
+  const personal = letters(sessions, accounts, () => queue);
   const queue = outgoing(sessions, accounts, socket, async (source, sender) => {
     const a = await turn(source.id);
     try {
@@ -527,7 +529,7 @@ export function mailGateway(
       !(
         Number(req.headers.get("content-length")) > 0 &&
         Number(req.headers.get("content-length")) <=
-          (u.pathname === "/api/mail/outgoing"
+          (["/api/mail/outgoing", "/api/mail/letters"].includes(u.pathname)
             ? 18000000
             : u.pathname === "/api/mail/replies"
               ? 200000
@@ -586,6 +588,8 @@ export function mailGateway(
         }),
       );
     }
+    if (u.pathname === "/api/mail/letters" && manual)
+      return result(personal.run(b));
     if (u.pathname === "/api/mail/mcp" && manual) return result(mcp.admin(b));
     if (u.pathname === "/api/mail/links" && manual)
       return result(await links.admin(b));
@@ -754,6 +758,7 @@ export function mailGateway(
       agents.delete(b.id);
       tools.drop(b.id);
       queue.drop(b.id);
+      personal.drop(b.id);
       cache.drop("agent:" + b.id);
       cache.drop(b.id);
       sessions.forget(b.id);

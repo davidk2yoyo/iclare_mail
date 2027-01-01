@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { LetterStart } from "./Letters";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -34,6 +35,7 @@ type Props = {
   filters?: (id: string, rule?: string) => void;
   /** The message on screen, and the rest of its conversation. */
   current?: Opened;
+  letters?: (start: LetterStart) => void;
   /** Opens the AI settings, the only place where they are changed. */
   settings: (part?: AiPart) => void;
 };
@@ -186,6 +188,7 @@ export function AgentDesk(
             handed={handed}
             automate={(text) => pass("agents", text)}
             settings={props.settings}
+            letters={props.letters}
             visible={!props.minimized}
           />
         ) : (

@@ -1346,11 +1346,13 @@ export function Commands({
   find,
   tr,
   compose,
+  letters,
   act,
 }: {
   tr: Tr;
   find?: () => void;
   compose: () => void;
+  letters?: () => void;
   act: (what: "move" | "archive" | "trash" | "read" | "star" | "reply") => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -1371,6 +1373,15 @@ export function Commands({
     [tr("Delete", "Eliminar"), "DELETE", () => act("trash")],
     [tr("Read or unread", "Leído o no leído"), "U", () => act("read")],
     [tr("Star", "Destacar"), "S", () => act("star")],
+    ...(letters
+      ? ([
+          [
+            tr("Personalised messages", "Mensajes personalizados"),
+            "P",
+            letters,
+          ],
+        ] as [string, string, () => void][])
+      : []),
   ];
   function step(n: number) {
     const items = Array.from(

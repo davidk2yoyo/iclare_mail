@@ -1,3 +1,6 @@
+import { Users } from "lucide-react";
+import { readPeople } from "./people";
+import type { LetterStart } from "./Letters";
 import { SignaturePreview } from "./SignaturePreview";
 import type { SignatureStyle } from "./signature";
 import { WindowFrame, framed } from "./WindowFrame";
@@ -81,6 +84,7 @@ export function LiveComposer({
   detached = false,
   native = detached,
   popout,
+  many,
   hold,
 }: {
   initial: Draft;
@@ -91,6 +95,8 @@ export function LiveComposer({
   detached?: boolean;
   native?: boolean;
   popout?: () => void;
+  /** Turns this message into one for each person of a list. */
+  many?: (start: LetterStart) => void;
   hold?: (v: Held) => void;
   close: (status?: string) => void;
 }) {
@@ -601,7 +607,28 @@ export function LiveComposer({
           )}
         </form>
         {native && !readOnly && !preview && !out.at && (
-          <div inert={busy || closing}>{out.tools}</div>
+          <div inert={busy || closing}>
+            {out.tools(
+              many && !form.attachments?.length && (
+                <button
+                  type="button"
+                  className="sendMany"
+                  onClick={() => {
+                    void out.discard();
+                    many({
+                      subject: form.subject,
+                      text: form.text,
+                      lines: form.lines,
+                      people: readPeople(form.to),
+                    });
+                  }}
+                >
+                  <Users size={15} />
+                  {tr("One for each person", "Uno para cada persona")}
+                </button>
+              ),
+            )}
+          </div>
         )}
         {closing && (
           <div

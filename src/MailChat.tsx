@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { LetterStart } from "./Letters";
+import { readPeople, withoutPeople } from "./people";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   History,
@@ -120,6 +122,8 @@ type Props = {
   filters?: (id: string, rule?: string) => void;
   /** Opens the AI settings. */
   settings: (part?: AiPart) => void;
+  /** A pasted list of people, and what to tell them. */
+  letters?: (start: LetterStart) => void;
   /** False while Clara is minimized. */
   visible?: boolean;
 };
@@ -401,6 +405,7 @@ export function MailChat({
   open,
   automate,
   settings,
+  letters,
   visible = true,
 }: Props) {
   const main = mailbox.id;
@@ -1931,7 +1936,20 @@ export function MailChat({
   }
   async function send(value: string) {
     const said = value.trim().slice(0, 2000);
-    if (!said || !ready || work) return;
+    if (!said || work) return;
+    // A list of people stays here. Only the request goes to the AI, later.
+    const people = letters ? readPeople(value) : [];
+    if (
+      people.length > 1 &&
+      !/^\W*(busca|encuentra|mu[eé]stra|qu[eé]|cu[aá]|resum|mueve|archiva|borra|elimina|find|search|show|what|which|move|archive|delete)/i.test(
+        said,
+      )
+    ) {
+      type("");
+      letters!({ people, ask: withoutPeople(value).slice(0, 2000) });
+      return;
+    }
+    if (!ready) return;
     if (
       /^(cada (vez|d[ií]a|semana|lunes|martes|mi[eé]rcoles|jueves|viernes)|cuando (llegue|reciba|me)|siempre que|every (time|day|week|friday)|whenever|when (a|an|i|new) )/i.test(
         said,
@@ -2512,7 +2530,7 @@ export function MailChat({
           <textarea
             ref={input}
             rows={1}
-            maxLength={2000}
+            maxLength={letters ? 12000 : 2000}
             value={text}
             aria-label={t("Message", "Mensaje")}
             placeholder={t("Ask Clara for something", "Pídele algo a Clara")}

@@ -1,5 +1,15 @@
 # iClare Mail
 
+## 0.46.0 · En preparación
+
+- **Mensajes personalizados**: pega en Clara una lista de clientes y dile qué quieres contarles, o usa **Uno para cada persona** al redactar. También lee Excel y CSV y los grupos de tus contactos. Clara escribe el modelo y cada persona recibe su propio correo, con su nombre y su empresa. Tu lista no se envía a la IA.
+- Si a alguien le falta el nombre o la empresa, se señala y tú decides qué poner. Nada se inventa.
+- Lees los mensajes finales uno por uno y los apruebas todos una sola vez, para ahora o para una fecha. Hasta 50 personas por envío. Salen separados, uno cada 20 segundos, sin repetir a nadie. Puedes detener los que faltan, seguir después y guardar el mensaje con su lista para otra ocasión.
+- El panel de Clara se ensancha arrastrando su borde o con un botón, y recuerda el tamaño.
+- Al preguntar a Clara, ves de qué correo habla. Puedes incluir toda la conversación o quitarlo.
+- Las imágenes van dentro del texto: insértalas, pégalas o arrástralas, y elige pequeña, mediana o grande.
+- Al crear una regla desde Clara puedes incluir los correos de otras carpetas, y deshacer devuelve todos los que movió.
+
 ## 0.45.0 · En preparación
 
 - **Mis bloques**, en Automatizaciones: crea un bloque con tu nombre, tu icono y tus palabras. Dices qué debe distinguir Clara, qué resultados hay y qué se hace en cada uno. Hay cinco ejemplos para adaptar: Servicio al cliente, Soporte técnico, Emergencia, Ventas y Avisar a otra app. Se guardan para todas tus cuentas y se prueban con un correo sin enviar nada.
