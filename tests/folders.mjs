@@ -124,6 +124,41 @@ const standard = () => ({
   "Clientes/Norte": { messages: letters(130) },
 });
 
+test("Forward includes the original PDF only on request, never blind recipients or a draft binding", async (t) => {
+  const folders = standard();
+  const invoice = {
+    subject: "Factura 2041",
+    attachment: true,
+    bcc: "private@example.test",
+    pdf: "%PDF-fictional",
+  };
+  folders.INBOX.messages = letters(1, invoice);
+  folders.Archivo.messages = letters(1, invoice);
+  const s = await setup(t, { folders });
+  const { epoch } = await s.inbox();
+  const ask = { id: s.id, epoch, message: "1", kind: "forward" };
+  const expected = {
+    attachments: [
+      { name: "detail.pdf", data: Buffer.from(invoice.pdf).toString("base64") },
+    ],
+  };
+  const body = await s.call("open", { id: s.id, epoch, message: "1" });
+  assert.equal(body.files[0].name, "detail.pdf");
+  assert.equal(body.attachments, undefined);
+  await assert.rejects(s.call("file", { ...ask, epoch: "stale" }));
+  await assert.rejects(s.call("file", { ...ask, part: "1" }));
+  assert.deepEqual(await s.call("file", ask), expected);
+  const page = await s.folder({ kind: "view", folder: "Archivo" });
+  const request = {
+    ...ask,
+    folder: "Archivo",
+    view: page.view,
+    epoch: page.epoch,
+  };
+  await assert.rejects(s.folder({ ...request, view: "wrong" }));
+  assert.deepEqual(await s.folder(request), expected);
+});
+
 async function resumeDraft(t, submit) {
   const folders = standard();
   folders.Borradores = {

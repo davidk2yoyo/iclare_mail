@@ -368,7 +368,7 @@ export async function folderOperation(client, op) {
   if (op.kind === "marks") return folderMarks(client, op.paths);
   if (["create", "rename", "remove"].includes(op.kind))
     return manageFolder(client, op);
-  if (op.kind === "body" || op.kind === "resume")
+  if (["body", "resume", "forward"].includes(op.kind))
     return (await import("./content.mjs")).imapContent(client, op);
   const write = ["edit", "seen", "empty"].includes(op.kind);
   const box = await client.mailboxOpen(op.folder, { readOnly: !write });
@@ -801,9 +801,11 @@ export function folderService(socket, cache, history, copy) {
         throw Error("invalid");
       return call({ kind, folder, epoch: b.epoch, upto: page.newest });
     }
-    if (kind === "resume") {
+    if (kind === "resume" || kind === "forward") {
       check(
-        current?.role === "drafts" && page.rows.some((m) => m.id === b.message),
+        (kind === "forward" || current?.role === "drafts") &&
+          b.part === undefined &&
+          page.rows.some((m) => m.id === b.message),
       );
       return call({ kind, folder, message: b.message, epoch: b.epoch });
     }

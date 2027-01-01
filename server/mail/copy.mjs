@@ -451,7 +451,8 @@ export function mailCopy({ settings, accounts, socket, enabled, automatic }) {
             op.change === "star" ? 0 : UNREAD,
           );
         soon(id, 1500);
-      } else if (op.message && !op.part) keep(id, "INBOX", op, r);
+      } else if (op.message && !op.part && op.kind !== "forward")
+        keep(id, "INBOX", op, r);
       return;
     }
     switch (op.kind) {

@@ -166,18 +166,23 @@ export async function imapServer({
         /BODY(?:\.PEEK)?\[([^\]]*)\](<[\d.]+>)?/gi,
       )) {
         const value =
-          m.eml && part === "2.MIME"
-            ? "Content-Type: application/octet-stream\r\n\r\n"
-            : m.eml && part === "2"
-              ? m.eml
-              : /HEADER/i.test(part)
-                ? (m.references ? "References: " + m.references + "\r\n" : "") +
-                  "\r\n"
-                : /MIME/i.test(part)
-                  ? "Content-Type: text/plain; charset=utf-8\r\n\r\n"
-                  : range && !range.startsWith("<0")
-                    ? ""
-                    : m.body;
+          m.pdf && part === "2.MIME"
+            ? "Content-Type: application/pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+            : m.pdf && part === "2"
+              ? Buffer.from(m.pdf).toString("base64")
+              : m.eml && part === "2.MIME"
+                ? "Content-Type: application/octet-stream\r\n\r\n"
+                : m.eml && part === "2"
+                  ? m.eml
+                  : /HEADER/i.test(part)
+                    ? (m.references
+                        ? "References: " + m.references + "\r\n"
+                        : "") + "\r\n"
+                    : /MIME/i.test(part)
+                      ? "Content-Type: text/plain; charset=utf-8\r\n\r\n"
+                      : range && !range.startsWith("<0")
+                        ? ""
+                        : m.body;
         out.push(
           "BODY[" +
             part +

@@ -951,7 +951,10 @@ export function mailGateway(
         )
           throw Error("changed");
         const op = { epoch: snap.epoch, message: b.message };
-        if (route === "/api/mail/file") {
+        if (route === "/api/mail/file" && manual && b.kind === "forward") {
+          if (b.part !== undefined) throw Error("invalid");
+          op.kind = "forward";
+        } else if (route === "/api/mail/file") {
           if (typeof b.part !== "string" || !b.part || b.part.length > 1500)
             throw Error("invalid");
           op.part = b.part;
