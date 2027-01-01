@@ -162,6 +162,66 @@
   .nativeMail .liveMail .livePanes:not(.withRail):not(.focusReader) {
     grid-template-columns: var(--list) minmax(0, 1fr);
   }
+  .nativeMail
+    .liveMail
+    .hasClara
+    .livePanes.withRail:not(.focusReader):not(.claraSingle) {
+    grid-template-columns:
+      clamp(184px, 12.5vw, 210px) clamp(268px, 19vw, 308px) minmax(0, 1fr);
+  }
+  .nativeMail
+    .liveMail
+    .hasClara
+    .livePanes:not(.withRail):not(.focusReader):not(.claraSingle) {
+    grid-template-columns: clamp(265px, 21vw, 310px) minmax(0, 1fr);
+  }
+}
+@media (min-width: 1140px) and (max-width: 1359px) {
+  .nativeMail
+    .liveMail
+    .hasClara
+    .livePanes:not(.withRail):not(.focusReader):not(.claraSingle) {
+    grid-template-columns: clamp(248px, 22vw, 285px) minmax(0, 1fr);
+  }
+  .nativeMail .hasClara .liveMail .messageLine .mailRow,
+  .nativeMail .liveMail .hasClara .messageLine .mailRow {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    padding: 8px;
+  }
+  .nativeMail .liveMail .hasClara .mailRow .avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 1599px) {
+  .nativeMail .liveMail:has(.hasClara) .liveBar .openCommands :is(span, kbd) {
+    display: none;
+  }
+  .nativeMail .liveMail:has(.hasClara) .liveBar .accountPicker {
+    max-width: 210px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1139px) {
+  .nativeMail .liveMail .hasClara .livePanes.claraSingle {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .nativeMail .liveMail.liveReading .hasClara .livePanes.claraSingle .liveIndex,
+  .nativeMail
+    .liveMail:not(.liveReading)
+    .hasClara
+    .livePanes.claraSingle
+    .liveReader {
+    display: none;
+  }
+  .nativeMail
+    .liveMail.liveReading
+    .hasClara
+    .livePanes.claraSingle
+    .liveBack {
+    display: inline-flex;
+  }
 }
 .nativeMail .liveIndex .searchHead {
   padding: 10px 10px 6px;
@@ -406,6 +466,13 @@
 .nativeMail .liveReader {
   container: reader / inline-size;
   background: var(--solid);
+}
+.nativeMail .liveReader .liveBack {
+  color: var(--accent);
+  font-weight: 600;
+}
+.nativeMail .liveReader .liveBack svg {
+  transform: rotate(180deg);
 }
 .nativeMail .liveReader .readerCommands {
   flex-wrap: nowrap;
