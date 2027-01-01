@@ -1,6 +1,10 @@
 # iClare Mail · Estado del producto y prioridades
 
-## 0.44.0 · Beta pública
+## 0.44.1 · Beta pública
+
+Una respuesta abierta pasa a su propia ventana al cambiar de correo, de cuenta o a Ajustes. Durante la beta, comprobarlo en la aplicación instalada en cada sistema.
+
+## 0.44.0 · Beta anterior
 
 Correo más rápido, bandeja y lectura más claras, editor y firmas completos, historial de Clara sin límite y conversación a toda la ventana en el Centro de comandos. Durante la beta, comprobar con cuentas reales autorizadas el reenvío con adjuntos, la continuación de borradores del servidor y la firma con foto en otros lectores de correo.
 
