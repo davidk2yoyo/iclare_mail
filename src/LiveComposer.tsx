@@ -1,9 +1,17 @@
+import { Users } from "lucide-react";
+import { readPeople } from "./people";
+import type { LetterStart } from "./Letters";
 import { SignaturePreview } from "./SignaturePreview";
 import type { SignatureStyle } from "./signature";
 import { WindowFrame, framed } from "./WindowFrame";
 import { useOutbox } from "./LiveOutbox";
 import { ExternalLink } from "lucide-react";
-import { WritingArea, type Writing, type TextRange } from "./RichBody";
+import {
+  onlyPictures,
+  WritingArea,
+  type Writing,
+  type TextRange,
+} from "./RichBody";
 import { MessageBody } from "./MessageBody";
 import type { Run } from "./core";
 import { PenLine, ChevronDown, ChevronUp } from "lucide-react";
@@ -76,6 +84,7 @@ export function LiveComposer({
   detached = false,
   native = detached,
   popout,
+  many,
   hold,
 }: {
   initial: Draft;
@@ -86,6 +95,8 @@ export function LiveComposer({
   detached?: boolean;
   native?: boolean;
   popout?: () => void;
+  /** Turns this message into one for each person of a list. */
+  many?: (start: LetterStart) => void;
   hold?: (v: Held) => void;
   close: (status?: string) => void;
 }) {
@@ -138,6 +149,17 @@ export function LiveComposer({
       save: out.saveNow,
     });
   });
+  /** Pictures left on the text go inside it. Anything else is attached. */
+  function bring(files: FileList, target: EventTarget) {
+    if (
+      writer.current &&
+      onlyPictures(files) &&
+      target instanceof Element &&
+      target.closest(".writing")
+    )
+      void writer.current.picture([...files]);
+    else void out.attach(files);
+  }
   const allowedAccounts = form.draftSource
     ? accounts.filter(
         (a) =>
@@ -165,6 +187,15 @@ export function LiveComposer({
     window.addEventListener("iclare-close", cancel);
     return () => window.removeEventListener("iclare-close", cancel);
   });
+  /** Closing the window first would leave the draft behind. */
+  async function discard() {
+    lock(true);
+    await Promise.race([
+      out.discard(),
+      new Promise((done) => setTimeout(done, 5000)),
+    ]);
+    close();
+  }
   function cancel() {
     if (busy) return;
     if (closing) {
@@ -177,18 +208,15 @@ export function LiveComposer({
     }
     const same = JSON.stringify(form) === JSON.stringify(initial);
     if (blocked || (same && (initial.stored || !initial.written))) {
-      if (blocked || !initial.stored) void out.discard();
-      close();
+      if (blocked || !initial.stored) void discard();
+      else close();
       return;
     }
     if (native) {
       askClose(true);
       return;
     }
-    if (confirm(tr("Discard changes?", "¿Descartar cambios?"))) {
-      void out.discard();
-      close();
-    }
+    if (confirm(tr("Discard changes?", "¿Descartar cambios?"))) void discard();
   }
   async function submit() {
     if (busy || blocked || dictating) return;
@@ -200,7 +228,11 @@ export function LiveComposer({
         return;
       }
       if (!preview) {
-        if (!form.text.trim() || form.text.length > 32000) {
+        if (
+          (!form.text.trim() &&
+            !form.lines?.some((l) => l.some((r) => r.image))) ||
+          form.text.length > 32000
+        ) {
           fail(
             tr(
               "Write a message of up to 32,000 characters.",
@@ -328,14 +360,14 @@ export function LiveComposer({
         if (native && e.dataTransfer.files.length) {
           e.preventDefault();
           e.stopPropagation();
-          void out.attach(e.dataTransfer.files);
+          bring(e.dataTransfer.files, e.target);
         }
       }}
       onPasteCapture={(e) => {
         if (native && e.clipboardData.files.length) {
           e.preventDefault();
           e.stopPropagation();
-          void out.attach(e.clipboardData.files);
+          bring(e.clipboardData.files, e.target);
         }
       }}
       className={
@@ -581,7 +613,28 @@ export function LiveComposer({
           )}
         </form>
         {native && !readOnly && !preview && !out.at && (
-          <div inert={busy || closing}>{out.tools}</div>
+          <div inert={busy || closing}>
+            {out.tools(
+              many && !form.attachments?.length && (
+                <button
+                  type="button"
+                  className="sendMany"
+                  onClick={() => {
+                    void out.discard();
+                    many({
+                      subject: form.subject,
+                      text: form.text,
+                      lines: form.lines,
+                      people: readPeople(form.to),
+                    });
+                  }}
+                >
+                  <Users size={15} />
+                  {tr("One for each person", "Uno para cada persona")}
+                </button>
+              ),
+            )}
+          </div>
         )}
         {closing && (
           <div
@@ -613,10 +666,7 @@ export function LiveComposer({
                 type="button"
                 className="danger"
                 disabled={busy}
-                onClick={() => {
-                  void out.discard();
-                  close();
-                }}
+                onClick={() => void discard()}
               >
                 {tr("Discard", "Descartar")}
               </button>

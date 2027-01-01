@@ -334,7 +334,7 @@ try {
   await button("Clara").click();
   const dock = page.locator("#claraDock");
   await dock.getByRole("button", { name: "Automatizaciones" }).click();
-  await dock.locator(".flowIdeas button").first().click();
+  await dock.locator(".flowIdeas:not(.blockList) button").first().click();
   await button("Probar con un correo").click();
   await button("Probar").click();
   await dock.locator(".flowResult").waitFor();

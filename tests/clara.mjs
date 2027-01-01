@@ -236,6 +236,20 @@ test("Marks, folders, filters and drafts work and nothing is sent", async (t) =>
   });
   assert.equal(filter.applied, 2);
   assert.equal(s.subjects("Luz").length, 2);
+  // Everything the rule moved returns at once, and the rule leaves it there.
+  assert.equal(filter.can_undo, true);
+  const back = await s.tool("undo_action", { action: filter.action });
+  assert.equal(back.undone, 2);
+  assert.equal(s.subjects("Luz").length, 0);
+  await s.call("sync", { id: s.id });
+  assert.equal(s.subjects("Luz").length, 0);
+  const { messages: returned } = await s.tool("search_mail", {
+    from: "luz@example.test",
+  });
+  await s.tool("move_mail", {
+    ids: returned.map((m) => m.id),
+    folder: "Luz",
+  });
   await assert.rejects(s.tool("delete_folder", { folder: "Luz" }), /not empty/);
   assert.equal((await s.tool("list_filters")).filters.length, 1);
   await s.tool("delete_filter", { filter: filter.filter });

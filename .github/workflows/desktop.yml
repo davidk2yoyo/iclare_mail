@@ -14,6 +14,7 @@ jobs:
       matrix:
         os: [ubuntu-22.04, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
+    # GitHub cancels a system that waits too long for a machine. Push again.
     timeout-minutes: 40
     defaults:
       run:
@@ -36,7 +37,7 @@ jobs:
         run: |
           export CHROME="$(command -v google-chrome)"
           # The reason of a failure appears in the summary of the run.
-          for journey in desktop-updates desktop-restore desktop-offline desktop-eml reader-review mail-html mail-042-ui editor-ui reply-ui signature-ui desktop-mail folders-ui flow-ui copy-ui speed-ui ai-ui tools-ui; do
+          for journey in desktop-updates desktop-restore desktop-offline desktop-eml reader-review mail-html mail-042-ui editor-ui reply-ui signature-ui desktop-mail folders-ui flow-ui blocks-ui clara-ui letters-ui copy-ui speed-ui ai-ui tools-ui; do
             node scripts/$journey.mjs 2>&1 | tee journey.log || {
               echo "::error title=$journey::$(grep -v '^ *$' journey.log | tail -n 25 | cut -c1-200 | tr '\n' '|')"
               exit 1

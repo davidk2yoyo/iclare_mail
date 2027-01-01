@@ -64,6 +64,20 @@ This coordination applies to automatic local filter sync. A manually approved re
 
 `src/Flows.tsx` holds the list, the proposals and the activity. `src/FlowEditor.tsx` draws and edits. `src/flow-ideas.ts` has the templates, the sentence of each flow and the reading of a request without a model. A model proposal is read tolerantly by `readProposal` and never activates anything.
 
+## Desktop 0.45 · Own blocks and steps that send
+
+A `Choice` is a step with a name, a prompt and up to six results, each with its own list of steps. Like a question, it is the last item of its list. `workflows.mjs` turns every result into a numbered question of the single reading of the message, so a block costs one request. The model answers with numbers only. The library lives in the `blocks` feature of every account, joined by identifier, so disconnecting an account does not lose it. `src/Blocks.tsx` holds the maker, the library and the approval.
+
+`send`, `forward`, `mail` and `hook` leave the computer. `outgoing(flow)` lists them exactly. Creating, updating or switching on an automation that acts alone must repeat that list, as an approval of one message does. `server/mail/outbound.mjs` composes them from the plan and the headers, and hands mail to the same outgoing queue as the composer, with an identifier derived from account, event and step so that a repeat is the same message. A hook is one POST with no redirects. An answer that never came stays uncertain and is not repeated.
+
+## Desktop 0.46 · One message for each person
+
+`src/people.ts` reads a pasted list, CSV or the first sheet of an .xlsx without a spreadsheet library: it opens the ZIP, inflates only the sheet and its shared words, and never runs formulas. It also fills `{{fields}}`. What a list says is text and cannot add fields or formatting. `src/Letters.tsx` holds the list, the model and the review. The model provider receives the request and the names of the columns, never the rows.
+
+`server/mail/letters.mjs` takes the final messages with one approval that must repeat their number. It composes every one before recording any, records the batch before queueing it, and derives each message identifier from the batch and the address, so a repeated request is the same batch. The messages go through the outgoing queue of the composer, 20 seconds apart, marked `batch` so that they do not use the room of personal drafts. Late messages return to Drafts and continue only after another approval.
+
+Pictures inside the text are runs with `image` and `width`. `delivery.mjs` checks the bytes again and attaches them by content identifier.
+
 ## Desktop 0.28–0.32 · Per-mailbox workspace
 
 `LiveMail` selects one receiving identity from the gateway. The local preference stores an opaque identity or an explicit unified selection. Switching remounts the mailbox so folder state, reading buffers, queued replies and the Clara dock cannot be reused by the next account. The all-mail view has no agent authority. The same profile can still synchronize several accounts in the background. The desktop account picker is a context selector within an authenticated device, not an authorization boundary between different people.

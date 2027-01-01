@@ -42,7 +42,7 @@ const light = async ({ page, shot, flows, button, block }) => {
   await shot("01-inicio");
   assert.equal(await rail.getByText("Agentes", { exact: true }).count(), 0);
   await rail.getByText("Automatizaciones", { exact: true }).click();
-  await flows.locator(".flowIdeas").waitFor();
+  await flows.locator(".flowIdeas:not(.blockList)").waitFor();
   await shot("02-vacia");
   // An idea opens as a drawing. Every block is changed with buttons.
   await button(/Que no se me pase una factura/).click();

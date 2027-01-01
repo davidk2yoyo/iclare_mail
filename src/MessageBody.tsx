@@ -4,11 +4,20 @@ import { Paperclip, X } from "lucide-react";
 import { IconButton } from "./ui";
 import type { Content, LocalFile } from "./core";
 import type { Run } from "./core";
+import { pictureUrl } from "./signature-pictures";
 type Tr = (a: string, b: string) => string;
 function Line({ line }: { line: Run[] }) {
-  if (!line.some((run) => run.text)) return <br />;
+  if (!line.some((run) => run.text || run.image)) return <br />;
   return line.map((run, j) =>
-    run.link ? (
+    run.image ? (
+      <img
+        key={j}
+        className="bodyPicture"
+        src={pictureUrl(run.image)}
+        width={run.width}
+        alt=""
+      />
+    ) : run.link ? (
       <a key={j} href={run.link} target="_blank" rel="noreferrer">
         <span style={runStyle(run)}>{run.text}</span>
       </a>

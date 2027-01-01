@@ -8,8 +8,10 @@ import { mailGateway } from "../server/mail/gateway.mjs";
 import { imapWork } from "../server/mail/readers.mjs";
 import { connectionPool } from "../server/mail/pool.mjs";
 import { imapServer } from "../tests/helpers/imap.mjs";
-import { gateway } from "../tests/helpers/gateway.mjs";
-import { aiRequest } from "../server/api.ts";
+import { fake, gateway } from "../tests/helpers/gateway.mjs";
+import { nebius } from "../tests/helpers/nebius.mjs";
+import { defaults } from "../src/ai-contract.ts";
+import { aiRequest, automationAi } from "../server/api.ts";
 import { scene } from "./web-scene.mjs";
 
 const day = 86400000,
@@ -185,11 +187,44 @@ const socket = async (a, previous, op, size) => {
         (client) => imapWork(client, previous, op, size),
       );
 };
+// A journey that needs Clara asks for a fictional model.
+const model = process.env.STAGE_AI ? nebius((...a) => ai.script(...a)) : null;
+export const ai = { script: () => ({}) };
+const { env, api, send: silent } = gateway();
+const send = model?.send ?? silent;
 export const app = mailGateway(
   { ICLARE_DESKTOP: "1", ICLARE_MAIL_COPY: "1" },
   undefined,
   socket,
+  undefined,
+  model
+    ? {
+        ...automationAi(env, "native", send),
+        guard: (allowed) => (env.allowed = allowed),
+      }
+    : undefined,
 );
+if (model) {
+  const first = await (
+    await api("profile", undefined, undefined, "native")
+  ).json();
+  const r = await api(
+    "save",
+    first,
+    {
+      id: "nebius",
+      key: fake,
+      prefs: {
+        ...defaults,
+        writer: "nebius",
+        daily: 100,
+        models: { ...defaults.models, nebius: "fiction/thinker" },
+      },
+    },
+    "native",
+  );
+  assert.ok(r.ok, await r.text());
+}
 export const origin = "http://127.0.0.1:4198";
 /** The same request the window makes. */
 export async function ask(route, value) {
@@ -224,7 +259,6 @@ function connect(kind, address) {
 }
 for (const a of Object.keys(servers)) await connect("imap", a);
 await connect("smtp", "alex@example.test");
-const { env, send } = gateway();
 // The desktop app uses WebKit on Mac and Linux.
 const browser =
   process.env.BROWSER === "webkit"

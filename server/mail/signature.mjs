@@ -14,7 +14,7 @@ import {
 const valid = (ok) => {
   if (!ok) throw Error("invalid");
 };
-function checkPicture(data, limit) {
+export function checkPicture(data, limit, side = 1200) {
   valid(
     typeof data === "string" &&
       data.length <= limit &&
@@ -29,7 +29,7 @@ function checkPicture(data, limit) {
         bytes.toString("ascii", 12, 16) === "IHDR",
     );
     for (const at of [16, 20])
-      valid(bytes.readUInt32BE(at) > 0 && bytes.readUInt32BE(at) <= 1200);
+      valid(bytes.readUInt32BE(at) > 0 && bytes.readUInt32BE(at) <= side);
   } else valid(bytes.subarray(0, 3).toString("hex") === "ffd8ff");
 }
 export function saveSignature(input) {
@@ -84,7 +84,8 @@ export function addSignature(draft, style) {
     });
     return "cid:" + cid;
   });
-  if (attached.size) draft.attachments = [...attached.values()];
+  if (attached.size)
+    draft.attachments = [...(draft.attachments ?? []), ...attached.values()];
   draft.html += '<div style="margin-top:18px">' + block + "</div>";
   return draft;
 }

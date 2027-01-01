@@ -132,7 +132,7 @@ test("A stream without the final mark and JSON inside a sentence are understood"
   assert.equal((await write({ task: "workflow" })).text, answers.workflow);
   assert.equal(calls.length, 2);
   const evil = await connect(() => ({
-    text: '{"when":"arrival","look":"either","words":[],"steps":[{"do":"send"}]}',
+    text: '{"when":"arrival","look":"either","words":[],"steps":[{"do":"delete"}]}',
   }));
   assert.ok((await evil.write({ task: "workflow" })).error);
 });
@@ -166,7 +166,8 @@ async function agent(script, options = {}) {
     writes = 0;
   const engine = workflows(
     {
-      feature: () => structuredClone(state),
+      feature: (name) =>
+        name === "blocks" ? undefined : structuredClone(state),
       writeFeature: (_, key, v) => (state = structuredClone(v)),
     },
     new Map([[id, a]]),

@@ -27,18 +27,24 @@ import type { AiPart } from "./AiCenter";
 import {
   acts,
   blocks,
+  checked,
   drawn,
   everyone,
-  fresh,
-  isFork,
+  insert,
+  isAct,
+  isChoice,
+  leaves,
+  outgoing,
+  renumber,
   needsAi,
   reaches,
   readProposal,
   troubles,
   usesAi,
   writes,
+  type Choice,
   type Flow,
-  type Step,
+  type Spot,
 } from "./flow";
 import { guess, ideas, named, sentence } from "./flow-ideas";
 import { FlowEditor, StepIcon, WhenIcon } from "./FlowEditor";
@@ -48,6 +54,7 @@ import {
   FlowTrail,
   type FlowEvent,
 } from "./FlowTrail";
+import { BlockMaker, MyBlocks, SendReview, testBlock } from "./Blocks";
 import "./desk.css";
 import "./flow.css";
 
@@ -61,6 +68,10 @@ type View = {
   events: FlowEvent[];
   paused: boolean;
   full?: boolean;
+  /** The person's own blocks, the same in all their accounts. */
+  blocks?: Choice[];
+  /** This account can send. */
+  sender?: boolean;
 };
 type Props = {
   tr: Tr;
@@ -86,13 +97,6 @@ type Props = {
 const today = (e: FlowEvent) =>
   !!e.created &&
   new Date(e.created).toDateString() === new Date().toDateString();
-/** New block numbers, so that a copy is an automation of its own. */
-const renumber = (list: Step[]): Step[] =>
-  list.map((s) =>
-    isFork(s)
-      ? { ...s, id: fresh(), yes: renumber(s.yes), no: renumber(s.no) }
-      : { ...s, id: fresh() },
-  );
 
 /** Everything that happens by itself in one mailbox, in one place. */
 export function Studio({
@@ -123,7 +127,9 @@ export function Studio({
     [uid, pick] = useState(""),
     [preview, display] = useState<FlowEvent>(),
     [aiOn, allowAi] = useState(true),
-    [daily, cap] = useState(20);
+    [daily, cap] = useState(20),
+    [making, make] = useState<{ block?: Choice; spot?: Spot }>(),
+    [review, ask4] = useState<{ plan: Flow; go: (sends: number) => void }>();
   const { profile, invoke } = useAi();
   const chosen = profile?.routes?.automation ?? profile?.writer;
   const provider = isProvider(chosen) ? chosen : undefined;
@@ -164,7 +170,14 @@ export function Studio({
   const must = all.some(needsAi),
     helps = all.some(usesAi);
   const withAi = !!provider && helps && (aiOn || must);
-  const problems = plan ? troubles(plan, !!provider) : [];
+  const sender = view.sender !== false;
+  const problems = plan ? troubles(plan, !!provider, sender) : [];
+  const out = !!plan && acts(plan.flow).some((s) => leaves(s.do));
+  const chooses = all.some(isChoice);
+  useEffect(() => {
+    // A block reads every message. Twenty a day would leave many unread.
+    if (chooses) cap((n) => (n === 20 ? 100 : n));
+  }, [chooses]);
   const acting = !!plan && acts(plan.flow).some((s) => writes(s.do));
   const empty = !!plan && !acts(plan.flow).length;
   const blocked = empty || problems.length > 0 || gone.length > 0;
@@ -238,7 +251,7 @@ export function Studio({
           ),
         );
       allowAi(true);
-      edit(drawn(p, es));
+      edit(drawn(p, es, text));
       wonder(p.missing);
     } catch (e) {
       say(errorText(e, t));
@@ -246,7 +259,27 @@ export function Studio({
       wait(false);
     }
   }
-  async function run(op: string, extra: object = {}) {
+  /** Ask for the one approval when something would leave by itself. */
+  function consent(p: Flow, go: (more: object) => void) {
+    if (!p.auto || !outgoing(p.flow).length) return go({});
+    // On screen goes exactly what the service will keep and send.
+    const exact = checked({
+      ...p,
+      ai: p.ai ?? { provider: "x", model: "x", daily: 1 },
+    });
+    const sends = outgoing(exact.flow);
+    ask4({
+      plan: exact,
+      go: (most) => {
+        ask4(undefined);
+        go({ sends, most });
+      },
+    });
+  }
+  async function keep(block: Choice) {
+    show(await api("block", { block }));
+  }
+  async function run(op: string, extra: object = {}, most?: number) {
     if (busy) return;
     wait(true);
     say("");
@@ -268,6 +301,7 @@ export function Studio({
                 ...plan,
                 name: named(plan, t).slice(0, 80),
                 auto: (acting && plan.auto) || undefined,
+                ...(most ? { sends: most } : {}),
                 ai: withAi
                   ? { provider, model, daily, revision: profile?.revision }
                   : undefined,
@@ -327,7 +361,14 @@ export function Studio({
       )
     )
       return;
-    void run(editing ? "update" : "create", { paused });
+    const go = (more: { sends?: object[]; most?: number }) =>
+      void run(
+        editing ? "update" : "create",
+        { paused, sends: more.sends },
+        more.most,
+      );
+    if (paused || !plan) go({});
+    else consent(plan, go);
   }
   const toEdit = (j: Job, copy = false) => {
     const { id, paused, ai, cursor, ...base } = j;
@@ -451,7 +492,14 @@ export function Studio({
                 <button
                   type="button"
                   disabled={busy || view.paused}
-                  onClick={() => void run("once")}
+                  onClick={() =>
+                    plan &&
+                    consent(
+                      plan,
+                      (more: { sends?: object[]; most?: number }) =>
+                        void run("once", { sends: more.sends }, more.most),
+                    )
+                  }
                 >
                   {t(
                     "Do it now with this message",
@@ -480,6 +528,20 @@ export function Studio({
           .map((s) => s.to!)}
         ai={!!provider}
         settings={() => settings()}
+        own={view.blocks ?? []}
+        create={(spot) => make({ spot })}
+        keep={(block) =>
+          void keep(renumber([block])[0] as Choice).then(
+            () => say(t("Saved in My blocks", "Guardado en Mis bloques")),
+            () =>
+              say(
+                t(
+                  "Complete the block before saving it",
+                  "Completa el bloque antes de guardarlo",
+                ),
+              ),
+          )
+        }
         missing={(x) =>
           lose((old) => (old.join("\n") === x.join("\n") ? old : x))
         }
@@ -514,7 +576,14 @@ export function Studio({
             <Zap />
             <span>
               {t("Do it alone", "Hacerlo sola")}
-              <small>{t("I can undo it", "Lo puedo deshacer")}</small>
+              <small>
+                {out
+                  ? t(
+                      "I approve the texts when I turn it on",
+                      "Apruebo los textos al activarla",
+                    )
+                  : t("I can undo it", "Lo puedo deshacer")}
+              </small>
             </span>
           </button>
         </div>
@@ -584,7 +653,7 @@ export function Studio({
                 )
               : withAi &&
                   plan.when.on === "schedule" &&
-                  all.some((s) => !isFork(s) && s.do === "report")
+                  all.some((s) => isAct(s) && s.do === "report")
                 ? t(
                     "Senders and subjects are sent to ",
                     "Se envían remitentes y asuntos a ",
@@ -599,20 +668,25 @@ export function Studio({
                       ", with its cost: sender, subject, text",
                       ", con su coste: remitente, asunto, texto",
                     ) +
-                    (all.some((s) => !isFork(s) && s.do === "extract")
+                    (all.some((s) => isAct(s) && s.do === "extract")
                       ? t(" and first PDF", " y primer PDF")
                       : "") +
-                    (all.some((s) => !isFork(s) && s.do === "sort")
+                    (all.some((s) => isAct(s) && s.do === "sort")
                       ? t(
                           ", and your folder names",
                           ", y los nombres de tus carpetas",
                         )
                       : "") +
                     "."
-                  : t(
-                      "Nothing leaves this computer.",
-                      "No sale nada de este equipo.",
-                    )}
+                  : out
+                    ? t(
+                        "Only what you wrote is sent, to whom you chose.",
+                        "Solo sale lo que escribiste, a quien elegiste.",
+                      )
+                    : t(
+                        "Nothing leaves this computer.",
+                        "No sale nada de este equipo.",
+                      )}
         </small>
         {!editing && (
           <button
@@ -677,7 +751,14 @@ export function Studio({
           aria-label={named(j, t)}
           disabled={busy}
           onClick={() =>
-            void run(j.paused ? "enable" : "disable", { job: j.id })
+            j.paused
+              ? // Its daily maximum is the one it was saved with.
+                consent(
+                  j,
+                  (more: { sends?: object[] }) =>
+                    void run("enable", { job: j.id, sends: more.sends }),
+                )
+              : void run("disable", { job: j.id })
           }
         >
           <span />
@@ -812,6 +893,31 @@ export function Studio({
           <ul className="flowList">{view.jobs.map(card)}</ul>
         </>
       )}
+      <MyBlocks
+        t={t}
+        list={view.blocks ?? []}
+        use={(b) => {
+          allowAi(true);
+          edit({
+            es,
+            name: b.pick.name,
+            when: { on: "arrival" },
+            flow: renumber([b]),
+          });
+        }}
+        edit={(block) => make({ block })}
+        remove={(block) => {
+          if (
+            confirm(
+              t(
+                "Delete this block? Automations that already use it keep working.",
+                "¿Borrar este bloque? Las automatizaciones que ya lo usan siguen igual.",
+              ),
+            )
+          )
+            void run("unblock", { block: { id: block.id } });
+        }}
+      />
       <h3>
         {view.jobs.length
           ? t("Add another", "Añade otra")
@@ -908,7 +1014,17 @@ export function Studio({
               onClick={() =>
                 run("approve", {
                   key: e.key,
-                  changes: e.changes!.map((c) => ({ do: c.do, to: c.to })),
+                  changes: e.changes!.map(
+                    ({ do: d, to, text, note, subject, url, brief }) => ({
+                      do: d,
+                      to,
+                      text,
+                      note,
+                      subject,
+                      url,
+                      brief,
+                    }),
+                  ),
                 })
               }
             >
@@ -985,8 +1101,62 @@ export function Studio({
   const idle = view.events.filter((e) => e.idle && e.status === "done");
   const shown =
     tab === 1 ? pending : view.events.filter((e) => !idle.includes(e));
+  if (making)
+    return (
+      <section className="flows">
+        <BlockMaker
+          t={t}
+          id={id}
+          start={making.block}
+          rows={list}
+          labels={[]}
+          ai={!!provider}
+          sender={sender}
+          settings={() => settings()}
+          placing={!!making.spot}
+          close={() => make(undefined)}
+          trial={async (b, message) => {
+            if (!provider || !(await settle(provider))) throw Error("consent");
+            return testBlock(
+              id,
+              {
+                es,
+                when: { on: "arrival" },
+                flow: [b],
+                ai: {
+                  provider,
+                  model: model!,
+                  daily: 100,
+                  revision: profile?.revision,
+                },
+              },
+              message,
+              list.find((r) => r.id === message)!.epoch,
+            );
+          }}
+          save={async (b) => {
+            await keep(b);
+            if (making.spot && plan)
+              redraw({
+                ...plan,
+                flow: insert(plan.flow, making.spot, renumber([b])[0]),
+              });
+            make(undefined);
+            say(t("Saved in My blocks", "Guardado en Mis bloques"));
+          }}
+        />
+      </section>
+    );
   return (
     <section ref={top} className="flows">
+      {review && (
+        <SendReview
+          t={t}
+          plan={review.plan}
+          cancel={() => ask4(undefined)}
+          approve={review.go}
+        />
+      )}
       {!plan && filters && (
         <button className="outline" onClick={() => filters(id)}>
           {t("Manage mailbox filters", "Gestionar filtros de correo")}

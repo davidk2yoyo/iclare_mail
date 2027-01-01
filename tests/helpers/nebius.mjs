@@ -36,6 +36,29 @@ export const answers = {
     note: "",
     digest: "",
   }),
+  letter: JSON.stringify({
+    subject: "Feliz Navidad, {{primer nombre}}",
+    text: "Hola {{nombre}}:\n\nGracias por confiar en nosotros este año. Os deseamos felices fiestas a ti y a {{empresa}}.\n\nUn abrazo",
+  }),
+  block: JSON.stringify({
+    name: "Servicio al cliente",
+    ways: [
+      {
+        name: "Reclamo urgente",
+        hint: "El cliente está enfadado o no puede trabajar",
+        steps: [
+          { do: "label", to: "Urgente", days: 0, note: "" },
+          { do: "forward", to: "marta@example.test", days: 0, note: "" },
+          { do: "mail", to: "inventada@example.test", days: 0, note: "Mira" },
+        ],
+      },
+      {
+        name: "Consulta",
+        hint: "Pregunta por un pedido",
+        steps: [{ do: "reply", to: "", days: 0, note: "Responder claro" }],
+      },
+    ],
+  }),
   workflow: JSON.stringify({
     name: "Contratos",
     when: "arrival",
@@ -71,6 +94,8 @@ const marks = [
   ["summary", "Resume para alguien"],
   ["translate", "Traduce el texto"],
   ["workflow", "Dibuja una automatización"],
+  ["block", "Diseña un bloque reutilizable"],
+  ["letter", "Escribe un correo modelo"],
 ];
 export const taskOf = (prompt) =>
   marks.find(([, m]) => prompt.includes(m))?.[0];

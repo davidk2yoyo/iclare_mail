@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useState, useEffect, useRef } from "react";
 import { request, type Account } from "./MailConnections";
 import type { Contact } from "./contacts";
@@ -191,7 +192,7 @@ export function useOutbox(
   async function send() {
     if (freeze.current) return;
     if (
-      !form.text.trim() ||
+      (!form.text.trim() && !form.lines?.some((l) => l.some((r) => r.image))) ||
       /\{\{[^}]*\}\}|\[(PENDIENTE|PENDING|MISSING)/i.test(
         form.text + form.subject,
       )
@@ -347,7 +348,7 @@ export function useOutbox(
         )}
       </>
     ),
-    tools: (
+    tools: (more?: ReactNode) => (
       <div className="outFiles composeTools">
         <input
           hidden
@@ -393,6 +394,7 @@ export function useOutbox(
             {tr("Keep the app open.", "Mantén la aplicación abierta.")}
           </small>
         </details>
+        {more}
         <small role="status">
           {saved && tr("Draft saved", "Borrador guardado")}
         </small>

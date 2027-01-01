@@ -337,14 +337,16 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
   insist(test || url.pathname === "/api/ai/write");
   const rule = structuredTasks.includes(body.task);
   const reading = ["summary", "reply", "ask"].includes(body.task);
-  const target = rule
+  // A model for a list is written by whoever writes the mail.
+  const automatic = rule && body.task !== "letter";
+  const target = automatic
     ? prefs.routes?.automation
     : reading
       ? prefs.routes?.reading
       : undefined;
   const id = test
     ? body.provider
-    : !rule && body.provider !== undefined
+    : !automatic && body.provider !== undefined
       ? body.provider
       : (target ?? prefs.writer);
   insist(isProvider(id), "missing");
@@ -377,9 +379,15 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
         text.trim() &&
         text.length <= (long ? 24000 : 6000) &&
         (context === undefined ||
-          (["write", "ask", "revise", "agent", "digest", "chat"].includes(
-            task,
-          ) &&
+          ([
+            "write",
+            "letter",
+            "ask",
+            "revise",
+            "agent",
+            "digest",
+            "chat",
+          ].includes(task) &&
             typeof context === "string" &&
             context.length <= 24000)) &&
         short(first || undefined, 120) &&

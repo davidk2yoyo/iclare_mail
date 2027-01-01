@@ -431,7 +431,7 @@ test("Invoice PDF creates one scoped reminder and draft. Instructions in mail do
     writes = 0,
     reads = 0;
   const store = {
-    feature: () => structuredClone(state),
+    feature: (name) => (name === "blocks" ? undefined : structuredClone(state)),
     writeFeature: (_, id, v) => (state = structuredClone(v)),
   };
   const create = () =>

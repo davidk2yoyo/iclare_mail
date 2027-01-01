@@ -1,6 +1,26 @@
 # iClare Mail
 
-## 0.44.2 · Beta pública
+## 0.46.0 · Beta pública
+
+- **Mensajes personalizados**: pega en Clara una lista de clientes y dile qué quieres contarles, o usa **Uno para cada persona** al redactar. También lee Excel y CSV y los grupos de tus contactos. Clara escribe el modelo y cada persona recibe su propio correo, con su nombre y su empresa. Tu lista no se envía a la IA.
+- Si a alguien le falta el nombre o la empresa, se señala y tú decides qué poner. Nada se inventa.
+- Lees los mensajes finales uno por uno y los apruebas todos una sola vez, para ahora o para una fecha. Hasta 50 personas por envío. Salen separados, uno cada 20 segundos, sin repetir a nadie. Puedes detener los que faltan, seguir después y guardar el mensaje con su lista para otra ocasión.
+- El panel de Clara se ensancha arrastrando su borde o con un botón, y recuerda el tamaño.
+- Al preguntar a Clara, ves de qué correo habla. Puedes incluir toda la conversación o quitarlo.
+- Las imágenes van dentro del texto: insértalas, pégalas o arrástralas, y elige pequeña, mediana o grande.
+- Descartar un mensaje en su propia ventana siempre borra su borrador. En un equipo lento podía quedarse en Borradores.
+- Al crear una regla desde Clara puedes incluir los correos de otras carpetas, y deshacer devuelve todos los que movió.
+
+## 0.45.0 · Incluida en la beta 0.46.0
+
+- **Mis bloques**, en Automatizaciones: crea un bloque con tu nombre, tu icono y tus palabras. Dices qué debe distinguir Clara, qué resultados hay y qué se hace en cada uno. Hay cinco ejemplos para adaptar: Servicio al cliente, Soporte técnico, Emergencia, Ventas y Avisar a otra app. Se guardan para todas tus cuentas y se prueban con un correo sin enviar nada.
+- Cuatro acciones nuevas: **Responder automáticamente** con un texto fijo, **Reenviar** con sus adjuntos, **Escribir a un compañero** y **Avisar a otra app**, como n8n o Make.
+- Antes de activar algo que envía, ves cada texto y cada dirección y lo apruebas una vez. Clara solo elige el resultado: no decide a quién se escribe ni qué se dice. Si cambias el dibujo, vuelve a pedir tu aprobación.
+- Cada persona recibe como mucho una respuesta automática al día, y los correos automáticos y los tuyos, ninguna. Tú eliges cuántos envíos salen al día. Los demás, y los correos de hace más de un día, esperan tu aprobación.
+- Nueva pregunta **Fuera de mi horario**, con tus días y tus horas.
+- En **Actividad** se ve qué salió, a quién y qué no se pudo enviar.
+
+## 0.44.2 · Beta anterior
 
 - Clara sigue trabajando si abres otro correo, otra cuenta o Ajustes. Arriba se ve **Clara está trabajando** y después **Clara terminó**, que vuelve a la conversación. Al lado está **Detener**. Si necesita tu permiso, espera y lo dice. Cerrar la aplicación sí la detiene.
 - **Usar la firma de** copia en una cuenta la firma de otra, con sus imágenes. También puedes copiar el código. Si el código no dice dónde están las imágenes, se explica.

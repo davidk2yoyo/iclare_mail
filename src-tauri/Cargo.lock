@@ -1238,7 +1238,7 @@ dependencies = [
 
 [[package]]
 name = "iclare-mail"
-version = "0.44.2"
+version = "0.46.0"
 dependencies = [
  "serde_json",
  "tauri",

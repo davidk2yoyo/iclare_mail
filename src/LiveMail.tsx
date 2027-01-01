@@ -1,3 +1,5 @@
+import type { LetterStart } from "./Letters";
+import { lazy, Suspense } from "react";
 import { memory } from "./desktop-memory";
 import { AttachmentImage } from "./AttachmentImage";
 import { MailboxLogo, MailboxMark } from "./MailboxLogo";
@@ -41,7 +43,7 @@ import {
   rowKey as key,
   type Row,
 } from "./MailFolders";
-import { dayGroup, humanDate } from "./mail-tools";
+import { dayGroup, humanDate, thread } from "./mail-tools";
 import type { Arrival } from "./ArrivalCenter";
 import { Reminder, useMailAlerts } from "./MailAlerts";
 
@@ -108,6 +110,10 @@ type LiveProps = {
   ai?: (part?: AiPart) => void;
   addAccount?: () => void;
 };
+// It opens now and then. The mailbox does not wait for it.
+const Letters = lazy(() =>
+  import("./Letters").then((m) => ({ default: m.Letters })),
+);
 export function LiveMail(props: LiveProps) {
   const [chosen, select] = useState(
     () =>
@@ -208,6 +214,7 @@ function Mailbox({
   const busy = useRef(false);
   busy.current = !!draft;
   const { color: swatch, change, temporary } = useMailboxColors();
+  const [letters, writeMany] = useState<LetterStart>();
   const [flows, manage] = useState<{ id: string; subject: string }>();
   const [minimized, minimize] = useState(false);
   const [desk, workspace] = useState(false),
@@ -1191,6 +1198,16 @@ function Mailbox({
       hold={(v) => {
         held.current = v;
       }}
+      many={
+        restore && !draft.mode && !draft.draftSource
+          ? (v) => {
+              answer("");
+              original(undefined);
+              write(undefined);
+              writeMany(v);
+            }
+          : undefined
+      }
       popout={inline ? () => void setAside(true) : undefined}
       close={(s) => {
         answer("");
@@ -1333,8 +1350,21 @@ function Mailbox({
       );
     arrivalOpened?.();
   }, [arrival, chosen, saved, !!draft, syncing]);
+  const placed = (m: Row) =>
+    folders.page || folders.multi ? { folder: folders.folder, ...m } : m;
   const deskProps: React.ComponentProps<typeof AgentDesk> = {
+    current:
+      selected && !privateList && selected.a.kind !== "pop"
+        ? {
+            mail: placed(selected),
+            more: thread(
+              visible.filter((r) => r.a.id === selected.a.id),
+              selected,
+            ).map(placed),
+          }
+        : undefined,
     filters: (id, rule) => filterFor({ initial: id, rule }),
+    letters: restore && senders.length ? writeMany : undefined,
     minimize: minimizeClara,
     minimized,
     accounts,
@@ -1712,6 +1742,7 @@ function Mailbox({
               }}
               tr={tr}
               compose={() => compose()}
+              letters={senders.length ? () => writeMany({}) : undefined}
               act={(what) => {
                 if (what === "move") {
                   movable(picked.length ? picked : selected ? [selected] : []);
@@ -2585,6 +2616,18 @@ function Mailbox({
           />
         )}
       </div>
+      {letters && !!senders.length && (
+        <MailboxAi mailbox={senders[0].aiInbox}>
+          <Suspense>
+            <Letters
+              tr={tr}
+              senders={senders}
+              start={letters}
+              close={() => writeMany(undefined)}
+            />
+          </Suspense>
+        </MailboxAi>
+      )}
       {flows && !!accounts.length && (
         <Automations
           accounts={accounts}

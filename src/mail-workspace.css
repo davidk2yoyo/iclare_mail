@@ -536,3 +536,100 @@
     justify-content: center;
   }
 }
+
+/* Clara's width belongs to the person. */
+.dockEdge,
+.dockWide {
+  display: none;
+}
+@media (min-width: 900px) {
+  #claraDock:not(.spread) {
+    position: relative;
+    flex-basis: var(--dock, clamp(320px, 24vw, 410px));
+  }
+  #claraDock .dockWide {
+    display: inline-flex;
+  }
+  #claraDock .dockEdge {
+    display: block;
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 4;
+    width: 9px;
+    padding: 0;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+  }
+  #claraDock .dockEdge::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: transparent;
+    transition: background 0.15s;
+  }
+  #claraDock .dockEdge:is(:hover, :focus-visible, :active)::after {
+    background: var(--accent);
+  }
+}
+@media (min-width: 900px) and (max-width: 1139px) {
+  #claraDock:not(.spread) {
+    flex-basis: var(--dock, clamp(304px, 31vw, 356px));
+  }
+}
+@media (min-width: 1140px) and (max-width: 1359px) {
+  #claraDock:not(.spread) {
+    flex-basis: var(--dock, clamp(308px, 27vw, 350px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #claraDock .dockEdge::after {
+    transition: none;
+  }
+}
+/* What "this message" means, always on screen. */
+.chatAbout {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 6px 5px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: var(--mid);
+  background: var(--hover);
+}
+.chatAbout > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.chatAbout > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chatAbout b {
+  color: var(--text);
+  font-weight: 600;
+}
+.chatAbout select {
+  width: auto;
+  flex: none;
+  margin: 0;
+  padding: 3px 22px 3px 7px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.chatAbout button {
+  flex: none;
+  padding: 5px;
+  color: var(--mid);
+}
+.chatAbout button svg {
+  width: 13px;
+  height: 13px;
+}

@@ -1,0 +1,436 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+.app dialog.letters {
+  width: min(1120px, calc(100vw - 32px));
+  max-width: none;
+  height: min(820px, calc(100dvh - 32px));
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--solid);
+  color: var(--text);
+  overflow: hidden;
+}
+.app dialog.letters[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.letters::backdrop {
+  background: #0b1c3a80;
+}
+.letters svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.letters > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--accent);
+}
+.letters > header h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+  color: var(--text);
+}
+.app .letters button,
+.app .letters select,
+.app .letters input:not([type="checkbox"]),
+.app .letters textarea {
+  min-height: 38px;
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--solid);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.app .letters button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+}
+.app .letters button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.app .letters button:disabled {
+  opacity: 0.5;
+}
+.app .letters button.primary {
+  border-color: transparent;
+  background: linear-gradient(135deg, #1a5cff, #1747c9);
+  color: #fff;
+  font-weight: 650;
+}
+.app .letters textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.45;
+}
+.app .letters input[aria-invalid] {
+  border-color: #c27803;
+  background: color-mix(in srgb, #f5a524 12%, var(--solid));
+}
+.app .letters .letterClose {
+  border-color: transparent;
+  padding: 7px;
+}
+.letterBody {
+  overflow: auto;
+  padding: 16px 18px;
+}
+.letterColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 26px;
+}
+.letterColumns > section {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.letters h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+.letters h3 small,
+.letterModels small {
+  padding: 1px 8px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+}
+.letterTools,
+.letterFields,
+.letterModels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.letterTools select {
+  max-width: 190px;
+}
+.letterPeople {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.letterPeople li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 38px;
+  gap: 4px 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.app .letters .letterPeople input {
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 9px;
+}
+.app .letters .letterPeople .letterTo {
+  grid-column: 1 / 3;
+  grid-row: 2;
+  color: var(--mid);
+}
+.app .letters .letterPeople button {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  padding: 0;
+  border-color: transparent;
+}
+.letterColumns label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  font-size: 13px;
+  color: var(--mid);
+}
+.letterAsk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.letterAsk small {
+  grid-column: 1 / -1;
+  color: var(--mid);
+  font-size: 12px;
+}
+.letterFields {
+  font-size: 13px;
+  color: var(--mid);
+}
+.app .letters .letterFields button {
+  min-height: 30px;
+  padding: 3px 11px;
+  border-radius: 20px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.app .letters .letterText {
+  display: block;
+  position: static;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.app .letters .letterText button {
+  min-height: 32px;
+  padding: 6px;
+  border-color: transparent;
+}
+.app .letters .letterText .pictureBar button {
+  padding: 5px 11px;
+  border-color: var(--line);
+}
+.letterText .ProseMirror {
+  min-height: 190px;
+  padding: 12px 14px;
+}
+.app .letters .letterText .formatTools {
+  margin: 0;
+  padding: 6px 8px;
+}
+.app .letters .letterText .formatChoice {
+  min-height: 32px;
+  padding: 3px 5px;
+  font-size: 12px;
+}
+.letterText .ProseMirror::before {
+  white-space: nowrap;
+}
+.app .letters .letterColumns label > input:not([type="checkbox"]),
+.app .letters .letterColumns label > select {
+  width: 100%;
+  max-width: none;
+}
+.app .letters > footer > input:not([type="datetime-local"]) {
+  flex: 0 1 220px;
+  width: 220px;
+}
+.app .letters > footer > input[type="datetime-local"] {
+  width: auto;
+}
+.app .letters .letterInstead {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 200px);
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #f5a524 12%, transparent);
+  color: var(--text);
+}
+.app .letters .letterSign {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.letterModels {
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+.letterModels > span {
+  display: inline-flex;
+}
+.app .letters .letterModels button {
+  min-height: 34px;
+  padding: 4px 10px;
+}
+.app .letters .letterModels button:first-child {
+  border-radius: 10px 0 0 10px;
+}
+.app .letters .letterModels button:last-child {
+  margin-left: -1px;
+  border-radius: 0 10px 10px 0;
+}
+.app .letters button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--solid));
+}
+.letterRuns {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.letterRun {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.letterRun summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  cursor: pointer;
+}
+.letterRun summary span {
+  color: var(--mid);
+  font-size: 13px;
+}
+.letterRun progress {
+  flex: 1 1 120px;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.app .letters .letterRun > button {
+  margin: 10px 0 4px;
+}
+.letterRun ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.letterRun li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.letterRun li small {
+  color: var(--mid);
+  white-space: nowrap;
+}
+.letters > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+}
+.letters > footer p {
+  flex: 1 1 260px;
+  margin: 0;
+  color: var(--mid);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.letters > footer label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.letterReview {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+}
+.letterPager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.app .letters .letterPager button {
+  padding: 8px;
+}
+.letterSplit {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 18px;
+  min-height: 0;
+}
+.letterSplit ol {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.app .letters .letterSplit ol button {
+  display: grid;
+  justify-content: start;
+  justify-items: start;
+  gap: 1px;
+  width: 100%;
+  border-color: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.app .letters .letterSplit ol button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.letterSplit small {
+  color: var(--mid);
+}
+.letterSplit article {
+  overflow: auto;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.letterSplit article h3 {
+  margin: 6px 0 14px;
+  font-size: 18px;
+}
+@media (max-width: 760px) {
+  .app dialog.letters {
+    width: 100vw;
+    height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .letterColumns,
+  .letterSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .letterReview {
+    display: block;
+  }
+  .letterSplit ol {
+    display: none;
+  }
+  .letterPager {
+    margin-bottom: 12px;
+  }
+  .letterAsk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .letters > footer input {
+    flex: 1;
+    min-width: 0;
+  }
+  .letters > footer p {
+    flex-basis: 100%;
+  }
+}

@@ -4,9 +4,12 @@ import {
   acts,
   drawn,
   fresh,
+  isAct,
+  isChoice,
   isFork,
   type Act,
   type Ask,
+  type Choice,
   type Flow,
   type Step,
   type When,
@@ -65,6 +68,8 @@ export function askText(a: Ask, t: Say): string {
     return (
       a.question?.trim() || t("Ask Clara something", "Pregúntale algo a Clara")
     );
+  if (a.look === "hours")
+    return t("Does it arrive out of hours?", "¿Llega fuera de mi horario?");
   if (a.look === "pdf") return t("Does it have a PDF?", "¿Trae un PDF?");
   const words = join(a.words, t("or", "o"));
   const not = a.not?.length
@@ -100,9 +105,26 @@ export function actText(s: Act, t: Say): string {
     remind: remindText(s, t),
     reply: t("Prepare a reply", "Preparar una respuesta"),
     report: t("Write me one summary", "Hacerme un resumen"),
+    send: t("Answer by itself", "Responder automáticamente"),
+    forward: s.to
+      ? t("Forward to ", "Reenviar a ") + s.to
+      : t("Forward it", "Reenviarlo"),
+    mail: s.to
+      ? t("Write to ", "Escribir a ") + s.to
+      : t("Write to a colleague", "Escribir a un compañero"),
+    hook: s.url
+      ? t("Tell ", "Avisar a ") + host(s.url)
+      : t("Tell another app", "Avisar a otra app"),
   };
   return names[s.do];
 }
+const host = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
 function remindText(s: Act, t: Say) {
   const n = s.days ?? 0;
   if (s.when === "due")
@@ -123,14 +145,27 @@ export function sentence(p: Flow, t: Say): string {
   const low = (s: string) => s[0].toLowerCase() + s.slice(1);
   const plain = (s: string) => low(s.replace(/[¿?]/g, ""));
   const tell = (list: Step[], top: boolean): string => {
-    const done = list.filter((s): s is Act => !isFork(s)),
-      fork = list.find(isFork);
+    const done = list.filter(isAct),
+      fork = list.find(isFork),
+      own = list.find(isChoice);
     const parts = [
       join(
         done.map((s) => low(actText(s, t))),
         t("and", "y"),
       ),
     ];
+    if (own)
+      parts.push(
+        t("Clara decides with “", "Clara decide con «") +
+          own.pick.name +
+          t("”: ", "»: ") +
+          own.ways
+            .map(
+              (w) =>
+                w.name + " → " + (tell(w.steps, false) || t("nothing", "nada")),
+            )
+            .join("; "),
+      );
     if (fork) {
       const yes = tell(fork.yes, false),
         no = tell(fork.no, false);
@@ -408,7 +443,15 @@ export function guess(
   )?.[1];
   if (folder && !steps.some((x) => ["archive", "sort"].includes(x.do)))
     add("move", folder.trim());
-  const addresses = request.match(/[\w.+-]+@[\w.-]+\w/g) ?? [];
+  const addresses = [...(request.match(/[\w.+-]+@[\w.-]+\w/g) ?? [])];
+  // "Forward it to…": that address receives it, it does not choose it.
+  const colleague = request.match(
+    /(?:reenv\S*|forward\S*)[^@]*?([\w.+-]+@[\w.-]+\w)/i,
+  )?.[1];
+  if (colleague) {
+    addresses.splice(addresses.indexOf(colleague), 1);
+    add("forward", colleague);
+  }
   const quoted = [...request.matchAll(/[«"“]([^»"”]{2,60})[»"”]/g)]
     .map((m) => m[1])
     .filter((x) => x !== folder && x !== label);
@@ -441,6 +484,7 @@ export function guess(
       missing: "",
     },
     es,
+    request,
   );
   if (!words.length && !wide)
     flow.flow = [
@@ -458,4 +502,204 @@ export function guess(
         ? t("Which messages is it for?", "¿Para qué correos es?")
         : "",
   };
+}
+
+/**
+ * Blocks to start from. They show what is possible; the addresses, the texts
+ * and the folders are left for the person to write.
+ */
+export function blockIdeas(t: Say): { note: string; make: () => Choice }[] {
+  const act = (d: Do, more: Partial<Act> = {}): Act => ({
+    id: fresh(),
+    do: d,
+    ...more,
+  });
+  const make = (
+    icon: string,
+    name: string,
+    note: string,
+    prompt: string,
+    ways: () => [string, string, Act[]][],
+  ) => ({
+    note,
+    make: (): Choice => ({
+      id: fresh(),
+      pick: { name, icon, prompt },
+      ways: ways().map(([name, hint, steps]) => ({
+        id: fresh(),
+        name,
+        hint,
+        steps,
+      })),
+    }),
+  });
+  return [
+    make(
+      "care",
+      t("Customer service", "Servicio al cliente"),
+      t("Complaints, questions and thanks", "Reclamos, consultas y gracias"),
+      t(
+        "Sort the mail from customers. An angry customer, or one who cannot work, goes first.",
+        "Clasifica los correos de clientes. Un cliente enfadado, o que no puede trabajar, va primero.",
+      ),
+      () => [
+        [
+          t("Urgent complaint", "Reclamo urgente"),
+          t(
+            "The customer is angry, something serious failed or they need it today",
+            "El cliente está enfadado, falla algo grave o lo necesita hoy",
+          ),
+          [
+            act("star"),
+            act("label", { to: t("Urgent", "Urgente") }),
+            act("reply", {
+              note: t(
+                "Apologise and say that we are already looking into it",
+                "Pide disculpas y di que ya lo estamos revisando",
+              ),
+            }),
+          ],
+        ],
+        [
+          t("Question", "Consulta"),
+          t(
+            "Asks about an order, a schedule or how something works",
+            "Pregunta por un pedido, un horario o cómo funciona algo",
+          ),
+          [act("reply")],
+        ],
+        [
+          t("Thanks", "Agradecimiento"),
+          t("Only thanks or confirms", "Solo da las gracias o confirma"),
+          [act("archive")],
+        ],
+      ],
+    ),
+    make(
+      "support",
+      t("Technical support", "Soporte técnico"),
+      t("Passes each case to a colleague", "Pasa cada caso a un compañero"),
+      t(
+        "Detect requests for technical help and how serious they are.",
+        "Detecta las peticiones de ayuda técnica y su gravedad.",
+      ),
+      () => [
+        [
+          t("Serious fault", "Fallo grave"),
+          t(
+            "They cannot work, lost data or several people are affected",
+            "No puede trabajar, perdió datos o afecta a varias personas",
+          ),
+          [
+            act("forward", {
+              to: "",
+              note: t(
+                "Serious fault. Please look at it first.",
+                "Fallo grave. Míralo primero, por favor.",
+              ),
+            }),
+            act("star"),
+          ],
+        ],
+        [
+          t("Technical question", "Duda técnica"),
+          t("Asks how to do something", "Pregunta cómo se hace algo"),
+          [
+            act("mail", {
+              to: "",
+              text: t(
+                "Hello. A technical question has arrived. Can you take care of it?",
+                "Hola. Ha llegado una duda técnica. ¿Puedes encargarte?",
+              ),
+            }),
+          ],
+        ],
+      ],
+    ),
+    make(
+      "alert",
+      t("Emergency", "Emergencia"),
+      t("Answers at once and alerts someone", "Responde al momento y avisa"),
+      t(
+        "Detect real emergencies: a breakdown, an urgent block or a safety problem. Advertising is never an emergency.",
+        "Detecta emergencias reales: una avería, un bloqueo urgente o un problema de seguridad. La publicidad nunca es una emergencia.",
+      ),
+      () => [
+        [
+          t("It is an emergency", "Es una emergencia"),
+          t(
+            "Describes damage or danger that cannot wait",
+            "Describe un daño o un peligro que no puede esperar",
+          ),
+          [
+            act("send", {
+              text: t(
+                "We have received your urgent message. If you need help right now, call [PENDING: phone number].",
+                "Hemos recibido tu aviso urgente. Si necesitas ayuda ahora mismo, llama al [PENDIENTE: teléfono].",
+              ),
+            }),
+            act("forward", { to: "" }),
+            act("star"),
+          ],
+        ],
+      ],
+    ),
+    make(
+      "sales",
+      t("Sales", "Ventas"),
+      t("Who wants to buy", "Quién quiere comprar"),
+      t(
+        "Detect who wants to buy or asks for a price.",
+        "Detecta a quien quiere comprar o pide un precio.",
+      ),
+      () => [
+        [
+          t("Asks for a price", "Pide presupuesto"),
+          t("Wants a price or a proposal", "Quiere un precio o una propuesta"),
+          [
+            act("star"),
+            act("label", { to: t("Sales", "Ventas") }),
+            act("reply", {
+              note: t(
+                "Thank them and ask what they need",
+                "Da las gracias y pregunta qué necesita",
+              ),
+            }),
+          ],
+        ],
+        [
+          t("Ready to buy", "Listo para comprar"),
+          t(
+            "Accepts a proposal or wants to place an order",
+            "Acepta una propuesta o quiere hacer un pedido",
+          ),
+          [act("star"), act("remind", { when: "later", days: 1 })],
+        ],
+      ],
+    ),
+    make(
+      "app",
+      t("Tell another app", "Avisar a otra app"),
+      t("n8n, Make or your own", "n8n, Make o la tuya"),
+      t(
+        "Detect confirmed orders and delivery problems.",
+        "Detecta pedidos confirmados y problemas de envío.",
+      ),
+      () => [
+        [
+          t("Order", "Pedido"),
+          t("Confirms an order or a payment", "Confirma un pedido o un pago"),
+          [act("hook", { url: "" })],
+        ],
+        [
+          t("Delivery problem", "Problema de envío"),
+          t(
+            "Late, returned or sent to a wrong address",
+            "Retrasado, devuelto o con la dirección mal",
+          ),
+          [act("hook", { url: "" }), act("star")],
+        ],
+      ],
+    ),
+  ];
 }

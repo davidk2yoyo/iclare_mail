@@ -13,6 +13,6 @@ export const aiReach = (local: boolean, t: Tr) =>
         "Puede tener coste, hasta tu límite diario. ",
       )) +
   t(
-    "You are not asked again. Nothing is sent without your click. Take it back in Settings, AI, Clara.",
-    "No se te vuelve a preguntar. Nada se envía sin tu clic. Lo retiras en Ajustes, IA, Clara.",
+    "You are not asked again. Nothing is sent without your approval. Take it back in Settings, AI, Clara.",
+    "No se te vuelve a preguntar. Nada se envía sin tu aprobación. Lo retiras en Ajustes, IA, Clara.",
   );
