@@ -175,6 +175,12 @@
     .livePanes:not(.withRail):not(.focusReader):not(.claraSingle) {
     grid-template-columns: clamp(265px, 21vw, 310px) minmax(0, 1fr);
   }
+  .nativeMail .liveMail .hasClara .folderHead .mailOptions span {
+    display: none;
+  }
+  .nativeMail .liveMail .hasClara .folderHead > strong {
+    min-width: 56px;
+  }
 }
 @media (min-width: 1140px) and (max-width: 1359px) {
   .nativeMail
@@ -477,74 +483,122 @@
 .nativeMail .liveReader .readerCommands {
   flex-wrap: nowrap;
   gap: 4px;
-  min-height: 52px;
-  margin-bottom: 18px;
-  padding-block: 8px;
+  min-height: 50px;
+  margin-bottom: 16px;
+  padding-block: 7px;
 }
 .nativeMail .liveReader .readerCommands > * {
   flex: none;
 }
 .nativeMail .liveReader .readerCommands > :is(.outline, .primary) {
   padding-inline: 12px;
+  white-space: nowrap;
+}
+.nativeMail .liveReader .readerCommands .setupSend {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.nativeMail .liveReader .readerCommands .setupSend span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .nativeMail .liveReader .messageActions {
-  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
   flex-wrap: nowrap;
   min-width: 0;
-  margin-inline-start: 6px;
+  gap: 2px;
+  margin-inline-start: 4px;
   padding-inline-start: 6px;
   border: 0;
   border-inline-start: 1px solid var(--line);
 }
-.nativeMail .liveReader .messageActions .mailTools {
-  flex-wrap: nowrap;
-  padding: 0;
-  gap: 0;
+.nativeMail .liveReader .readerEnd {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
 }
 .nativeMail
   .liveReader
   .readerCommands
-  :is(.messageActions button, .layoutToggle, .wideRead) {
+  :is(.messageActions button, .readerMore, .wideRead) {
   min-height: 34px;
-  padding: 7px 8px;
+  min-width: 34px;
+  padding: 7px;
   color: var(--mid);
   font-weight: 500;
 }
-.nativeMail .liveReader .messageActions .makeFilter {
-  margin-inline-start: auto;
+.nativeMail .liveReader .readerCommands .barStar[aria-pressed="true"] {
+  color: #d98a00;
+  background: color-mix(in srgb, #e9a11b 14%, transparent);
 }
-.nativeMail .liveReader .readerCommands .layoutToggle span,
-.nativeMail .liveReader .messageActions .makeFilter span {
-  display: none;
+.nativeMail .liveReader .readerCommands .barPriority[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
-.nativeMail .liveReader .layoutToggle,
-.nativeMail .liveReader .wideRead {
-  margin-inline-start: 0;
+.nativeMail .liveReader .readerCommands .readerMore[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--hover);
 }
-.nativeMail .liveReader .readerCommands:not(:has(.messageActions)) .wideRead {
-  margin-inline-start: auto;
+.nativeMail .liveReader .liveBack {
+  padding: 7px 8px;
 }
-@container reader (max-width: 780px) {
-  .nativeMail .readerCommands :is(.replyGroup, .forwardOne) span {
+.nativeMail .liveReader .liveBack svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+@container reader (max-width: 820px) {
+  .nativeMail .liveReader .readerCommands :is(.replyGroup, .forwardOne) span {
+    display: none;
+  }
+  .nativeMail .liveReader .readerCommands :is(.replyGroup, .forwardOne) {
+    padding-inline: 8px;
+  }
+}
+@container reader (max-width: 560px) {
+  .nativeMail .liveReader .readerCommands :is(.replyGroup, .forwardOne) {
+    display: none;
+  }
+  .nativeMail .liveReader .readerCommands .liveBack span {
+    display: none;
+  }
+  .nativeMail .liveReader .readerCommands .liveBack {
+    padding: 7px 6px;
+  }
+}
+@container reader (max-width: 480px) {
+  .nativeMail .liveReader .readerCommands .barMove {
     display: none;
   }
 }
-@container reader (max-width: 600px) {
-  .nativeMail .liveReader .readerCommands .mailTools button {
-    font-size: 0;
-    gap: 0;
+@container reader (max-width: 440px) {
+  .nativeMail .liveReader .readerCommands :is(.barStar, .barPriority) {
+    display: none;
   }
-}
-@container reader (max-width: 520px) {
   .nativeMail .liveReader .readerCommands {
-    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .nativeMail .liveReader .readerCommands > :is(.outline, .primary) {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  .nativeMail
+    .liveReader
+    .readerCommands
+    :is(.messageActions button, .readerMore) {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 6px;
   }
   .nativeMail .liveReader .messageActions {
-    order: 2;
-    flex-basis: 100%;
-    margin: 0;
-    padding: 0;
-    border: 0;
+    margin-inline-start: 2px;
+    padding-inline-start: 4px;
+    gap: 1px;
   }
 }
 .nativeMail .liveReader > h2 {

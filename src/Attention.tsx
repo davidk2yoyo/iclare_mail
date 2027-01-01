@@ -1,35 +1,32 @@
 import { ListChecks, ChevronDown } from "lucide-react";
 import { InvoiceReview } from "./InvoiceReview";
 // SPDX-License-Identifier: Apache-2.0
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { evidence } from "./evidence";
 import type { Tr } from "./AiSession";
 import { request } from "./MailConnections";
 import { ReadingAssistant } from "./WritingAssistant";
-export function Attention({
+
+export function useAttention({
+  enabled,
   id,
   uid,
-  from,
   body,
   tr,
-  reply,
-  conversation,
-  document,
 }: {
-  document?: boolean;
+  enabled: boolean;
   id: string;
   uid: string;
-  from: string;
   body: string;
   tr: Tr;
-  reply: (s: string) => void;
-  conversation?: () => Promise<string>;
 }) {
-  const [priority, correct] = useState<boolean>(),
-    [extra, set] = useState(""),
-    [msg, notice] = useState("");
-  const proof = evidence(body);
+  const [priority, correct] = useState<boolean>();
+  const [msg, notice] = useState("");
+  const proof = useMemo(() => (enabled ? evidence(body) : undefined), [enabled, body]);
   useEffect(() => {
+    correct(undefined);
+    notice("");
+    if (!enabled) return;
     let dead = false;
     void request<{ value?: boolean }>("attention", { id, uid })
       .then((r) => {
@@ -39,8 +36,46 @@ export function Attention({
     return () => {
       dead = true;
     };
-  }, [id, uid]);
-  const high = priority ?? proof.urgent;
+  }, [enabled, id, uid]);
+  const high = priority ?? !!proof?.urgent;
+  const togglePriority = () => {
+    if (!enabled) return;
+    notice("");
+    void request("attention", { id, uid, value: !high })
+      .then(() => correct(!high))
+      .catch(() => notice(tr("Try again", "Inténtalo de nuevo")));
+  };
+  return { priority, high, togglePriority, proof, msg, notice };
+}
+
+export function Attention({
+  id,
+  uid,
+  from,
+  body,
+  tr,
+  reply,
+  conversation,
+  document,
+  state,
+}: {
+  document?: boolean;
+  id: string;
+  uid: string;
+  from: string;
+  body: string;
+  tr: Tr;
+  reply: (s: string) => void;
+  conversation?: () => Promise<string>;
+  state?: ReturnType<typeof useAttention>;
+}) {
+  const own = useAttention({ enabled: !state, id, uid, body, tr });
+  const current = state ?? own;
+  const [extra, set] = useState("");
+  const [msg, notice] = useState("");
+  const proof = current.proof ?? evidence(body);
+  const high = current.high;
+  const priority = current.priority;
   return (
     <>
       <ReadingAssistant
@@ -79,18 +114,13 @@ export function Attention({
             <InvoiceReview tr={tr} proof={proof} />
           </>
         )}
-        <button
-          className="outline"
-          onClick={() =>
-            void request("attention", { id, uid, value: !high })
-              .then(() => correct(!high))
-              .catch(() => notice(tr("Try again", "Inténtalo de nuevo")))
-          }
-        >
-          {high
-            ? tr("Mark normal", "Marcar normal")
-            : tr("Prioritize", "Dar prioridad")}
-        </button>
+        {!state && (
+          <button className="outline" onClick={current.togglePriority}>
+            {high
+              ? tr("Mark normal", "Marcar normal")
+              : tr("Prioritize", "Dar prioridad")}
+          </button>
+        )}
         {conversation && (
           <button
             className="outline"
@@ -114,7 +144,7 @@ export function Attention({
             {tr("Include thread", "Incluir conversación")}
           </button>
         )}
-        <span role="status">{msg}</span>
+        <span role="status">{msg || current.msg}</span>
       </details>
     </>
   );

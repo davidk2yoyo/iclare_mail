@@ -2231,19 +2231,17 @@ function Mailbox({
                                   void load(selected, part, false, onOpen)
                               : undefined
                           }
-                          actions={
-                            folders.on &&
-                            selected.a.kind === "imap" && (
-                              <div className="messageActions">
-                                <MailTools
-                                  state={folders}
-                                  rows={[selected]}
-                                  tr={tr}
-                                  snooze={() => schedule(true)}
-                                />
-                                {makeFilter(selected, true)}
-                              </div>
-                            )
+                          canAct={folders.on && selected.a.kind === "imap"}
+                          onSnooze={() => schedule(true)}
+                          onFilter={() =>
+                            filterFor({
+                              initial: selected.a.id,
+                              sender:
+                                selected.sender ||
+                                (selected.from.includes("@")
+                                  ? selected.from
+                                  : ""),
+                            })
                           }
                           viewButton={
                             !narrow &&
