@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- Lo que escribes en el **Centro de comandos** se responde ahí mismo, a toda la ventana, en una conversación nueva. Al abrir un correo o una carpeta, la misma conversación pasa al lado y Clara sigue con lo que estaba haciendo. Al volver al Centro, **Seguir la conversación** la abre otra vez.
 - Las conversaciones con Clara se guardan enteras y sin límite en las cuentas recordadas en este equipo. Antes se quedaban las veinte últimas y cortadas. En **Historial** puedes buscar por nombre o por lo que se dijo, cambiar el nombre, fijar las importantes y borrarlas. Las que ya tenías pasan solas. Una conversación solo se borra cuando la borras tú o cuando quitas la cuenta.
 - La IA pide permiso una sola vez, al guardarla en **Ajustes → IA**. Vale para todas las cuentas, para leer y para escribir. Solo vuelve a preguntar si eliges otra empresa. También desaparecen los avisos al mejorar la firma, probar tus respuestas y dibujar automatizaciones. Se retira en **Ajustes → IA → Clara**, y desde ese momento no sale ninguna petición más, tampoco de las automatizaciones. Enviar y los cambios en tu correo siguen esperando tu clic.
 - Al redactar hay viñetas, listas numeradas, enlaces, texto centrado o a la derecha y citas. Escribir un guion y un espacio empieza una lista. Lo que pegas de una web, Word o Google Docs conserva listas, enlaces, negritas y títulos.

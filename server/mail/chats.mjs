@@ -6,7 +6,7 @@ const valid = (ok) => {
   if (!ok) throw Error("invalid");
 };
 const uuid = /^[0-9a-f-]{36}$/;
-const words = 40000;
+const words = 100000;
 const clean = (value, max) =>
   value
     .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]+/g, " ")
@@ -122,6 +122,8 @@ function run(store, b) {
   }
   if (op === "remove") {
     if (item) {
+      // Something was added in another window that this one has not seen.
+      if (b.rev !== item.rev) throw Error("changed");
       index.splice(index.indexOf(item), 1);
       keep();
     }

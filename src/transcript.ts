@@ -4,7 +4,7 @@
 import type { Plan, Said } from "./mail-chat";
 import type { Tr } from "./AiSession";
 
-export const longest = 40000;
+export const longest = 100000;
 type Words = {
   tr: Tr;
   /** One line about a message, or nothing if it is no longer at hand. */

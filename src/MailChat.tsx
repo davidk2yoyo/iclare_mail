@@ -96,7 +96,8 @@ export const scopedTool =
 type Props = {
   tr: Tr;
   rows: Row[];
-  initial?: string;
+  /** A question from another part of the app. Each object is asked once. */
+  handed?: { text: string; fresh?: boolean };
   open: (
     id: string,
     msg: string,
@@ -273,7 +274,7 @@ export function MailChat({
   filters,
   tr: t,
   rows,
-  initial,
+  handed,
   mailbox,
   changed,
   open,
@@ -325,9 +326,17 @@ export function MailChat({
     };
   }, [main]);
   function addStored(items: Past[]) {
-    for (const { key, title, at, pinned } of items)
+    for (const { key, title, at, pinned, rev = 0 } of items)
       if (!book.items.some((i) => i.key === key))
-        book.items.push({ ...fresh(), key, title, at, pinned, closed: true });
+        book.items.push({
+          ...fresh(),
+          key,
+          title,
+          at,
+          pinned,
+          rev,
+          closed: true,
+        });
   }
   const isChanged = (e: unknown) =>
     e instanceof Error && e.message === "changed";
@@ -520,7 +529,6 @@ export function MailChat({
   waiting.current = ask;
   useEffect(() => {
     input.current?.focus();
-    if (initial) void send(initial);
     return () => {
       control.current?.abort();
       waiting.current?.answer(false);
@@ -535,6 +543,27 @@ export function MailChat({
       turn.scrollIntoView({ block: "start" });
     else end.current?.scrollIntoView({ block: "end" });
   }, [talk.key, talk.said.length, ask, problem, !!work]);
+  const asked = useRef<object>(undefined);
+  const next = useRef<string>(undefined);
+  // Before the one below, so it waits until the new conversation is on screen.
+  useEffect(() => {
+    const text = next.current;
+    next.current = undefined;
+    if (text) void send(text);
+  }, [talk.key]);
+  useEffect(() => {
+    if (!handed || handed === asked.current) return;
+    asked.current = handed;
+    // Clara is busy: the question waits, written, until the person sends it.
+    if (work || ask || !ready) {
+      type(handed.text);
+      return;
+    }
+    if (handed.fresh && talk.said.length) {
+      next.current = handed.text;
+      selectThread(fresh());
+    } else void send(handed.text);
+  }, [handed]);
   const find = (key: string) =>
     latest.current.find((m) => mailKey(m) === key) ??
     (talk.found.get(key) as Row | undefined);
@@ -1875,16 +1904,27 @@ export function MailChat({
               else refresh();
               write(async () => {
                 try {
-                  await archive("remove", key);
-                } catch {
+                  await archive("remove", key, { rev: gone.rev });
+                } catch (e) {
                   // It is still stored, so it is shown again.
                   if (conversations.get(main) !== book) return;
-                  book.items.push(gone);
+                  if (isChanged(e)) {
+                    const { items } = await request<{ items: Past[] }>(
+                      "chats",
+                      { id: main, op: "list" },
+                    );
+                    addStored(items);
+                  } else book.items.push(gone);
                   fail({
-                    text: t(
-                      "That conversation could not be deleted. Try again.",
-                      "No se pudo borrar esa conversación. Inténtalo de nuevo.",
-                    ),
+                    text: isChanged(e)
+                      ? t(
+                          "That conversation has something new from another window. Open it before deleting it.",
+                          "Esa conversación tiene algo nuevo de otra ventana. Ábrela antes de borrarla.",
+                        )
+                      : t(
+                          "That conversation could not be deleted. Try again.",
+                          "No se pudo borrar esa conversación. Inténtalo de nuevo.",
+                        ),
                   });
                 }
               });

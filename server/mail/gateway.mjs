@@ -518,18 +518,19 @@ export function mailGateway(
             ? 18000000
             : u.pathname === "/api/mail/replies"
               ? 200000
-              : u.pathname === "/api/mail/signature"
-                ? 260000
-                : [
-                      "/api/mail/prepare",
-                      "/api/mail/signature-pictures",
-                      "/api/mail/tools",
-                      "/api/mail/chats",
-                      "/api/mail/contacts",
-                      "/api/mail/links",
-                    ].includes(u.pathname)
-                  ? 160000
-                  : 8192)
+              : u.pathname === "/api/mail/chats"
+                ? 400000
+                : u.pathname === "/api/mail/signature"
+                  ? 260000
+                  : [
+                        "/api/mail/prepare",
+                        "/api/mail/signature-pictures",
+                        "/api/mail/tools",
+                        "/api/mail/contacts",
+                        "/api/mail/links",
+                      ].includes(u.pathname)
+                    ? 160000
+                    : 8192)
       )
     )
       return result({ error: "invalid" }, 400);

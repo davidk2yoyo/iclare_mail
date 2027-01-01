@@ -66,7 +66,7 @@ test("Local chat history is scoped, unlimited and cannot replay a proposal or co
       turns: [{ who: "system", text: "test" }],
     }),
   );
-  chatArchive(vault, { id: "a", op: "remove", key });
+  chatArchive(vault, { id: "a", op: "remove", key, rev: 1 });
   assert.equal(list("a").length, 122);
   const left = list("a")[0].key;
   vault.clearFeatures("a");
@@ -122,7 +122,7 @@ test("A long conversation is kept whole and can be found, named and pinned", (t)
     ["get", { key: "../x" }],
     ["search", { query: "" }],
     ["save", { key, from: -1, turns: [turn(0)] }],
-    ["save", { key, turns: [{ who: "user", text: "x".repeat(40001) }] }],
+    ["save", { key, turns: [{ who: "user", text: "x".repeat(100001) }] }],
     ["nothing", { key }],
   ])
     assert.throws(() => run(...bad), JSON.stringify(bad).slice(0, 60));
@@ -256,7 +256,9 @@ test("Two windows never overwrite each other or bring back a deleted one", (t) =
     turns: say("sigue"),
   });
   assert.equal(run("list").items[0].title, "Mi nombre");
-  run("remove", { key });
+  // A window that has not seen the latest words cannot delete them.
+  assert.throws(() => run("remove", { key, rev: b.rev }), /changed/);
+  run("remove", { key, rev: second.rev });
   for (const rev of [b.rev, second.rev])
     assert.throws(
       () => run("save", { key, rev, from: 0, turns: say("vuelve") }),
@@ -287,7 +289,7 @@ test("The twenty conversations of older versions move over once", (t) => {
   assert.deepEqual(run("get", { key: old[7].key }).turns, old[7].turns);
   assert.ok(!vault.feature("chat", "a"));
   // Deleting one is final: the old record does not bring it back.
-  run("remove", { key: old[0].key });
+  run("remove", { key: old[0].key, rev: 1 });
   assert.equal(run("list").items.length, 19);
 });
 
@@ -310,7 +312,7 @@ test("A remembered account can resume its encrypted transcript after restart", (
   const restored = chatArchive(vault, { id, op: "list" }).items;
   assert.equal(restored[0].key, key);
   assert.deepEqual(chatArchive(vault, { id, op: "get", key }).turns, turns);
-  chatArchive(vault, { id, op: "remove", key });
+  chatArchive(vault, { id, op: "remove", key, rev: 1 });
   vault.close();
   vault = checkpoints(path, secret);
   assert.deepEqual(chatArchive(vault, { id, op: "list" }).items, []);

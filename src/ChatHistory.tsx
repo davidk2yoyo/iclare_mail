@@ -4,7 +4,13 @@ import { Pencil, Pin, PinOff, Search, Trash2 } from "lucide-react";
 import type { Tr } from "./AiSession";
 import { IconButton } from "./ui";
 
-export type Past = { key: string; title: string; at: number; pinned?: boolean };
+export type Past = {
+  key: string;
+  title: string;
+  at: number;
+  pinned?: boolean;
+  rev?: number;
+};
 const step = 40;
 
 /** Every saved conversation: find, open, name, pin and delete. */

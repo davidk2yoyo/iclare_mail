@@ -698,7 +698,7 @@ try {
   await chat.getByRole("button", { name: "Historial", exact: true }).click();
   await past.getByRole("button", { name: /^Consulta antigua 2 / }).click();
   await chat.getByText("Listo.", { exact: true }).waitFor();
-  inStore("remove", { key: lost.key });
+  inStore("remove", { key: lost.key, rev: lost.rev });
   await say("sigo aquí");
   await chat.locator(".chatApart").waitFor();
   assert.ok(!inStore("list").items.some((c) => c.key === lost.key));
@@ -845,6 +845,53 @@ try {
     .waitFor();
   await shot("historial-abierto");
   await desk.getByRole("button", { name: "Cerrar", exact: true }).click();
+  // The Command Center keeps the conversation in all its space.
+  const home = page.locator(".spacePrompt textarea");
+  const centre = page.getByRole("button", { name: "Centro de comandos" });
+  await centre.click();
+  script = () => ({ wait: 1200 });
+  await home.fill("¿Qué pide Ana?");
+  await page.keyboard.press("Enter");
+  const stage = page.locator("#claraDock.spread");
+  await stage.locator(".chatWork").waitFor();
+  assert.equal(await home.count(), 0);
+  // A new question there is a new conversation.
+  assert.equal(await stage.locator(".chatTurn").count(), 1);
+  const room = await stage.boundingBox();
+  assert.ok(room.width > 900 && room.height > 700, JSON.stringify(room));
+  await shot("centro-trabajando");
+  // Opening mail moves it aside and Clara goes on with the same answer.
+  const asked = provider.calls.length;
+  await stage.getByRole("button", { name: "Poner junto al correo" }).click();
+  await page.locator(".liveRow").first().click();
+  await chat.getByText("Ana pide el contrato.").waitFor();
+  assert.equal(await stage.count(), 0);
+  assert.equal(await chat.locator(".chatTurn").count(), 2);
+  assert.ok(provider.calls.length - asked <= 1);
+  await page.locator(".liveReader").waitFor();
+  await shot("centro-al-lado");
+  // Back in the Center the same conversation can go on.
+  script = () => ({});
+  await button("Carpetas").click();
+  await centre.click();
+  await home.waitFor();
+  await shot("centro-seguir");
+  await button("Seguir la conversación").click();
+  await stage.getByText("Ana pide el contrato.").waitFor();
+  await say("¿Y algo más?");
+  await stage.locator(".chatTurn").nth(3).waitFor();
+  await shot("centro-chat");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot("centro-movil");
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await button("Volver al Centro").click();
+  await home.waitFor();
+  await centre.click();
   await button("Ajustes").click();
   await button("IA").click();
   script = (task) => (task === "summary" ? { status: 503 } : {});

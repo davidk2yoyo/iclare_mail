@@ -303,12 +303,15 @@ function Mailbox({
     if (chosen && sessionStorage.getItem("mail.openAutomation") === chosen)
       sessionStorage.removeItem("mail.openAutomation");
   }, [chosen]);
-  const [launch, start] = useState({ text: "", n: 0 });
+  const [launch, start] = useState({ text: "", n: 0, fresh: false });
+  /** The Command Center shows the conversation in all its space. */
+  const [centre, fill] = useState(false);
   const [preset, template] = useState<Flow>();
   const view = owner ? space : "mail";
   const outside = view !== "mail";
   const hasRail = !!owner || accounts.some((a) => restore && a.kind === "imap");
   function go(next: Space) {
+    fill(false);
     if (next !== "mail") {
       clear();
       folders.home();
@@ -954,17 +957,24 @@ function Mailbox({
       }}
     />
   );
-  const docked = desk && !minimized && accounts.length > 0;
+  const spread =
+    centre && view === "home" && desk && !minimized && !!owner && !!nav;
+  const docked = desk && !minimized && accounts.length > 0 && !spread;
   const toggleClara = () => {
     if (!restore) {
       agent(true);
       return;
     }
     if (!owner) return;
-    if (!desk) {
-      start((v) => ({ text: "", n: v.n + 1 }));
-      workspace(true);
+    if (spread) {
+      minimize(true);
+      return;
     }
+    if (!desk) {
+      fill(view === "home");
+      start((v) => ({ text: "", n: v.n + 1, fresh: false }));
+      workspace(true);
+    } else if (!docked) fill(view === "home");
     minimize(docked);
     if (minimized && desk)
       requestAnimationFrame(() =>
@@ -1598,7 +1608,13 @@ function Mailbox({
           </button>
         </div>
       )}
-      <div className={"mailSplit" + (docked ? " hasClara" : "")}>
+      <div
+        className={
+          "mailSplit" +
+          (docked ? " hasClara" : "") +
+          (spread ? " claraSpread" + (railInline ? "" : " noRail") : "")
+        }
+      >
         {local && !saved ? (
           <div className="liveEmpty" role="status">
             <img width="52" src="/brand/inbox.svg" alt="" />
@@ -1652,7 +1668,7 @@ function Mailbox({
                       {rail}
                     </Panel>
                   ))}
-            {outside && nav ? (
+            {spread ? null : outside && nav ? (
               view === "home" ? (
                 <CommandCenter
                   {...nav}
@@ -1663,10 +1679,19 @@ function Mailbox({
                     void load(r, undefined, true);
                   }}
                   ask={(text) => {
-                    start((v) => ({ text, n: v.n + 1 }));
+                    start((v) => ({ text, n: v.n + 1, fresh: true }));
+                    fill(true);
                     workspace(true);
                     minimize(false);
                   }}
+                  resume={
+                    desk
+                      ? () => {
+                          fill(true);
+                          minimize(false);
+                        }
+                      : undefined
+                  }
                   create={(p) => {
                     go("automation");
                     template(p);
@@ -1709,7 +1734,7 @@ function Mailbox({
                           view === "activity" ? 2 : view === "approval" ? 1 : 0
                         }
                         chat={(text) => {
-                          start((v) => ({ text, n: v.n + 1 }));
+                          start((v) => ({ text, n: v.n + 1, fresh: false }));
                           workspace(true);
                           minimize(false);
                         }}
@@ -2295,8 +2320,10 @@ function Mailbox({
         )}
         {desk && !!owner && (
           <AgentDesk
-            key={owner.id + "." + launch.n}
-            seed={launch.text}
+            key={owner.id}
+            launch={launch}
+            spread={spread}
+            aside={() => go("mail")}
             {...deskProps}
           />
         )}
