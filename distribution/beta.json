@@ -1,12 +1,12 @@
 {
-  "version": "0.44.1",
-  "run": 53163547417,
-  "commit": "c3a717d8bb3d3658a4bded2b5aad6919c77dc974",
+  "version": "0.44.2",
+  "run": 53165127675,
+  "commit": "9ffa1bd8843d960ae72cd5d402e26eae3bd34544",
   "platforms": [
     "windows",
     "linux",
     "mac"
   ],
-  "es": "Si abres otro correo, Ajustes u otra cuenta mientras respondes, la respuesta pasa a su propia ventana con el texto, los archivos y la hora elegida. Antes se podía perder lo escrito.",
-  "en": "If you open another message, Settings or another account while replying, the reply moves to its own window with its text, files and chosen time. Before, what you had written could be lost."
+  "es": "Clara sigue trabajando si cambias de correo, de cuenta o abres Ajustes, avisa arriba al terminar y se puede detener. La firma de una cuenta se copia a otra con sus imágenes. Las carpetas se ven con su nombre y puedes crearlas al elegirlas. Más sitio para escribir en ventanas bajas.",
+  "en": "Clara keeps working when you change message or account or open Settings, tells you above when she finishes, and can be stopped there. Use one account's signature in another with its pictures. Folders show their own name and can be created while choosing. More room to write in low windows."
 }
