@@ -79,11 +79,12 @@ if (process.platform === "win32") {
   );
   writeFileSync(out + "runtime/node-version.txt", process.version + "\n");
 }
-if (process.platform === "darwin") {
-  // The official build is self-contained and signed by the Node.js Foundation.
-  if (process.arch !== "arm64" || process.versions.node.split(".")[0] !== "24")
+if (process.platform === "darwin" || process.platform === "linux") {
+  // Use the official distribution and retain its complete license.
+  const arch = process.platform === "darwin" ? "arm64" : "x64";
+  if (process.arch !== arch || process.versions.node.split(".")[0] !== "24")
     throw Error(
-      "macOS package requires the official Node 24 arm64 distribution",
+      `Use the official Node.js 24 ${process.platform} ${arch} distribution`,
     );
   copyFileSync(process.execPath, out + "runtime/node");
   chmodSync(out + "runtime/node", 0o755);

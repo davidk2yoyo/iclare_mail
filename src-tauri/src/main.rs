@@ -72,10 +72,8 @@ fn main() {
             let dir = base.join("runtime");
             #[cfg(windows)]
             let mut cmd = Command::new(dir.join("node.exe"));
-            #[cfg(target_os = "macos")]
+            #[cfg(not(windows))]
             let mut cmd = Command::new(dir.join("node"));
-            #[cfg(not(any(windows, target_os = "macos")))]
-            let mut cmd = Command::new("node");
             #[cfg(windows)]
             {
                 use std::os::windows::process::CommandExt;

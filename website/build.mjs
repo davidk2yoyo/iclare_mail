@@ -216,7 +216,7 @@ for (const lang of ["es", "en"]) {
         description: summary,
         inLanguage: lang,
         applicationCategory: "CommunicationApplication",
-        operatingSystem: "Windows 10, Windows 11, macOS 13.5, Ubuntu 24.04",
+        operatingSystem: "Windows 10, Windows 11, macOS 13.5, Ubuntu 22.04, Ubuntu 24.04",
         isAccessibleForFree: true,
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         license: "https://www.apache.org/licenses/LICENSE-2.0",
@@ -442,8 +442,8 @@ for (const lang of ["es", "en"]) {
        "Linux",
        "Ubuntu 24.04 x64 · .deb",
        t(
-         "Instala Node.js 24 y abre el paquete .deb.",
-         "Install Node.js 24 and open the .deb file.",
+         "Requiere Node.js 24 instalado como paquete del sistema.",
+         "Requires Node.js 24 installed as a system package.",
        ),
      ],
    ]
@@ -454,7 +454,7 @@ for (const lang of ["es", "en"]) {
          format,
          note,
        ]) => `<article data-system="${id}"><h3><img src="assets/${id}.svg" width="34" height="34" alt="">${label}</h3>
-   <a class="package" data-file="${release.packages[id]}" aria-disabled="true"><span><span class="action">${t("Sin verificar", "Not verified")}</span><small>${format}<span class="fileSize"></span></small></span>${icon("download")}</a><p class="requirements">${note}</p></article>`,
+   <a class="package" data-file="${release.packages[id]}" aria-disabled="true"><span><span class="action">${t("Sin verificar", "Not verified")}</span><small><span class="packageFormat">${format}</span><span class="fileSize"></span></small></span>${icon("download")}</a><p class="requirements">${note}</p></article>`,
      )
      .join("")}</div>
    <p id="testWarning" hidden>${t("Versión de prueba. El instalador de Mac está firmado y verificado por Apple. Los de Windows y Linux no tienen firma de editor. Verifica el archivo antes de instalar y mantén activas las protecciones de tu equipo.", "Test build. The Mac installer is signed and checked by Apple. The Windows and Linux ones have no publisher signature. Verify the file before installing and keep your device protections on.")}</p>
