@@ -14,7 +14,7 @@ const kinds = [
   ],
 ];
 /** Each address is checked again, also where a page sends it to another. */
-async function load(value, signal, jumps = 3) {
+export async function load(value, signal, jumps = 3) {
   const u = new URL(value);
   if (
     u.protocol !== "https:" ||

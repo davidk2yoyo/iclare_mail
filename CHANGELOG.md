@@ -2,7 +2,9 @@
 
 ## Sin publicar
 
-- La IA pide permiso una sola vez, al guardarla en **Ajustes → IA**. Vale para todas las cuentas, para leer y para escribir. Solo vuelve a preguntar si eliges otra empresa. Se retira en **Ajustes → IA → Clara**. Enviar y los cambios en tu correo siguen esperando tu clic.
+- La IA pide permiso una sola vez, al guardarla en **Ajustes → IA**. Vale para todas las cuentas, para leer y para escribir. Solo vuelve a preguntar si eliges otra empresa. También desaparecen los avisos al mejorar la firma, probar tus respuestas y dibujar automatizaciones. Se retira en **Ajustes → IA → Clara**, y desde ese momento no sale ninguna petición más, tampoco de las automatizaciones. Enviar y los cambios en tu correo siguen esperando tu clic.
+- Al redactar hay viñetas, listas numeradas, enlaces, texto centrado o a la derecha y citas. Escribir un guion y un espacio empieza una lista. Lo que pegas de una web, Word o Google Docs conserva listas, enlaces, negritas y títulos.
+- La firma admite tu foto, a la izquierda, a la derecha o arriba, en cinco tamaños y también redonda. Las fotos grandes se reducen solas. Puedes pegar una firma de otro programa con su diseño, y sus imágenes viajan dentro del correo.
 
 ## 0.44.0 · En preparación
 

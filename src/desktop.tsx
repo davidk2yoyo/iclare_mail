@@ -18,7 +18,7 @@ import "./style.css";
 import "./account.css";
 import "./assistant.css";
 import "./composer.css";
-import { AiSession, type Tr } from "./AiSession";
+import { AiConsent, AiSession, type Tr } from "./AiSession";
 import type { AiPart } from "./AiCenter";
 import { MailboxAiSettings } from "./MailboxAiSettings";
 import { MailConnections, request, type Status } from "./MailConnections";
@@ -442,5 +442,8 @@ function Desktop() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <AiSession>{detached ? <DraftWindow /> : <Desktop />}</AiSession>,
+  <AiSession>
+    {detached ? <DraftWindow /> : <Desktop />}
+    <AiConsent />
+  </AiSession>,
 );

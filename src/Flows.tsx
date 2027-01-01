@@ -122,7 +122,6 @@ export function Studio({
     [trying, attempt] = useState(false),
     [uid, pick] = useState(""),
     [preview, display] = useState<FlowEvent>(),
-    [consent, remember] = useState(false),
     [aiOn, allowAi] = useState(true),
     [daily, cap] = useState(20);
   const { profile, invoke } = useAi();
@@ -207,20 +206,6 @@ export function Studio({
     draw(p);
     display(undefined);
   }
-  /** The user sees what leaves the computer before it does. */
-  async function permit(name: string, message: string) {
-    if (!provider || !profile) return false;
-    const key = JSON.stringify([provider, model, profile.revision, name]);
-    const { allowed } = await request<{ allowed: boolean }>("permissions", {
-      id,
-      key,
-      op: "check",
-    });
-    if (allowed) return true;
-    if (!confirm(message)) return false;
-    if (consent) await request("permissions", { id, key, op: "allow" });
-    return true;
-  }
   async function propose(words: string) {
     const text = words.trim();
     if (!text) return;
@@ -235,28 +220,6 @@ export function Studio({
     wait(true);
     say("");
     try {
-      if (
-        !(await permit(
-          "workflow",
-          t(
-            "Share only these instructions with ",
-            "¿Compartir solo estas instrucciones con ",
-          ) +
-            names[provider] +
-            " · " +
-            model +
-            "?\n" +
-            text +
-            "\n" +
-            (guide || "") +
-            "\n" +
-            t(
-              "Up to two API calls. No mail included.",
-              "Hasta dos solicitudes. Sin correos.",
-            ),
-        ))
-      )
-        return local();
       const p = readProposal(
         JSON.parse(
           await invoke("write", {
@@ -823,18 +786,7 @@ export function Studio({
           <ArrowUp />
         </button>
       </form>
-      {provider ? (
-        q.trim() && (
-          <label className="flowCheck">
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={(e) => remember(e.target.checked)}
-            />
-            {t("Remember permission", "Recordar permiso")}
-          </label>
-        )
-      ) : (
+      {provider ? null : (
         <p className="flowNote">
           {t(
             "Without AI only the usual requests are understood.",

@@ -90,7 +90,6 @@ function useAssistant(
     : [];
   const local = mode === "device";
   const remote = isProvider(mode);
-  const [remember, rememberGrant] = useState(false);
   const optionsForMail = useReplies(reading ? inbox : undefined);
   const [review, ask] = useState<Brief>();
   const [problem, setProblem] = useState("");
@@ -178,37 +177,10 @@ function useAssistant(
       first: input.first?.slice(0, 120) || undefined,
       today: ["reply", "write", "ask"].includes(task) ? today(lang) : undefined,
     };
-    if (remote && !follow) {
-      const key = JSON.stringify([
-        mode,
-        profile?.models[mode],
-        profile?.revision,
-        task,
-        reading,
-        ...(source === "message" ? [] : [source]),
-      ]);
-      let allowed = false;
-      if (inbox && (!confirmed || remember)) {
-        wait(true);
-        try {
-          allowed = (
-            await mailRequest<{ allowed: boolean }>("permissions", {
-              id: inbox,
-              key,
-              op: confirmed ? "allow" : "check",
-            })
-          ).allowed;
-        } catch {
-          /* default to a single confirmation */
-        }
-        if (controller.signal.aborted) return;
-        wait(false);
-      }
-      if (!confirmed && !allowed) {
-        rememberGrant(false);
-        ask(brief);
-        return;
-      }
+    // In the installed app the service asks once for each provider.
+    if (remote && !follow && !inbox && !confirmed) {
+      ask(brief);
+      return;
     }
     wait(true);
     try {
@@ -322,19 +294,6 @@ function useAssistant(
             </p>
           )}
         </div>
-        {inbox && (
-          <label>
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => rememberGrant(e.target.checked)}
-            />
-            {tr(
-              "Remember for this account, model and task. Take it back in Settings → AI → Clara.",
-              "Recordar para esta cuenta, modelo y función. Lo retiras en Ajustes → IA → Clara.",
-            )}
-          </label>
-        )}
         <div className="aiActions">
           <button onClick={clear}>
             <SymbolIcon name="x" />
@@ -342,9 +301,7 @@ function useAssistant(
           </button>
           <button className="primary" onClick={() => run(review, true)}>
             <SymbolIcon name="check" />
-            {remember
-              ? tr("Allow", "Autorizar")
-              : tr("Authorize once", "Autorizar una vez")}
+            {tr("Authorize once", "Autorizar una vez")}
           </button>
         </div>
       </div>

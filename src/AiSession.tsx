@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { aiReach } from "./ai-reach";
 import { memory } from "./desktop-memory";
 import {
   createContext,
@@ -7,7 +9,13 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import type { Profile, Preferences, ProviderId } from "./ai-contract";
+import {
+  isProvider,
+  names,
+  type Profile,
+  type Preferences,
+  type ProviderId,
+} from "./ai-contract";
 import type { Brief } from "./assistant";
 import { nativeHeaders } from "./launch";
 export type Tr = (en: string, es: string) => string;
@@ -101,6 +109,11 @@ export function errorText(error: unknown, tr: Tr) {
         "The provider returned no text. Check your model or recording.",
         "El proveedor no devolvió texto. Revisa el modelo o la grabación.",
       );
+    case "consent":
+      return tr(
+        "The AI does not have permission to read your mail.",
+        "La IA no tiene permiso para leer tu correo.",
+      );
     case "stale":
       return tr(
         "Your session or settings changed. Reload before continuing.",
@@ -190,8 +203,87 @@ async function request<T>(
   if (!response.headers.get("content-type")?.includes("application/json"))
     throw Error("unavailable");
   const result = await response.json();
-  if (!response.ok) throw Error(result.error);
+  if (!response.ok)
+    throw Object.assign(Error(result.error), { provider: result.provider });
   return result as T;
+}
+const permissions = (op: "check" | "allow", provider: ProviderId) =>
+  fetch("/api/mail/permissions", {
+    method: "POST",
+    headers: {
+      ...nativeHeaders,
+      "x-iclare": "1",
+      "x-iclare-approve": "once",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ op, provider }),
+    cache: "no-store",
+    redirect: "error",
+    credentials: "same-origin",
+  }).then(async (r) => {
+    if (!r.ok) throw Error("unavailable");
+    return ((await r.json()) as { allowed: boolean }).allowed;
+  });
+type Question = { provider: ProviderId; answer: (yes: boolean) => void };
+let show: ((q?: Question) => void) | undefined;
+let waiting: Promise<boolean> | undefined;
+/** Several requests at once share the same question. */
+function askConsent(provider: ProviderId) {
+  waiting ??= new Promise<boolean>((done) => {
+    if (show) show({ provider, answer: done });
+    else done(false);
+  })
+    .then((yes) => yes && permissions("allow", provider))
+    .finally(() => {
+      waiting = undefined;
+      show?.();
+    });
+  return waiting;
+}
+/** The one question, above whatever is open. Mounted once for each window. */
+export function AiConsent() {
+  const tr: Tr = (en, es) => (document.documentElement.lang === "en" ? en : es);
+  const [question, set] = useState<Question>();
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    show = set;
+    return () => {
+      show = undefined;
+    };
+  }, []);
+  useEffect(() => {
+    if (question) ref.current?.showModal();
+  }, [question]);
+  if (!question) return null;
+  const { provider, answer } = question;
+  // Inside the app, so it takes its theme and its letters.
+  return createPortal(
+    <dialog
+      ref={ref}
+      className="aiConsent"
+      aria-labelledby="aiConsentTitle"
+      onCancel={(e) => {
+        e.preventDefault();
+        answer(false);
+      }}
+    >
+      <h2 id="aiConsentTitle">
+        {tr("Let ", "¿Permitir que ") +
+          names[provider] +
+          tr(" read your mail to help you?", " lea tu correo para ayudarte?")}
+      </h2>
+      <p>{aiReach(provider === "ollamaLocal", tr)}</p>
+      <div>
+        <button type="button" onClick={() => answer(false)}>
+          {tr("Not now", "Ahora no")}
+        </button>
+        <button type="button" className="primary" onClick={() => answer(true)}>
+          {tr("Allow", "Permitir")}
+        </button>
+      </div>
+    </dialog>,
+    document.querySelector(".app") ?? document.body,
+  );
 }
 type Change = {
   id?: ProviderId;
@@ -249,15 +341,24 @@ function useSession(mailbox?: string, settings = false) {
     signal?: AbortSignal,
     lang?: string,
     watch?: Watch,
+    asks = true,
   ) {
     if (!profile) throw Error("auth");
+    const send = () =>
+      request<{ text: string; used: number }>(path, profile, body, {
+        signal,
+        lang,
+        watch,
+      });
     try {
-      const value = await request<{ text: string; used: number }>(
-        path,
-        profile,
-        body,
-        { signal, lang, watch },
-      );
+      // The service refuses a provider nobody allowed. One answer settles it.
+      const value = await send().catch(async (e) => {
+        if (!asks || e.message !== "consent" || !isProvider(e.provider))
+          throw e;
+        if (!(await askConsent(e.provider))) throw e;
+        signal?.throwIfAborted();
+        return send();
+      });
       set((p) =>
         p && p.revision === profile.revision ? { ...p, used: value.used } : p,
       );

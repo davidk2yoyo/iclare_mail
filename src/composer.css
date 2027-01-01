@@ -551,3 +551,70 @@ dialog.composer.wide {
     padding-inline: 9px;
   }
 }
+/* Lists, quotes and links look the same while writing and once received. */
+.ProseMirror > div[data-align="center"] {
+  text-align: center;
+}
+.ProseMirror > div[data-align="right"] {
+  text-align: right;
+}
+.ProseMirror > div[data-quote] {
+  border-left: 3px solid var(--line);
+  padding-left: 12px;
+}
+.ProseMirror > div[data-list] {
+  display: list-item;
+  margin-left: 28px;
+  list-style: disc;
+}
+/* Each numbered list starts again at 1, also right after bullets. */
+.ProseMirror > div:not([data-list="number"]) {
+  counter-reset: list-item;
+  counter-increment: list-item 0;
+}
+.ProseMirror > div[data-list="number"] {
+  list-style: decimal;
+}
+.ProseMirror a {
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: text;
+}
+.body :is(ul, ol) {
+  margin: 0;
+  padding-left: 28px;
+}
+.body ul {
+  list-style: disc;
+}
+.body ol {
+  list-style: decimal;
+}
+.body blockquote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--line);
+}
+.linkBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+.liveEditor .linkBar input {
+  flex: 1 1 220px;
+  min-width: 0;
+  height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: inherit;
+}
+.liveEditor .linkBar input[aria-invalid="true"] {
+  border-color: #c0392b;
+}
+.linkBar small {
+  flex-basis: 100%;
+}

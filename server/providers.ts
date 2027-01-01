@@ -12,13 +12,16 @@ export class ServiceError extends Error {
   /** Text written before the output limit, when there is any. */
   partial?: string;
   status?: number;
+  /** Who would have received the request, when it needs permission. */
+  provider?: string;
   constructor(
     message: string,
-    extra: { partial?: string; status?: number } = {},
+    extra: { partial?: string; status?: number; provider?: string } = {},
   ) {
     super(message);
     this.partial = extra.partial;
     this.status = extra.status;
+    this.provider = extra.provider;
   }
 }
 export type Transport = typeof fetch;

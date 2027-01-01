@@ -7,20 +7,39 @@ import {
   type ReactNode,
 } from "react";
 import { Schema, Slice, type Node } from "prosemirror-model";
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState, TextSelection, type Command } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { baseKeymap, toggleMark } from "prosemirror-commands";
+import {
+  baseKeymap,
+  chainCommands,
+  splitBlockAs,
+  toggleMark,
+} from "prosemirror-commands";
 import { keymap } from "prosemirror-keymap";
 import { history, undo, redo } from "prosemirror-history";
-import { Bold, Italic, Underline, Paperclip, ImagePlus } from "lucide-react";
+import {
+  Bold,
+  Italic,
+  Underline,
+  Paperclip,
+  ImagePlus,
+  List,
+  ListOrdered,
+  Link2,
+  AlignCenter,
+  AlignRight,
+  TextQuote,
+} from "lucide-react";
 import {
   choices,
   formats,
+  mailLink,
   plainLines as plain,
   type Format,
 } from "./mail-format";
 import { Undo2, Redo2, RemoveFormatting } from "lucide-react";
 import { IconButton } from "./ui";
+import { pastedLines } from "./paste";
 import type { Run, Content } from "./core";
 import "prosemirror-view/style/prosemirror.css";
 
@@ -29,7 +48,20 @@ const schema = new Schema({
     doc: { content: "paragraph+" },
     paragraph: {
       content: "text*",
-      toDOM: () => ["div", 0],
+      attrs: {
+        list: { default: null },
+        align: { default: null },
+        quote: { default: null },
+      },
+      toDOM: ({ attrs }) => [
+        "div",
+        {
+          "data-list": attrs.list,
+          "data-align": attrs.align,
+          "data-quote": attrs.quote && "true",
+        },
+        0,
+      ],
       parseDOM: [{ tag: "div" }],
     },
     text: {},
@@ -50,9 +82,69 @@ const schema = new Schema({
     bold: { toDOM: () => ["strong", 0], parseDOM: [{ tag: "strong" }] },
     italic: { toDOM: () => ["em", 0], parseDOM: [{ tag: "em" }] },
     underline: { toDOM: () => ["u", 0], parseDOM: [{ tag: "u" }] },
+    link: {
+      attrs: { value: {} },
+      inclusive: false,
+      toDOM: (m) => ["a", { href: m.attrs.value, title: m.attrs.value }, 0],
+    },
   },
 });
 const marks = ["bold", "italic", "underline"] as const;
+const shapes = ["list", "align", "quote"] as const;
+type Shape = { list?: Run["list"]; align?: Run["align"]; quote?: boolean };
+/** Changes every line in the selection. Pressing the same choice removes it. */
+function shape(next: Shape | null): Command {
+  return (state, dispatch) => {
+    const { from, to } = state.selection;
+    const found: [number, Node][] = [];
+    state.doc.nodesBetween(from, to, (node, at) => {
+      if (node.type === schema.nodes.paragraph) found.push([at, node]);
+    });
+    const key = next && (Object.keys(next)[0] as keyof Shape);
+    const off = key && found.every(([, n]) => n.attrs[key] === next[key]);
+    const tx = state.tr;
+    for (const [at, node] of found)
+      tx.setNodeMarkup(
+        at,
+        undefined,
+        key ? { ...node.attrs, [key]: off ? null : next[key] } : null,
+      );
+    dispatch?.(tx.scrollIntoView());
+    return true;
+  };
+}
+/** Enter on an empty item, or Backspace at its start, leaves the list. */
+const leave =
+  (empty: boolean): Command =>
+  (state, dispatch) => {
+    const { $from, empty: caret } = state.selection;
+    const { list, quote } = $from.parent.attrs;
+    if (
+      !caret ||
+      (!list && !quote) ||
+      $from.parentOffset ||
+      (empty && $from.parent.content.size)
+    )
+      return false;
+    dispatch?.(
+      state.tr.setNodeMarkup($from.before(), undefined, {
+        ...$from.parent.attrs,
+        ...(list ? { list: null } : { quote: null }),
+      }),
+    );
+    return true;
+  };
+const split: Command = (state, dispatch) =>
+  splitBlockAs((node) => ({ type: node.type, attrs: node.attrs }))(
+    state,
+    dispatch &&
+      ((tx) => {
+        const kept = state.storedMarks ?? state.selection.$to.marks();
+        dispatch(
+          tx.ensureMarks(kept.filter((m) => m.type !== schema.marks.link)),
+        );
+      }),
+  );
 function doc(lines: Run[][]) {
   return schema.node(
     "doc",
@@ -60,15 +152,26 @@ function doc(lines: Run[][]) {
     lines.map((line) =>
       schema.node(
         "paragraph",
-        null,
-        line.map((run) =>
-          schema.text(run.text, [
-            ...marks.filter((m) => run[m]).map((m) => schema.marks[m].create()),
-            ...formats
-              .filter((m) => run[m])
-              .map((m) => schema.marks[m].create({ value: run[m] })),
-          ]),
-        ),
+        line[0] && {
+          list: line[0].list ?? null,
+          align: line[0].align ?? null,
+          quote: line[0].quote ?? null,
+        },
+        line
+          .filter((run) => run.text)
+          .map((run) =>
+            schema.text(run.text, [
+              ...marks
+                .filter((m) => run[m])
+                .map((m) => schema.marks[m].create()),
+              ...(run.link
+                ? [schema.marks.link.create({ value: run.link })]
+                : []),
+              ...formats
+                .filter((m) => run[m])
+                .map((m) => schema.marks[m].create({ value: run[m] })),
+            ]),
+          ),
       ),
     ),
   );
@@ -85,8 +188,17 @@ function content(node: Node) {
         const mark = schema.marks[m].isInSet(child.marks);
         if (mark) run[m] = mark.attrs.value;
       }
+      const link = schema.marks.link.isInSet(child.marks);
+      if (link) run.link = link.attrs.value;
       line.push(run);
     });
+    const { list, align, quote } = p.attrs;
+    if (list || align || quote) {
+      if (!line.length) line.push({ text: "" });
+      if (list) line[0].list = list;
+      if (align) line[0].align = align;
+      if (quote) line[0].quote = true;
+    }
     lines.push(line);
   });
   return { lines, body: node.textBetween(0, node.content.size, "\n") };
@@ -123,6 +235,75 @@ export function WritingArea({
   latest.current = update;
   const [pressed, set] = useState<string[]>([]);
   const [selected, select] = useState<Partial<Record<Format, string>>>({});
+  const [form, reshape] = useState<Shape>({});
+  const [link, setLink] = useState<string>();
+  const [wrong, mark] = useState(false);
+  const linkField = useRef<HTMLInputElement>(null);
+  /** The whole link around the cursor, so it can be changed without selecting. */
+  function linkAt() {
+    const { selection, doc } = view.current!.state;
+    const { $from, from, to } = selection;
+    const kind = schema.marks.link;
+    const found =
+      kind.isInSet($from.marks()) ??
+      ($from.nodeAfter && kind.isInSet($from.nodeAfter.marks));
+    if (!found || doc.resolve(to).parent !== $from.parent)
+      return { from, to, value: "" };
+    let start = from,
+      end = to,
+      at = $from.start();
+    const pieces: { from: number; to: number; same: boolean }[] = [];
+    $from.parent.forEach((child) => {
+      pieces.push({
+        from: at,
+        to: at + child.nodeSize,
+        same: !!found.isInSet(child.marks),
+      });
+      at += child.nodeSize;
+    });
+    for (const p of pieces)
+      if (p.same && p.from <= end && p.to >= start) {
+        start = Math.min(start, p.from);
+        end = Math.max(end, p.to);
+      }
+    return { from: start, to: end, value: found.attrs.value as string };
+  }
+  function openLink() {
+    mark(false);
+    setLink(linkAt().value.replace(/^mailto:/, ""));
+    requestAnimationFrame(() => linkField.current?.select());
+  }
+  function closeLink() {
+    setLink(undefined);
+    view.current?.focus();
+  }
+  function applyLink(remove = false) {
+    const v = view.current!;
+    const { from, to } = linkAt();
+    const value = remove ? undefined : mailLink(link ?? "");
+    if (!remove && !value) {
+      mark(true);
+      linkField.current?.focus();
+      return;
+    }
+    const tx = v.state.tr;
+    if (!value) tx.removeMark(from, to, schema.marks.link);
+    else {
+      const text = from === to ? link!.trim() : "";
+      if (text) tx.insertText(text, from);
+      tx.removeMark(from, to + text.length, schema.marks.link);
+      tx.addMark(from, to + text.length, schema.marks.link.create({ value }));
+      tx.setSelection(TextSelection.create(tx.doc, to + text.length));
+      tx.removeStoredMark(schema.marks.link);
+    }
+    v.dispatch(tx);
+    closeLink();
+  }
+  function setShape(next: Shape) {
+    const v = view.current!;
+    shape(next)(v.state, v.dispatch);
+    v.focus();
+  }
   function format(name?: Format, value?: string) {
     const v = view.current!;
     const { from, to, empty } = v.state.selection;
@@ -135,6 +316,13 @@ export function WritingArea({
         if (empty) tx.addStoredMark(mark.create({ value }));
         else tx.addMark(from, to, mark.create({ value }));
       }
+    }
+    if (!name) {
+      tx.removeMark(from, to, schema.marks.link);
+      v.dispatch(tx);
+      shape(null)(v.state, v.dispatch);
+      v.focus();
+      return;
     }
     v.dispatch(tx);
     v.focus();
@@ -215,6 +403,8 @@ export function WritingArea({
     }),
     [],
   );
+  const openLinkRef = useRef(openLink);
+  openLinkRef.current = openLink;
   useLayoutEffect(() => {
     const label = tr("Message", "Mensaje");
     const v = new EditorView(host.current!, {
@@ -229,7 +419,13 @@ export function WritingArea({
             "Mod-z": undo,
             "Shift-Mod-z": redo,
             "Mod-y": redo,
-            "Shift-Enter": baseKeymap.Enter,
+            "Mod-k": () => {
+              openLinkRef.current();
+              return true;
+            },
+            Enter: chainCommands(leave(true), split),
+            "Shift-Enter": chainCommands(leave(true), split),
+            Backspace: leave(false),
           }),
           keymap(baseKeymap),
         ],
@@ -241,10 +437,47 @@ export function WritingArea({
         spellcheck: "false",
         "data-hint": tr("Write your message…", "Escribe tu mensaje…"),
       },
+      // A dash, an asterisk or "1." and a space start a list.
+      handleTextInput(v, from, to, text) {
+        const { $from } = v.state.selection;
+        const start = $from.parent.textBetween(0, $from.parentOffset);
+        const list = /^[-*•]$/.test(start)
+          ? "bullet"
+          : start === "1."
+            ? "number"
+            : undefined;
+        if (text !== " " || from !== to || !list || $from.parent.attrs.list)
+          return false;
+        const at = $from.before();
+        v.dispatch(
+          v.state.tr
+            .delete($from.start(), from)
+            .setNodeMarkup(at, undefined, { ...$from.parent.attrs, list }),
+        );
+        return true;
+      },
       handleDOMEvents: {
         paste(v, e) {
           e.preventDefault();
           const text = e.clipboardData?.getData("text/plain");
+          const html = e.clipboardData?.getData("text/html");
+          const lines = html ? pastedLines(html) : [];
+          const runs = lines.flat();
+          if (
+            runs.length &&
+            runs.length < 3000 &&
+            lines.length < 2500 &&
+            runs.some((run) => Object.keys(run).length > 1)
+          ) {
+            const pasted = doc(lines).content;
+            const { $from, from, to } = v.state.selection;
+            const tx = v.state.tr;
+            if (!$from.parent.content.size && from === to)
+              tx.replaceWith($from.before(), $from.after(), pasted);
+            else tx.replaceSelection(Slice.maxOpen(pasted));
+            v.dispatch(tx.scrollIntoView());
+            return true;
+          }
           if (text) v.pasteText(text);
           return true;
         },
@@ -275,6 +508,10 @@ export function WritingArea({
           if (mark) attrs[key] = mark.attrs.value;
         }
         select(attrs);
+        const now = $from.parent.attrs;
+        reshape(
+          Object.fromEntries(shapes.map((k) => [k, now[k] ?? undefined])),
+        );
         set(
           marks.filter((m) =>
             empty
@@ -287,6 +524,7 @@ export function WritingArea({
     view.current = v;
     return () => v.destroy();
   }, []);
+  const pressedLink = link !== undefined && !!linkAt().value;
   return (
     <>
       <div
@@ -360,6 +598,51 @@ export function WritingArea({
         <i />
         {!attach && (
           <>
+            {(
+              [
+                [List, tr("Bulleted list", "Viñetas"), { list: "bullet" }],
+                [
+                  ListOrdered,
+                  tr("Numbered list", "Lista numerada"),
+                  { list: "number" },
+                ],
+                [
+                  AlignCenter,
+                  tr("Center text", "Centrar texto"),
+                  { align: "center" },
+                ],
+                [
+                  AlignRight,
+                  tr("Align right", "Alinear a la derecha"),
+                  { align: "right" },
+                ],
+                [TextQuote, tr("Quote", "Cita"), { quote: true }],
+              ] as const
+            ).map(([Svg, label, next]) => {
+              const key = Object.keys(next)[0] as keyof Shape;
+              return (
+                <IconButton
+                  type="button"
+                  key={label}
+                  label={label}
+                  aria-pressed={form[key] === (next as Shape)[key]}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setShape(next)}
+                >
+                  <Svg />
+                </IconButton>
+              );
+            })}
+            <IconButton
+              type="button"
+              label={tr("Link", "Enlace")}
+              aria-expanded={link !== undefined}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => (link === undefined ? openLink() : closeLink())}
+            >
+              <Link2 />
+            </IconButton>
+            <i />
             <IconButton
               type="button"
               label={tr("Clear formatting", "Quitar formato")}
@@ -410,6 +693,50 @@ export function WritingArea({
         )}
         {tools}
       </div>
+      {link !== undefined && (
+        <div className="linkBar">
+          <input
+            ref={linkField}
+            type="text"
+            inputMode="url"
+            spellCheck={false}
+            aria-label={tr("Link address", "Dirección del enlace")}
+            aria-invalid={wrong}
+            placeholder={tr(
+              "Web page or email address",
+              "Página web o dirección de correo",
+            )}
+            value={link}
+            onChange={(e) => {
+              setLink(e.target.value);
+              mark(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                applyLink();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                closeLink();
+              }
+            }}
+          />
+          <button type="button" className="primary" onClick={() => applyLink()}>
+            {tr("Apply", "Aplicar")}
+          </button>
+          {pressedLink && (
+            <button type="button" onClick={() => applyLink(true)}>
+              {tr("Remove link", "Quitar enlace")}
+            </button>
+          )}
+          {wrong && (
+            <small role="alert">
+              {tr("Check the address.", "Revisa la dirección.")}
+            </small>
+          )}
+        </div>
+      )}
       {children}
       <div className="writing" ref={host} />
     </>

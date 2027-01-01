@@ -1,8 +1,42 @@
-import { runStyle } from "./mail-format";
+import { groupLines, runStyle } from "./mail-format";
+import { Fragment } from "react";
 import { Paperclip, X } from "lucide-react";
 import { IconButton } from "./ui";
 import type { Content, LocalFile } from "./core";
+import type { Run } from "./core";
 type Tr = (a: string, b: string) => string;
+function Line({ line }: { line: Run[] }) {
+  if (!line.some((run) => run.text)) return <br />;
+  return line.map((run, j) =>
+    run.link ? (
+      <a key={j} href={run.link} target="_blank" rel="noreferrer">
+        <span style={runStyle(run)}>{run.text}</span>
+      </a>
+    ) : (
+      <span key={j} style={runStyle(run)}>
+        {run.text}
+      </span>
+    ),
+  );
+}
+/** The same lists, quotes and alignment as the message that leaves. */
+function Lines({ lines }: { lines: Run[][] }) {
+  return groupLines(lines).map((group, i) => {
+    const Item = group.list ? "li" : "div";
+    const items = group.lines.map((line, j) => (
+      <Item key={j} style={{ textAlign: line[0]?.align }}>
+        <Line line={line} />
+      </Item>
+    ));
+    const List = group.list === "number" ? "ol" : "ul";
+    const body = group.list ? <List>{items}</List> : items;
+    return group.quote ? (
+      <blockquote key={i}>{body}</blockquote>
+    ) : (
+      <Fragment key={i}>{body}</Fragment>
+    );
+  });
+}
 export function SignatureBlock({
   signature,
 }: {
@@ -72,21 +106,7 @@ export function MessageBody({ value, tr }: { value: Content; tr: Tr }) {
   return (
     <>
       <div className="body">
-        {value.lines
-          ? value.lines.map((line, i) => (
-              <div key={i}>
-                {line.length === 0 ? (
-                  <br />
-                ) : (
-                  line.map((run, j) => (
-                    <span key={j} style={runStyle(run)}>
-                      {run.text}
-                    </span>
-                  ))
-                )}
-              </div>
-            ))
-          : value.body}
+        {value.lines ? <Lines lines={value.lines} /> : value.body}
       </div>
       <Files files={value.files} tr={tr} />
       <SignatureBlock signature={value.signature} />

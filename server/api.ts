@@ -39,6 +39,9 @@ export type Env = {
   ICLARE_VAULT_KEY: string;
   localRuntime?: boolean;
   protectedAi?: boolean;
+  /** Set by the desktop: whether this provider may receive mail right now. */
+  allowed?: (provider: ProviderId, automatic: boolean) => boolean;
+  automatic?: boolean;
   dictate?: (
     pcm: Uint8Array,
     lang: string,
@@ -388,6 +391,12 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
         (to === undefined || Object.hasOwn(tongues, to)),
     );
   }
+  // Nothing leaves without the permission, and it is checked again each time.
+  const permitted = () => {
+    if (!test && env.allowed && !env.allowed(id, env.automatic === true))
+      throw new ServiceError("consent", { provider: id });
+  };
+  permitted();
   // A first paid check counts toward the quota. Only seal the unchanged defaults.
   if (test && !row && id !== "ollamaLocal") {
     await sql(
@@ -404,10 +413,12 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
       input: text,
       schema: rule && !test ? structured(task) : undefined,
       budget: async () => {
+        permitted();
         if (id !== "ollamaLocal") count = await reserve();
       },
-      generate: (text, attempt) =>
-        writeText(
+      generate: async (text, attempt) => {
+        permitted();
+        return writeText(
           id,
           credential ?? "",
           model,
@@ -441,7 +452,8 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
           delta,
           phase,
           attempt,
-        ),
+        );
+      },
     });
   if (!test && !rule && req.headers.get("accept") === "application/x-ndjson") {
     return new Response(
@@ -495,7 +507,7 @@ export function automationAi(env: Env, uid: string, send: Transport = fetch) {
         ...init,
         headers: { "x-iclare": "1", ...init.headers },
       }),
-      env,
+      { ...env, automatic: true },
       uid,
       send,
     );
@@ -545,14 +557,18 @@ export async function aiRequest(
   } catch (e) {
     const error = e instanceof ServiceError ? e.message : "unavailable";
     return respond(
-      { error },
-      error === "stale"
-        ? 409
-        : error === "limit"
-          ? 429
-          : error === "unavailable"
-            ? 503
-            : 400,
+      e instanceof ServiceError && e.provider
+        ? { error, provider: e.provider }
+        : { error },
+      error === "consent"
+        ? 403
+        : error === "stale"
+          ? 409
+          : error === "limit"
+            ? 429
+            : error === "unavailable"
+              ? 503
+              : 400,
     );
   }
 }

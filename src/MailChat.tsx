@@ -35,7 +35,8 @@ import {
 import { isProvider, names, type ProviderId } from "./ai-contract";
 import type { Brief } from "./assistant";
 import { Dictation } from "./Dictation";
-import { aiReach, claraAuto } from "./ClaraSettings";
+import { claraAuto } from "./ClaraSettings";
+import { aiReach } from "./ai-reach";
 import type { AiPart } from "./AiCenter";
 import { request, type Account, type Header } from "./MailConnections";
 import {
@@ -238,7 +239,15 @@ export function linkTrouble(code: string, t: Tr) {
       );
   }
 }
-const fatal = ["limit", "limited", "credential", "missing", "model", "stale"];
+const fatal = [
+  "consent",
+  "limit",
+  "limited",
+  "credential",
+  "missing",
+  "model",
+  "stale",
+];
 class Stopped extends Error {}
 export function MailChat({
   filters,
@@ -454,7 +463,7 @@ export function MailChat({
   /** Asked once for each AI provider, unless Settings already settled it. */
   async function permit() {
     const grant = (op: "check" | "allow") =>
-      request<{ allowed: boolean }>("permissions", { id: main, provider, op });
+      request<{ allowed: boolean }>("permissions", { provider, op });
     if ((await grant("check")).allowed) return;
     await confirmed(
       t("Let ", "¿Permitir que ") +
@@ -505,6 +514,8 @@ export function MailChat({
       ["chat", "digest"].includes(brief.task)
         ? undefined
         : { cut: () => (cut.current = true) },
+      // This window asks with its own card, before it starts reading.
+      false,
     );
     if (c.signal.aborted) throw new Stopped();
     return value;
@@ -560,6 +571,7 @@ export function MailChat({
     const size = free ? 3 : perRequest;
     const batch = unseen.slice(0, Math.min(most, left * size));
     if (batch.length) {
+      await permit();
       let done = 0,
         halt = false,
         stop: unknown;

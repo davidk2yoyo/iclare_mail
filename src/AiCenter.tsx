@@ -20,7 +20,8 @@ import {
 } from "./AiSession";
 import { ClaraConnect } from "./ClaraConnect";
 import { ClaraTools } from "./ClaraTools";
-import { ClaraSettings, aiReach, claraAuto } from "./ClaraSettings";
+import { ClaraSettings, claraAuto } from "./ClaraSettings";
+import { aiReach } from "./ai-reach";
 import { request, type Account, type Status } from "./MailConnections";
 import "./ai-center.css";
 /** Sections that only exist in the installed app. */
@@ -261,19 +262,13 @@ export function AiCenter({
           },
         });
         // Saving is the one permission. The screen says so next to the button.
-        const reader = accounts.find((a) => a.kind !== "smtp");
-        if (native && !remove && !dictation && action === "save" && reader)
-          for (const provider of new Set([
-            writer,
-            routes.reading,
-            routes.automation,
-          ]))
+        // Only who the screen names: the one being set up, or the assigned ones.
+        if (native && !remove && !dictation && action === "save")
+          for (const provider of new Set(
+            assigned ? [writer, routes.reading, routes.automation] : [id],
+          ))
             if (isProvider(provider))
-              await request("permissions", {
-                id: reader.id,
-                provider,
-                op: "allow",
-              });
+              await request("permissions", { provider, op: "allow" });
         if (id && (remove || key || prefs.models[id] !== base.models[id])) {
           verify((v) => ({ ...v, [id]: undefined }));
           list(undefined);

@@ -496,7 +496,7 @@ try {
   await page
     .getByLabel("Firma", { exact: true })
     .fill("Alex Torres\nDirección de diseño · Estudio Sur");
-  page.once("dialog", (d) => d.accept());
+  // Saving the AI was the permission, so nothing else is asked.
   await button("Mejorar con IA").click();
   await page.locator(".signatureIdea").waitFor();
   assert.match(aiCalls.at(-1).body, /Alex Torres/);
