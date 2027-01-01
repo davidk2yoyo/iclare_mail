@@ -136,7 +136,8 @@ try {
   // A slow computer is still saving when the person discards it.
   await three.route("**/api/mail/outgoing", async (route) => {
     await new Promise((r) => setTimeout(r, 700));
-    await route.continue();
+    // Never past the fictional service.
+    await route.fallback();
   });
   await three.locator(".detached .ProseMirror").click();
   await three.keyboard.type(" y algo más");
