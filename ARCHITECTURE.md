@@ -64,6 +64,12 @@ This coordination applies to automatic local filter sync. A manually approved re
 
 `src/Flows.tsx` holds the list, the proposals and the activity. `src/FlowEditor.tsx` draws and edits. `src/flow-ideas.ts` has the templates, the sentence of each flow and the reading of a request without a model. A model proposal is read tolerantly by `readProposal` and never activates anything.
 
+## Desktop 0.45 · Own blocks and steps that send
+
+A `Choice` is a step with a name, a prompt and up to six results, each with its own list of steps. Like a question, it is the last item of its list. `workflows.mjs` turns every result into a numbered question of the single reading of the message, so a block costs one request. The model answers with numbers only. The library lives in the `blocks` feature of every account, joined by identifier, so disconnecting an account does not lose it. `src/Blocks.tsx` holds the maker, the library and the approval.
+
+`send`, `forward`, `mail` and `hook` leave the computer. `outgoing(flow)` lists them exactly. Creating, updating or switching on an automation that acts alone must repeat that list, as an approval of one message does. `server/mail/outbound.mjs` composes them from the plan and the headers, and hands mail to the same outgoing queue as the composer, with an identifier derived from account, event and step so that a repeat is the same message. A hook is one POST with no redirects. An answer that never came stays uncertain and is not repeated.
+
 ## Desktop 0.28–0.32 · Per-mailbox workspace
 
 `LiveMail` selects one receiving identity from the gateway. The local preference stores an opaque identity or an explicit unified selection. Switching remounts the mailbox so folder state, reading buffers, queued replies and the Clara dock cannot be reused by the next account. The all-mail view has no agent authority. The same profile can still synchronize several accounts in the background. The desktop account picker is a context selector within an authenticated device, not an authorization boundary between different people.

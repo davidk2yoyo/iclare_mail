@@ -3,21 +3,30 @@ import { Bell, Check, CircleHelp, Clock, Mail } from "lucide-react";
 import type { Tr } from "./AiSession";
 import { errorText } from "./AiSession";
 import { InvoiceReview } from "./InvoiceReview";
-import type { Act, Ask, Do } from "./flow";
+import { leaves, type Act, type Ask, type Do } from "./flow";
 import { actText, askText } from "./flow-ideas";
 
 /** One block that a message went through. */
 export type Mark = {
   id: string;
   ask?: Ask;
-  went?: "yes" | "no";
+  /** A block of the person's own, and the result Clara chose. */
+  pick?: string;
+  way?: string;
+  went?: string;
+  url?: string;
+  /** It left, and how its delivery is going. */
+  sent?: number;
+  state?: string;
+  why?: string;
+  ticket?: string;
   do?: Do;
   to?: string;
   at?: number;
   /** It had nothing to work with: no date, no folder that fits… */
   none?: boolean;
 };
-export type Change = { id?: string; do: Do; to?: string };
+export type Change = Partial<Act> & { do: Do };
 export type FlowEvent = {
   key: string;
   job?: string;
@@ -38,6 +47,8 @@ export type FlowEvent = {
   reason?: string;
   until?: number;
   draft?: string;
+  /** Who wrote it, when something would leave because of it. */
+  mail?: { sender?: string };
   sources?: { id: string; subject: string }[];
   at?: number;
   due?: string;
@@ -50,6 +61,39 @@ export type FlowEvent = {
   /** There was a PDF and it could not be read. */
   unread?: boolean;
 };
+/** Why a message that should have left is still here. */
+const held = (reason: string, t: Tr) =>
+  ({
+    old: t(
+      "It is more than a day old, so it was not sent alone.",
+      "Tiene más de un día, así que no salió solo.",
+    ),
+    sends: t(
+      "Today's automatic messages are used up. You can approve it here.",
+      "Ya salieron los envíos automáticos de hoy. Puedes aprobarlo aquí.",
+    ),
+    "out:sender": t(
+      "This account cannot send yet. Set up sending in Settings → Accounts.",
+      "Esta cuenta aún no puede enviar. Configura el envío en Ajustes → Cuentas.",
+    ),
+    "out:queue": t(
+      "It could not be prepared. Check the text and the outbox.",
+      "No se pudo preparar. Revisa el texto y la bandeja de salida.",
+    ),
+    "out:offline": t(
+      "The other app did not answer. Nothing was sent.",
+      "La otra app no responde. No se envió nada.",
+    ),
+    "out:refused": t(
+      "The other app refused it. Check its address.",
+      "La otra app lo rechazó. Revisa su dirección.",
+    ),
+    "out:robot": t(
+      "Automatic mail gets no answer.",
+      "A un correo automático no se responde.",
+    ),
+    "out:self": t("It is from you.", "Es un correo tuyo."),
+  })[reason];
 export const changeText = (c: Change, t: Tr) => actText(c as Act, t);
 
 /** The way of one message, from left to right, with what became of each step. */
@@ -83,6 +127,12 @@ export function FlowTrail({
               <b>{m.went === "yes" ? t("Yes", "Sí") : t("No", "No")}</b>
             </li>
           );
+        if (m.pick)
+          return (
+            <li key={m.id} data-state={m.way ? "yes" : "no"}>
+              {m.pick} <b>{m.way ?? t("None of them", "Ninguno")}</b>
+            </li>
+          );
         const state = m.none ? "none" : waits(m) ? "wait" : "done";
         const Icon =
           state === "none"
@@ -95,15 +145,45 @@ export function FlowTrail({
         const note =
           state === "wait"
             ? trial
-              ? t("it would ask you", "te preguntaría")
+              ? leaves(m.do!)
+                ? t("not sent in the test", "en la prueba no sale")
+                : t("it would ask you", "te preguntaría")
               : t("waiting for you", "te espera")
-            : state === "none"
-              ? m.do === "remind"
-                ? t("no date, tomorrow", "sin fecha, mañana")
-                : m.do === "sort"
-                  ? t("no folder fits", "ninguna encaja")
-                  : t("nothing to do", "nada que hacer")
-              : "";
+            : m.sent
+              ? m.ticket
+                ? ({
+                    scheduled: t("leaves in a moment", "sale en un momento"),
+                    sent: t("sent", "enviado"),
+                    copyFailed: t("sent", "enviado"),
+                    draft: t(
+                      "not sent: it is in Drafts",
+                      "no salió: está en Borradores",
+                    ),
+                    verify: t(
+                      "check whether it was sent",
+                      "comprueba si se envió",
+                    ),
+                  }[m.state ?? ""] ?? "")
+                : t("told", "avisada")
+              : state === "none"
+                ? m.why
+                  ? ({
+                      robot: t(
+                        "automatic mail gets no answer",
+                        "a un correo automático no se responde",
+                      ),
+                      self: t("it is yours", "es tuyo"),
+                      once: t(
+                        "already answered today",
+                        "ya se le respondió hoy",
+                      ),
+                    }[m.why] ?? "")
+                  : m.do === "remind"
+                    ? t("no date, tomorrow", "sin fecha, mañana")
+                    : m.do === "sort"
+                      ? t("no folder fits", "ninguna encaja")
+                      : t("nothing to do", "nada que hacer")
+                : "";
         return (
           <li key={m.id} data-state={state}>
             <Icon aria-hidden="true" />
@@ -145,7 +225,7 @@ export function FlowDetails({
                 "Daily maximum reached. It continues tomorrow.",
                 "Llegó a su máximo diario. Continúa mañana.",
               )
-            : errorText(Error(e.reason), t)}
+            : (held(e.reason, t) ?? errorText(Error(e.reason), t))}
         </p>
       )}
       {e.request && (
@@ -177,6 +257,19 @@ export function FlowDetails({
           )}
         </>
       )}
+      {e.changes
+        ?.filter((c) => leaves(c.do))
+        .map((c) => (
+          <div key={c.id} className="flowLeaves">
+            <b>
+              {actText(c as Act, t)}
+              {c.do === "send" && e.mail?.sender && " · " + e.mail.sender}
+            </b>
+            {(c.text || c.note) && (
+              <blockquote className="flowText">{c.text ?? c.note}</blockquote>
+            )}
+          </div>
+        ))}
       {e.draft && <blockquote className="flowText">{e.draft}</blockquote>}
       {e.engine && !e.idle && (
         <small>

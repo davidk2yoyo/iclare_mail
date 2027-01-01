@@ -1,5 +1,14 @@
 # iClare Mail
 
+## 0.45.0 · En preparación
+
+- **Mis bloques**, en Automatizaciones: crea un bloque con tu nombre, tu icono y tus palabras. Dices qué debe distinguir Clara, qué resultados hay y qué se hace en cada uno. Hay cinco ejemplos para adaptar: Servicio al cliente, Soporte técnico, Emergencia, Ventas y Avisar a otra app. Se guardan para todas tus cuentas y se prueban con un correo sin enviar nada.
+- Cuatro acciones nuevas: **Responder automáticamente** con un texto fijo, **Reenviar** con sus adjuntos, **Escribir a un compañero** y **Avisar a otra app**, como n8n o Make.
+- Antes de activar algo que envía, ves cada texto y cada dirección y lo apruebas una vez. Clara solo elige el resultado: no decide a quién se escribe ni qué se dice. Si cambias el dibujo, vuelve a pedir tu aprobación.
+- Cada persona recibe como mucho una respuesta automática al día, y los correos automáticos y los tuyos, ninguna. Tú eliges cuántos envíos salen al día. Los demás, y los correos de hace más de un día, esperan tu aprobación.
+- Nueva pregunta **Fuera de mi horario**, con tus días y tus horas.
+- En **Actividad** se ve qué salió, a quién y qué no se pudo enviar.
+
 ## 0.44.2 · Beta pública
 
 - Clara sigue trabajando si abres otro correo, otra cuenta o Ajustes. Arriba se ve **Clara está trabajando** y después **Clara terminó**, que vuelve a la conversación. Al lado está **Detener**. Si necesita tu permiso, espera y lo dice. Cerrar la aplicación sí la detiene.

@@ -283,7 +283,7 @@ try {
   await shot("date-filter");
   await page.getByRole("button", { name: "Búsqueda avanzada" }).click();
   await rail.getByText("Automatizaciones", { exact: true }).click();
-  await page.locator(".flowIdeas button").first().click();
+  await page.locator(".flowIdeas:not(.blockList) button").first().click();
   await page.locator(".flowBlock").first().waitFor();
   await shot("studio");
   const studio = page.locator(".spaceStudio");

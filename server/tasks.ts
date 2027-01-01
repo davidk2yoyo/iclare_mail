@@ -9,7 +9,7 @@ import {
   readItems,
   readTurn,
 } from "../src/agent-contract.ts";
-import { deedsOf, looks, readProposal } from "../src/flow.ts";
+import { deedsOf, looks, readBlock, readProposal } from "../src/flow.ts";
 import { cleanAnswer } from "../src/assistant.ts";
 const text = { type: "string" };
 const object = (properties: Record<string, object>) => ({
@@ -52,6 +52,10 @@ export const schemas: Record<string, object> = {
     steps,
     otherwise: steps,
     missing: text,
+  }),
+  block: object({
+    name: text,
+    ways: { type: "array", items: object({ name: text, hint: text, steps }) },
   }),
   agent: object({
     type: {
@@ -135,6 +139,10 @@ export function structured(task: string) {
       if (task === "workflow") {
         const plan = readProposal(raw);
         return plan && JSON.stringify(plan);
+      }
+      if (task === "block") {
+        const block = readBlock(raw);
+        return block && JSON.stringify(block);
       }
       const v = pick(raw, fields[task]);
       if (!v || Object.keys(v).length !== fields[task].length) return;

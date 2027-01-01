@@ -24,7 +24,7 @@ const before = { epoch: "1", rows: [] };
 function fixture(socket, initial) {
   let state = initial;
   const store = {
-    feature: () => structuredClone(state),
+    feature: (name) => (name === "blocks" ? undefined : structuredClone(state)),
     writeFeature: (_, id, v) => {
       state = structuredClone(v);
     },
@@ -169,7 +169,7 @@ test("A per-agent cursor catches up 105 arrivals across restart without replay o
     from: "A",
   }));
   const store = {
-    feature: () => structuredClone(saved),
+    feature: (name) => (name === "blocks" ? undefined : structuredClone(saved)),
     writeFeature: (_, id, s) => {
       saved = structuredClone(s);
     },

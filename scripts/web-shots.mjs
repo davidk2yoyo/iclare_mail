@@ -92,7 +92,7 @@ try {
       .click();
   await home();
   // An invoice has its way. A newsletter has another one.
-  await flows.locator(".flowIdeas button").first().click();
+  await flows.locator(".flowIdeas:not(.blockList) button").first().click();
   // One word is enough to follow the picture.
   await flows.locator(".flowBlock").nth(1).click();
   await button(t("Quitar invoice", "Remove factura")).click();
@@ -126,7 +126,7 @@ try {
   await button(t("Activar", "Turn on")).click();
   await flows.locator(".flowCard").waitFor();
   // Two more, and then the mail arrives.
-  await flows.locator(".flowIdeas button").nth(1).click();
+  await flows.locator(".flowIdeas:not(.blockList) button").nth(1).click();
   await say.fill(w.client);
   await say.press("Enter");
   await button(t("Activar", "Turn on")).click();

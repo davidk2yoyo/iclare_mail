@@ -993,3 +993,367 @@ blockquote.flowText {
     transition: none;
   }
 }
+
+/* Blocks of one's own, and what leaves */
+.flows {
+  --out: light-dark(#b3261e, #ff9d95);
+}
+.flowIcon[data-tone="out"] {
+  --hue: var(--out);
+}
+.flowSide[data-side="own"] {
+  color: var(--ask);
+  max-width: 200px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.flowHours {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.blockWay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 6px;
+  align-items: center;
+}
+.desk .blockWay input {
+  margin: 0;
+  font-weight: 650;
+}
+.flows .blockWay textarea {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13px;
+}
+.blockWay button,
+.blockAct > button:not(.blockActHead) {
+  padding: 8px;
+  border-radius: 8px;
+  color: var(--mid);
+}
+.blockMaker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  scroll-margin-top: 90px;
+  container-type: inline-size;
+}
+.blockMaker .flowTop h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.blockIdeas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: 8px;
+}
+.blockIdeas button {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--solid);
+}
+.blockIdeas button:is(:hover, [aria-pressed="true"]) {
+  border-color: var(--accent);
+}
+.blockIdeas :is(b, small) {
+  display: block;
+}
+.blockIdeas b {
+  font-size: 13.5px;
+}
+.blockColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+@container (min-width: 760px) {
+  .blockColumns {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  }
+}
+.blockCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--solid);
+}
+.blockHead :is(b, small) {
+  display: block;
+}
+.blockIcons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.blockIcons button {
+  padding: 3px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+}
+.blockIcons button[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.blockAsk {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.blockTry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.blockTry > button {
+  height: 42px;
+}
+.blockTry > small,
+.blockTry > .flowResult {
+  grid-column: 1 / -1;
+}
+.blockResult {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.desk .blockResult section,
+.desk section.blockResult {
+  margin: 0;
+}
+.blockAct {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--solid);
+}
+.blockAct[data-trouble] {
+  border: 1.5px dashed var(--warn);
+}
+.flows .blockActHead {
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 4px 6px 4px 4px;
+  text-align: left;
+  border-radius: 9px;
+}
+.flows .blockActHead:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.blockActHead > span:not(.flowIcon) {
+  flex: 1;
+  min-width: 0;
+}
+.blockActHead b {
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.blockActHead small:not(.flowTrouble) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.blockActHead[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.blockFields {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 8px 8px;
+}
+.desk .blockAdd {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: var(--accent);
+}
+.blockAdd svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.desk .blockAdd select {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.blockAdd option {
+  color: var(--text);
+  background: var(--solid);
+}
+.blockGuard {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 10%, transparent);
+}
+.blockGuard svg {
+  width: 19px;
+  flex: none;
+}
+.blockList article {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: center;
+  padding: 13px 14px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--solid);
+}
+.blockList article > span:not(.flowIcon) small {
+  overflow-wrap: anywhere;
+}
+.blockList article > div {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 4px;
+}
+.flows .blockList article button {
+  flex: none;
+  padding: 7px 10px;
+  font-size: 13px;
+  background: none;
+}
+.flows .blockList article button:not(.outline) {
+  border: 0;
+  color: var(--mid);
+}
+.flows .blockList article .outline {
+  margin-right: auto;
+}
+.desk .blockSends {
+  color: var(--out);
+}
+.flowLeaves {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.sendReview {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--solid);
+  color: var(--text);
+}
+.sendReview::backdrop {
+  background: #0b1c3a80;
+}
+.sendReview h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.sendReview > p {
+  color: var(--mid);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.sendReview ul {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 0;
+}
+.sendReview li {
+  display: grid;
+  gap: 5px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.sendReview blockquote {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--bg);
+  font-size: 14px;
+  white-space: pre-wrap;
+}
+.sendReview > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+.sendReview > label small {
+  grid-column: 1 / -1;
+}
+.sendReview > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}
+.app .desk .blockMaker .flowTop h3 {
+  text-transform: none;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+.app dialog.sendReview > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 0;
+}
+.app dialog.sendReview > div > button {
+  width: auto;
+  flex: none;
+  justify-content: center;
+}
+.app dialog.sendReview > label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+}
+.app dialog.sendReview > label input {
+  width: 100%;
+  margin: 0;
+}
+.desk .blockAdd select {
+  padding-inline: 4px 28px;
+}

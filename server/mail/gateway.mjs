@@ -4,6 +4,7 @@ import { updater } from "./updates.mjs";
 import { mailFilters } from "./filters.mjs";
 import { savedSearches } from "./searches.mjs";
 import { workflows } from "./workflows.mjs";
+import { outbound } from "./outbound.mjs";
 import { documentText } from "./pdf.mjs";
 import { chatArchive } from "./chats.mjs";
 import { mayUse, permission } from "./permissions.mjs";
@@ -176,6 +177,9 @@ export function mailGateway(
       page: (a, epoch, after, through) =>
         socket(a, null, { arrivals: true, epoch, after, through }),
       restored: (id, epoch, uid) => filters.isRestored(id, epoch, uid),
+      out: manual
+        ? outbound({ accounts, socket, queue: () => queue, send })
+        : undefined,
       call: (name, args, id) =>
         tools.call(name, args, {
           by: "Agente",

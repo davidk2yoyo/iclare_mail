@@ -19,18 +19,27 @@ import {
   FileText,
   Folder,
   FolderHeart,
+  Forward,
+  Headphones,
   Mail,
   MailOpen,
+  MailPlus,
   Newspaper,
   Plus,
   Receipt,
   Reply,
+  Send,
+  ShoppingBag,
   Sparkles,
   Split,
   Star,
   Tag,
   Trash2,
+  TriangleAlert,
   Undo2,
+  Users,
+  Webhook,
+  Wrench,
   X,
 } from "lucide-react";
 import { request } from "./MailConnections";
@@ -42,12 +51,21 @@ import {
   canFork,
   fresh,
   insert,
+  isAct,
+  isChoice,
   isFork,
+  lanes,
+  leaves,
   limits,
   needsAi,
   remove,
+  renumber,
   replace,
   shift,
+  addresses,
+  webAddress,
+  type Choice,
+  type Way,
   type Act,
   type Do,
   type Flow,
@@ -74,22 +92,43 @@ const icons: Record<Do, typeof Mail> = {
   remind: Bell,
   reply: Reply,
   report: Newspaper,
+  send: Send,
+  forward: Forward,
+  mail: MailPlus,
+  hook: Webhook,
+};
+/** The pictures a person can choose for a block of their own. */
+export const blockIcons: Record<string, typeof Mail> = {
+  care: Headphones,
+  support: Wrench,
+  alert: TriangleAlert,
+  sales: ShoppingBag,
+  app: Webhook,
+  star: Star,
+  people: Users,
+  spark: Sparkles,
 };
 /** Three colours: who starts, what is decided, what is done. */
 export const tone = (s: Step) =>
-  isFork(s)
+  !isAct(s)
     ? "ask"
-    : ["summary", "extract", "sort", "reply", "report"].includes(s.do)
-      ? "clara"
-      : s.do === "remind"
-        ? "bell"
-        : "tidy";
+    : leaves(s.do)
+      ? "out"
+      : ["summary", "extract", "sort", "reply", "report"].includes(s.do)
+        ? "clara"
+        : s.do === "remind"
+          ? "bell"
+          : "tidy";
 export function StepIcon({ step }: { step: Step }) {
-  const Icon = isFork(step)
-    ? step.ask.look === "ai"
-      ? Sparkles
-      : Split
-    : icons[step.do];
+  const Icon = isChoice(step)
+    ? (blockIcons[step.pick.icon ?? ""] ?? Sparkles)
+    : isFork(step)
+      ? step.ask.look === "ai"
+        ? Sparkles
+        : step.ask.look === "hours"
+          ? Clock
+          : Split
+      : icons[step.do];
   return (
     <span className="flowIcon" data-tone={tone(step)}>
       <Icon />
@@ -121,6 +160,19 @@ export function troubleText(code: Trouble["code"] | "gone", t: Tr) {
       "The summary goes alone, on a chosen day",
       "El resumen va solo y con día y hora",
     ),
+    hours: t("Choose days and hours", "Elige días y horas"),
+    name: t("Give every result a name", "Pon nombre a cada resultado"),
+    to: t("Write a valid address", "Escribe una dirección válida"),
+    text: t("Finish the text", "Completa el texto"),
+    url: t("Write the web address", "Escribe la dirección web"),
+    sender: t(
+      "Set up sending in this account first",
+      "Configura antes el envío en esta cuenta",
+    ),
+    weekly: t(
+      "On a chosen day it would repeat the message",
+      "Con día y hora se repetiría el envío",
+    ),
     gone: t("That folder does not exist yet", "Esa carpeta aún no existe"),
   }[code];
 }
@@ -138,6 +190,10 @@ type Props = {
   settings: () => void;
   /** Folders that are named in the drawing and are not in the mailbox. */
   missing: (gone: string[]) => void;
+  /** Blocks made by the person, to place, create and keep. */
+  own: Choice[];
+  create: (spot: Spot) => void;
+  keep: (block: Choice) => void;
 };
 export function FlowEditor(p: Props) {
   const { t, plan, set, problems, trail } = p;
@@ -179,35 +235,11 @@ export function FlowEditor(p: Props) {
       set({ ...plan, flow });
     }
   };
-  const [folders, load] = useState<string[]>();
-  const [offline, fail] = useState(false);
-  const moving = acts(plan.flow).some((s) => s.do === "move");
-  useEffect(() => {
-    if (!moving || folders) return;
-    let alive = true;
-    void request<{
-      folders: { path: string; role: string; closed?: boolean }[];
-    }>("folder", { id: p.id, kind: "folders" })
-      .then((r) => {
-        if (!alive) return;
-        fail(false);
-        load(
-          r.folders
-            .filter((f) => !f.closed && f.role === "custom")
-            .map((f) => f.path),
-        );
-      })
-      .catch(() => alive && fail(true));
-    return () => {
-      alive = false;
-    };
-  }, [p.id, moving, folders]);
-  const known = (to = "") =>
-    folders?.find((f) => f === to) ??
-    folders?.find((f) => f.toLowerCase() === to.trim().toLowerCase()) ??
-    folders?.find(
-      (f) => f.split(/[/.]/).at(-1)?.toLowerCase() === to.trim().toLowerCase(),
-    );
+  const shelves = useFolders(
+    p.id,
+    acts(plan.flow).some((s) => s.do === "move"),
+  );
+  const { folders, known } = shelves;
   const gone = folders
     ? acts(plan.flow).filter((s) => s.do === "move" && s.to && !known(s.to))
     : [];
@@ -235,10 +267,7 @@ export function FlowEditor(p: Props) {
       pick={chosen}
       choose={choose}
       change={change}
-      folders={folders}
-      offline={offline}
-      known={known}
-      made={(path) => load((f) => [...(f ?? []), path])}
+      {...shelves}
     />
   );
   const inline = (a: Pick) => !wide && is(a) && panel;
@@ -300,15 +329,56 @@ export function FlowEditor(p: Props) {
           {block(
             { kind: "step", id: s.id },
             <StepIcon step={s} />,
-            isFork(s) ? askText(s.ask, t) : actText(s, t),
+            isChoice(s)
+              ? s.pick.name || t("Block without a name", "Bloque sin nombre")
+              : isFork(s)
+                ? askText(s.ask, t)
+                : actText(s, t),
             s.id,
           )}
           {isFork(s) && fork(s)}
+          {isChoice(s) && ways(s)}
         </Fragment>
       ))}
-      {!list.some(isFork) && gap({ ...where, at: list.length }, true)}
+      {list.every(isAct) && gap({ ...where, at: list.length }, true)}
     </>
   );
+  const ways = (s: Choice) => {
+    const mark = trail?.find((x) => x.id === s.id);
+    return (
+      <>
+        <div className="flowFork">
+          {s.ways.map((w) => (
+            <div
+              key={w.id}
+              className="flowLane"
+              role="group"
+              aria-label={s.pick.name + ": " + w.name}
+              data-way={
+                trail ? (mark?.went === w.id ? "on" : "off") : undefined
+              }
+            >
+              <span className="flowSide" data-side="own">
+                {w.name || t("No name", "Sin nombre")}
+              </span>
+              {!w.steps.length && (
+                <small className="flowIdle">
+                  {t("It stays as it is", "Se queda como está")}
+                </small>
+              )}
+              {lane(w.steps, { of: s.id, side: w.id })}
+            </div>
+          ))}
+        </div>
+        <small className="flowIdle">
+          {t(
+            "If it is none of them, it stays as it is",
+            "Si no es ninguno, se queda como está",
+          )}
+        </small>
+      </>
+    );
+  };
   const fork = (s: Fork) => {
     const went = trail?.find((x) => x.id === s.id)?.went;
     return (
@@ -388,6 +458,9 @@ function Panel({
   pick,
   choose,
   change,
+  own,
+  create,
+  keep,
   folders,
   offline,
   known,
@@ -396,11 +469,7 @@ function Panel({
   pick: Pick;
   choose: (p?: Pick) => void;
   change: (flow: Step[], same?: string) => void;
-  folders?: string[];
-  offline: boolean;
-  known: (to?: string) => string | undefined;
-  made: (path: string) => void;
-}) {
+} & Shelves) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     root.current?.scrollIntoView({ block: "nearest" });
@@ -543,7 +612,8 @@ function Panel({
     if (pick.kind === "add")
       return (
         <Palette
-          {...{ t, plan, ai, head }}
+          {...{ t, plan, ai, head, own }}
+          create={() => create(pick.spot)}
           spot={pick.spot}
           add={(step) => {
             change(insert(plan.flow, pick.spot, step));
@@ -557,7 +627,7 @@ function Panel({
       change(replace(plan.flow, step.id, next), step.id);
     const foot = (
       <div className="flowFoot">
-        {!isFork(step) && (
+        {isAct(step) && (
           <>
             {([-1, 1] as const).map((by) => (
               <button
@@ -584,9 +654,11 @@ function Panel({
           }}
         >
           <Trash2 />
-          {isFork(step)
-            ? t("Remove question", "Quitar pregunta")
-            : t("Remove step", "Quitar paso")}
+          {isChoice(step)
+            ? t("Remove block", "Quitar bloque")
+            : isFork(step)
+              ? t("Remove question", "Quitar pregunta")
+              : t("Remove step", "Quitar paso")}
         </button>
       </div>
     );
@@ -598,6 +670,74 @@ function Panel({
         </button>
       </p>
     );
+    if (isChoice(step)) {
+      const put = (ways: Way[]) => save({ ...step, ways });
+      return (
+        <>
+          {head(step.pick.name || t("My block", "Mi bloque"))}
+          {needs}
+          <label className="flowField">
+            {t("Name", "Nombre")}
+            <input
+              maxLength={60}
+              value={step.pick.name}
+              onChange={(e) =>
+                save({ ...step, pick: { ...step.pick, name: e.target.value } })
+              }
+            />
+          </label>
+          <label className="flowField">
+            {t("What should Clara look at?", "¿En qué se fija Clara?")}
+            <textarea
+              rows={4}
+              maxLength={800}
+              value={step.pick.prompt ?? ""}
+              onChange={(e) =>
+                save({
+                  ...step,
+                  pick: {
+                    ...step.pick,
+                    prompt: e.target.value.replace(/\n/g, " "),
+                  },
+                })
+              }
+            />
+          </label>
+          <b>{t("Results", "Resultados")}</b>
+          {step.ways.map((w) => (
+            <WayFields
+              key={w.id}
+              t={t}
+              way={w}
+              set={(next) =>
+                put(step.ways.map((x) => (x.id === w.id ? next : x)))
+              }
+              remove={
+                step.ways.length > 1
+                  ? () => put(step.ways.filter((x) => x.id !== w.id))
+                  : undefined
+              }
+            />
+          ))}
+          {step.ways.length < limits.ways && (
+            <button
+              type="button"
+              className="flowLink"
+              onClick={() =>
+                put([...step.ways, { id: fresh(), name: "", steps: [] }])
+              }
+            >
+              <Plus />
+              {t("Another result", "Otro resultado")}
+            </button>
+          )}
+          <button type="button" className="outline" onClick={() => keep(step)}>
+            {t("Keep in My blocks", "Guardar en Mis bloques")}
+          </button>
+          {foot}
+        </>
+      );
+    }
     if (isFork(step)) {
       const { ask } = step;
       const put = (more: Partial<Fork["ask"]>) =>
@@ -608,9 +748,11 @@ function Panel({
         ["subject", t("Subject", "Asunto")],
         ["text", t("Any word in it", "Cualquier palabra")],
         ["pdf", t("It has a PDF", "Trae un PDF")],
+        ["hours", t("Out of my hours", "Fuera de mi horario")],
         ["ai", t("Clara decides", "Lo decide Clara")],
       ];
-      const spoken = !["ai", "pdf"].includes(ask.look);
+      const spoken = !["ai", "pdf", "hours"].includes(ask.look);
+      const hours = ask.hours ?? work;
       return (
         <>
           {head(t("Which messages?", "¿Qué correos?"))}
@@ -620,7 +762,9 @@ function Panel({
                 key={look}
                 type="button"
                 aria-pressed={ask.look === look}
-                onClick={() => put({ look })}
+                onClick={() =>
+                  put(look === "hours" ? { look, hours } : { look })
+                }
               >
                 {look === "ai" && <Sparkles />}
                 {label}
@@ -649,6 +793,62 @@ function Panel({
                 value={ask.not ?? []}
                 set={(not) => put({ not: not.length ? not : undefined })}
               />
+            </>
+          )}
+          {ask.look === "hours" && (
+            <>
+              <div
+                className="flowChips"
+                role="group"
+                aria-label={t("Working days", "Días de trabajo")}
+              >
+                {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={hours.days.includes(d)}
+                    aria-label={days(t)[d]}
+                    onClick={() =>
+                      put({
+                        hours: {
+                          ...hours,
+                          days: hours.days.includes(d)
+                            ? hours.days.filter((x) => x !== d)
+                            : [...hours.days, d].sort(),
+                        },
+                      })
+                    }
+                  >
+                    {days(t)[d].slice(0, 2)}
+                  </button>
+                ))}
+              </div>
+              <div className="flowHours">
+                {(
+                  [
+                    ["from", t("I start at", "Empiezo a las")],
+                    ["to", t("I finish at", "Termino a las")],
+                  ] as const
+                ).map(([k, label]) => (
+                  <label key={k} className="flowField">
+                    {label}
+                    <input
+                      type="time"
+                      required
+                      value={hours[k]}
+                      onChange={(e) =>
+                        put({ hours: { ...hours, [k]: e.target.value } })
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+              <small>
+                {t(
+                  "Yes: it arrives outside those hours or on another day.",
+                  "Sí: llega fuera de esas horas o en otro día.",
+                )}
+              </small>
             </>
           )}
           {ask.look === "ai" && (
@@ -697,163 +897,14 @@ function Panel({
         </>
       );
     }
-    const put = (more: Partial<Act>) => save({ ...step, ...more });
-    const about = (
-      {
-        summary: t(
-          "Two or three sentences in Activity, with what they ask of you.",
-          "Dos o tres frases en Actividad, con lo que te piden.",
-        ),
-        extract: t(
-          "Takes the total, the due date and the issuer from the message or its PDF.",
-          "Saca el total, el vencimiento y quién la emite, del correo o de su PDF.",
-        ),
-        sort: t(
-          "She only uses folders you already have. What fits nowhere stays in the inbox.",
-          "Solo usa carpetas que ya tienes. Lo que no encaja se queda en la bandeja.",
-        ),
-        archive: t(
-          "Out of the inbox, without deleting it.",
-          "Sale de la bandeja sin borrarse.",
-        ),
-        star: t(
-          "With a star, to find it soon.",
-          "Con estrella, para encontrarlo pronto.",
-        ),
-        read: t("It stops counting as new.", "Deja de contar como nuevo."),
-        report: t(
-          "One text with who wrote and about what. Only senders and subjects are used.",
-          "Un texto con quién escribió y de qué. Solo usa remitentes y asuntos.",
-        ),
-      } as Partial<Record<Do, string>>
-    )[step.do];
     return (
       <>
-        {head(actText({ ...step, to: undefined }, t))}
+        {head(actText({ ...step, to: undefined, url: undefined }, t))}
         {needs}
-        {step.do === "move" && (
-          <FolderChoice
-            {...{ t, id, folders, offline, made }}
-            value={step.to ?? ""}
-            exists={!!known(step.to)}
-            set={(to) => put({ to })}
-          />
-        )}
-        {step.do === "label" && (
-          <>
-            <label className="flowField">
-              {t("Label", "Etiqueta")}
-              <input
-                maxLength={120}
-                value={step.to ?? ""}
-                placeholder={t("e.g. Invoices", "Por ejemplo, Facturas")}
-                onChange={(e) => put({ to: e.target.value })}
-              />
-            </label>
-            <div className="flowChips">
-              {[
-                ...new Set([
-                  t("Invoices", "Facturas"),
-                  t("Sales", "Ventas"),
-                  t("Follow-up", "Seguimiento"),
-                  ...labels,
-                ]),
-              ]
-                .slice(0, 8)
-                .map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    aria-pressed={step.to === v}
-                    onClick={() => put({ to: v })}
-                  >
-                    {v}
-                  </button>
-                ))}
-            </div>
-            <small>
-              {t(
-                "It is seen in this app. Your provider’s labels do not change.",
-                "Se ve en esta app. No cambia las etiquetas de tu proveedor.",
-              )}
-            </small>
-          </>
-        )}
-        {step.do === "remind" && (
-          <>
-            <div className="flowChips">
-              <button
-                type="button"
-                aria-pressed={step.when === "due"}
-                onClick={() => put({ when: "due", days: 3 })}
-              >
-                {t("Before it is due", "Antes de que venza")}
-              </button>
-              <button
-                type="button"
-                aria-pressed={step.when === "later"}
-                onClick={() => put({ when: "later", days: 1 })}
-              >
-                {t("Some days later", "Unos días después")}
-              </button>
-            </div>
-            <Stepper
-              t={t}
-              label={
-                step.when === "due"
-                  ? t("Days before the due date", "Días antes del vencimiento")
-                  : t("Days from then", "Días a partir de ese momento")
-              }
-              value={step.days ?? 0}
-              min={0}
-              max={60}
-              set={(n) => put({ days: n })}
-            />
-            {step.when === "due" && (
-              <small>
-                {t(
-                  "If the message has no date, it reminds you the next day.",
-                  "Si el correo no trae fecha, te avisa al día siguiente.",
-                )}
-              </small>
-            )}
-          </>
-        )}
-        {step.do === "reply" && (
-          <>
-            <label className="flowField">
-              {t(
-                "What should it say? (optional)",
-                "¿Qué debe decir? (opcional)",
-              )}
-              <textarea
-                rows={3}
-                maxLength={400}
-                value={step.note ?? ""}
-                placeholder={t(
-                  "Thank them and say I will answer tomorrow",
-                  "Da las gracias y di que contesto mañana",
-                )}
-                onChange={(e) =>
-                  put({ note: e.target.value.replace(/\n/g, " ") || undefined })
-                }
-              />
-            </label>
-            <small>
-              {t(
-                "It is never sent by itself. You read it and send it.",
-                "Nunca se envía sola. Tú la lees y la envías.",
-              )}
-              {!ai &&
-                " " +
-                  t(
-                    "Without AI it is a fixed text.",
-                    "Sin IA es un texto fijo.",
-                  )}
-            </small>
-          </>
-        )}
-        {about && <p className="flowAbout">{about}</p>}
+        <ActFields
+          {...{ t, id, step, ai, labels, folders, offline, known, made }}
+          put={(more) => save({ ...step, ...more })}
+        />
         {foot}
       </>
     );
@@ -874,6 +925,7 @@ function Panel({
     </div>
   );
 }
+const work = { days: [1, 2, 3, 4, 5], from: "09:00", to: "18:00" };
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
@@ -884,7 +936,11 @@ function Palette({
   ai,
   add,
   head,
+  own,
+  create,
 }: {
+  own: Choice[];
+  create: () => void;
   t: Tr;
   plan: Flow;
   spot: Spot;
@@ -899,14 +955,12 @@ function Palette({
   // The steps already on this same way: before, after and above it.
   const way = (list: Step[]): Act[] | undefined => {
     for (const s of list)
-      if (isFork(s)) {
-        const own = list.filter((x): x is Act => !isFork(x));
-        for (const side of ["yes", "no"] as const) {
-          if (s.id === spot.of && side === spot.side)
-            return [...own, ...acts(s[side])];
-          const deeper = way(s[side]);
-          if (deeper) return [...own, ...deeper];
-        }
+      for (const x of lanes(s)) {
+        const own = list.filter(isAct);
+        if (s.id === spot.of && x.side === spot.side)
+          return [...own, ...acts(x.list)];
+        const deeper = way(x.list);
+        if (deeper) return [...own, ...deeper];
       }
   };
   const near = spot.of ? (way(plan.flow) ?? []) : done;
@@ -914,7 +968,9 @@ function Palette({
   const act = (d: Do): Act => ({
     id: fresh(),
     do: d,
-    ...(["move", "label"].includes(d) ? { to: "" } : {}),
+    ...(["move", "label", "forward", "mail"].includes(d) ? { to: "" } : {}),
+    ...(["send", "mail"].includes(d) ? { text: "" } : {}),
+    ...(d === "hook" ? { url: "" } : {}),
     ...(d === "remind"
       ? near.some((s) => s.do === "extract")
         ? { when: "due" as const, days: 3 }
@@ -925,7 +981,8 @@ function Palette({
     const s = act(d);
     const why = ["move", "archive", "sort"].includes(d)
       ? placed && t("It already goes to a folder", "Ya va a una carpeta")
-      : d !== "label" && d !== "remind" && near.some((x) => x.do === d)
+      : !["label", "remind", "forward", "mail", "hook"].includes(d) &&
+          near.some((x) => x.do === d)
         ? t("Already here", "Ya está puesto")
         : "";
     return (
@@ -964,6 +1021,14 @@ function Palette({
           t("Clara helps", "Clara ayuda"),
           ["summary", "extract", "reply", "sort"],
         ],
+        ...(timed
+          ? []
+          : ([
+              [
+                t("Send and connect", "Enviar y conectar"),
+                ["send", "forward", "mail", "hook"],
+              ],
+            ] as [string, Do[]][])),
       ];
   return (
     <>
@@ -972,6 +1037,39 @@ function Palette({
         <p className="flowNote">
           {t("This drawing is full.", "Este dibujo ya está lleno.")}
         </p>
+      )}
+      {!full && !report && canFork(plan.flow) && (
+        <div className="flowOptions">
+          <small className="flowGroup">{t("My blocks", "Mis bloques")}</small>
+          {own.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              disabled={all.length + blocks([b]).length > limits.blocks}
+              onClick={() => add(renumber([b])[0])}
+            >
+              <StepIcon step={b} />
+              <span>
+                {b.pick.name}
+                <small>{b.ways.map((w) => w.name).join(" · ")}</small>
+              </span>
+            </button>
+          ))}
+          <button type="button" onClick={create}>
+            <span className="flowIcon" data-tone="ask">
+              <Plus />
+            </span>
+            <span>
+              {t("Create a block", "Crear un bloque")}
+              <small>
+                {t(
+                  "Say with your words what Clara should tell apart",
+                  "Di con tus palabras qué debe distinguir Clara",
+                )}
+              </small>
+            </span>
+          </button>
+        </div>
       )}
       {!full && canFork(plan.flow) && (
         <div className="flowOptions">
@@ -1260,5 +1358,412 @@ function FolderChoice({
         </div>
       )}
     </>
+  );
+}
+
+/** What can be changed in one action, in the drawing and in a block. */
+export function ActFields({
+  t,
+  id,
+  step,
+  put,
+  ai,
+  labels,
+  folders,
+  offline,
+  known,
+  made,
+}: {
+  t: Tr;
+  id: string;
+  step: Act;
+  put: (more: Partial<Act>) => void;
+  ai: boolean;
+  labels: string[];
+} & Shelves) {
+  const about = (
+    {
+      summary: t(
+        "Two or three sentences in Activity, with what they ask of you.",
+        "Dos o tres frases en Actividad, con lo que te piden.",
+      ),
+      extract: t(
+        "Takes the total, the due date and the issuer from the message or its PDF.",
+        "Saca el total, el vencimiento y quién la emite, del correo o de su PDF.",
+      ),
+      sort: t(
+        "She only uses folders you already have. What fits nowhere stays in the inbox.",
+        "Solo usa carpetas que ya tienes. Lo que no encaja se queda en la bandeja.",
+      ),
+      archive: t(
+        "Out of the inbox, without deleting it.",
+        "Sale de la bandeja sin borrarse.",
+      ),
+      star: t(
+        "With a star, to find it soon.",
+        "Con estrella, para encontrarlo pronto.",
+      ),
+      read: t("It stops counting as new.", "Deja de contar como nuevo."),
+      report: t(
+        "One text with who wrote and about what. Only senders and subjects are used.",
+        "Un texto con quién escribió y de qué. Solo usa remitentes y asuntos.",
+      ),
+    } as Partial<Record<Do, string>>
+  )[step.do];
+  return (
+    <>
+      {step.do === "move" && (
+        <FolderChoice
+          {...{ t, id, folders, offline, made }}
+          value={step.to ?? ""}
+          exists={!!known(step.to)}
+          set={(to) => put({ to })}
+        />
+      )}
+      {step.do === "label" && (
+        <>
+          <label className="flowField">
+            {t("Label", "Etiqueta")}
+            <input
+              maxLength={120}
+              value={step.to ?? ""}
+              placeholder={t("e.g. Invoices", "Por ejemplo, Facturas")}
+              onChange={(e) => put({ to: e.target.value })}
+            />
+          </label>
+          <div className="flowChips">
+            {[
+              ...new Set([
+                t("Invoices", "Facturas"),
+                t("Sales", "Ventas"),
+                t("Follow-up", "Seguimiento"),
+                ...labels,
+              ]),
+            ]
+              .slice(0, 8)
+              .map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={step.to === v}
+                  onClick={() => put({ to: v })}
+                >
+                  {v}
+                </button>
+              ))}
+          </div>
+          <small>
+            {t(
+              "It is seen in this app. Your provider’s labels do not change.",
+              "Se ve en esta app. No cambia las etiquetas de tu proveedor.",
+            )}
+          </small>
+        </>
+      )}
+      {step.do === "remind" && (
+        <>
+          <div className="flowChips">
+            <button
+              type="button"
+              aria-pressed={step.when === "due"}
+              onClick={() => put({ when: "due", days: 3 })}
+            >
+              {t("Before it is due", "Antes de que venza")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={step.when === "later"}
+              onClick={() => put({ when: "later", days: 1 })}
+            >
+              {t("Some days later", "Unos días después")}
+            </button>
+          </div>
+          <Stepper
+            t={t}
+            label={
+              step.when === "due"
+                ? t("Days before the due date", "Días antes del vencimiento")
+                : t("Days from then", "Días a partir de ese momento")
+            }
+            value={step.days ?? 0}
+            min={0}
+            max={60}
+            set={(n) => put({ days: n })}
+          />
+          {step.when === "due" && (
+            <small>
+              {t(
+                "If the message has no date, it reminds you the next day.",
+                "Si el correo no trae fecha, te avisa al día siguiente.",
+              )}
+            </small>
+          )}
+        </>
+      )}
+      {step.do === "reply" && (
+        <>
+          <label className="flowField">
+            {t("What should it say? (optional)", "¿Qué debe decir? (opcional)")}
+            <textarea
+              rows={3}
+              maxLength={400}
+              value={step.note ?? ""}
+              placeholder={t(
+                "Thank them and say I will answer tomorrow",
+                "Da las gracias y di que contesto mañana",
+              )}
+              onChange={(e) =>
+                put({ note: e.target.value.replace(/\n/g, " ") || undefined })
+              }
+            />
+          </label>
+          <small>
+            {t(
+              "It is never sent by itself. You read it and send it.",
+              "Nunca se envía sola. Tú la lees y la envías.",
+            )}
+            {!ai &&
+              " " +
+                t("Without AI it is a fixed text.", "Sin IA es un texto fijo.")}
+          </small>
+        </>
+      )}
+      {step.do === "send" && (
+        <>
+          <Lines
+            t={t}
+            label={t("Exact text", "Texto exacto")}
+            value={step.text}
+            set={(text) => put({ text })}
+            hint={t(
+              "We have received your message…",
+              "Hemos recibido tu mensaje…",
+            )}
+          />
+          <small>
+            {t(
+              "It goes to whoever wrote, word by word and with your signature. At most once a day to each person, and never to automatic mail.",
+              "Llega a quien escribió, palabra por palabra y con tu firma. Como mucho una vez al día a cada persona, y nunca a correos automáticos.",
+            )}
+          </small>
+        </>
+      )}
+      {["forward", "mail"].includes(step.do) && (
+        <label className="flowField">
+          {t("For", "Para")}
+          <input
+            type="text"
+            inputMode="email"
+            maxLength={600}
+            value={step.to ?? ""}
+            aria-invalid={!!step.to?.trim() && !addresses(step.to).length}
+            placeholder="nombre@empresa.com"
+            onChange={(e) => put({ to: e.target.value })}
+          />
+        </label>
+      )}
+      {step.do === "forward" && (
+        <>
+          <Lines
+            t={t}
+            label={t("A note above (optional)", "Una nota encima (opcional)")}
+            value={step.note}
+            max={1000}
+            set={(note) => put({ note: note || undefined })}
+          />
+          <small>
+            {t(
+              "The whole message goes, with its attachments.",
+              "Va el correo entero, con sus adjuntos.",
+            )}
+          </small>
+        </>
+      )}
+      {step.do === "mail" && (
+        <>
+          <label className="flowField">
+            {t("Subject (optional)", "Asunto (opcional)")}
+            <input
+              maxLength={200}
+              value={step.subject ?? ""}
+              placeholder={t(
+                "The result and the original subject",
+                "El resultado y el asunto original",
+              )}
+              onChange={(e) => put({ subject: e.target.value || undefined })}
+            />
+          </label>
+          <Lines
+            t={t}
+            label={t("Message", "Mensaje")}
+            value={step.text}
+            set={(text) => put({ text })}
+          />
+          <small>
+            {t(
+              "Below it says who wrote, when and the subject.",
+              "Debajo dice quién escribió, cuándo y el asunto.",
+            )}
+          </small>
+        </>
+      )}
+      {step.do === "hook" && (
+        <>
+          <label className="flowField">
+            {t("Web address", "Dirección web")}
+            <input
+              type="url"
+              maxLength={1000}
+              value={step.url ?? ""}
+              aria-invalid={!!step.url?.trim() && !webAddress(step.url)}
+              placeholder="https://…/webhook/…"
+              onChange={(e) => put({ url: e.target.value })}
+            />
+          </label>
+          <label className="flowCheck">
+            <input
+              type="checkbox"
+              checked={!!step.brief}
+              disabled={!ai}
+              onChange={(e) => put({ brief: e.target.checked || undefined })}
+            />
+            {t("Also Clara's summary", "También el resumen de Clara")}
+          </label>
+          <small>
+            {t(
+              "In n8n or Make, copy the address of a Webhook that receives POST. It gets sender, subject, date and result. Never the text of the message.",
+              "En n8n o Make, copia la dirección de un Webhook que reciba POST. Recibe remitente, asunto, fecha y resultado. Nunca el texto del correo.",
+            )}
+          </small>
+        </>
+      )}
+      {about && <p className="flowAbout">{about}</p>}
+    </>
+  );
+}
+function Lines({
+  t,
+  label,
+  value = "",
+  max = 4000,
+  hint,
+  set,
+}: {
+  t: Tr;
+  label: string;
+  value?: string;
+  max?: number;
+  hint?: string;
+  set: (v: string) => void;
+}) {
+  const left = /\[(?:PENDIENTE|PENDING)[^\]]*\]/i.test(value);
+  return (
+    <label className="flowField">
+      {label}
+      <textarea
+        rows={4}
+        maxLength={max}
+        value={value}
+        placeholder={hint}
+        aria-invalid={left}
+        onChange={(e) => set(e.target.value)}
+      />
+      {left && (
+        <small className="flowTrouble">
+          <CircleAlert />
+          {t(
+            "Replace what is between brackets",
+            "Cambia lo que está entre corchetes",
+          )}
+        </small>
+      )}
+    </label>
+  );
+}
+type Shelves = {
+  folders?: string[];
+  offline: boolean;
+  known: (to?: string) => string | undefined;
+  made: (path: string) => void;
+};
+/** The person's folders, asked for only when a step needs them. */
+export function useFolders(id: string, needed: boolean): Shelves {
+  const [folders, load] = useState<string[]>();
+  const [offline, fail] = useState(false);
+  useEffect(() => {
+    if (!needed || folders) return;
+    let alive = true;
+    void request<{
+      folders: { path: string; role: string; closed?: boolean }[];
+    }>("folder", { id, kind: "folders" })
+      .then((r) => {
+        if (!alive) return;
+        fail(false);
+        load(
+          r.folders
+            .filter((f) => !f.closed && f.role === "custom")
+            .map((f) => f.path),
+        );
+      })
+      .catch(() => alive && fail(true));
+    return () => {
+      alive = false;
+    };
+  }, [id, needed, folders]);
+  return {
+    folders,
+    offline,
+    known: (to = "") =>
+      folders?.find((f) => f === to) ??
+      folders?.find((f) => f.toLowerCase() === to.trim().toLowerCase()) ??
+      folders?.find(
+        (f) =>
+          f.split(/[/.]/).at(-1)?.toLowerCase() === to.trim().toLowerCase(),
+      ),
+    made: (path) => load((f) => [...(f ?? []), path]),
+  };
+}
+/** The results of a block: their names and how to recognise them. */
+export function WayFields({
+  t,
+  way,
+  set,
+  remove,
+}: {
+  t: Tr;
+  way: Way;
+  set: (w: Way) => void;
+  remove?: () => void;
+}) {
+  return (
+    <div className="blockWay">
+      <input
+        aria-label={t("Name of the result", "Nombre del resultado")}
+        maxLength={60}
+        value={way.name}
+        placeholder={t("Result", "Resultado")}
+        onChange={(e) => set({ ...way, name: e.target.value })}
+      />
+      {remove && (
+        <button
+          type="button"
+          aria-label={t("Remove ", "Quitar ") + way.name}
+          title={t("Remove result", "Quitar resultado")}
+          onClick={remove}
+        >
+          <X />
+        </button>
+      )}
+      <textarea
+        rows={2}
+        aria-label={t("How to recognise it", "Cómo reconocerlo")}
+        maxLength={240}
+        value={way.hint ?? ""}
+        placeholder={t("How to recognise it", "Cómo reconocerlo")}
+        onChange={(e) =>
+          set({ ...way, hint: e.target.value.replace(/\n/g, " ") })
+        }
+      />
+    </div>
   );
 }

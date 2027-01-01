@@ -37,7 +37,8 @@ function engine(rows, { said = [], body = "", files = [], call, state } = {}) {
     asked = [];
   const run = workflows(
     {
-      feature: () => structuredClone(saved),
+      feature: (name) =>
+        name === "workflows" ? structuredClone(saved) : undefined,
       writeFeature: (_, __, v) => (saved = structuredClone(v)),
     },
     new Map([[id, a]]),
@@ -554,10 +555,7 @@ test("A proposal is read with care and drawn with its schedule", () => {
     drawn(p, true).flow.map((s) => s.do),
     ["report"],
   );
-  assert.equal(
-    readProposal({ ...base, steps: [{ do: "forward" }] }),
-    undefined,
-  );
+  assert.equal(readProposal({ ...base, steps: [{ do: "delete" }] }), undefined);
   assert.equal(readProposal({ ...base, when: "always" }), undefined);
   assert.equal(readProposal({ ...base, steps: [] }), undefined);
   const both = drawn(

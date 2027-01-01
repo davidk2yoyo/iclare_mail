@@ -36,6 +36,25 @@ export const answers = {
     note: "",
     digest: "",
   }),
+  block: JSON.stringify({
+    name: "Servicio al cliente",
+    ways: [
+      {
+        name: "Reclamo urgente",
+        hint: "El cliente está enfadado o no puede trabajar",
+        steps: [
+          { do: "label", to: "Urgente", days: 0, note: "" },
+          { do: "forward", to: "marta@example.test", days: 0, note: "" },
+          { do: "mail", to: "inventada@example.test", days: 0, note: "Mira" },
+        ],
+      },
+      {
+        name: "Consulta",
+        hint: "Pregunta por un pedido",
+        steps: [{ do: "reply", to: "", days: 0, note: "Responder claro" }],
+      },
+    ],
+  }),
   workflow: JSON.stringify({
     name: "Contratos",
     when: "arrival",
@@ -71,6 +90,7 @@ const marks = [
   ["summary", "Resume para alguien"],
   ["translate", "Traduce el texto"],
   ["workflow", "Dibuja una automatización"],
+  ["block", "Diseña un bloque reutilizable"],
 ];
 export const taskOf = (prompt) =>
   marks.find(([, m]) => prompt.includes(m))?.[0];

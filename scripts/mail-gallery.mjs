@@ -439,14 +439,14 @@ try {
           const back = page.locator(".flowBack");
           if (await back.isVisible()) await back.click();
           if (dest === "agents" && lang === "es" && theme === "dark") {
-            await page.locator(".flowIdeas button").first().click();
+            await page.locator(".flowIdeas:not(.blockList) button").first().click();
             await button("Probar con un correo").click();
             await button("Probar").click();
             await button("Hacerlo ya con este correo").click();
             await page.locator(".flowTask").first().waitFor();
           } else if (dest === "agents")
             await page.locator(".flowViews button").last().click();
-          else await page.locator(".flowIdeas button").first().click();
+          else await page.locator(".flowIdeas:not(.blockList) button").first().click();
         }
         for (const width of [390, 820, 1280, 1600]) {
           await page.setViewportSize({

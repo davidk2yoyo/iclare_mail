@@ -285,7 +285,7 @@ function room(brief: Brief | null, local: boolean, attempt: number) {
     ? 512
     : brief.task === "subject"
       ? 128
-      : ["summary", "plan", "rule", "workflow"].includes(brief.task)
+      : ["summary", "plan", "rule", "workflow", "block"].includes(brief.task)
         ? 1800
         : ["write", "reply"].includes(brief.task)
           ? 2048
@@ -297,9 +297,16 @@ function room(brief: Brief | null, local: boolean, attempt: number) {
   return (visible + thinking) * (attempt ? 2 : 1);
 }
 const deep = (task: string) =>
-  ["write", "reply", "ask", "workflow", "agent", "digest", "chat"].includes(
-    task,
-  );
+  [
+    "write",
+    "reply",
+    "ask",
+    "workflow",
+    "block",
+    "agent",
+    "digest",
+    "chat",
+  ].includes(task);
 async function requestText(
   provider: ProviderId,
   key: string,

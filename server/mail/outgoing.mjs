@@ -51,6 +51,9 @@ export function envelope(id, a, data) {
   );
   if (draft.inReplyTo)
     draft.references = [...new Set([...refs, draft.inReplyTo])].join(" ");
+  // Other programs know by this that nobody should answer automatically.
+  if (["auto-replied", "auto-generated"].includes(data.auto))
+    draft.headers = { "Auto-Submitted": data.auto };
   draft.messageId = "<" + randomUUID() + "@" + a.address.split("@")[1] + ">";
   if (data.quote) {
     requireValid(typeof data.quote === "string" && data.quote.length <= 16000);
