@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "fix/desktop-*"]
-    paths: ["native-voice/**", "licenses/voice.cdx.json", "src-tauri/**", "scripts/*desktop*", "distribution/package.sh", "distribution/mac*", "server/**", "src/**", "package*.json", ".github/workflows/desktop.yml"]
+    paths: ["native-voice/**", "licenses/voice.cdx.json", "src-tauri/**", "scripts/**", "tests/helpers/**", "distribution/package.sh", "distribution/mac*", "server/**", "src/**", "package*.json", ".github/workflows/desktop.yml"]
 permissions:
   contents: read
 jobs:
