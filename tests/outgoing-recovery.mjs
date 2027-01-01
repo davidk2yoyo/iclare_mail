@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkpoints } from "../server/mail/cache.mjs";
 import { outgoing } from "../server/mail/outgoing.mjs";
+import { imapWork } from "../server/mail/readers.mjs";
 
 const form = {
   id: "smtp",
@@ -81,6 +82,7 @@ test("A lost receipt or partial acceptance leaves a readable, locked copy", asyn
       });
     },
     () => ({ accepted: [form.to], rejected: [form.bcc] }),
+    () => ({ accepted: [form.to], rejected: [] }),
     () => {
       throw Error("unknown");
     },
@@ -107,4 +109,120 @@ test("The message survives a crash during submission, and is cleared only on acc
   await sending;
   assert.equal(q.store.feature("outgoing", form.id).items[0].form, undefined);
   assert.equal(q.run("list").items[0].state, "sent");
+});
+
+test("Scheduled reply-all uses its own account once, files one copy and reports an unconfirmed APPEND", async (t) => {
+  for (const result of ["existing", "created", "failed"]) {
+    const store = checkpoints();
+    t.after(() => store.close());
+    const sender = {
+      kind: "smtp",
+      address: "alex@example.test",
+      host: "smtp.example.test",
+    };
+    const inbox = { kind: "imap", address: sender.address };
+    const accounts = new Map([
+      [form.id, sender],
+      ["other", { kind: "imap", address: "other@example.test" }],
+      ["inbox", inbox],
+    ]);
+    const reply = {
+      ...form,
+      cc: "staff@example.test",
+      mode: "all",
+      inReplyTo: "<thread@example.test>",
+      refs: ["<first@example.test>"],
+    };
+    const at = Date.now() + 3600000;
+    let sends = 0,
+      appends = 0,
+      messageId;
+    const raw = Buffer.from("Subject: Minutes\r\n\r\nKeep this message");
+    const submitted = [];
+    const start = () =>
+      outgoing(store, accounts, async (a, p, op) => {
+        if (op.draft) {
+          sends++;
+          messageId = op.draft.messageId;
+          submitted.push({ a, draft: op.draft });
+          return { accepted: [form.to, reply.cc, form.bcc], rejected: [], raw };
+        }
+        assert.equal(a, inbox);
+        return imapWork(
+          {
+            list: async () => [{ path: "Enviados", specialUse: "\\Sent" }],
+            mailboxOpen: async (path) => assert.equal(path, "Enviados"),
+            search: async (query) => {
+              assert.equal(query.header["Message-ID"], messageId);
+              return result === "existing" ? [8] : [];
+            },
+            append: async (folder, content, flags) => {
+              appends++;
+              assert.equal(folder, "Enviados");
+              assert.deepEqual(content, raw);
+              assert.deepEqual(flags, ["\\Seen"]);
+              return result === "created" ? { uid: 9 } : false;
+            },
+          },
+          null,
+          op,
+        );
+      });
+    const command = {
+      id: form.id,
+      composeId: form.composeId,
+      op: "send",
+      form: reply,
+      at,
+      delay: 1,
+    };
+    start().run(command);
+    const q = start();
+    await q.tick(at - 1);
+    assert.equal(sends, 0);
+    await q.tick(at);
+    await start().tick(at + 100);
+    assert.equal(sends, 1);
+    assert.equal(submitted[0].a, sender);
+    assert.deepEqual(submitted[0].draft.cc, [reply.cc]);
+    assert.deepEqual(submitted[0].draft.bcc, [form.bcc]);
+    assert.equal(
+      submitted[0].draft.references,
+      "<first@example.test> <thread@example.test>",
+    );
+    assert.equal(appends, result === "existing" ? 0 : 1);
+    const box = q.peek(form.id);
+    assert.equal(
+      box.items[0].state,
+      result === "failed" ? "copyFailed" : "sent",
+    );
+    assert.deepEqual(box.contacts, [form.to, reply.cc]);
+    assert.throws(() => q.run(command));
+  }
+});
+
+test("An overdue scheduled message returns to the editor without sending on restart", async (t) => {
+  const store = checkpoints();
+  t.after(() => store.close());
+  const accounts = new Map([
+    [form.id, { kind: "smtp", address: "alex@example.test" }],
+  ]);
+  let sends = 0;
+  const start = () =>
+    outgoing(store, accounts, async () => {
+      sends++;
+    });
+  const command = {
+    id: form.id,
+    composeId: form.composeId,
+    form,
+    op: "send",
+    delay: 10,
+    at: Date.now() + 3600000,
+  };
+  start().run(command);
+  const q = start();
+  await q.tick(command.at + 60001);
+  assert.deepEqual(q.run({ ...command, op: "get" }), form);
+  assert.equal(sends, 0);
 });

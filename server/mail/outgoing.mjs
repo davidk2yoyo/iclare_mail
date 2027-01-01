@@ -145,7 +145,7 @@ export function outgoing(store, accounts, socket, retireDraft) {
           ({ key, state, at, subject, by, ask, draftCleanupFailed }) => ({
             key,
             state:
-              state === "verify" && active.get(id) === key
+              active.get(id) === key && (state === "verify" || state === "sent")
                 ? "scheduled"
                 : state,
             at,
@@ -285,11 +285,12 @@ export function outgoing(store, accounts, socket, retireDraft) {
         if (
           accounts.get(id) !== a ||
           receipt.rejected?.length ||
-          !receipt.accepted?.length ||
-          (item.source &&
-            ![...draft.to, ...draft.cc, ...draft.bcc].every((address) =>
-              receipt.accepted.includes(address),
-            ))
+          !Array.isArray(receipt.accepted) ||
+          ![...draft.to, ...draft.cc, ...draft.bcc].every((address) =>
+            receipt.accepted.some(
+              (accepted) => accepted.toLowerCase() === address.toLowerCase(),
+            ),
+          )
         )
           continue;
         const latest = load(id);
