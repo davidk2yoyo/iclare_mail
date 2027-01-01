@@ -882,7 +882,8 @@ function Mailbox({
         selected &&
         body &&
         body.files.length > 0 &&
-        local
+        // Only the installed app can send attachments.
+        restore
       ) {
         const pop = selected.a.kind === "pop";
         if (

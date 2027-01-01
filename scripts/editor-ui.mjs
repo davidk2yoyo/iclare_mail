@@ -161,6 +161,18 @@ try {
   }
   await tap("Borradores y salida");
   await kept.getByRole("button", { name: /Solo mirar/ }).waitFor();
+  await page.keyboard.press("Escape");
+  // Forwarding takes the original files along.
+  await page.locator(".accountPicker select").selectOption("*");
+  await page.locator(".liveRow", { hasText: "Factura 2041" }).first().click();
+  await page.locator(".liveFile").first().waitFor();
+  await page.locator(".liveReader .forwardOne").click();
+  await open
+    .locator(".filePill")
+    .getByText(/detail\.pdf/)
+    .waitFor();
+  await open.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await open.waitFor({ state: "detached" });
   assert.deepEqual(failures, []);
   console.log("Editor journey passed: lists, links, alignment, quote, paste");
 } catch (error) {
