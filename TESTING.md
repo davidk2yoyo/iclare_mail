@@ -1,5 +1,13 @@
 # Verification
 
+## Editor y firma
+
+tests/rich-mail.mjs comprueba el HTML y el texto que salen con listas, citas, alineación y enlaces, que el transporte rechaza enlaces y formas que no conoce, y lo que se conserva al pegar. tests/signature.mjs comprueba la foto a cada lado, las imágenes adjuntas, los límites y que una firma antigua sale igual. scripts/editor-ui.mjs escribe un mensaje con todo, lo mira en claro, oscuro, 390 y 320 px, y compara lo visto con lo que sale. scripts/mail-042-ui.mjs sube una foto de 1600 px, la pone redonda, pega una firma copiada y trae una imagen de la web.
+
+## Un solo permiso para la IA
+
+tests/super-mail.mjs comprueba que otro proveedor no hereda el permiso, que retirarlo detiene también las automatizaciones y que el servicio no deja salir otra petición, ni siquiera para reparar una respuesta a medias. Tras `npm run build:desktop`, scripts/desktop-mail.mjs guarda la IA y escribe sin más preguntas. scripts/ai-ui.mjs comprueba que un «Ahora no» no envía nada, que un «Permitir» basta para chatear y resumir, y que al retirarlo vuelve a preguntar antes de enviar.
+
 ## Conexiones reales y correo guardado
 
 Tras `npm run build:desktop`, `node scripts/speed-ui.mjs` abre la aplicación con siete cuentas ficticias sobre conexiones HTTP reales. Los demás recorridos responden dentro del navegador y no pasan por su límite de seis conexiones. Falla si un mensaje guardado tarda más de un segundo (dos en GitHub): al entrar, al volver de Ajustes, mientras se sincroniza y recién abierta la aplicación con un servidor de correo que tarda tres segundos. También comprueba que Ajustes y un mensaje ya visto no esperan a un servicio lento. tests/watch.mjs y tests/turns.mjs cubren la espera única y los turnos.

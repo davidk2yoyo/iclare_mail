@@ -56,7 +56,7 @@ POST /api/mail/automations requires the existing local review headers, account i
 
 ## IMAP history and local models
 
-The earlier-message reader is user-driven. It does not expand agent scope or automation inputs beyond the recent window. Listing installed Ollama names never grants inference consent. Local generation remains subject to per-request approval even though it does not consume the API quota.
+The earlier-message reader is user-driven. It does not expand agent scope or automation inputs beyond the recent window. Listing installed Ollama names never grants inference consent. Local generation follows the same single permission as any provider, granted when it is saved in Settings, AI, even though it does not consume the API quota.
 
 ## Dictated instructions
 

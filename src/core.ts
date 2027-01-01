@@ -8,6 +8,11 @@ export type Run = {
   font?: string;
   size?: string;
   color?: string;
+  link?: string;
+  // The three below describe the whole line. Only its first run has them.
+  list?: "bullet" | "number";
+  align?: "center" | "right";
+  quote?: boolean;
 };
 export type LocalFile = {
   id: string;

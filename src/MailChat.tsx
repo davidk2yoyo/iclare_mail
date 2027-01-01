@@ -32,10 +32,11 @@ import {
   type Group,
   type Range,
 } from "./agent-contract";
-import { isProvider, names } from "./ai-contract";
+import { isProvider, names, type ProviderId } from "./ai-contract";
 import type { Brief } from "./assistant";
 import { Dictation } from "./Dictation";
 import { claraAuto } from "./ClaraSettings";
+import { aiReach } from "./ai-reach";
 import type { AiPart } from "./AiCenter";
 import { request, type Account, type Header } from "./MailConnections";
 import {
@@ -115,7 +116,6 @@ type Ask = {
   title: string;
   detail: string;
   action: string;
-  remember: boolean;
   answer: (yes: boolean) => void;
 };
 type Thread = ReturnType<typeof newTalk> & {
@@ -163,9 +163,6 @@ export function pendingChats(id: string) {
 export function retainChats(ids: string[]) {
   for (const key of conversations.keys())
     if (!ids.includes(key)) conversations.delete(key);
-}
-export function revokeChat(id: string) {
-  conversations.get(id)?.items.forEach((c) => delete c.allowed);
 }
 export function clearChats(id: string) {
   conversations.delete(id);
@@ -242,7 +239,15 @@ export function linkTrouble(code: string, t: Tr) {
       );
   }
 }
-const fatal = ["limit", "limited", "credential", "missing", "model", "stale"];
+const fatal = [
+  "consent",
+  "limit",
+  "limited",
+  "credential",
+  "missing",
+  "model",
+  "stale",
+];
 class Stopped extends Error {}
 export function MailChat({
   filters,
@@ -274,7 +279,6 @@ export function MailChat({
   const [text, type] = useState(talk.input),
     [work, doing] = useState<{ label: string; done?: number; all?: number }>(),
     [ask, setAsk] = useState<Ask>(),
-    [remember, keep] = useState(false),
     [problem, fail] = useState<{
       text: string;
       again?: () => void;
@@ -343,7 +347,6 @@ export function MailChat({
     type(thread.input);
     seePast(false);
     fail(undefined);
-    keep(false);
     refresh();
   }
   const control = useRef<AbortController>(undefined);
@@ -439,21 +442,13 @@ export function MailChat({
     refresh();
   }
   /** Shown in the conversation. Nothing is sent before the answer. */
-  async function confirmed(
-    title: string,
-    detail: string,
-    action: string,
-    offer = false,
-  ) {
-    keep(false);
+  async function confirmed(title: string, detail: string, action: string) {
     const yes = await new Promise<boolean>((answer) =>
-      setAsk({ title, detail, action, remember: offer, answer }),
+      setAsk({ title, detail, action, answer }),
     );
     setAsk(undefined);
     if (!yes) throw new Stopped();
   }
-  const kept = useRef(false);
-  kept.current = remember;
   const links = useRef<{ at: number; kit: Tool[] }>(undefined);
   /** What the person connected in Settings, AI, Tools. */
   async function toolkit() {
@@ -465,53 +460,19 @@ export function MailChat({
     links.current = { at: Date.now(), kit };
     return kit;
   }
-  async function permit(kit: Tool[] = []) {
-    const accounts = [main];
-    const key = JSON.stringify([
-      provider,
-      model,
-      profile!.revision,
-      kit.length ? "mailbox-chat-tools" : "mailbox-chat",
-    ]);
-    const mine = key + main;
-    if (talk.allowed === mine) return;
-    const each = (op: string) =>
-      Promise.all(
-        accounts.map((id) =>
-          request<{ allowed: boolean }>("permissions", { id, key, op }),
-        ),
-      );
-    if ((await each("check")).every((r) => r.allowed)) return;
+  /** Asked once for each AI provider, unless Settings already settled it. */
+  async function permit() {
+    const grant = (op: "check" | "allow") =>
+      request<{ allowed: boolean }>("permissions", { provider, op });
+    if ((await grant("check")).allowed) return;
     await confirmed(
       t("Let ", "¿Permitir que ") +
-        engine +
-        t(" answer about your mail?", " responda sobre tu correo?"),
-      t(
-        "It gets what you write here, your folder names, the account, sender, subject, date and summary of your recent messages and of the ones it searches for, and the full text of up to 5 when a question needs it. ",
-        "Recibe lo que escribas aquí, los nombres de tus carpetas, la cuenta, el remitente, el asunto, la fecha y el resumen de tus correos recientes y de los que busque, y el texto completo de hasta 5 cuando la pregunta lo necesite. ",
-      ) +
-        (kit.length
-          ? t(
-              "Also the tools you connected and what they answer. ",
-              "También las herramientas que conectaste y lo que contesten. ",
-            )
-          : "") +
-        (free
-          ? t(
-              "Everything stays on this computer.",
-              "Todo queda en este equipo.",
-            )
-          : t(
-              "Each message you send usually uses 1 to 4 paid requests, and never more than ",
-              "Cada mensaje tuyo suele usar de 1 a 4 solicitudes con coste, y nunca más de ",
-            ) +
-            (kit.length ? 14 : 10) +
-            "."),
-      t("Allow in this conversation", "Permitir en esta conversación"),
-      true,
+        names[provider as ProviderId] +
+        t(" read your mail to help you?", " lea tu correo para ayudarte?"),
+      aiReach(free, t),
+      t("Allow", "Permitir"),
     );
-    if (kept.current) await each("allow");
-    else talk.allowed = mine;
+    await grant("allow");
   }
   /** Runs one action at a time and turns failures into something readable. */
   async function busy(
@@ -553,6 +514,8 @@ export function MailChat({
       ["chat", "digest"].includes(brief.task)
         ? undefined
         : { cut: () => (cut.current = true) },
+      // This window asks with its own card, before it starts reading.
+      false,
     );
     if (c.signal.aborted) throw new Stopped();
     return value;
@@ -608,44 +571,7 @@ export function MailChat({
     const size = free ? 3 : perRequest;
     const batch = unseen.slice(0, Math.min(most, left * size));
     if (batch.length) {
-      const requests = Math.ceil(batch.length / size);
-      await confirmed(
-        t("Read ", "¿Leer ") +
-          batch.length +
-          t(
-            batch.length === 1 ? " message?" : " messages?",
-            batch.length === 1 ? " correo?" : " correos?",
-          ),
-        (free
-          ? t(
-              "Everything stays on this computer.",
-              "Todo queda en este equipo.",
-            )
-          : engine +
-            t(
-              " gets the sender, subject, date and start of each one. ",
-              " recibe el remitente, el asunto, la fecha y el comienzo de cada uno. ",
-            ) +
-            requests +
-            t(
-              requests === 1 ? " paid request, " : " paid requests, ",
-              requests === 1
-                ? " solicitud con coste, "
-                : " solicitudes con coste, ",
-            ) +
-            t("up to ", "hasta ") +
-            requests * 2 +
-            t(
-              " if an answer has to be repeated.",
-              " si hay que repetir alguna respuesta.",
-            )) +
-          (batch.length < unseen.length
-            ? t(" The newest go first; ", " Empiezo por los más recientes; ") +
-              (unseen.length - batch.length) +
-              t(" stay for later.", " quedan para después.")
-            : ""),
-        t("Read them", "Leerlos"),
-      );
+      await permit();
       let done = 0,
         halt = false,
         stop: unknown;
@@ -977,7 +903,7 @@ export function MailChat({
   }
   async function answer(said: string, before: string, c: AbortController) {
     const kit = await toolkit();
-    await permit(kit);
+    await permit();
     const tools = kitText(kit, free ? 900 : 6000, es);
     const used: string[] = [];
     const note = () => (used.length ? [...new Set(used)] : undefined);
@@ -1939,19 +1865,6 @@ export function MailChat({
           <div className="chatAsk" role="group" aria-label={ask.title}>
             <b>{ask.title}</b>
             <p>{ask.detail}</p>
-            {ask.remember && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => keep(e.target.checked)}
-                />
-                {t(
-                  "Remember for this account and this model",
-                  "Recordar para estas cuentas y este modelo",
-                )}
-              </label>
-            )}
             <div>
               <button className="primary" onClick={() => ask.answer(true)}>
                 {ask.action}

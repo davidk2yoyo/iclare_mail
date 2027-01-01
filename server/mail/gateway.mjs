@@ -6,10 +6,10 @@ import { savedSearches } from "./searches.mjs";
 import { workflows } from "./workflows.mjs";
 import { documentText } from "./pdf.mjs";
 import { chatArchive } from "./chats.mjs";
-import { permission } from "./permissions.mjs";
+import { mayUse, permission } from "./permissions.mjs";
 import { replySettings } from "./replies.mjs";
 import { outgoing } from "./outgoing.mjs";
-import { imageAccess } from "./media.mjs";
+import { imageAccess, load as loadPicture } from "./media.mjs";
 import { folderService } from "./folders.mjs";
 import { mailCopy } from "./copy.mjs";
 import { watchAny } from "./watch.mjs";
@@ -19,7 +19,7 @@ import { toolLinks } from "./links.mjs";
 import { automations } from "./automations.mjs";
 import { inboxAgent } from "../../src/inbox-agent.ts";
 import { saveSignature } from "./signature.mjs";
-import { signatureMarkup } from "../../src/signature.ts";
+import { maxPictures, signatureMarkup } from "../../src/signature.ts";
 import { delivery, mailbox } from "./delivery.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -162,6 +162,7 @@ export function mailGateway(
         }
       : undefined,
   );
+  if (manual) ai?.guard?.(mayUse(sessions));
   const flows = workflows(
     sessions,
     accounts,
@@ -526,16 +527,18 @@ export function mailGateway(
             ? 18000000
             : u.pathname === "/api/mail/replies"
               ? 200000
-              : [
-                    "/api/mail/prepare",
-                    "/api/mail/signature",
-                    "/api/mail/tools",
-                    "/api/mail/chats",
-                    "/api/mail/contacts",
-                    "/api/mail/links",
-                  ].includes(u.pathname)
-                ? 160000
-                : 8192)
+              : u.pathname === "/api/mail/signature"
+                ? 260000
+                : [
+                      "/api/mail/prepare",
+                      "/api/mail/signature-pictures",
+                      "/api/mail/tools",
+                      "/api/mail/chats",
+                      "/api/mail/contacts",
+                      "/api/mail/links",
+                    ].includes(u.pathname)
+                  ? 160000
+                  : 8192)
       )
     )
       return result({ error: "invalid" }, 400);
@@ -645,7 +648,7 @@ export function mailGateway(
       }
       return result({ value: rows.find((r) => r.uid === b.uid)?.value });
     }
-    if (u.pathname === "/api/mail/permissions" && manual && accounts.has(b.id))
+    if (u.pathname === "/api/mail/permissions" && manual)
       return result(permission(sessions, b));
     if (u.pathname === "/api/mail/replies" && manual)
       return result(replies.run(b));
@@ -686,6 +689,27 @@ export function mailGateway(
       outbox.forget(b.id);
       accounts.set(b.id, updated);
       return result(state());
+    }
+    // Pressing "Bring pictures" is what allows these downloads, once.
+    if (u.pathname === "/api/mail/signature-pictures") {
+      if (
+        accounts.get(b.id)?.kind !== "smtp" ||
+        !Array.isArray(b.urls) ||
+        !b.urls.length ||
+        b.urls.length > maxPictures ||
+        b.urls.some((url) => typeof url !== "string" || url.length > 4000)
+      )
+        throw Error("invalid");
+      const signal = AbortSignal.timeout(9000);
+      return result({
+        pictures: await Promise.all(
+          b.urls.map((url) =>
+            loadPicture(url.replace(/^http:/i, "https:"), signal).catch(
+              () => "",
+            ),
+          ),
+        ),
+      });
     }
     if (u.pathname === "/api/mail/keep") {
       const account = accounts.get(b.id);
@@ -1152,7 +1176,6 @@ export function mailGateway(
       try {
         const response = await ai.request(req, id, account.remember);
         if (path === "/api/ai/scope" && response.ok) {
-          permission(sessions, { id, op: "reset" });
           flows.revokeAi(id);
         }
         return response;

@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import type { Tr } from "./AiSession";
 import { Sheet } from "./MailFrame";
-import { signatureBlock, type SignatureStyle } from "./signature";
+import { pictureType, signatureBlock, type SignatureStyle } from "./signature";
 
 /** Drawn like the message someone will receive, away from the styles of the app. */
 export function SignaturePreview({
@@ -19,11 +19,11 @@ export function SignaturePreview({
       style?.html || style?.logo
         ? "<style>body{margin:4px 0;font:16px Arial,sans-serif}</style>" +
           signatureBlock(
-            style.html,
-            style.logo && "data:image/png;base64," + style.logo,
+            style,
+            (picture) => "data:" + pictureType(picture) + ";base64," + picture,
           )
         : "",
-    [style?.html, style?.logo],
+    [style?.html, style?.logo, style?.place, style?.width, style?.pictures],
   );
   return (
     <div className="signatureCard" data-sheet={!!html || undefined} dir="auto">

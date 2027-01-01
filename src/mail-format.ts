@@ -22,6 +22,45 @@ export const formats = Object.keys(choices) as Format[];
 export function plainLines(text: string): Run[][] {
   return text.split(/\r?\n/).map((text) => (text ? [{ text }] : []));
 }
+/** Only links a reader can open safely. An address without a scheme gets one. */
+export function mailLink(value: string) {
+  const source = value.trim();
+  if (!source || source.length > 2000 || /[\s\0]/.test(source)) return;
+  const full = /^[a-z][a-z0-9+.-]*:/i.test(source)
+    ? source
+    : /^[^@/]+@[^@/]+\.[^@/]+$/.test(source)
+      ? "mailto:" + source
+      : "https://" + source;
+  try {
+    const url = new URL(full);
+    if (
+      !["https:", "http:", "mailto:", "tel:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      (url.protocol.startsWith("http") && !/\.|^localhost$/.test(url.hostname))
+    )
+      return;
+    return url.href;
+  } catch {
+    return;
+  }
+}
+/** Lines that follow each other in the same list or quote go together. */
+export function groupLines(lines: Run[][]) {
+  const groups: { list?: Run["list"]; quote?: boolean; lines: Run[][] }[] = [];
+  for (const line of lines) {
+    const list = line[0]?.list,
+      quote = line[0]?.quote;
+    const last = groups.at(-1);
+    if (last && last.list === list && last.quote === quote)
+      last.lines.push(line);
+    else groups.push({ list, quote, lines: [line] });
+  }
+  return groups;
+}
+export const quoteStyle =
+  "margin:0;padding-left:12px;border-left:3px solid #c5d0e0";
+export const listStyle = "margin:0;padding-left:28px";
 export function runStyle(run: Run) {
   return {
     fontFamily: run.font,
@@ -42,13 +81,16 @@ function escape(text: string) {
 function invalid(): never {
   throw Error("invalid");
 }
-function validate(value: unknown): Run {
+function validate(value: unknown, index: number): Run {
+  const first = index === 0;
   if (
     !value ||
     typeof value !== "object" ||
     !("text" in value) ||
     typeof value.text !== "string" ||
-    !value.text ||
+    // An item of a list can still be empty.
+    (!value.text &&
+      !(first && ("list" in value || "align" in value || "quote" in value))) ||
     /[\r\n\0]/.test(value.text)
   )
     invalid();
@@ -61,6 +103,18 @@ function validate(value: unknown): Run {
     } else if (name === "font" || name === "size" || name === "color") {
       if (typeof v !== "string" || !choices[name].includes(v)) invalid();
       run[name] = v;
+    } else if (name === "link") {
+      if (typeof v !== "string" || mailLink(v) !== v) invalid();
+      run.link = v;
+    } else if (name === "list" && first) {
+      if (v !== "bullet" && v !== "number") invalid();
+      run.list = v;
+    } else if (name === "align" && first) {
+      if (v !== "center" && v !== "right") invalid();
+      run.align = v;
+    } else if (name === "quote" && first) {
+      if (v !== true) invalid();
+      run.quote = true;
     } else invalid();
   }
   return run;
@@ -83,37 +137,97 @@ export function formatMail(text: string, input: unknown, signature: string) {
     if (sig[0][0]) sig[0][0].bold = true;
     lines.push([], ...sig);
   }
-  const html = lines
-    .map(
-      (line) =>
-        "<div>" +
-        (line
-          .map((run) => {
-            let chunk = escape(run.text);
-            if (run.bold) chunk = "<strong>" + chunk + "</strong>";
-            if (run.italic) chunk = "<em>" + chunk + "</em>";
-            if (run.underline) chunk = "<u>" + chunk + "</u>";
-            const css = [
-              run.font &&
-                "font-family:" +
-                  run.font +
-                  (own.has(run.font) ? ",Arial,sans-serif" : ""),
-              run.size && "font-size:" + run.size + "px",
-              run.color && "color:" + run.color,
-            ]
-              .filter(Boolean)
-              .join(";");
-            return css
-              ? '<span style="' + css + '">' + chunk + "</span>"
-              : chunk;
+  // Mail without design still shows the lists, quotes and links.
+  let number = 0;
+  const readable = lines
+    .map((line) => {
+      const { list, quote } = line[0] ?? {};
+      number = list === "number" ? number + 1 : 0;
+      return (
+        (quote ? "> " : "") +
+        (list === "bullet" ? "• " : list === "number" ? number + ". " : "") +
+        line
+          .map((r, i) => {
+            if (!r.link || line[i + 1]?.link === r.link) return r.text;
+            // The address is written unless the words already say all of it.
+            let label = r.text;
+            for (let j = i - 1; line[j]?.link === r.link; j--)
+              label = line[j].text + label;
+            const target = r.link.replace(/^(?:mailto|tel):/, "");
+            const bare = (s: string) =>
+              s
+                .trim()
+                .replace(/^https?:\/\//i, "")
+                .replace(/\/$/, "");
+            return bare(label) === bare(target)
+              ? r.text
+              : r.text + " (" + target + ")";
           })
-          .join("") || "<br>") +
-        "</div>",
-    )
+          .join("")
+      );
+    })
+    .join("\n");
+  const inner = (line: Run[]) =>
+    line
+      .map((run) => {
+        let chunk = escape(run.text);
+        if (run.bold) chunk = "<strong>" + chunk + "</strong>";
+        if (run.italic) chunk = "<em>" + chunk + "</em>";
+        if (run.underline) chunk = "<u>" + chunk + "</u>";
+        const css = [
+          run.font &&
+            "font-family:" +
+              run.font +
+              (own.has(run.font) ? ",Arial,sans-serif" : ""),
+          run.size && "font-size:" + run.size + "px",
+          run.color && "color:" + run.color,
+        ]
+          .filter(Boolean)
+          .join(";");
+        if (css) chunk = '<span style="' + css + '">' + chunk + "</span>";
+        return run.link
+          ? '<a href="' + escape(run.link) + '">' + chunk + "</a>"
+          : chunk;
+      })
+      .join("") || "<br>";
+  const html = groupLines(lines)
+    .map((group) => {
+      const tag = group.list ? "li" : "div";
+      const content = group.lines
+        .map((line) => {
+          const align = line[0]?.align;
+          return (
+            "<" +
+            tag +
+            (align ? ' style="text-align:' + align + '"' : "") +
+            ">" +
+            inner(line) +
+            "</" +
+            tag +
+            ">"
+          );
+        })
+        .join("");
+      const list = group.list && (group.list === "number" ? "ol" : "ul");
+      const body = list
+        ? "<" +
+          list +
+          ' style="' +
+          listStyle +
+          '">' +
+          content +
+          "</" +
+          list +
+          ">"
+        : content;
+      return group.quote
+        ? '<blockquote style="' + quoteStyle + '">' + body + "</blockquote>"
+        : body;
+    })
     .join("");
   return {
     lines,
-    text: plain(),
+    text: readable,
     html:
       '<div dir="auto" style="font:16px/1.55 Arial,sans-serif;white-space:pre-wrap">' +
       html +

@@ -79,7 +79,11 @@ const mail = mailGateway(
   undefined,
   socket,
   undefined,
-  automationAi(env, "alice", provider.send),
+  {
+    ...automationAi(env, "alice", provider.send),
+    // The same check the installed app makes before each request.
+    guard: (allowed) => (env.allowed = allowed),
+  },
 );
 for (const kind of ["imap", "smtp"]) {
   const body = JSON.stringify({
@@ -174,7 +178,6 @@ try {
       timeout: 30000,
     });
   };
-  const allow = () => button("Autorizar una vez").click();
   const text = () => page.locator(".aiPreview").inputValue();
   const wait = (value) =>
     page.waitForFunction(
@@ -208,17 +211,25 @@ try {
   await page.locator(".claraTop").waitFor();
 
   // Reading: summary, a question, and a suggested reply.
+  const consent = page.locator("dialog.aiConsent");
   await button("Resumir").click();
-  await allow();
+  await consent.getByText(/¿Permitir que Nebius/).waitFor();
+  assert.equal(provider.calls.length, 0);
+  await shot("permiso");
+  // Saying no sends nothing and explains why.
+  await button("Ahora no").click();
+  await page.getByText(/no tiene permiso para leer tu correo/).waitFor();
+  assert.equal(provider.calls.length, 0);
+  await button("Reintentar").click();
+  await button("Permitir").click();
+  // From here on nothing asks again, in any function.
   await page.getByText(answers.summary, { exact: true }).waitFor();
   await shot("resumen");
   await button("Preguntar").click();
   await page.getByLabel("Preguntar sobre este correo").fill("¿Para cuándo?");
   await page.locator(".askMail button[type='submit']").click();
-  await allow();
   await page.getByText(answers.ask, { exact: true }).waitFor();
   await button("Responder con Clara").click();
-  await allow();
   await page
     .locator(".claraBottom .readerText")
     .getByText(/firmado/)
@@ -234,7 +245,6 @@ try {
     ),
   );
   await button("Escribir la respuesta").click();
-  await allow();
   await wait(answers.reply);
   await shot("respuesta");
   // Changes on the suggestion do not ask again.
@@ -269,7 +279,6 @@ try {
     ["Asunto", "subject"],
   ]) {
     await button(name).click();
-    await allow();
     await wait(answers[task]);
     if (task === "polish") {
       assert.ok(await page.locator(".aiMarks mark").count());
@@ -278,31 +287,26 @@ try {
     await button("Volver").click();
   }
   await page.getByLabel("Traducir mi texto").selectOption("en");
-  await allow();
   await wait(answers.translate);
   await button("Volver").click();
   // Text that needs nothing is good news, not an error.
   await body.fill(answers.polish);
   await button("Escribir con IA").waitFor();
   await button("Mejorar").click();
-  await allow();
   await page.getByText(/Tu texto ya está bien/).waitFor();
   assert.equal(await page.locator(".aiCard [role=alert]").count(), 0);
   // A model that spends everything thinking is explained, and can be retried.
   script = () => ({ text: "", finish: "length" });
   await button("Acortar").click();
-  await allow();
   await page.getByText(/gastó todo su espacio pensando/).waitFor();
   await shot("error");
   script = () => ({});
   await button("Reintentar").click();
-  await allow();
   await wait(answers.shorten);
   // Stop leaves the message untouched.
   await button("Volver").click();
   script = () => ({ wait: 1500 });
   await button("Formal").click();
-  await allow();
   await button("Detener").click();
   script = () => ({});
   assert.match(await body.innerText(), /¿Cómo estás\?/);
@@ -439,25 +443,39 @@ try {
     await page.keyboard.press("Enter");
   };
   let before = provider.calls.length;
+  await page.evaluate(() =>
+    fetch("/api/mail/permissions", {
+      method: "POST",
+      headers: {
+        "x-iclare": "1",
+        "x-iclare-approve": "once",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ op: "reset" }),
+    }),
+  );
+  // The shortcuts ask too, not only the written messages.
+  await chat.getByRole("button", { name: /^Cargados \d/ }).click();
+  await chat.getByText(/¿Permitir que Nebius/).waitFor();
+  await button("Ahora no").click();
+  await chat.locator(".chatAsk").waitFor({ state: "detached" });
+  assert.equal(provider.calls.length, before);
   await say("¿Qué hay en mi correo?");
   await chat.getByText(/¿Permitir que Nebius/).waitFor();
   assert.equal(provider.calls.length, before);
   await shot("chat-permiso");
-  await button("Permitir en esta conversación").click();
-  await chat.getByText("¿Leer " + inbox + " correos?").waitFor();
-  await chat.getByText(/3 solicitudes con coste, hasta 6/).waitFor();
-  assert.equal(provider.calls.length, before + 1);
-  await button("Leerlos").click();
+  // Saying no sends nothing.
+  await button("Ahora no").click();
+  await chat.locator(".chatAsk").waitFor({ state: "detached" });
+  assert.equal(provider.calls.length, before);
+  // One yes is enough: nothing else is asked, not even for an overview.
+  await say("¿Qué hay en mi correo?");
+  await button("Permitir").click();
   // One batch fails. The rest is shown and only the missing part is repeated.
   await chat.getByText(/correos no se pudieron resumir/).waitFor();
   const partly = await chat.locator(".chatMail").count();
   assert.ok(partly > 0 && partly < inbox);
   await button("Reintentar").click();
-  await chat
-    .getByText(/1 solicitud con coste|solicitud/)
-    .last()
-    .waitFor();
-  await button("Leerlos").click();
   await chat.getByText(inbox + " correos · Cargados").waitFor();
   assert.equal(provider.calls.filter((c) => c.task === "digest").length, 4);
   const full = chat.locator(".chatTurn").last();
@@ -503,9 +521,9 @@ try {
   await page.setViewportSize({ width: 1280, height: 860 });
   // The same overview again costs nothing.
   before = provider.calls.length;
-  await chat.getByRole("button", { name: /^Cargados/ }).click();
+  await chat.getByRole("button", { name: /^Cargados \d/ }).click();
   await page.waitForFunction(
-    () => document.querySelectorAll('.chatTurn[data-who="user"]').length === 2,
+    () => document.querySelectorAll('.chatTurn[data-who="user"]').length === 4,
   );
   assert.equal(provider.calls.length, before);
   await say("solo los de Luis");
@@ -612,8 +630,8 @@ try {
   await rail.getByText("Clara", { exact: true }).click();
   await center.getByText("Lo hace directamente").click();
   await rail.getByText("Organiza directamente").waitFor();
-  await button("Volver a preguntarme").click();
-  await center.getByText(/volverá a preguntar/).waitFor();
+  await button("Retirar permiso").click();
+  await center.getByText(/ya no lee tu correo/).waitFor();
   await shot("ajustes-clara");
   await rail.getByText("Avanzado", { exact: true }).click();
   await shot("ajustes-avanzado");
@@ -664,8 +682,12 @@ try {
   assert.ok(await chat.isVisible());
   // Stop leaves the conversation usable.
   script = () => ({ wait: 1500 });
+  // The permission was taken back, so it asks once more before sending.
+  const held = provider.calls.length;
   await say("espera");
-  await button("Permitir en esta conversación").click();
+  await chat.locator(".chatAsk").waitFor();
+  assert.equal(provider.calls.length, held);
+  await button("Permitir").click();
   await button("Detener").click();
   await chat.locator(".chatWork").waitFor({ state: "detached" });
   assert.equal(await chat.locator(".chatProblem").count(), 0);

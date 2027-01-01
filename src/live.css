@@ -615,13 +615,13 @@
   flex-wrap: wrap;
   border-bottom: 1px solid var(--line);
   padding: 8px 4px;
-  gap: 4px;
+  gap: 2px;
   background: var(--solid);
 }
 .liveEditor .formatTools .formatChoice {
   height: 31px;
   flex: 0 1 auto;
-  width: 94px;
+  width: 82px;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 7px;
@@ -629,10 +629,10 @@
   font-size: 12px;
 }
 .liveEditor .formatTools .font {
-  width: 126px;
+  width: 112px;
 }
 .liveEditor .formatTools .size {
-  width: 83px;
+  width: 80px;
 }
 .liveEditor .formatTools .icon {
   padding: 6px;
@@ -647,6 +647,7 @@
 .liveEditor .formatTools i {
   width: 1px;
   height: 20px;
+  margin: 0 4px;
   border-radius: 0;
 }
 .liveEditor .writing {

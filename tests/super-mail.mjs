@@ -243,7 +243,9 @@ test("Profiles, variable safety, instruction revision and vacation stop rules", 
 
 import { runTask, structured } from "../server/tasks.ts";
 import { evidence } from "../src/evidence.ts";
-import { permission } from "../server/mail/permissions.mjs";
+import { mayUse, permission } from "../server/mail/permissions.mjs";
+import { desktopAi, localAi } from "../server/ai-store.mjs";
+import { defaults } from "../src/ai-contract.ts";
 test("Structured tasks hide reasoning, repair once, reject extra authority and respect revocation", async () => {
   let n = 0,
     b = 0;
@@ -261,21 +263,138 @@ test("Structured tasks hide reasoning, repair once, reject extra authority and r
   assert.equal(b, 1);
   await assert.rejects(runTask(job));
   assert.equal(n, 4);
-  const data = new Map(),
-    store = {
-      feature: (_, id) => data.get(id),
-      writeFeature: (_, id, v) => data.set(id, v),
-    };
-  const grant = { id: "account", key: "provider and function" };
-  permission(store, { ...grant, op: "allow" });
-  assert.ok(permission(store, grant).allowed);
-  assert.ok(!permission(store, { ...grant, id: "another" }).allowed);
-  permission(store, { ...grant, op: "reset" });
-  assert.ok(!permission(store, grant).allowed);
   assert.equal(evidence("Due date 2025-02-29").due, "");
   assert.equal(evidence("Total: COP 1.350,20").total, "1350.20");
 });
 
+function grants() {
+  const data = new Map();
+  return {
+    feature: (name, id) => data.get(name + ":" + id),
+    writeFeature: (name, id, v) => data.set(name + ":" + id, v),
+  };
+}
+test("One permission for each AI provider lasts until it is taken back", () => {
+  const store = grants(),
+    may = mayUse(store);
+  const check = (provider) => permission(store, { op: "check", provider });
+  // A permission for one account, from an older version, does not count.
+  store.writeFeature("permissions", "a", ['["nebius","model",4,"reply"]']);
+  assert.ok(!check("nebius").allowed);
+  assert.ok(!may("nebius", false));
+  // An automation approved back then keeps working.
+  assert.ok(may("nebius", true));
+  permission(store, { provider: "nebius", op: "allow" });
+  assert.ok(check("nebius").allowed);
+  assert.ok(may("nebius", false));
+  assert.ok(!check("openai").allowed);
+  assert.ok(!may("openai", false));
+  for (const provider of ["", "*", "device", "toString", 7, null, undefined])
+    assert.throws(() => check(provider), /invalid/);
+  assert.throws(() => permission(store, { op: "x", provider: "nebius" }));
+  // Taking it back stops everything, automations included.
+  permission(store, { op: "reset" });
+  for (const automatic of [true, false])
+    for (const provider of ["nebius", "openai"])
+      assert.ok(!may(provider, automatic));
+  permission(store, { provider: "nebius", op: "allow" });
+  assert.ok(may("nebius", true));
+  assert.ok(!may("openai", true));
+});
+test("No AI request leaves after the permission is taken back, not even a repair", async () => {
+  const store = grants();
+  let sent = 0,
+    status = 200,
+    after = () => {};
+  const { env, close } = localAi();
+  const ai = desktopAi(env, undefined, async () => {
+    sent++;
+    after();
+    return Response.json(
+      {
+        choices: [
+          { message: { content: "no es JSON" }, finish_reason: "stop" },
+        ],
+      },
+      { status },
+    );
+  });
+  try {
+    ai.guard(mayUse(store));
+    const call = async (path, body, id) => {
+      const profile = await (
+        await ai.request(
+          new Request("http://127.0.0.1/api/ai/profile", {
+            headers: { "x-iclare": "1" },
+          }),
+          id,
+          false,
+        )
+      ).json();
+      const r = await ai.request(
+        new Request("http://127.0.0.1/api/ai/" + path, {
+          method: "POST",
+          headers: {
+            "x-iclare": "1",
+            "x-iclare-approve": "once",
+            "x-iclare-viewer": profile.viewer,
+            "x-iclare-revision": profile.revision,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify(body),
+        }),
+        id,
+        false,
+      );
+      return { status: r.status, ...(await r.json()) };
+    };
+    const profile = { ...defaults, writer: "nebius" };
+    const saved = await call("save", {
+      id: "nebius",
+      key: "fictional-key-for-tests",
+      prefs: profile,
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved));
+    const brief = {
+      task: "digest",
+      language: "es",
+      text: "Hola",
+      context: "x",
+    };
+    for (const id of [undefined, "box"]) {
+      const refused = await call("write", brief, id);
+      assert.equal(refused.status, 403);
+      assert.equal(refused.error, "consent");
+      assert.equal(refused.provider, "nebius");
+    }
+    assert.equal(sent, 0);
+    const automation = ai.forAccount("box", false);
+    // Only an automation approved before this permission existed goes on.
+    await assert.rejects(automation.write(brief), /consent/);
+    assert.equal(sent, 0);
+    permission(store, { provider: "nebius", op: "allow" });
+    // The answer is not valid, so it would be repaired. It was taken back.
+    after = () => permission(store, { op: "reset" });
+    assert.equal((await call("write", brief)).error, "consent");
+    assert.equal(sent, 1);
+    await assert.rejects(automation.write(brief), /consent/);
+    await assert.rejects(
+      automation.write(brief, undefined, undefined, true),
+      /consent/,
+    );
+    // Nebius retries without optional parameters. That retry is a request too.
+    permission(store, { provider: "nebius", op: "allow" });
+    status = 422;
+    assert.equal((await call("write", brief)).error, "consent");
+    assert.equal(sent, 2);
+    status = 200;
+    assert.equal((await call("write", brief)).error, "consent");
+    assert.equal(sent, 2);
+  } finally {
+    ai.close();
+    close();
+  }
+});
 import { workflows } from "../server/mail/workflows.mjs";
 function invoice() {
   const content =

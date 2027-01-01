@@ -151,8 +151,11 @@ export const servers = {
 };
 /** Lets a journey slow down or cut the connection to the mail server. */
 export const network = { delay: 0, down: false };
+/** Every message a journey would have sent. */
+export const sent = [];
 const pool = connectionPool(3000);
 const socket = async (a, previous, op, size) => {
+  if (op?.draft) sent.push(op.draft);
   if (network.delay) await new Promise((r) => setTimeout(r, network.delay));
   if (network.down)
     throw Object.assign(Error("connection"), { code: "ECONNREFUSED" });

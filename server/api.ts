@@ -39,6 +39,9 @@ export type Env = {
   ICLARE_VAULT_KEY: string;
   localRuntime?: boolean;
   protectedAi?: boolean;
+  /** Set by the desktop: whether this provider may receive mail right now. */
+  allowed?: (provider: ProviderId, automatic: boolean) => boolean;
+  automatic?: boolean;
   dictate?: (
     pcm: Uint8Array,
     lang: string,
@@ -388,6 +391,17 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
         (to === undefined || Object.hasOwn(tongues, to)),
     );
   }
+  // Nothing leaves without the permission, and it is checked again each time.
+  const permitted = () => {
+    if (!test && env.allowed && !env.allowed(id, env.automatic === true))
+      throw new ServiceError("consent", { provider: id });
+  };
+  permitted();
+  // At the edge, so a retry inside a provider is stopped as well.
+  const guarded: Transport = (...request) => {
+    permitted();
+    return send(...request);
+  };
   // A first paid check counts toward the quota. Only seal the unchanged defaults.
   if (test && !row && id !== "ollamaLocal") {
     await sql(
@@ -404,10 +418,12 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
       input: text,
       schema: rule && !test ? structured(task) : undefined,
       budget: async () => {
+        permitted();
         if (id !== "ollamaLocal") count = await reserve();
       },
-      generate: (text, attempt) =>
-        writeText(
+      generate: async (text, attempt) => {
+        permitted();
+        return writeText(
           id,
           credential ?? "",
           model,
@@ -436,12 +452,13 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
               ]
                 .filter(Boolean)
                 .join("\n"),
-          send,
+          guarded,
           req.signal,
           delta,
           phase,
           attempt,
-        ),
+        );
+      },
     });
   if (!test && !rule && req.headers.get("accept") === "application/x-ndjson") {
     return new Response(
@@ -489,13 +506,13 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
 }
 /** Lets the local mail service use the provider chosen for automation. */
 export function automationAi(env: Env, uid: string, send: Transport = fetch) {
-  const call = (path: string, init: RequestInit = {}) =>
+  const call = (path: string, init: RequestInit = {}, older = false) =>
     aiRequest(
       new Request("http://127.0.0.1/api/ai/" + path, {
         ...init,
         headers: { "x-iclare": "1", ...init.headers },
       }),
-      env,
+      { ...env, automatic: older },
       uid,
       send,
     );
@@ -509,20 +526,30 @@ export function automationAi(env: Env, uid: string, send: Transport = fetch) {
         ? { provider, model: p.models[provider], revision: p.revision }
         : undefined;
     },
-    async write(brief: object, signal?: AbortSignal, expected?: string) {
+    /** `older`: approved on its own, before the single permission existed. */
+    async write(
+      brief: object,
+      signal?: AbortSignal,
+      expected?: string,
+      older = false,
+    ) {
       const p = await profile();
       if (expected && p.revision !== expected) throw new ServiceError("stale");
-      const response = await call("write", {
-        method: "POST",
-        signal,
-        headers: {
-          "content-type": "application/json",
-          "x-iclare-viewer": p.viewer,
-          "x-iclare-revision": p.revision,
-          "x-iclare-approve": "once",
+      const response = await call(
+        "write",
+        {
+          method: "POST",
+          signal,
+          headers: {
+            "content-type": "application/json",
+            "x-iclare-viewer": p.viewer,
+            "x-iclare-revision": p.revision,
+            "x-iclare-approve": "once",
+          },
+          body: JSON.stringify(brief),
         },
-        body: JSON.stringify(brief),
-      });
+        older,
+      );
       const value = (await response.json()) as {
         text?: string;
         error?: string;
@@ -545,14 +572,18 @@ export async function aiRequest(
   } catch (e) {
     const error = e instanceof ServiceError ? e.message : "unavailable";
     return respond(
-      { error },
-      error === "stale"
-        ? 409
-        : error === "limit"
-          ? 429
-          : error === "unavailable"
-            ? 503
-            : 400,
+      e instanceof ServiceError && e.provider
+        ? { error, provider: e.provider }
+        : { error },
+      error === "consent"
+        ? 403
+        : error === "stale"
+          ? 409
+          : error === "limit"
+            ? 429
+            : error === "unavailable"
+              ? 503
+              : 400,
     );
   }
 }

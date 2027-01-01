@@ -150,7 +150,6 @@ export type Talk = {
   read: Map<string, Omit<Item, "id">>;
   /** Messages found by searching, outside the list on screen. */
   found: Map<string, Mail>;
-  allowed?: string;
 };
 export const newTalk = (): Talk => ({
   said: [],

@@ -3,7 +3,6 @@ import { useState } from "react";
 import type { Tr } from "./AiSession";
 import { request, type Account } from "./MailConnections";
 /** Reads and changes the one switch that lets Clara act without a review. */
-import { revokeChat } from "./MailChat";
 export const claraAuto = (id = localStorage.getItem("mail.active") ?? "") =>
   !!id && localStorage.getItem("claraAuto." + id) === "yes";
 /** What Clara may do. Everything about her that can be changed is here. */
@@ -29,13 +28,11 @@ export function ClaraSettings({
     wait(true);
     say("");
     try {
-      if (!account) return;
-      await request("permissions", { op: "reset", id: account.id });
-      revokeChat(account.id);
+      await request("permissions", { op: "reset" });
       say(
         t(
-          "Done. The AI asks again before reading.",
-          "Listo. La IA volverá a preguntar antes de leer.",
+          "Done. The AI no longer reads your mail. It asks once before the next time.",
+          "Listo. La IA ya no lee tu correo. Te lo pedirá una vez antes de volver a hacerlo.",
         ),
       );
     } catch {
@@ -90,16 +87,21 @@ export function ClaraSettings({
       </fieldset>
       <div className="claraRow">
         <span>
-          <b>{t("Reading permissions", "Permisos para leer")}</b>
+          <b>
+            {t("Permission to use your mail", "Permiso para usar tu correo")}
+          </b>
           <small>
             {t(
-              "The first time, the AI asks before reading your mail. If you chose to remember it, you can take it back here.",
-              "La primera vez, la IA pregunta antes de leer tus correos. Si elegiste recordarlo, aquí lo retiras.",
+              "You give it once, when you set up the AI, for every account. Automations have their own.",
+              "Lo das una vez, al configurar la IA, para todas tus cuentas. Las automatizaciones tienen el suyo.",
             )}
           </small>
         </span>
-        <button disabled={busy || !account} onClick={() => void forget()}>
-          {t("Ask me again", "Volver a preguntarme")}
+        <button
+          disabled={busy || !accounts.some((a) => a.kind !== "smtp")}
+          onClick={() => void forget()}
+        >
+          {t("Take back", "Retirar permiso")}
         </button>
       </div>
       {replies && (

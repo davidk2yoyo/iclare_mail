@@ -496,7 +496,7 @@ try {
   await page
     .getByLabel("Firma", { exact: true })
     .fill("Alex Torres\nDirección de diseño · Estudio Sur");
-  page.once("dialog", (d) => d.accept());
+  // Saving the AI was the permission, so nothing else is asked.
   await button("Mejorar con IA").click();
   await page.locator(".signatureIdea").waitFor();
   assert.match(aiCalls.at(-1).body, /Alex Torres/);
@@ -608,14 +608,10 @@ try {
     .getByText(/OpenAI/)
     .waitFor();
   await button("Escribir la respuesta").click();
-  await page.locator(".transferReview details summary").click();
-  await page
-    .locator(".transferReview")
-    .getByText(/Texto de la colección/)
-    .waitFor();
-  await check("context");
-  await button("Autorizar una vez").click();
+  // Saving the AI in Settings was the permission. Writing does not ask again.
   await page.locator(".aiPreview").waitFor();
+  assert.equal(await page.locator(".transferReview").count(), 0);
+  await check("context");
   assert.match(aiCalls.at(-1).body, /Texto de la colección/);
   assert.doesNotMatch(aiCalls.at(-1).body, /Alex Torres|editor@example/);
   await button("Cerrar asistente").click();
