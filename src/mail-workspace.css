@@ -486,3 +486,53 @@
     padding: 0 14px 12px;
   }
 }
+
+.claraStatus {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.claraStatus:empty {
+  display: none;
+}
+.claraStatus > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--hover);
+  white-space: nowrap;
+}
+.claraStatus > button:first-child {
+  border-radius: 10px 0 0 10px;
+  padding-right: 4px;
+}
+.claraStatus > button:last-child {
+  border-radius: 0 10px 10px 0;
+}
+.claraStatus svg {
+  width: 16px;
+  height: 16px;
+}
+.claraStatus [data-news="problem"] {
+  color: var(--text);
+}
+@media (max-width: 1180px) {
+  .liveTools .claraNews > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 760px) {
+  .claraStatus > button {
+    min-width: 40px;
+    min-height: 40px;
+    justify-content: center;
+  }
+}

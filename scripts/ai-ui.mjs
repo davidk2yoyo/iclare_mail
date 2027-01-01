@@ -87,7 +87,7 @@ const mail = mailGateway(
     guard: (allowed) => (env.allowed = allowed),
   },
 );
-for (const kind of ["imap", "smtp"]) {
+async function connect(kind, address) {
   const body = JSON.stringify({
     kind,
     address,
@@ -111,6 +111,7 @@ for (const kind of ["imap", "smtp"]) {
   );
   assert.ok(r.ok, await r.text());
 }
+for (const kind of ["imap", "smtp"]) await connect(kind, address);
 const first = await (await api("profile")).json();
 assert.ok(
   (
@@ -886,6 +887,42 @@ try {
   await say("¿Y algo más?");
   await stage.locator(".chatTurn").nth(3).waitFor();
   await shot("centro-chat");
+  // Clara goes on while the person reads something else, and says so above.
+  const news = page.locator(".claraStatus");
+  const replies = await stage.locator(".chatTurn").count();
+  script = () => ({ wait: 2500 });
+  await say("Mira esto con calma");
+  await news.getByText("Clara está trabajando").waitFor({ state: "attached" });
+  await button("Entrada").first().click();
+  await page.locator(".liveRow").first().click();
+  await page.locator(".liveReader h2").waitFor();
+  await shot("clara-sigue");
+  await button("Ajustes").first().click();
+  await news.getByText("Clara está trabajando").waitFor();
+  await shot("clara-sigue-ajustes");
+  await news.getByText("Clara terminó").waitFor();
+  await news.locator(".claraNews").click();
+  await chat
+    .locator(".chatTurn")
+    .nth(replies + 1)
+    .waitFor();
+  assert.ok(await chat.isVisible());
+  assert.equal(await chat.locator(".chatTurn").count(), replies + 2);
+  assert.equal(await news.locator("button").count(), 0);
+  // The stop above works without opening her window.
+  await say("Otra consulta larga");
+  await button("Minimizar Clara").click();
+  await button("Detener a Clara").click();
+  await news.locator("button").first().waitFor({ state: "detached" });
+  await page.waitForTimeout(2800);
+  assert.equal(await news.locator("button").count(), 0);
+  await button("Clara").click();
+  assert.equal(await chat.locator(".chatTurn").count(), replies + 3);
+  script = () => ({});
+  await button("Carpetas").click();
+  await centre.click();
+  await button("Seguir la conversación").click();
+  await stage.waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   await shot("centro-movil");
   assert.ok(
@@ -914,6 +951,27 @@ try {
       ),
     );
   }
+  // With another account on screen she goes on, and the notice comes back.
+  await page.setViewportSize({ width: 1400, height: 860 });
+  await connect("imap", "ventas@example.test");
+  await page.reload();
+  const picker = page.locator(".accountPicker select");
+  await picker.selectOption({ label: address });
+  script = () => ({ wait: 2500 });
+  if (!(await chat.isVisible())) await button("Clara").click();
+  await say("Sigue aunque cambie de cuenta");
+  await chat.locator(".chatWork").waitFor();
+  const soFar = await chat.locator(".chatTurn").count();
+  await picker.selectOption({ label: "ventas@example.test" });
+  await news.getByText("Clara está trabajando").waitFor();
+  await shot("clara-otra-cuenta");
+  await news.getByText("Clara terminó").waitFor();
+  await news.locator(".claraNews").click();
+  await chat.locator(".chatTurn").nth(soFar).waitFor();
+  assert.equal(
+    await picker.evaluate((s) => s.selectedOptions[0].textContent.trim()),
+    address,
+  );
   assert.deepEqual(failures, []);
   const used = new Set(provider.calls.map((c) => c.task));
   assert.ok(!used.has(undefined));

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { folderLabel } from "./mail-tools.ts";
 import {
   acts,
   drawn,
@@ -88,7 +89,7 @@ export function actText(s: Act, t: Say): string {
     extract: t("Read total and due date", "Leer total y vencimiento"),
     sort: t("Clara picks the folder", "Clara elige la carpeta"),
     move: s.to
-      ? t("Move to ", "Mover a ") + s.to
+      ? t("Move to ", "Mover a ") + folderLabel(s.to)
       : t("Move to a folder", "Mover a una carpeta"),
     archive: t("Archive it", "Archivarlo"),
     label: s.to

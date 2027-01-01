@@ -11,6 +11,7 @@ import {
   looksLikeCode,
   markupLimit,
   maxPictures,
+  pictureType,
   picturesLimit,
   places,
   plainSignatureHTML,
@@ -19,7 +20,13 @@ import {
   webPicture,
   type SignatureStyle,
 } from "./signature";
-import { adopt, picturesIn, shrink, tidy } from "./signature-pictures";
+import {
+  adopt,
+  neededWidth,
+  picturesIn,
+  shrink,
+  tidy,
+} from "./signature-pictures";
 
 const kinds = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 type Look = Pick<SignatureStyle, "logo" | "place" | "width"> & {
@@ -32,12 +39,18 @@ const lookOf = (style?: SignatureStyle): Look => ({
   pictures: style?.pictures ?? [],
 });
 
+/** Marks where the copied code goes while the rest is put in order. */
+const gap = "<!--iclare-->";
+const named = (src: string) => /^picture:(\d)$/.exec(src)?.[1];
 export function SignatureEditor({
   account,
+  others = [],
   tr,
   saved,
 }: {
   account: Account;
+  /** Senders whose signature can be used here too. */
+  others?: Account[];
   tr: Tr;
   saved: (s: Status) => void;
 }) {
@@ -59,8 +72,11 @@ export function SignatureEditor({
 
   const plain = html ? signatureMarkup(value).text : value.trim();
   const content = html ? value : plainSignatureHTML(value.trim());
-  const named = html ? picturesIn(value) : [];
-  const web = named.filter((p) => /^https?:/i.test(p.src));
+  const shown = html ? picturesIn(value) : [];
+  /** A stored picture exists here, or can still be brought from the web. */
+  const found = (src: string, pictures = look.pictures) =>
+    named(src) ? !!pictures[Number(named(src))] : !!webPicture(src);
+  const web = shown.filter((p) => /^https?:/i.test(p.src));
   const sites = [
     ...new Set(
       web.map((p) => {
@@ -72,7 +88,10 @@ export function SignatureEditor({
       }),
     ),
   ];
-  const lost = named.filter((p) => !webPicture(p.src));
+  const lost = shown.filter((p) => !found(p.src));
+  const lenders = others.filter(
+    (a) => a.id !== account.id && (a.signatureStyle?.html || a.signature),
+  );
   const drawn = signatureMarkup(content).html.includes("<img");
   const filled = !!(plain || look.logo || drawn);
   const room = (next: Look = look) =>
@@ -123,16 +142,22 @@ export function SignatureEditor({
   async function embed(
     code: string,
     bring: (src: string) => Promise<Blob | undefined>,
+    kept = look.pictures,
   ) {
-    const pictures = [...look.pictures];
+    const pictures = [...kept];
     let missing = 0;
-    for (const { tag, src } of picturesIn(code)) {
+    const list = picturesIn(code);
+    for (const [i, { tag, src }] of list.entries()) {
       const blob = await bring(src).catch(() => undefined);
       if (!blob) continue;
       try {
         if (pictures.length >= maxPictures) throw Error();
+        // The first one leaves space for those that follow.
+        const left = room({ ...look, pictures }),
+          rest = (list.length - 1 - i) * 8000;
         const small = await shrink(blob, {
-          limit: room({ ...look, pictures }),
+          max: neededWidth(tag),
+          limit: Math.max(Math.min(left, 8000), left - rest),
         });
         code = code.replace(tag, () =>
           adopt(tag, pictures.length, small.width),
@@ -196,13 +221,47 @@ export function SignatureEditor({
     const { selectionStart: from, selectionEnd: to } = e.currentTarget;
     void work(
       async () => {
-        const held = await embed(code, inside);
-        const gone = picturesIn(held.code).some((p) => !webPicture(p.src));
-        const clean = signatureMarkup(held.code, webPicture).html;
+        // Names like picture:0 only mean something where they were saved.
+        const names = picturesIn(code).filter((p) => named(p.src));
+        const whole = signatureMarkup(code, webPicture).html.trim();
+        const tags = picturesIn(whole).filter((p) => named(p.src));
+        const holds = (text: string, pictures: string[] = []) =>
+          tags.every((p) => text.includes(p.tag) && found(p.src, pictures));
+        const styles = lenders.flatMap((a) => a.signatureStyle ?? []);
+        const lent = !names.length
+          ? undefined
+          : (styles.find((s) => s.html.trim() === whole)?.pictures ??
+            (holds(value + (stored?.html ?? ""), look.pictures)
+              ? look.pictures
+              : styles.find((s) => holds(s.html, s.pictures))?.pictures));
+        // What the rest of the signature no longer uses makes space.
+        const around = tidy(
+          html ? value.slice(0, from) + gap + value.slice(to) : "",
+          look.pictures,
+        );
+        const held = await embed(
+          code,
+          async (src) => {
+            const data = named(src) && lent?.[Number(named(src))];
+            return data
+              ? inside("data:" + pictureType(data) + ";base64," + data)
+              : inside(src);
+          },
+          around.pictures,
+        );
+        // A name nobody could resolve must not show somebody else's picture.
+        const known = (src: string) => found(src, held.pictures);
+        const unresolved = names.length > 0 && !lent;
+        const gone =
+          unresolved || picturesIn(held.code).some((p) => !known(p.src));
+        const clean = signatureMarkup(held.code, (src) =>
+          unresolved && named(src) ? undefined : webPicture(src),
+        ).html;
         const next = html
-          ? value.slice(0, from) + clean + value.slice(to)
+          ? around.html.replace(gap, () => clean)
           : codeBetween(value, from, to, clean);
         if (!fits(next, held.code)) return;
+        design.current = undefined;
         draw((old) => ({ ...old, pictures: held.pictures }));
         edit(next);
         format(true);
@@ -210,8 +269,12 @@ export function SignatureEditor({
         if (gone)
           report(
             tr(
-              "Some pictures could not be copied. Add them with Insert picture.",
-              "Algunas imágenes no se pudieron copiar. Añádelas con Insertar imagen.",
+              names.length
+                ? "This code does not say where its pictures are. Copy the original, or use the signature of another account."
+                : "Some pictures could not be copied. Add them with Insert picture.",
+              names.length
+                ? "Este código no dice dónde están sus imágenes. Copia el original o usa la firma de otra cuenta."
+                : "Algunas imágenes no se pudieron copiar. Añádelas con Insertar imagen.",
             ),
           );
       },
@@ -229,10 +292,15 @@ export function SignatureEditor({
           "signature-pictures",
           { id: account.id, urls: wanted },
         );
-        const next = await embed(value, async (src) => {
-          const data = pictures[wanted.indexOf(src)];
-          return data ? inside(data) : undefined;
-        });
+        const own = tidy(value, look.pictures);
+        const next = await embed(
+          own.html,
+          async (src) => {
+            const data = pictures[wanted.indexOf(src)];
+            return data ? inside(data) : undefined;
+          },
+          own.pictures,
+        );
         draw((old) => ({ ...old, pictures: next.pictures }));
         edit(next.code);
         if (pictures.some((p) => !p))
@@ -264,14 +332,17 @@ export function SignatureEditor({
   const add = (file: Blob) => {
     const at = editor.current?.selectionEnd ?? value.length;
     void work(async () => {
-      if (!kinds.includes(file.type) || look.pictures.length >= maxPictures)
+      const own = tidy(value, look.pictures);
+      if (!kinds.includes(file.type) || own.pictures.length >= maxPictures)
         throw Error();
-      const small = await shrink(file, { limit: room() });
-      const index = look.pictures.length;
-      draw((old) => ({ ...old, pictures: [...old.pictures, small.data] }));
+      const small = await shrink(file, {
+        limit: room({ ...look, pictures: own.pictures }),
+      });
+      const index = own.pictures.length;
+      draw((old) => ({ ...old, pictures: [...own.pictures, small.data] }));
       place(
         adopt('<img src="" alt="">', index, Math.min(small.width, 160)),
-        value,
+        own.html,
         at,
         at,
       );
@@ -389,6 +460,52 @@ export function SignatureEditor({
               "Disponible hasta cerrar la aplicación.",
             )}
       </p>
+      {lenders.length > 0 && (
+        <label className="signatureLend">
+          {tr("Use the signature of", "Usar la firma de")}
+          <select
+            value=""
+            disabled={busy}
+            onChange={(e) => {
+              const from = lenders.find((a) => a.id === e.target.value);
+              if (!from) return;
+              const style = from.signatureStyle;
+              if (
+                value.trim() &&
+                value.trim() !== (style?.html ?? "") &&
+                !confirm(
+                  tr(
+                    "It replaces what is written here. Continue?",
+                    "Sustituye lo que hay aquí. ¿Seguir?",
+                  ),
+                )
+              )
+                return;
+              const code = !!style?.html && !style.simple;
+              source.current = undefined;
+              design.current = undefined;
+              crop(false);
+              format(code);
+              edit(code ? style.html : from.signature || "");
+              draw(lookOf(style));
+              suggest("");
+              report(
+                tr(
+                  "Copied with its pictures. Check your details and save.",
+                  "Copiada con sus imágenes. Revisa tus datos y guarda.",
+                ),
+              );
+            }}
+          >
+            <option value="">{tr("Another account…", "Otra cuenta…")}</option>
+            {lenders.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.address}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="signatureLayout">
         {pick(
           look.logo

@@ -57,6 +57,7 @@ import {
   type Step,
   type Trouble,
 } from "./flow";
+import { folderLabel } from "./mail-tools";
 import { actText, askText, days, whenText } from "./flow-ideas";
 import type { Mark } from "./FlowTrail";
 import "./flow.css";
@@ -1201,8 +1202,14 @@ function FolderChoice({
       <label className="flowField">
         {t("Folder", "Carpeta")}
         <select
-          value={exists ? value : ""}
-          onChange={(e) => set(e.target.value)}
+          value={open ? "+" : exists ? value : ""}
+          onChange={(e) => {
+            if (e.target.value === "+") show(true);
+            else {
+              show(false);
+              set(e.target.value);
+            }
+          }}
         >
           <option value="">
             {folders
@@ -1211,12 +1218,23 @@ function FolderChoice({
                 ? t("Could not load them", "No se pudieron cargar")
                 : t("Loading…", "Cargando…")}
           </option>
-          {folders?.map((f) => (
-            <option key={f}>{f}</option>
-          ))}
+          {folders && (
+            <option value="+">{t("+ New folder…", "+ Crear carpeta…")}</option>
+          )}
+          {[...(folders ?? [])]
+            .sort((a, b) =>
+              folderLabel(a).localeCompare(folderLabel(b), undefined, {
+                numeric: true,
+              }),
+            )
+            .map((f) => (
+              <option key={f} value={f}>
+                {folderLabel(f)}
+              </option>
+            ))}
         </select>
       </label>
-      {open ? (
+      {open && (
         <div className="flowNew">
           <label className="flowField">
             {t("New folder", "Carpeta nueva")}
@@ -1240,11 +1258,6 @@ function FolderChoice({
           </button>
           {error && <small role="alert">{error}</small>}
         </div>
-      ) : (
-        <button type="button" className="flowLink" onClick={() => show(true)}>
-          <Plus />
-          {t("New folder", "Carpeta nueva")}
-        </button>
       )}
     </>
   );

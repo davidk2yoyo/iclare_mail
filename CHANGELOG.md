@@ -1,6 +1,14 @@
 # iClare Mail
 
-## 0.44.1 · Beta pública
+## 0.44.2 · Beta pública
+
+- Clara sigue trabajando si abres otro correo, otra cuenta o Ajustes. Arriba se ve **Clara está trabajando** y después **Clara terminó**, que vuelve a la conversación. Al lado está **Detener**. Si necesita tu permiso, espera y lo dice. Cerrar la aplicación sí la detiene.
+- **Usar la firma de** copia en una cuenta la firma de otra, con sus imágenes. También puedes copiar el código. Si el código no dice dónde están las imágenes, se explica.
+- Pegar la firma varias veces ya no llena el espacio. Cada imagen se guarda con el detalle que necesita su tamaño.
+- Las carpetas se ven con su nombre, sin «INBOX.» delante, en automatizaciones, filtros y Clara. Al elegir una carpeta, **Crear carpeta** es la primera opción.
+- En ventanas bajas, la ayuda de IA al responder ya no quita sitio al texto ni detiene la rueda del ratón.
+
+## 0.44.1 · Beta anterior
 
 - Si abres otro correo, Ajustes u otra cuenta mientras respondes, la respuesta pasa a su propia ventana con el texto, los archivos y la hora elegida. Antes tapaba la aplicación y se perdía lo escrito. Si la ventana no se puede abrir, el texto sigue delante.
 - Cerrar una respuesta que ya tenía texto al pasar a su ventana siempre pregunta. Pulsar **Responder** otra vez sigue con la misma.

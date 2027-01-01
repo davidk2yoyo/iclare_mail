@@ -946,6 +946,7 @@ export function MailConnections({
                 <SignatureEditor
                   key={(smtp ? account : sender!).id}
                   account={smtp ? account : sender!}
+                  others={connected.filter((a) => a.kind === "smtp")}
                   tr={tr}
                   saved={set}
                 />

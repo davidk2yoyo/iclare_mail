@@ -391,6 +391,17 @@
   border-radius: 12px;
   overflow: hidden;
 }
+/* The message scrolls as a whole, so nothing takes the place of the words. */
+.nativeMail .liveEditor.inlineReply > .liveForm {
+  max-height: none;
+}
+.liveEditor.inlineReply .liveForm .liveFields {
+  overflow: visible;
+  min-height: 0;
+}
+.liveEditor.inlineReply .liveForm > .aiCard {
+  max-height: none;
+}
 .inlineReply .liveHead {
   padding: 7px 14px;
 }

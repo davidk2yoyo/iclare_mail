@@ -1,6 +1,10 @@
 # iClare Mail · Estado del producto y prioridades
 
-## 0.44.1 · Beta pública
+## 0.44.2 · Beta pública
+
+Clara trabaja aparte de su ventana, las firmas pasan de una cuenta a otra y las carpetas muestran su nombre. Durante la beta, comprobarlo con cuentas y proveedores de IA reales. Clara no sigue con la aplicación cerrada.
+
+## 0.44.1 · Beta anterior
 
 Una respuesta abierta pasa a su propia ventana al cambiar de correo, de cuenta o a Ajustes. Durante la beta, comprobarlo en la aplicación instalada en cada sistema.
 
