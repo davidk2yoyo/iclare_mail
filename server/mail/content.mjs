@@ -1,5 +1,6 @@
 // Plain projection for assistive actions, separate HTML for the isolated frame.
 import { attachedPictures, cid, concealed, mailHtml } from "./html.mjs";
+import { invites } from "./folders.mjs";
 import { Parser } from "htmlparser2";
 import PostalMime, { addressParser } from "postal-mime";
 const max = 8 * 1024 * 1024;
@@ -64,6 +65,7 @@ function file(id, name, size, type = "", inside = "") {
       .replace(/^\.+/, "_")
       .slice(0, 150),
     size: Number(size) || 0,
+    ...(invites(type, name) ? { calendar: true } : {}),
     // Only pictures can be part of the text.
     ...(/^image\//i.test(type) && cid(inside) ? { cid: cid(inside) } : {}),
   };
