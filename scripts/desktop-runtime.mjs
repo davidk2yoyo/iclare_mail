@@ -155,6 +155,8 @@ export const serverFiles = [
   "server/mail/endpoint.mjs",
   "server/mail/gateway.mjs",
   "server/mail/oauth.mjs",
+  "server/mail/cloud-calendar.mjs",
+  "src/calendar.ts",
   "server/mail/readers.mjs",
   "src/assistant.ts",
   "src/mail-format.ts",
