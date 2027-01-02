@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { checked, outgoing, troubles } from "../src/flow.ts";
 import { workflows } from "../server/mail/workflows.mjs";
 import { calendarService } from "../server/mail/calendar.mjs";
-import { startOf, dayText, wallOf, here } from "../src/moments.ts";
 
 const minute = 60000,
   day = 1440 * minute;
@@ -20,10 +19,7 @@ const meeting = { on: "before", minutes: 30, words: ["demo"], guests: true };
 const mail = { do: "mail", text: "Nos vemos" };
 test("calendar starts, date alerts and only the two free-time placeholders are validated", () => {
   const p = plan(meeting, mail);
-  assert.deepEqual(checked(p), pWithLimit(p));
-  function pWithLimit(p) {
-    return { ...p, sends: 20 };
-  }
+  assert.deepEqual(checked(p), { ...p, sends: 20 });
   assert.deepEqual(troubles(p, false), []);
   assert.throws(() =>
     checked(plan(meeting, { ...mail, to: "other@example.test" })),
@@ -397,4 +393,81 @@ test("a calendar reply is reviewed and never addressed to the organizer instead 
     e.sent.map((x) => x.to),
     [guest],
   );
+});
+
+test("undo cannot remove a calendar event after the owner edited it", async (t) => {
+  const e = engine(t, {
+    subject: "Reunión el 18 de marzo de 2027 a las 15:00",
+  });
+  await e.create(plan(arrival, { do: "event", minutes: 15 }, { auto: true }));
+  await e.go();
+  const [made] = e.calendar.entries(e.now(), e.now() + 15 * day);
+  assert.equal(made.kind, "event");
+  assert.deepEqual(made.alerts, [15]);
+  await e.calendar.run({
+    op: "save",
+    id: made.id,
+    draft: { ...made, title: "Changed" },
+  });
+  await assert.rejects(
+    e.run("undo", { key: e.events()[0].key, confirm: true }),
+  );
+  assert.equal(e.calendar.find(made.id).title, "Changed");
+});
+test("mismatched approval, no eligible guests and a removed meeting never send", async (t) => {
+  const e = engine(t);
+  const p = plan(meeting, mail, auto);
+  await assert.rejects(
+    e.run("create", {
+      plan: p,
+      confirm: true,
+      sends: [{ ...mail, text: "different" }],
+    }),
+  );
+  await e.create(plan(meeting, mail));
+  const item = await appointment(e);
+  await appointment(e, {
+    people: [{ address: account.address }, { address: "noreply@example.test" }],
+  });
+  e.advance(30 * minute);
+  await e.tick();
+  assert.equal(e.events().length, 1);
+  const [pending] = e.events();
+  await e.calendar.run({ op: "remove", id: item.id });
+  await assert.rejects(
+    e.run("approve", {
+      key: pending.key,
+      confirm: true,
+      changes: pending.changes,
+    }),
+  );
+  assert.deepEqual(e.sent, []);
+});
+test("unavailable slots block the whole send and cannot leak an unfinished template", async (t) => {
+  const e = engine(t);
+  e.calendar.run = async () => ({ free: [] });
+  const p = plan(
+    arrival,
+    { ...mail, to: guest, text: "{{slots}}", slots: 3 },
+    { auto: true },
+  );
+  await e.create(p);
+  await e.go();
+  assert.equal(e.events()[0].reason, "slots");
+  assert.equal(e.events()[0].status, "pending");
+  assert.deepEqual(e.sent, []);
+});
+
+test("paused calendar jobs do not send retroactively when enabled", async (t) => {
+  const e = engine(t);
+  const p = plan(meeting, mail, auto);
+  const { jobs } = await e.create(p);
+  await appointment(e);
+  const job = jobs[0].id;
+  await e.run("disable", { job });
+  e.advance(30 * minute + 1);
+  await e.tick();
+  await e.run("enable", { job, sends: outgoing(p.flow) });
+  await e.tick();
+  assert.deepEqual(e.sent, []);
 });

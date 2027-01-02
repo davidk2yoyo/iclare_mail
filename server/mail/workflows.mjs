@@ -893,7 +893,8 @@ export function workflows(
         return;
       }
       snap = { epoch: "calendar", rows: [occurrence] };
-      if (e.occurrence.at <= opened) e.review = true;
+      if (e.occurrence.at <= opened || Date.now() - e.occurrence.at > 120000)
+        e.review = true;
     }
     const row = snap?.rows.find((r) => r.id === e.message);
     if (
@@ -1430,6 +1431,10 @@ export function workflows(
       rules.pauseAll(id, a);
       save(id, s);
     } else if (op === "resume") {
+      // An explicit pause is not downtime. Never make up missed sends.
+      if (s.paused)
+        for (const job of s.jobs)
+          if (calendarStart(job.when)) job.through = Date.now();
       s.paused = false;
       for (const job of s.jobs)
         if (!job.when.catchUp && snap && job.cursor)
@@ -1441,6 +1446,8 @@ export function workflows(
       if (op === "disable" || op === "enable") {
         const job = s.jobs[index];
         if (op === "enable") approved(job, b.sends);
+        if (job.paused && op === "enable" && calendarStart(job.when))
+          job.through = Date.now();
         job.paused = op === "disable";
         if (!job.paused && !job.when.catchUp && snap && job.cursor)
           job.cursor = { epoch: snap.epoch, high: highest(snap) };
@@ -1481,6 +1488,7 @@ export function workflows(
       if (twin) {
         // Turning on what was already there, but switched off.
         if (twin.paused && b.paused !== true) {
+          if (calendarStart(twin.when)) twin.through = Date.now();
           twin.paused = false;
           if (!twin.when.catchUp && snap && twin.cursor)
             twin.cursor = { epoch: snap.epoch, high: highest(snap) };
