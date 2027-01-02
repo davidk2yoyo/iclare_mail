@@ -320,6 +320,10 @@ export function workflows(
       shelves = [];
     async function open() {
       if (body) return;
+      if (row.guests) {
+        body = { runs: [] };
+        return;
+      }
       body = await socket(a, null, op);
       file = body.files?.find((f) => /\.pdf$/i.test(f.name));
       text += "\n" + body.runs.map((r) => r.text).join("");
@@ -564,6 +568,36 @@ export function workflows(
           trail.push(mark);
           continue;
         }
+        if (row.guests && (leaves(step.do) || step.do === "reply")) {
+          // Recipients come only from this occurrence. A generated reply
+          // has no approved wording, so always show it before sending.
+          if (!row.guests.length || row.guests.length > 25) {
+            mark.none = true;
+            waiting = "guests";
+          } else {
+            let words = step.text;
+            if (step.do === "reply") {
+              await consult(step);
+              words =
+                digest?.reply?.text ||
+                (p.es
+                  ? "Gracias por la reunión."
+                  : "Thank you for the meeting.");
+              review = true;
+            }
+            const to = row.guests.join(", ");
+            mark.to = to;
+            changes.push({
+              id: step.id,
+              do: "mail",
+              to,
+              subject: step.subject || row.subject,
+              text: await withSlots(words, step),
+            });
+          }
+          trail.push(mark);
+          continue;
+        }
         if (leaves(step.do)) {
           const why = step.do === "send" && unanswerable(row, own());
           if (why) Object.assign(mark, { none: true, why });
@@ -670,11 +704,153 @@ export function workflows(
         : [...changes.filter((x) => !places(x)), ...changes.filter(places)],
     };
   }
+  // Local clock jobs do not depend on a successful IMAP sync. The cursor is
+  // committed with the queue. A restarted process may only propose missed work.
+  const opened = Date.now(),
+    ticking = new Set();
+  function occurrence(id, p, entry) {
+    if (
+      entry.state === "cancelled" ||
+      entry.answer === "no" ||
+      entry.done ||
+      (entry.source?.account && entry.source.account !== id) ||
+      (entry.account && entry.account !== id)
+    )
+      return;
+    const w = p.when,
+      t = entry.time;
+    if (entry.kind !== (w.on === "due" ? "due" : "event")) return;
+    if (w.words?.length && !says({ words: w.words }, entry.title)) return;
+    const guests = [
+      ...new Set(
+        (entry.people ?? [])
+          .filter((x) => x.answer !== "no" && typeof x.address === "string")
+          .map((x) => x.address.toLowerCase())
+          .filter((x) => isAddress(x) && !unanswerable({ sender: x }, own())),
+      ),
+    ].sort();
+    if (w.guests && !guests.length) return;
+    const start = startOf(t),
+      end = endOf(t);
+    let at;
+    if (w.on === "after") at = end;
+    else if (w.on === "before") at = start - w.minutes * 60000;
+    else {
+      const zone = t.allDay ? here() : t.zone;
+      const { day, sec } = wallOf(start, zone);
+      at = momentOf(
+        { day: day - (w.days ?? 0), sec: t.allDay ? 9 * 3600 : sec },
+        zone,
+      );
+    }
+    const title = entry.title;
+    const row = {
+      id: entry.key,
+      subject: title,
+      from: title,
+      date: at,
+      guests,
+    };
+    if (!matches(p, row)) return;
+    const stamp = fingerprint([
+      entry.calendar,
+      entry.key,
+      start,
+      end,
+      title,
+      guests,
+      entry.state,
+      entry.answer,
+      entry.organizer?.address,
+    ]);
+    return {
+      row,
+      slot: { key: entry.key, calendar: entry.calendar, at, start, stamp },
+    };
+  }
+  function currentOccurrence(id, p, slot) {
+    if (!p || !calendarStart(p.when)) return;
+    const hit = box.calendar
+      .entries(slot.start - 1, slot.start + 1)
+      .find((x) => x.key === slot.key && x.calendar === slot.calendar);
+    const found = hit && occurrence(id, p, hit);
+    if (found?.slot.stamp === slot.stamp && found.slot.at === slot.at)
+      return found.row;
+  }
+  async function tick(only) {
+    if (!box?.calendar) return;
+    for (const [id, a] of accounts) {
+      if ((only && id !== only) || a.kind !== "imap" || ticking.has(id))
+        continue;
+      const s = list(id);
+      if (s.paused || !s.jobs.some((j) => calendarStart(j.when) && !j.paused))
+        continue;
+      ticking.add(id);
+      try {
+        const now = Date.now();
+        let changed = false;
+        for (const p of s.jobs) {
+          if (p.paused || !calendarStart(p.when)) continue;
+          const from = p.through ?? now - 1;
+          if (from >= now) continue;
+          const through = Math.min(now, from + 30 * day);
+          const look =
+            p.when.on === "before"
+              ? p.when.minutes * 60000
+              : p.when.on === "due"
+                ? (p.when.days ?? 0) * day + day
+                : 0;
+          const all = box.calendar.entries(from - day, through + look + day);
+          let full = false;
+          for (const entry of all) {
+            const found = occurrence(id, p, entry);
+            if (!found || found.slot.at <= from || found.slot.at > through)
+              continue;
+            const { row, slot } = found;
+            const key =
+              p.id + ":calendar:" + fingerprint([slot.calendar, slot.key]);
+            if (s.events.some((x) => x.key === key) || s.history?.includes(key))
+              continue;
+            if (!enqueue(s, { epoch: "calendar" }, row, p, key)) {
+              full = true;
+              break;
+            }
+            const local = box.calendar.find(entry.id);
+            Object.assign(s.events[0], {
+              occurrence: slot,
+              review:
+                slot.at <= opened ||
+                now - slot.at > 120000 ||
+                entry.state !== "sure" ||
+                !!entry.readOnly ||
+                !local ||
+                !!local.raw ||
+                (!!local.sent &&
+                  !own().includes(local.organizer?.address?.toLowerCase())),
+            });
+          }
+          if (!full) p.through = through;
+          changed = true;
+        }
+        if (changed) save(id, s);
+        for (const e of s.events
+          .filter((x) => x.occurrence && live(x))
+          .reverse()) {
+          if (accounts.get(id) !== a) break;
+          await execute(id, a, undefined, e.key);
+        }
+      } finally {
+        ticking.delete(id);
+      }
+    }
+  }
+
   async function execute(id, a, snap, key) {
     let s = get(id);
     let e = s.events.find((v) => v.key === key);
     if (
       e &&
+      !e.occurrence &&
       box?.page &&
       e.epoch === snap.epoch &&
       !snap.rows.some((r) => r.id === e.message) &&
@@ -696,7 +872,7 @@ export function workflows(
       running.has(lock)
     )
       return;
-    const row = snap?.rows.find((r) => r.id === e.message);
+
     const job = e.job ?? key.split(":")[0];
     const p =
       job === "auto"
@@ -709,6 +885,17 @@ export function workflows(
           ? e.plan
           : s.jobs.find((j) => j.id === job);
     if (p?.paused) return;
+    if (e.occurrence) {
+      const occurrence = currentOccurrence(id, p, e.occurrence);
+      if (!occurrence) {
+        e.status = "dismissed";
+        save(id, s);
+        return;
+      }
+      snap = { epoch: "calendar", rows: [occurrence] };
+      if (e.occurrence.at <= opened) e.review = true;
+    }
+    const row = snap?.rows.find((r) => r.id === e.message);
     if (
       !p ||
       !row ||
@@ -847,6 +1034,24 @@ export function workflows(
         e = s.events.find((x) => x.key === key),
         change = e?.changes?.[0];
       if (!change || stopped(s, e) || e.status !== "pending") return;
+      if (e.occurrence) {
+        const current = currentOccurrence(
+          id,
+          s.jobs.find((j) => j.id === e.job),
+          e.occurrence,
+        );
+        if (
+          !current ||
+          change.do !== "mail" ||
+          !current.guests.length ||
+          current.guests.join(", ") !== change.to
+        ) {
+          e.status = "dismissed";
+          save(id, s);
+          if (approved) throw Error("changed");
+          return;
+        }
+      }
       const place = ["move", "archive"].includes(change.do);
 
       if (dated(change.do)) {
@@ -1164,7 +1369,10 @@ export function workflows(
     if (accounts.get(id) !== a || s.paused) return;
     save(id, s);
     if (phase === "stage") return;
-    for (const e of s.events.filter(live).reverse()) {
+    if (s.jobs.some((j) => calendarStart(j.when))) await tick(id);
+    for (const e of s.events
+      .filter((x) => !x.occurrence && live(x))
+      .reverse()) {
       if (accounts.get(id) !== a) break;
       await execute(id, a, snap, e.key);
     }
@@ -1199,6 +1407,7 @@ export function workflows(
     const newJob = (p) => ({
       ...p,
       id: randomUUID(),
+      ...(calendarStart(p.when) ? { through: Date.now() - 1 } : {}),
       ...(onArrival(p) && box?.page && snap
         ? { cursor: { epoch: snap.epoch, high: highest(snap) } }
         : {}),
@@ -1267,7 +1476,7 @@ export function workflows(
           ["id", "single"].includes(k) ? undefined : x,
         );
       const twin = s.jobs.find(
-        ({ paused, cursor, ...j }) => plain(j) === plain(p),
+        ({ paused, cursor, through, ...j }) => plain(j) === plain(p),
       );
       if (twin) {
         // Turning on what was already there, but switched off.
@@ -1284,6 +1493,7 @@ export function workflows(
       save(id, s);
     } else if (op === "preview" || op === "once") {
       const p = reviewed(b.plan);
+      check(!calendarStart(p.when));
       const row = snap?.rows.find((r) => r.id === b.message);
       check(row && snap.epoch === b.epoch);
       if (op === "preview")
@@ -1336,8 +1546,9 @@ export function workflows(
             (["failed", "interrupted", "paused"].includes(e.status) ||
               (e.status === "pending" &&
                 ["date", "slots"].includes(e.reason))) &&
-            e.epoch === snap?.epoch &&
-            (box?.page || snap.rows.some((row) => row.id === e.message)),
+            (e.occurrence ||
+              (e.epoch === snap?.epoch &&
+                (box?.page || snap.rows.some((row) => row.id === e.message)))),
         );
         e.status = "queued";
         save(id, s);
@@ -1367,8 +1578,9 @@ export function workflows(
         check(
           !s.paused &&
             e.status === "pending" &&
-            e.epoch === snap?.epoch &&
-            (box?.page || snap.rows.some((r) => r.id === e.message)) &&
+            (e.occurrence ||
+              (e.epoch === snap?.epoch &&
+                (box?.page || snap.rows.some((r) => r.id === e.message)))) &&
             e.changes?.length &&
             Array.isArray(b.changes) &&
             JSON.stringify(b.changes.map(shape)) ===
@@ -1421,5 +1633,5 @@ export function workflows(
       if (plan?.ai) plan.ai.revision = "revoked";
     save(id, state);
   }
-  return { receive, reserve, run, active, list, paused, revokeAi };
+  return { receive, reserve, run, active, list, paused, revokeAi, tick };
 }

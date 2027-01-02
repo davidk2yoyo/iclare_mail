@@ -219,3 +219,182 @@ test("free times replace both placeholders or append to a reply, with the chosen
   assert.equal((event.draft.match(/•/g) ?? []).length, 3);
   assert.equal((event.changes[0].text.match(/•/g) ?? []).length, 6);
 });
+
+const guest = "guest@example.test";
+async function appointment(e, patch = {}) {
+  const start = e.now() + 60 * minute;
+  const draft = {
+    kind: "event",
+    title: "Demo",
+    calendar: "mine",
+    time: {
+      allDay: false,
+      start,
+      end: start + minute * 30,
+      zone: "America/New_York",
+    },
+    alerts: [],
+    people: [{ address: guest }],
+    ...patch,
+  };
+  const { id } = await e.calendar.run({ op: "save", draft });
+  return { id, draft };
+}
+const auto = { auto: true, sends: 1 };
+test("before: only actual guests, one execution across simultaneous polls and a shared sending cap", async (t) => {
+  const e = engine(t);
+  await e.create(plan(meeting, mail, auto));
+  await appointment(e, { people: [] });
+  await appointment(e, { title: "other" });
+  await appointment(e, {
+    source: {
+      account: "other",
+      message: "1",
+      folder: "INBOX",
+      epoch: "2",
+      subject: "",
+      sender: "",
+    },
+  });
+  await appointment(e);
+  await appointment(e);
+  await e.tick();
+  assert.equal(e.sent.length, 0);
+  e.advance(30 * minute);
+  await Promise.all([e.tick(), e.tick()]);
+  assert.equal(e.events().length, 2);
+  assert.deepEqual(
+    e.sent.map((s) => s.to),
+    [guest],
+  );
+  const item = e.events().find((x) => x.reason === "sends");
+  assert.equal(item.status, "pending");
+  await assert.rejects(
+    e.run("approve", {
+      key: item.key,
+      changes: [{ ...item.changes[0], to: "other@example.test" }],
+      confirm: true,
+    }),
+  );
+  await e.run("approve", {
+    key: item.key,
+    changes: item.changes,
+    confirm: true,
+  });
+  assert.equal(e.sent.length, 2);
+});
+test("closed app: missed repeating meetings across DST require approval, even after a second restart", async (t) => {
+  const e = engine(t);
+  const start = Date.parse("2027-03-13T15:00:00Z");
+  await appointment(e, {
+    time: {
+      allDay: false,
+      start,
+      end: start + 30 * minute,
+      zone: "America/New_York",
+    },
+    repeat: { every: "day", step: 1, until: "2027-03-14" },
+  });
+  await e.create(plan(meeting, mail, auto));
+  e.advance(5 * day);
+  e.restart();
+  await e.tick();
+  e.restart();
+  await e.tick();
+  const events = e.events();
+  assert.equal(events.length, 2);
+  assert.ok(events.every((x) => x.status === "pending"));
+  assert.equal(
+    Math.abs(events[0].occurrence.at - events[1].occurrence.at),
+    23 * 60 * minute,
+  );
+  assert.equal(e.sent.length, 0);
+  await e.run("approve", {
+    key: events[0].key,
+    changes: events[0].changes,
+    confirm: true,
+  });
+  assert.deepEqual(
+    e.sent.map((x) => x.to),
+    [guest],
+  );
+});
+test("after: moving, deleting, and changing guests invalidate the old timing or approval", async (t) => {
+  const e = engine(t);
+  const x = await appointment(e),
+    y = await appointment(e);
+  await e.create(plan({ on: "after" }, mail));
+  await e.tick();
+  const next = {
+    ...x.draft,
+    time: {
+      ...x.draft.time,
+      start: e.now() + 2 * day,
+      end: e.now() + 2 * day + minute,
+    },
+  };
+  await e.calendar.run({ op: "save", id: x.id, draft: next });
+  await e.calendar.run({ op: "remove", id: y.id });
+  e.advance(91 * minute);
+  await e.tick();
+  assert.equal(e.events().length, 0);
+  e.advance(2 * day);
+  await e.tick();
+  const [pending] = e.events();
+  assert.equal(pending.status, "pending");
+  await e.calendar.run({
+    op: "save",
+    id: x.id,
+    draft: { ...next, people: [{ address: "different@example.test" }] },
+  });
+  await assert.rejects(
+    e.run("approve", {
+      key: pending.key,
+      changes: pending.changes,
+      confirm: true,
+    }),
+  );
+  assert.equal(e.sent.length, 0);
+});
+test("due follows the calendar day in the event timezone even when clocks change", async (t) => {
+  const e = engine(t);
+  const start = Date.parse("2027-03-14T14:00:00Z");
+  await appointment(e, {
+    kind: "due",
+    time: { allDay: false, start, end: start, zone: "America/New_York" },
+  });
+  await e.create(
+    plan({ on: "due", days: 1 }, { do: "send", text: "Due soon" }, auto),
+  );
+  e.advance(3 * day - minute);
+  await e.tick();
+  assert.equal(e.events().length, 0);
+  e.advance(minute);
+  await e.tick();
+  assert.deepEqual(
+    e.sent.map((x) => x.to),
+    [guest],
+  );
+});
+test("a calendar reply is reviewed and never addressed to the organizer instead of a guest", async (t) => {
+  const e = engine(t);
+  await appointment(e);
+  await e.create(
+    plan(meeting, { do: "reply", slots: 3, duration: 30 }, { auto: true }),
+  );
+  e.advance(30 * minute);
+  await e.tick();
+  const [item] = e.events();
+  assert.equal(item.status, "pending");
+  assert.equal(e.sent.length, 0);
+  assert.equal(item.changes[0].to, guest);
+  await e.run("approve", {
+    key: item.key,
+    changes: item.changes,
+    confirm: true,
+  });
+  assert.deepEqual(
+    e.sent.map((x) => x.to),
+    [guest],
+  );
+});
