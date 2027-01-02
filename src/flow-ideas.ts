@@ -336,7 +336,7 @@ export function ideas(t: Say): Idea[] {
         flow: when({ look: "either", words: ["factura", "invoice"] }, [
           act("extract"),
           act("label", { to: t("Invoices", "Facturas") }),
-          act("deadline", { days: 3 }),
+          act("deadline"),
           act("remind", { when: "due", days: 3 }),
         ]),
       }),
