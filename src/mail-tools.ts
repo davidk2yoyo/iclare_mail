@@ -1,4 +1,5 @@
 import type { Header } from "./MailConnections";
+import type { FolderColor, FolderIconId } from "./folder-icons";
 export function humanDate(
   n: number | null,
   locale: string,
@@ -44,6 +45,8 @@ export type Folder = {
   parent?: string;
   delimiter?: string;
   closed?: boolean;
+  icon?: FolderIconId;
+  color?: FolderColor;
 };
 /**
  * The name a person gave it. Some servers keep every folder inside INBOX and

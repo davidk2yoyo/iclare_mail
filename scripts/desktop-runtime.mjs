@@ -127,6 +127,7 @@ export const serverFiles = [
   "server/mail/store.mjs",
   "server/mail/copy.mjs",
   "server/mail/folders.mjs",
+  "src/folder-icons.ts",
   "server/mail/filters.mjs",
   "server/mail/tools.mjs",
   "server/mail/tool-list.mjs",

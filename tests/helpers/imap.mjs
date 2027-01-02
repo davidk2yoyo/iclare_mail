@@ -345,10 +345,17 @@ export async function imapServer({
           if (boxes.has(t[0])) return no("[ALREADYEXISTS] exists");
           add(t[0]);
           return ok();
-        case "RENAME":
-          boxes.set(t[1], boxes.get(t[0]));
-          boxes.delete(t[0]);
+        case "RENAME": {
+          const from = t[0],
+            to = t[1],
+            prefix = delimiter ? from + delimiter : "";
+          for (const [key, box] of [...boxes])
+            if (key === from || (prefix && key.startsWith(prefix))) {
+              boxes.set(to + key.slice(from.length), box);
+              boxes.delete(key);
+            }
           return ok();
+        }
         case "DELETE":
           boxes.delete(t[0]);
           return ok();

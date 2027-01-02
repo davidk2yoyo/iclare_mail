@@ -1,0 +1,413 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Custom icon and color tokens for personal IMAP folders (light + dark). */
+
+[data-folder-color="blue"] {
+  --fc: light-dark(#2563eb, #6aa3ff);
+  --fc-soft: light-dark(#eaf1ff, #162d52);
+}
+[data-folder-color="teal"] {
+  --fc: light-dark(#008075, #4ad8c9);
+  --fc-soft: light-dark(#e5f6f4, #102f32);
+}
+[data-folder-color="green"] {
+  --fc: light-dark(#0f8a4b, #4ed690);
+  --fc-soft: light-dark(#e8f7ee, #103125);
+}
+[data-folder-color="orange"] {
+  --fc: light-dark(#c95f00, #ffa952);
+  --fc-soft: light-dark(#fff1e2, #382412);
+}
+[data-folder-color="red"] {
+  --fc: light-dark(#d1342c, #ff8078);
+  --fc-soft: light-dark(#feecec, #3b191d);
+}
+[data-folder-color="pink"] {
+  --fc: light-dark(#c63477, #f584b9);
+  --fc-soft: light-dark(#fcebf3, #381a2c);
+}
+[data-folder-color="purple"] {
+  --fc: light-dark(#7a3fd0, #be95ff);
+  --fc-soft: light-dark(#f3ecff, #281d46);
+}
+[data-folder-color="gray"] {
+  --fc: light-dark(#5d6d85, #9db0cc);
+  --fc-soft: light-dark(#eef2f8, #202d40);
+}
+
+/* Preserve chosen folder tone over default rail / picker muted SVG rules. */
+.folderGlyph[data-folder-color],
+.nativeMail .folderRail .folderEntry > button:first-child svg.folderGlyph[data-folder-color],
+.nativeMail .folderRail .folderEntry > button:first-child[aria-pressed="true"] svg.folderGlyph[data-folder-color],
+.nativeMail .ownTree .folderEntry > button:first-child svg.folderGlyph[data-folder-color],
+.mailPanel .pickerList svg.folderGlyph[data-folder-color] {
+  color: var(--fc);
+}
+
+/* Dialog layout: header, preview, colors, search and footer stay visible;
+   only the icon grid scrolls internally. */
+.nativeMail .mailPanel.folderStyleDialog,
+.mailPanel.folderStyleDialog {
+  width: min(504px, calc(100vw - 20px));
+  max-height: min(680px, calc(100dvh - 24px));
+  padding: 16px;
+  overflow: hidden;
+}
+
+.nativeMail .mailPanel.folderStyleDialog[open],
+.mailPanel.folderStyleDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.nativeMail .folderStyleDialog > header button,
+.folderStyleDialog > header button {
+  width: auto;
+  flex: none;
+  justify-content: center;
+  min-height: 30px;
+  padding: 5px;
+}
+
+.nativeMail .mailPanel.folderStyleDialog > .folderStylePreview,
+.folderStylePreview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  margin-bottom: 10px;
+  flex: none;
+}
+
+.folderPreviewChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.folderPreviewChip strong {
+  overflow-wrap: anywhere;
+}
+
+.folderPreviewMeta {
+  font-size: 12px;
+  color: var(--mid);
+  flex: none;
+}
+
+.nativeMail .mailPanel.folderStyleDialog > .folderSuggestion,
+.folderSuggestion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--hover);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  margin-bottom: 10px;
+  font-size: 13px;
+  flex: none;
+}
+
+.folderSuggestionInfo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--text);
+}
+
+.folderSuggestionInfo > svg:first-child {
+  color: var(--accent);
+}
+
+.nativeMail .folderStyleDialog .folderSuggestionUse,
+.folderStyleDialog .folderSuggestionUse {
+  flex: none;
+  width: auto;
+  justify-content: center;
+  padding: 5px 11px;
+  min-height: 30px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 8px;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.nativeMail .folderStyleDialog .folderSuggestionUse:hover,
+.folderStyleDialog .folderSuggestionUse:hover {
+  border-color: var(--accent);
+  background: var(--solid);
+}
+
+.folderColorSection {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 8px;
+  flex: none;
+}
+
+.folderSectionTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mid);
+}
+
+.folderColors {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.nativeMail .folderStyleDialog .folderSwatch,
+.folderStyleDialog .folderSwatch {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  margin: 0;
+  gap: 0;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50%;
+  background: var(--fc);
+  color: light-dark(#fff, #0a1224);
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px #00000018;
+  transition:
+    transform 0.14s,
+    box-shadow 0.14s;
+}
+
+.nativeMail .folderStyleDialog .folderSwatch:hover,
+.folderStyleDialog .folderSwatch:hover {
+  background: var(--fc);
+  color: light-dark(#fff, #0a1224);
+  transform: scale(1.09);
+}
+
+.nativeMail .folderStyleDialog .folderSwatch.neutral,
+.folderStyleDialog .folderSwatch.neutral {
+  background: var(--bg);
+  color: var(--mid);
+  border: 1.5px dashed var(--mid);
+  box-shadow: none;
+}
+
+.nativeMail .folderStyleDialog .folderSwatch.neutral:hover,
+.folderStyleDialog .folderSwatch.neutral:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.nativeMail .folderStyleDialog .folderSwatch[aria-checked="true"],
+.folderStyleDialog .folderSwatch[aria-checked="true"] {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+.folderStyleDialog .folderIconSearch {
+  flex: none;
+  margin: 4px 0 10px;
+  padding: 9px 11px;
+  font-size: 13.5px;
+}
+
+.nativeMail .mailPanel.folderStyleDialog > .folderIconGroups,
+.folderIconGroups {
+  flex: 1 1 auto;
+  min-height: 150px;
+  overflow-y: auto;
+  padding-inline-end: 3px;
+  scrollbar-width: thin;
+}
+
+.folderIconGroup + .folderIconGroup {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.folderIconGroup h4 {
+  margin: 0 0 7px 2px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mid);
+}
+
+.folderIconGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.nativeMail .folderStyleDialog .folderIconOption,
+.folderStyleDialog .folderIconOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 58px;
+  padding: 7px 3px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.folderIconOption svg {
+  width: 19px;
+  height: 19px;
+  color: var(--mid);
+}
+
+.nativeMail .folderStyleDialog .folderIconOption > span,
+.folderStyleDialog .folderIconOption > span {
+  display: block;
+  width: 100%;
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nativeMail .folderStyleDialog .folderIconOption:hover,
+.folderStyleDialog .folderIconOption:hover {
+  background: var(--hover);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+}
+
+.folderIconOption:hover svg:not([data-folder-color]) {
+  color: var(--accent);
+}
+
+.nativeMail .liveMail .folderStyleDialog .folderIconOption[aria-pressed="true"],
+.nativeMail .folderStyleDialog .folderIconOption[aria-pressed="true"],
+.folderStyleDialog .folderIconOption[aria-pressed="true"] {
+  background: var(--hover);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.folderIconOption[aria-pressed="true"] svg:not([data-folder-color]) {
+  color: var(--accent);
+}
+
+.folderIconEmpty {
+  margin: 18px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--mid);
+}
+
+.folderStyleFoot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+}
+
+.nativeMail .folderStyleDialog .folderReset,
+.folderStyleDialog .folderReset {
+  width: auto;
+  flex: none;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--mid);
+  padding: 7px 10px;
+  min-height: 36px;
+  white-space: nowrap;
+}
+
+.folderStyleActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.nativeMail .folderStyleDialog .folderStyleActions button,
+.folderStyleDialog .folderStyleActions button {
+  width: auto;
+  flex: none;
+  justify-content: center;
+  min-height: 36px;
+  padding: 7px 14px;
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.nativeMail .folderStyleDialog .folderStyleActions .outline,
+.folderStyleDialog .folderStyleActions .outline {
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.nativeMail .folderStyleDialog .folderStyleActions .primary,
+.folderStyleDialog .folderStyleActions .primary {
+  color: #fff;
+}
+
+@media (max-width: 460px) {
+  .nativeMail .mailPanel.folderStyleDialog,
+  .mailPanel.folderStyleDialog {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 13px;
+  }
+  .folderIconGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .folderStyleFoot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .nativeMail .folderStyleDialog .folderReset,
+  .folderStyleDialog .folderReset {
+    width: 100%;
+  }
+  .folderStyleActions {
+    margin-inline-start: 0;
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folderStyleDialog,
+  .folderStyleDialog *,
+  .folderSwatch {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+  }
+}
