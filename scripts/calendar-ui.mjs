@@ -22,6 +22,8 @@ const turn = (v) => ({ text: JSON.stringify({ answer: "", ...v }) });
 ai.script = (task, _, body) => {
   const text = body.messages[0].content;
   prompts.push([task, text]);
+  if (/Prepárame «/.test(text))
+    return turn({ answer: "Hablasteis del plan. Falta la cifra final." });
   const moving = /Cambia la revisión/.test(text);
   if (task !== "chat") return {};
   if (!moving && !/Calendario del/.test(text))
@@ -106,8 +108,19 @@ try {
   await dock.getByRole("button", { name: "Añadir a este día" }).click();
   const form = page.locator("dialog[open]");
   await form.locator("input").first().fill("Comida con Marta");
+  await form.getByLabel("Invitados").fill("marta@example.test, marta");
+  await form.getByRole("button", { name: /Guardar|Crear/ }).click();
+  await form.getByText("Revisa esta dirección: marta").waitFor();
+  await form.getByLabel("Invitados").fill("marta@example.test");
   await shot("03-nuevo");
   await form.getByRole("button", { name: /Guardar|Crear/ }).click();
+  // Nobody is told before seeing exactly who and from where.
+  const review = page.locator(".agendaAsk");
+  await review
+    .getByText("marta@example.test · desde alex@example.test")
+    .waitFor();
+  await shot("03-invitar");
+  await review.getByRole("button", { name: "Guardar y enviar" }).click();
   await dock.getByText("Comida con Marta").waitFor();
   await shot("04-junto-al-correo");
 
@@ -168,6 +181,17 @@ try {
   await shot("10-detalle");
   await page.keyboard.press("Escape");
 
+  // Clara prepares a meeting with what was said before.
+  await space.getByText("Revisión del plan").first().click();
+  await page.getByRole("button", { name: "Prepararla" }).click();
+  await clara.getByText("Falta la cifra final").waitFor();
+  assert.match(
+    prompts.at(-1)[1],
+    /Prepárame «Revisión del plan».*ana@example.test/,
+  );
+  await shot("10-preparar");
+  await page.getByRole("button", { name: "Minimizar Clara" }).click();
+
   // A reminder whose time has come, marked as done.
   await ask("calendar", {
     op: "save",
@@ -209,9 +233,12 @@ try {
   await setup.getByText(/Pega un enlace que empiece/).waitFor();
   await shot("12-ajustes");
   // The organizer got one answer, and nobody else heard anything.
-  for (let i = 0; i < 60 && !sent.length; i++) await page.waitForTimeout(250);
-  assert.equal(sent.length, 1);
-  assert.deepEqual(sent[0].to, ["ana@example.test"]);
+  for (let i = 0; i < 60 && sent.length < 2; i++)
+    await page.waitForTimeout(250);
+  assert.deepEqual(sent.map((m) => [m.to.join(), m.icalEvent.method]).sort(), [
+    ["ana@example.test", "REPLY"],
+    ["marta@example.test", "REQUEST"],
+  ]);
   await context.close();
 
   for (const [theme, lang, size] of [

@@ -15,7 +15,8 @@ import {
   type Time,
   type View,
 } from "./calendar";
-import { DAY, addDays, localDay, readDay } from "./moments";
+import { whenText } from "./agenda-words";
+import { DAY, localDay, readDay } from "./moments";
 import {
   OfferCard,
   agenda,
@@ -55,6 +56,8 @@ export function AgendaSpace({
   quick,
   full,
   openMail,
+  ask: askClara,
+  me: address,
   close,
 }: {
   tr: Tr;
@@ -66,6 +69,10 @@ export function AgendaSpace({
   quick?: boolean;
   full?: (goal: AgendaGoal) => void;
   openMail: (s: Source) => void;
+  /** Hands a request to Clara. */
+  ask?: (text: string) => void;
+  /** The account on screen: invitations leave from it. */
+  me?: string;
   close?: () => void;
 }) {
   const now = useClock();
@@ -176,6 +183,9 @@ export function AgendaSpace({
         !data?.senders.some((s) => s.toLowerCase() === p.address.toLowerCase()),
     );
   const es = t("en", "es") === "es";
+  const sender =
+    data?.senders.find((s) => s.toLowerCase() === address?.toLowerCase()) ??
+    data?.senders[0];
   /** Asks which ones of a series, and whether others should know. */
   function save(draft: Draft, old?: Entry) {
     localStorage.agendaLast = draft.calendar;
@@ -193,7 +203,7 @@ export function AgendaSpace({
                 notify: true,
                 confirm: true,
                 people: people.map((p) => p.address),
-                from: old?.organizer?.address ?? data?.senders[0],
+                from: old?.organizer?.address ?? sender,
                 es,
               }
             : {}),
@@ -215,7 +225,7 @@ export function AgendaSpace({
           people.map((p) => p.address).join(", ") +
           " · " +
           t("from ", "desde ") +
-          (old?.organizer?.address ?? data.senders[0]),
+          (old?.organizer?.address ?? sender),
         options: [
           {
             name: t("Save and send", "Guardar y enviar"),
@@ -336,6 +346,46 @@ export function AgendaSpace({
     show(undefined);
     openMail(s);
   };
+  /** The other people of a meeting that has not finished. */
+  const others = (e: Entry) =>
+    [
+      ...new Set(
+        [
+          ...(e.people ?? []).map((p) => p.address),
+          e.organizer?.address ?? "",
+          e.source?.sender ?? "",
+        ].filter(Boolean),
+      ),
+    ].filter(
+      (a) => a !== e.me && !data?.senders.some((s) => s.toLowerCase() === a),
+    );
+  const canPrepare = (e: Entry) =>
+    e.kind === "event" &&
+    e.state !== "cancelled" &&
+    (e.time.allDay ? e.time.to >= localDay(now) : e.time.end > now) &&
+    others(e).length > 0;
+  function prepare(e: Entry) {
+    show(undefined);
+    const who = others(e).slice(0, 4).join(", ");
+    askClara?.(
+      t(
+        "Prepare me for “" +
+          e.title +
+          "” (" +
+          whenText(e.time, t) +
+          ") with " +
+          who +
+          ". Find our latest messages and tell me what we discussed, what is pending on each side and what I should bring.",
+        "Prepárame «" +
+          e.title +
+          "» (" +
+          whenText(e.time, t) +
+          ") con " +
+          who +
+          ". Busca nuestros últimos correos y dime de qué hablamos, qué queda pendiente de cada parte y qué conviene llevar.",
+      ),
+    );
+  }
   const entries = data?.entries ?? [];
   const extras = (
     <>
@@ -400,6 +450,7 @@ export function AgendaSpace({
             }
             onAnswer={answer}
             onSource={source}
+            onPrepare={askClara && canPrepare(open) ? prepare : undefined}
             onJoin={(link) =>
               window.open(link, "_blank", "noopener,noreferrer")
             }
@@ -413,6 +464,7 @@ export function AgendaSpace({
           draft={edit.draft}
           editing={!!edit.entry}
           fixed={edit.entry?.fixed}
+          guests={!edit.entry?.organizer || mine(edit.entry)}
           calendars={own}
           busy={busy}
           error={problem}

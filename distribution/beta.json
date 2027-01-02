@@ -1,12 +1,12 @@
 {
-  "version": "0.48.0",
-  "run": 53195490854,
-  "commit": "e1bf41f34d7cdc741384eb19477a479d7aeec9d0",
+  "version": "0.49.0",
+  "run": 53192120006,
+  "commit": "c6721b8a517f7f016aaf611df54768897bc12e02",
   "platforms": [
     "windows",
     "linux",
     "mac"
   ],
-  "es": "Llega el calendario: día, semana, mes y lista, avisos, invitaciones que contestas desde el correo y fechas que la app detecta y te propone apuntar. Clara consulta tu agenda y crea o cambia eventos contigo. También puedes ver tu calendario de Google u Outlook con su enlace.",
-  "en": "The calendar arrives: day, week, month and list, alerts, invitations you answer from the mail, and dates the app finds and offers to add. Clara checks your agenda and creates or changes events with you. You can also see your Google or Outlook calendar by its link."
+  "es": "Tus automatizaciones ya usan el calendario: empiezan antes o después de una reunión o cuando algo va a vencer, apuntan fechas desde un correo y proponen horas libres en una respuesta. Además puedes invitar a personas a un evento y pedir a Clara que te prepare una reunión.",
+  "en": "Your automations now use the calendar: they start before or after a meeting or when something is due, save dates from a mail and offer free times in a reply. You can also invite people to an event and ask Clara to prepare a meeting."
 }

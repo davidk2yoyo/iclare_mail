@@ -200,3 +200,5 @@ La retirada de una carpeta requiere que esté vacía y sin subcarpetas. Si conti
 Las invitaciones y las fechas de un correo las escriben otras personas. Una invitación solo entra sola si antes escribiste a quien la manda, y queda pendiente de tu respuesta. Solo la dirección de quien organiza puede cambiarla o cancelarla. Un remitente puede falsificarse: si quien envía no es quien organiza, la tarjeta lo advierte. Responder y avisar a invitados exige confirmar las direcciones exactas. Las fechas se buscan en el equipo y solo se proponen.
 
 El enlace privado de un calendario da acceso a todo su contenido. Se guarda cifrado, no vuelve a mostrarse y solo se usa para leer de direcciones públicas https. No se admiten direcciones de este equipo ni de su red. Las aplicaciones conectadas por MCP no ven el calendario.
+
+Una automatización solo crea entradas para ti: nunca invita ni avisa a otras personas desde el calendario. Un correo que escribe pasa por la misma aprobación de siempre, con sus destinatarios exactos.

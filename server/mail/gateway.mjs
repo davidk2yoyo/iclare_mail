@@ -176,6 +176,9 @@ export function mailGateway(
     writeAction,
     ai,
     {
+      get calendar() {
+        return calendar;
+      },
       page: (a, epoch, after, through) =>
         socket(a, null, { arrivals: true, epoch, after, through }),
       restored: (id, epoch, uid) => filters.isRestored(id, epoch, uid),
@@ -418,9 +421,16 @@ export function mailGateway(
       locks.delete(source.id);
     }
   });
+  let nextCalendarCheck = 0;
   const deliveries = setInterval(() => {
     void queue.tick().catch(() => {});
     calendar?.tick();
+    if (calendar && Date.now() >= nextCalendarCheck) {
+      nextCalendarCheck = Date.now() + 30000;
+      void flows
+        .tick()
+        .catch(() => console.warn("Calendar automation unavailable"));
+    }
   }, 1000);
   deliveries.unref();
   const remembered = !!(

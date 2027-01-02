@@ -52,6 +52,8 @@ export type Entry = Draft & {
   /** An invitation not answered yet is waiting. */
   state: "sure" | "waiting" | "cancelled";
   organizer?: Person;
+  /** The address of mine that was invited. */
+  me?: string;
   /** My own answer to an invitation. */
   answer?: Answer;
   /** Reminders and due dates can be completed. */

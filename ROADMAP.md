@@ -1,6 +1,10 @@
 # iClare Mail · Estado del producto y prioridades
 
-## 0.48.0 · Beta pública
+## 0.49.0 · Beta pública
+
+Automatizaciones con calendario, invitados y preparación de reuniones. Durante la beta, probarlas con calendarios reales. Lo siguiente es entrar con Google y Microsoft, que necesita registrar la aplicación en los dos servicios.
+
+## 0.48.0 · Beta anterior
 
 Calendario propio, invitaciones y Clara con la agenda. Durante la beta, probarlo con invitaciones y calendarios reales. Lo siguiente son las automatizaciones con calendario y entrar con Google y Microsoft, que necesita registrar la aplicación en los dos servicios.
 

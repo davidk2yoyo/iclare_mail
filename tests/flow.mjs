@@ -486,7 +486,7 @@ test("Every idea is ready, or says exactly what is missing", () => {
       const missing = troubles(flow, true);
       assert.deepEqual(
         missing.map((x) => x.code),
-        idea.key === "people" ? ["words"] : [],
+        { people: ["words"], supportCase: ["to"] }[idea.key] ?? [],
         idea.key,
       );
       if (!missing.length) checked({ ...flow, ai });
