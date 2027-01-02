@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // One encrypted feature per IMAP identity. Only provider adapters see wire IDs.
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { readDraft } from "../../src/event-draft.ts";
 import { colors } from "../../src/calendar.ts";
 import { DAY } from "../../src/moments.ts";
 import { overlaps } from "./ics.mjs";
@@ -72,6 +73,11 @@ export function cloudAgenda({ store, accounts, cloud }) {
     for (const [id, box] of boxes) {
       if (!allowed(accounts.get(id))) drop(id);
       else if (!current(box)) boxes.delete(id);
+      else if (box.reauth !== !!box.owner.reauth) {
+        box.reauth = !!box.owner.reauth;
+        box.next = 0;
+        version++;
+      }
     }
     for (const [id, a] of accounts) {
       if (!allowed(a) || boxes.has(id)) continue;
@@ -83,7 +89,17 @@ export function cloudAgenda({ store, accounts, cloud }) {
       };
       const rows = store.feature(feature, id) ?? [];
       trim(rows, Date.now());
-      const box = { account, owner: a, rows, next: 0, revision: 0 };
+      const box = {
+        account,
+        owner: a,
+        generation: randomUUID(),
+        rows,
+        next: 0,
+        revision: 0,
+        reauth: !!a.reauth,
+      };
+      // Do not let an in-flight retry use the credentials of a later sign-in.
+      Object.defineProperty(account, "active", { value: () => current(box) });
       boxes.set(id, box);
       version++;
     }
@@ -202,13 +218,185 @@ export function cloudAgenda({ store, accounts, cloud }) {
     }
     throw Error("gone");
   }
+  // Resolve opaque references against this account's snapshot. A recurring
+  // series is never a fallback target for an unknown occurrence.
+  function locate(b, draft) {
+    for (const box of active())
+      for (const row of box.rows) {
+        const { cal } = row;
+        if (draft && draft.calendar !== ref(cal.id)) continue;
+        let old;
+        if (b.op !== "save" || b.id) {
+          old = row.events.find(
+            (e) =>
+              ref(cal.id, e.key) === (b.key ?? b.id) &&
+              (!b.id || ref(cal.id, e.id) === b.id),
+          );
+          if (!old) continue;
+        }
+        need(!cal.readOnly && !old?.readOnly, "scope");
+        need(!box.owner.reauth, "reauth");
+        need(!box.writing, "busy");
+        if (old) {
+          need(old.etag, "changed");
+          need(!old.fixed || b.scope !== "all", "fixed");
+        }
+        return { box, row, old };
+      }
+    throw Error("gone");
+  }
+  async function run(b, { agreed, keepUndo }, undoing) {
+    const draft = b.op === "save" ? readDraft(b.draft) : undefined;
+    if (b.op === "save") {
+      need(draft);
+      need(
+        draft.calendar.startsWith("cloud:") &&
+          (!b.id || b.id.startsWith?.("cloud:")),
+        "scope",
+      );
+      need(b.id || !b.key);
+    } else if (b.op !== "done") need(b.id);
+    const { box, row, old } = locate(b, draft);
+    const { account: a } = box,
+      { cal } = row;
+    const self = a.address.toLowerCase();
+    if (undoing) {
+      need(
+        undoing.generation === box.generation && undoing.etag === old?.etag,
+        "changed",
+      );
+      if (undoing.removed)
+        need(!row.events.some((e) => e.key === undoing.removed), "changed");
+    }
+    const notify = b.notify === true;
+    const opts = { notify };
+    const guests = new Set();
+    for (const p of [...(old?.people ?? []), ...(draft?.people ?? [])]) {
+      const address = p.address.toLowerCase();
+      if (address !== self) guests.add(address);
+    }
+    const organizer = old?.organizer?.address?.toLowerCase();
+    const mine = !organizer || organizer === self;
+    if (b.op === "answer") {
+      need(!mine && ["yes", "no", "maybe"].includes(b.answer), "scope");
+      if (notify)
+        need(
+          b.confirm === true && b.to?.toLowerCase?.() === organizer,
+          "approval",
+        );
+    } else if (b.op === "done") {
+      need(
+        typeof b.done === "boolean" &&
+          !notify &&
+          mine &&
+          !guests.size &&
+          ["reminder", "due"].includes(old.kind),
+        "scope",
+      );
+    } else {
+      if (notify) {
+        need(mine && guests.size && !old?.incomplete, "approval");
+        if (draft) need(b.from?.toLowerCase?.() === self, "approval");
+        agreed(
+          b,
+          [...guests].map((address) => ({ address })),
+        );
+      }
+      if (draft) {
+        need(mine && !old?.incomplete, "scope");
+        draft.calendar = cal.id;
+        draft.people ??= [];
+        if (!old) opts.requestId = randomUUID();
+      }
+    }
+    box.writing = true;
+    box.revision++;
+    try {
+      let next;
+      if (b.op === "save") {
+        next = old
+          ? await cloud.change(a, cal, old, draft, opts)
+          : await cloud.create(a, cal, draft, opts);
+      } else if (b.op === "remove") {
+        await cloud.remove(a, cal, old, opts);
+      } else if (b.op === "done") {
+        next = await cloud.done(a, cal, old, b.done, opts);
+      } else {
+        await cloud.answer(a, cal, old, b.answer, opts);
+        next = { ...old, state: "sure", answer: b.answer, etag: undefined };
+      }
+      need(current(box), "expired");
+      row.events = row.events.filter(
+        (e) => e.key !== old?.key && e.key !== next?.key,
+      );
+      if (next) row.events.push(next);
+      // The provider has committed. A local disk failure is not a reason
+      // to send the same operation a second time.
+      try {
+        commit(box, box.rows);
+      } catch {
+        failed(box, Error("quota"));
+      }
+      const result = {};
+      if (next) {
+        const { uid, ...entry } = view(cal, next);
+        result.id = entry.id;
+        if (b.op === "answer") result.answer = b.answer;
+        else result.entry = entry;
+      }
+      if (
+        !undoing &&
+        !notify &&
+        mine &&
+        !guests.size &&
+        !old?.fixed &&
+        !next?.fixed &&
+        !draft?.repeat &&
+        (!next || next.etag)
+      ) {
+        const prior = old && readDraft({ ...old, calendar: ref(cal.id) });
+        const id = next && ref(cal.id, next.id);
+        const inverse =
+          b.op === "done"
+            ? { op: "done", key: id, done: !!old.done }
+            : !old
+              ? { op: "remove", id }
+              : prior && { op: "save", id, draft: prior };
+        if (inverse) {
+          const guard = {
+            generation: box.generation,
+            etag: next?.etag,
+            removed: !next && old?.key,
+          };
+          result.undo = keepUndo(() =>
+            run(inverse, { agreed, keepUndo }, guard),
+          );
+        }
+      }
+      return result;
+    } catch (e) {
+      if (e.message === "reauth" || e.message === "connection") failed(box, e);
+      throw e;
+    } finally {
+      box.writing = false;
+      void load(box);
+    }
+  }
   return {
+    run,
     calendars,
     entries,
     show,
     tick,
     drop,
     version: () => version,
-    refresh: () => Promise.all(active().map(load)),
+    // An explicit refresh must also observe changes made during a pending read.
+    refresh: () =>
+      Promise.all(
+        active().map(async (box) => {
+          if (box.loading) await box.loading;
+          await load(box);
+        }),
+      ),
   };
 }

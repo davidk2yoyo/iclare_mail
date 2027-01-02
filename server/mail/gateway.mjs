@@ -296,6 +296,7 @@ export function mailGateway(
       const live = accounts.get(account.id);
       if (
         !live?.calendar ||
+        (account.active && !account.active()) ||
         live.provider !== account.provider ||
         live.kind !== "imap"
       )

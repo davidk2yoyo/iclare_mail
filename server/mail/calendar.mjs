@@ -1209,6 +1209,20 @@ export function calendarService({
         void refresh(c);
   }
   async function run(b, by) {
+    if (
+      ["save", "remove", "answer", "done"].includes(b.op) &&
+      [b.id, b.key, b.draft?.calendar].some(
+        (x) => typeof x === "string" && x.startsWith("cloud:"),
+      )
+    ) {
+      need(cloud?.run && (!by || by === "you"), "scope");
+      const result = await cloud.run(b, { agreed, keepUndo });
+      if (b.op === "done" && s.later.some((l) => l.key === b.key)) {
+        s.later = s.later.filter((l) => l.key !== b.key);
+        save();
+      }
+      return result;
+    }
     switch (b.op) {
       case "list":
         cloud?.tick?.();
@@ -1238,7 +1252,7 @@ export function calendarService({
         const job = undo.get(b.ticket);
         need(job, "gone");
         undo.delete(b.ticket);
-        job();
+        await job();
         save();
         return {};
       }

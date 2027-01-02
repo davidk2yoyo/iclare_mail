@@ -159,3 +159,170 @@ test("one mail invitation and its provider copy have one UID, one alert and no s
   await next.refresh();
   assert.ok((await next.list()).entries.every((e) => e.clash));
 });
+
+function editable(t) {
+  const app = setup(t);
+  const { mock } = app;
+  let serial = 1;
+  function set(op, e, opts) {
+    assert.equal(e.calendar, cal.id);
+    mock.calls.push({ op, opts });
+    const updated = { ...e, etag: String(++serial) };
+    mock.rows = mock.rows.filter((x) => x.key !== e.key);
+    if (op !== "remove") mock.rows.push(updated);
+    return updated;
+  }
+  Object.assign(mock, {
+    async create(a, c, d, opts) {
+      const key = "new" + serial;
+      return set("create", { ...d, id: key, key, state: "sure" }, opts);
+    },
+    async change(a, c, e, d, opts) {
+      return set("change", { ...e, ...d }, opts);
+    },
+    async remove(a, c, e, opts) {
+      set("remove", e, opts);
+    },
+    async done(a, c, e, done, opts) {
+      return set("done", { ...e, done }, opts);
+    },
+    async answer(a, c, e, answer, opts) {
+      set("answer", { ...e, answer }, opts);
+    },
+  });
+  return app;
+}
+test("a remote create, edit, completion and removal can each be undone once on the provider", async (t) => {
+  const { mock, run, list, refresh } = editable(t);
+  mock.rows = [];
+  await refresh();
+  const calendar = (await list()).calendars.at(-1).id;
+  const draft = {
+    title: "Original",
+    calendar,
+    time: event.time,
+    kind: "due",
+    alerts: [],
+  };
+  const create = () => run("save", { draft });
+  const created = await create();
+  assert.match(created.entry.key, /^cloud:/);
+  assert.equal(mock.calls[0].opts.notify, false);
+  assert.ok(mock.calls[0].opts.requestId);
+  const undo = async (result) => {
+    assert.ok(result.undo);
+    await run("undo", { ticket: result.undo });
+    await assert.rejects(run("undo", { ticket: result.undo }), /gone/);
+  };
+  await undo(created);
+  assert.equal(mock.rows.length, 0);
+  const { id } = await create();
+  const edit = await run("save", { id, draft: { ...draft, title: "Edited" } });
+  assert.equal(mock.rows[0].title, "Edited");
+  await undo(edit);
+  assert.equal(mock.rows[0].title, "Original");
+  const done = await run("done", { key: id, done: true });
+  assert.equal(mock.rows[0].done, true);
+  await undo(done);
+  assert.equal(mock.rows[0].done, false);
+  const removed = await run("remove", { id });
+  assert.equal(mock.rows.length, 0);
+  await undo(removed);
+  assert.equal(mock.rows[0].title, "Original");
+  assert.equal((await list()).entries.length, 1);
+});
+test("a newer edit, read-only calendar or mismatched calendar blocks changes and undo", async (t) => {
+  const { mock, run, refresh, list } = editable(t);
+  await refresh();
+  const [draft] = (await list()).entries;
+  const { id } = draft;
+  const edit = await run("save", { id, draft: { ...draft, title: "Edited" } });
+  mock.rows[0].etag = "changed";
+  await refresh();
+  await assert.rejects(run("undo", { ticket: edit.undo }), /changed/);
+  await assert.rejects(
+    run("save", { id, draft: { ...draft, calendar: "mine" } }),
+    /scope/,
+  );
+  mock.cal.readOnly = true;
+  await refresh();
+  assert.ok((await list()).entries[0].readOnly);
+  for (const op of ["save", "remove", "answer", "done"])
+    await assert.rejects(
+      run(op, { id, key: id, draft, done: true, answer: "yes" }),
+      /scope/,
+    );
+  await assert.rejects(run("save", { draft }), /scope/);
+  assert.equal(mock.calls.length, 1);
+});
+test("the sender, departing guests and exact organizer are bound to approval", async (t) => {
+  const { mock, run, list, refresh } = editable(t);
+  const first = "first@example.test",
+    second = "next@example.test";
+  mock.rows = [
+    { ...event, organizer: { address }, people: [{ address: first }] },
+  ];
+  await refresh();
+  const [old] = (await list()).entries;
+  const draft = { ...old, people: [{ address: second }] };
+  const args = {
+    id: old.id,
+    draft,
+    notify: true,
+    from: address,
+    confirm: true,
+    people: [first, second],
+  };
+  await assert.rejects(run("save", { ...args, people: [second] }), /approval/);
+  await assert.rejects(run("save", { ...args, from: first }), /approval/);
+  await assert.rejects(
+    run("remove", { ...args, people: [second] }),
+    /approval/,
+  );
+  assert.equal(mock.calls.length, 0);
+  assert.equal((await run("save", args)).undo, undefined);
+  assert.equal(mock.calls[0].opts.notify, true);
+  mock.rows = [
+    { ...event, organizer: { address: first }, people: [{ address }] },
+  ];
+  await refresh();
+  const answer = {
+    id: old.id,
+    answer: "yes",
+    notify: true,
+    confirm: true,
+    to: first,
+  };
+  await assert.rejects(run("answer", { ...answer, to: second }), /approval/);
+  assert.equal((await run("answer", answer)).answer, "yes");
+  assert.equal(mock.calls.at(-1).op, "answer");
+  assert.equal(mock.calls.at(-1).opts.notify, true);
+});
+test("a late refresh cannot overwrite a successful edit; only the selected occurrence changes", async (t) => {
+  const { mock, run, list, refresh } = editable(t);
+  mock.rows = [{ ...event, id: "series", fixed: true }];
+  await refresh();
+  const [draft] = (await list()).entries;
+  const { id, key } = draft;
+  await assert.rejects(run("remove", { id, key, scope: "all" }), /scope|fixed/);
+  await assert.rejects(
+    run("remove", { id, key: id, scope: "one" }),
+    /gone|scope/,
+  );
+  const wait = Promise.withResolvers();
+  const read = mock.events;
+  mock.events = () => wait.promise;
+  const loading = refresh();
+  await new Promise((resolve) => setImmediate(resolve));
+  mock.events = read;
+  const before = structuredClone(mock.rows);
+  await run("save", {
+    id,
+    key,
+    scope: "one",
+    draft: { ...draft, title: "Fresh" },
+  });
+  wait.resolve(before);
+  await loading;
+  assert.equal((await list()).entries[0].title, "Fresh");
+});

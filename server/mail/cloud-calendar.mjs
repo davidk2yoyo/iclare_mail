@@ -137,6 +137,8 @@ function entry(account, cal, e) {
     time,
     people,
     organizer: person(e.organizer),
+    incomplete:
+      !!e.attendeesOmitted || people.length !== (e.attendees?.length ?? 0),
     answer,
     alerts,
     link,
