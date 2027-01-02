@@ -26,7 +26,7 @@ import { delivery, mailbox } from "./delivery.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { checkpoints, identity } from "./cache.mjs";
-import { oauth } from "./oauth.mjs";
+import { oauth, mailPair, cloudAccess } from "./oauth.mjs";
 import { closeConnections, readSocket, readWeb } from "./readers.mjs";
 const headers = {
   "cache-control": "no-store",
@@ -105,6 +105,7 @@ export function mailGateway(
   const manual = config.ICLARE_DESKTOP === "1" && !hosts.length;
   const updates = updater({ send, dir: config.ICLARE_DOWNLOAD_DIR });
   const sessions = desktopVault ?? cache;
+  const access = cloudAccess(auth, accounts, sessions, identity);
   const copy = mailCopy({
     settings: sessions,
     accounts,
@@ -114,7 +115,26 @@ export function mailGateway(
   });
   // One door to the servers, so the copy here follows every change.
   const socket = async (a, previous, op, size) => {
-    const value = await link(a, previous, op, size);
+    if (a?.provider) await access.ensure(a);
+    let value;
+    try {
+      value = await link(a, previous, op, size);
+    } catch (e) {
+      // Authentication precedes every command. Do not replay a command
+      // or message after an ambiguous connection failure.
+      if (!a?.provider || !(e.authenticationFailed || e.code === "EAUTH"))
+        throw e;
+      await access.ensure(a, false, true);
+      try {
+        value = await link(a, previous, op, size);
+      } catch (error) {
+        if (error.authenticationFailed || error.code === "EAUTH") {
+          access.reject(a);
+          throw Error("expired");
+        }
+        throw error;
+      }
+    }
     copy.note(a, op, value);
     return value;
   };
@@ -228,7 +248,7 @@ export function mailGateway(
     redirect: origin + "/api/mail/connected",
   });
   async function ensureToken(id, a) {
-    if (!a.refresh || a.renewAt > Date.now() + 60000) return;
+    if (a.provider || !a.refresh || a.renewAt > Date.now() + 60000) return;
     const value = await auth.renew(a);
     if (accounts.get(id) !== a) throw Error("expired");
     Object.assign(a, value);
@@ -347,7 +367,12 @@ export function mailGateway(
       a?.remember &&
       identity(a) === id &&
       ((a.password && (a.manual ? rememberManual : hosts.includes(a.host))) ||
-        (desktopVault && a.refresh && auth.enabled.includes(a.kind))) &&
+        (desktopVault &&
+          a.refresh &&
+          auth.enabled.includes(
+            a.provider === "google" ? "gmail" : (a.provider ?? a.kind),
+          ) &&
+          (!a.provider || manual))) &&
       !expired(a)
     ) {
       accounts.set(id, a);
@@ -408,6 +433,9 @@ export function mailGateway(
           until,
           signature,
           signatureStyle,
+          provider,
+          calendar,
+          reauth,
         },
       ]) => ({
         id,
@@ -418,6 +446,9 @@ export function mailGateway(
         login,
         signature,
         signatureStyle,
+        provider,
+        calendar,
+        reauth,
         full,
         remember,
         until,
@@ -440,12 +471,55 @@ export function mailGateway(
       // A single-use, expiring PKCE challenge is the only cross-site entry point.
       try {
         const a = await auth.finish(u.searchParams);
-        if (locks.has(identity(a))) throw Error("busy");
-        rules.drop(identity(a));
-        agents.delete(identity(a));
-        if (a.refresh) sessions.remember(identity(a), a);
-        else sessions.forget(identity(a));
-        accounts.set(identity(a), a);
+        if (a.desktop) {
+          mailbox(a.address);
+          const pair = mailPair(a).map((next) => {
+            const prior = [...accounts.values()].find(
+              (b) =>
+                b.kind === next.kind &&
+                b.address.toLowerCase() === next.address &&
+                b.manual &&
+                b.login?.toLowerCase() === next.address &&
+                b.host === next.host &&
+                (b.port === next.port ||
+                  (next.host === "smtp.gmail.com" && b.port === 587)),
+            );
+            if (prior)
+              Object.assign(next, {
+                address: prior.address,
+                login: prior.login,
+                port: prior.port,
+                signature: prior.signature,
+                signatureStyle: prior.signatureStyle,
+              });
+            return [identity(next), next];
+          });
+          const old = [...accounts].find(
+            ([, b]) =>
+              b.kind === a.kind &&
+              b.address.toLowerCase() === a.address.toLowerCase(),
+          );
+          if (pair.some(([id]) => locks.has(id)) || (old && locks.has(old[0])))
+            throw Error("busy");
+          sessions.together(() => {
+            for (const [id, account] of pair) sessions.remember(id, account);
+            if (old) sessions.forget(old[0]);
+          });
+          if (old) accounts.delete(old[0]);
+          for (const [id, account] of pair) {
+            outbox.forget(id);
+            agents.delete(id);
+            accounts.set(id, account);
+            syncErrors.delete(id);
+          }
+        } else {
+          if (locks.has(identity(a))) throw Error("busy");
+          rules.drop(identity(a));
+          agents.delete(identity(a));
+          if (a.refresh) sessions.remember(identity(a), a);
+          else sessions.forget(identity(a));
+          accounts.set(identity(a), a);
+        }
         return new Response(
           "Account authorized. Return to iClare Mail to review and sync. / Cuenta autorizada. Vuelve a iClare Mail para revisar y sincronizar.",
           {
@@ -666,7 +740,20 @@ export function mailGateway(
     if (u.pathname === "/api/mail/outgoing" && manual)
       return result(queue.run(b));
     if (u.pathname === "/api/mail/authorize") {
-      const url = auth.start(b.kind, b.full === true);
+      const prior = accounts.get(b.id);
+      if (
+        b.calendar === true &&
+        (!prior?.provider ||
+          prior.kind !== "imap" ||
+          prior.provider !== (b.kind === "gmail" ? "google" : b.kind))
+      )
+        throw Error("scope");
+      const url = auth.start(
+        b.kind,
+        b.full === true,
+        b.calendar === true,
+        prior?.address,
+      );
       if (config.ICLARE_DESKTOP === "1") {
         await browse(url);
         return result({ opened: true });
@@ -769,9 +856,11 @@ export function mailGateway(
       temporaryContacts.delete(b.id);
       syncErrors.delete(b.id);
       closeConnections();
-      const revoked = prior.refresh
-        ? await auth.revoke(prior).catch(() => false)
-        : undefined;
+      const revoked =
+        prior.refresh &&
+        (!prior.provider || access.siblings(prior).length === 0)
+          ? await auth.revoke(prior).catch(() => false)
+          : undefined;
       return result({ ...state(), revoked });
     }
     // The person saw the address and asked to open it in their own browser.
