@@ -3,6 +3,7 @@ import { SignatureEditor } from "./SignatureEditor";
 import type { SignatureStyle } from "./signature";
 import { clearChats } from "./MailChat";
 import { MailboxLogo, MailboxMark } from "./MailboxLogo";
+import { ProviderAccess, ProviderSignIn } from "./ProviderSignIn";
 import { useState, useEffect, useRef } from "react";
 import { forgetAccount } from "./memory";
 import { inTurn, urgency } from "./turns";
@@ -49,6 +50,10 @@ const methods = {
   smtp: "TLS · 465",
 };
 export type Account = {
+  /** Came in through the browser of Google or Microsoft. */
+  provider?: "google" | "microsoft";
+  calendar?: boolean;
+  reauth?: boolean;
   aiInbox?: string;
   signature?: string;
   signatureStyle?: SignatureStyle;
@@ -85,6 +90,8 @@ export type Status = {
   desktop?: boolean;
   hosts: string[];
   oauth: Kind[];
+  /** Registrations written in this copy. Their values never come back. */
+  oauthOwn?: Kind[];
   accounts: Account[];
   persistent: boolean;
   rememberManual?: boolean;
@@ -259,7 +266,9 @@ export function MailConnections({
   const manual = state?.desktop && !web && state.hosts.length === 0;
   const ready =
     state &&
-    (web ? state.oauth.includes(kind) : manual || state.hosts.length > 0);
+    (web
+      ? native || state.oauth.includes(kind)
+      : manual || state.hosts.length > 0);
   const datetime = (at: number) =>
     new Date(at).toLocaleString(tr("en-US", "es-ES"), {
       dateStyle: "short",
@@ -713,7 +722,7 @@ export function MailConnections({
               (id) =>
                 !native ||
                 (id !== "smtp" &&
-                  (id === "imap" || id === "pop" || state?.oauth.includes(id))),
+                  (id === "imap" || id === "pop" || !!state?.desktop)),
             )
             .map((id) => (
               <button
@@ -728,11 +737,13 @@ export function MailConnections({
               >
                 <Brand id={id} />
                 <span>
-                  <b>{titles[id]}</b>
+                  <b>{native && id === "gmail" ? "Google" : titles[id]}</b>
                   <small>
-                    {id === "smtp" && state?.desktop && !state.hosts.length
-                      ? "TLS · 465 / 587"
-                      : methods[id]}
+                    {native && (id === "gmail" || id === "microsoft")
+                      ? tr("With your browser", "Con tu navegador")
+                      : id === "smtp" && state?.desktop && !state.hosts.length
+                        ? "TLS · 465 / 587"
+                        : methods[id]}
                   </small>
                 </span>
               </button>
@@ -875,6 +886,15 @@ export function MailConnections({
                   tr(" · Encrypted cache · 24 h", " · Caché cifrada · 24 h")}
               </p>
             )}
+            {native && account.provider && state && (
+              <ProviderAccess
+                key={"access" + account.id}
+                tr={tr}
+                account={account}
+                state={state}
+                set={set}
+              />
+            )}
             {native && !smtp && (
               <div className="identityPicker">
                 <strong>
@@ -887,7 +907,11 @@ export function MailConnections({
                   value={color(account.id, incoming.indexOf(account))}
                   onChange={(hex) => change(account.id, hex)}
                 />
-                <MailboxLogo key={"logo" + account.id} id={account.id} tr={tr} />
+                <MailboxLogo
+                  key={"logo" + account.id}
+                  id={account.id}
+                  tr={tr}
+                />
                 <AppearancePicker
                   key={"look" + account.id}
                   id={account.id}
@@ -1059,7 +1083,23 @@ export function MailConnections({
             </div>
           </>
         ) : local && ready ? (
-          web ? (
+          web && native ? (
+            <ProviderSignIn
+              key={kind}
+              tr={tr}
+              kind={kind}
+              state={state}
+              set={set}
+              arrived={(s, a) => {
+                set(s);
+                reset(a.kind, a.id);
+              }}
+              manual={() => {
+                reset("imap");
+                user(address);
+              }}
+            />
+          ) : web ? (
             <>
               <label className="mailOpt">
                 <input
