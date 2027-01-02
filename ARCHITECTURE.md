@@ -82,6 +82,14 @@ Pictures inside the text are runs with `image` and `width`. `delivery.mjs` check
 
 `src/periods.ts` turns "last three months" or "December" into dates without a model, and only when the request is a summary of a period and nothing narrower. `MailChat` gathers the headers from the mail server with `search_mail`, page by page, up to 1,000. Automatic mail is left out. Messages are read in the same batches and with the same results as the other overviews, 100 at a time, so going on does not read them again. One last request puts the one-line summaries together, never the whole messages.
 
+## Desktop 0.50 · Google and Microsoft
+
+`server/mail/oauth.mjs` signs in with the system browser and PKCE. An account that comes in this way is an IMAP and SMTP account with `provider`, so reading, organizing and sending use the same services as any other. The calendar is a second, separate consent for the same account.
+
+`server/mail/cloud-calendar.mjs` speaks to each provider, and `cloud-agenda.mjs` keeps a bounded encrypted copy: 45 days back, 120 ahead. Identifiers that leave it start with `cloud:`. The provider stays authoritative: a change carries the version that was seen and is refused if it is no longer the current one. `calendar.mjs` joins these entries with the local ones, so the screen, Clara, free times and alerts see one calendar.
+
+`src/ProviderSignIn.tsx` has the sign-in, the calendar consent and the registration data of this copy. Automations do not write in connected calendars.
+
 ## Desktop 0.49 · Automations with the calendar
 
 `When.on` in `src/flow.ts` adds `before`, `after` and `due`. They start from an entry of the calendar instead of a message, once for each occurrence, and only while the app is open. `Act.do` adds `event`, `alarm` and `deadline`. `slots` and `duration` put free times in a reply or a message.

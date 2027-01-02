@@ -37,7 +37,7 @@ El instalador de prueba todavía no tiene firma de editor. Si el hash difiere o 
 3. Autoriza cada destino y pulsa **Probar conexión**. La prueba autentica con los servidores autorizados. No registra la cuenta, no descarga correos y no envía mensajes. Si falla SMTP, puedes desactivar la salida y probar solo la recepción. Si el servidor rechaza la clave comprueba la dirección y que se permita el acceso por ese protocolo.
 4. Si solo vas a probar durante esta sesión, desmarca **Guardar la cuenta en este equipo** antes de guardar la recepción. En Windows una cuenta IMAP guardada puede activar la copia cifrada de listas y texto reciente. Revisa el límite, las fechas y la pausa en **Ajustes → Correo guardado**. La prueba de conexión termina antes de este paso.
 
-Con contraseña de aplicación no necesitas Google Cloud Console. La opción Gmail por OAuth requiere un cliente de escritorio y permisos de lectura, detallados abajo. El acceso de lectura por API no habilita las automatizaciones IMAP.
+Con contraseña de aplicación no necesitas Google Cloud Console. La opción de escritorio con OAuth y almacén protegido habilita IMAP y SMTP como se detalla abajo.
 
 ### Segunda cuenta y Clara
 
@@ -54,15 +54,44 @@ Si algo falla, anota la versión, el protocolo, el puerto y el error visible. Oc
 
 El inicio con Windows se activa en el menú del icono de iClare Mail junto al reloj. Elige **Ocultar** para que continúen las automatizaciones. **Salir** interrumpe los procesos. Desactiva el inicio automático antes de desinstalar si lo habías habilitado. Las preferencias de presentación se exportan en **Ajustes → Privacidad**. En **Mis respuestas → Historial y copia** puedes exportar los perfiles y plantillas por separado. El archivo puede contener datos de negocio.
 
-### Configuración del propietario para OAuth
+## Registro de Google y Microsoft para el escritorio
 
-1. Registra una aplicación de escritorio en Google Cloud y un cliente público en Microsoft Entra. Configura el retorno de bucle local en `http://127.0.0.1:4198/api/mail/callback`. Si el portal de la aplicación de escritorio administra el retorno de forma automática, comprueba que admita esa dirección y el puerto.
-2. En Google habilita Gmail API, configura consentimiento, usuarios permitidos y verificación de ámbitos. Proporciona `ICLARE_GOOGLE_ID` e `ICLARE_GOOGLE_SECRET` en el entorno del proceso que lanza la aplicación. En Microsoft configura permisos delegados User.Read y Mail.ReadBasic o Mail.Read. Proporciona `ICLARE_MICROSOFT_ID`. No subas credenciales al repositorio ni a Vercel.
-3. Con el almacén protegido activo se solicita acceso sin conexión. Se usa PKCE y se conserva el token de renovación cifrado si el proveedor lo devuelve. La aplicación oculta las opciones que no estén configuradas. OAuth permite leer. El envío necesita una conexión de salida admitida por el proveedor.
-4. Desconectar elimina el acceso local. Para retirar el consentimiento en el proveedor revisa los permisos de aplicaciones de Google o Microsoft. Si el proveedor bloquea el inicio con contraseña, no desactives sus medidas de seguridad.
+El servicio de escritorio con almacén protegido y configuración manual usa el navegador del sistema y un código de un solo uso con PKCE. El retorno local es `http://127.0.0.1:4198/api/mail/callback`. Mantén los valores fuera del repositorio, las variables VITE, los registros y las capturas.
 
-Referencias del propietario en [Google para aplicaciones instaladas](https://developers.google.com/identity/protocols/oauth2/native-app) y [Microsoft para el flujo de autorización](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow).
+En **Ajustes → Cuentas → Añadir cuenta** elige Google o Microsoft y abre **Tengo mi propio registro**. Introduce el ID de cliente y, en Google, el secreto del cliente. **Guardar en este equipo** cifra los datos y los aplica en el momento. La pantalla confirma que están guardados sin volver a mostrarlos. **Quitarlo** recupera la configuración de fábrica de ese proveedor. Sin registro puedes usar una contraseña de aplicación.
 
+Las variables de entorno que se indican a continuación son opcionales. Si quieres usarlas como valores de fábrica, configúralas en el entorno privado del proceso antes de iniciar iClare Mail.
+
+### Google
+
+1. Crea un proyecto en Google Cloud para el entorno de prueba. En **APIs y servicios → Biblioteca** habilita Gmail API para consultar el perfil y Google Calendar API si vas a probar el calendario.
+2. En **Google Auth Platform → Branding** registra el nombre, contacto y dominio de la aplicación. En **Audience** elige el público. Para pruebas externas añade solo usuarios de prueba. Sigue la [guía de consentimiento de Google](https://developers.google.com/workspace/guides/configure-oauth-consent).
+3. En **Data Access** declara `https://mail.google.com/`. Google requiere este permiso para [IMAP y SMTP con XOAUTH2](https://developers.google.com/workspace/gmail/imap/xoauth2-protocol). Abarca todo el buzón, incluida la eliminación permanente. Las acciones de la aplicación siguen necesitando sus propias aprobaciones.
+4. Para la opción de calendario añade [los permisos de Calendar](https://developers.google.com/workspace/calendar/api/auth) `https://www.googleapis.com/auth/calendar.calendarlist.readonly` y `https://www.googleapis.com/auth/calendar.events`. Se solicitan al ampliar el acceso al calendario de la misma cuenta.
+5. En **Clients → Create client** elige **Desktop app**. Usa el [retorno local para aplicaciones instaladas](https://developers.google.com/identity/protocols/oauth2/native-app) que admite este tipo de cliente. Configura `ICLARE_GOOGLE_ID` e `ICLARE_GOOGLE_SECRET` con los datos del [cliente de escritorio](https://developers.google.com/workspace/guides/create-credentials). Una aplicación instalada se considera cliente público.
+
+Para distribución externa, el [permiso completo de correo es restringido](https://developers.google.com/workspace/gmail/api/auth/scopes). Salvo excepción aplicable, prepara la verificación de marca y de permisos restringidos de Google. Verifica el dominio, publica la página de la aplicación y la política de privacidad, explica por qué se necesitan ambos protocolos, justifica cada permiso y prepara un vídeo del consentimiento y las funciones que lo usan. Incluye el tratamiento de datos por servicios externos, también la IA opcional. Si se almacenan o transmiten datos restringidos mediante servidores de terceros, Google exige una evaluación de seguridad periódica. Revisa [los requisitos y excepciones de Google](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification) antes de distribuir.
+
+### Microsoft
+
+1. En **Microsoft Entra ID → App registrations → New registration** registra iClare Mail. Para admitir Outlook.com y Microsoft 365 elige cuentas de cualquier directorio y cuentas personales de Microsoft. El servicio usa la autoridad `common`. Consulta el [registro de aplicaciones](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app).
+2. En **Authentication** agrega la plataforma **Mobile and desktop applications** como cliente público. Registra la URL local completa indicada arriba. Para HTTP con `127.0.0.1`, Microsoft indica modificar el manifiesto cuando el portal no admite esa dirección. Conserva la ruta y el tipo de cliente público según la [guía de redirecciones](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url).
+3. En **API permissions → Add a permission** configura permisos delegados. En **Office 365 Exchange Online** elige `IMAP.AccessAsUser.All` y `SMTP.Send`. En **Microsoft Graph** elige `User.Read` para identificar la cuenta y `offline_access` para renovar. Añade `Calendars.ReadWrite` para el calendario opcional. Comprueba con el administrador que el buzón admite [IMAP y SMTP AUTH con OAuth](https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth). Respeta las políticas de la organización.
+4. Configura `ICLARE_MICROSOFT_ID` con **Application (client) ID**. El [flujo de código con PKCE](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) permite consentir varios recursos. Cada pase de acceso sirve para un recurso. El servicio [renueva](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens) los de Exchange y Graph por separado con la misma autorización.
+
+### Comprobación y retirada
+
+Con una cuenta de prueba confirma que aparecen recepción IMAP y salida SMTP una sola vez. Comprueba la sincronización y vuelve a entrar con la misma dirección. Solicita el calendario por separado y comprueba que rechazarlo deja el correo operativo. Si el proveedor retira el acceso, vuelve a autorizar la cuenta. Para desconectarla por completo quita ambas conexiones y revisa los permisos concedidos en el proveedor. La renovación se conserva cifrada en el equipo.
+
+El servicio solicita una decisión sobre avisos antes de escribir en un calendario. Microsoft puede [avisar a los asistentes al eliminar una reunión](https://learn.microsoft.com/en-us/graph/api/event-delete?view=graph-rest-1.0). Se bloquea esa operación sin permiso para avisar. En Google, [omitir los avisos](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert) puede impedir que los invitados externos reciban los cambios.
+
+### Copia local del calendario conectado
+
+Tras autorizar el calendario, el escritorio guarda en el equipo una copia cifrada de los 45 días anteriores y los 120 siguientes. Se actualiza cada cinco minutos y después de cada cambio. Por cuenta se conservan hasta 40 calendarios y 4000 eventos, con un máximo de 8 MB de datos de eventos. Si se alcanza el límite, la disponibilidad puede quedar incompleta. Al quitar la cuenta de lectura se retira su copia.
+
+Sin conexión o con el acceso caducado se puede consultar la última copia. Los cambios requieren conexión. Ocultar un calendario lo quita de la vista y conserva sus avisos y horas ocupadas. Las series se editan por ocurrencia. Deshacer está disponible para cambios personales sencillos sin invitados, mientras la versión siga siendo la misma. Al deshacer una eliminación se crea un evento nuevo con los datos de la cita.
+
+Los recordatorios y vencimientos personales guardan su tipo y estado de finalización mediante [propiedades privadas de Google](https://developers.google.com/workspace/calendar/api/guides/extended-properties) o [propiedades extendidas de Microsoft Graph](https://learn.microsoft.com/en-us/graph/api/singlevaluelegacyextendedproperty-get?view=graph-rest-1.0). Esas propiedades no incluyen el correo de origen.
 
 ## Escritorio
 
@@ -154,7 +183,7 @@ Abre http://127.0.0.1:4198 en el mismo equipo. El servidor es de un solo usuario
 2. Abre **Ajustes → IA → Modelo de IA → Ollama local**. Si Ollama ya está abierto, pulsa **Actualizar modelos**. iClare consulta los modelos del equipo sin transmitir textos y sin descargar modelos.
 3. Elige un modelo local o escribe su identificador, pulsa **Verificar modelo → Verificar conexión** y después **Guardar cambios**. El servidor local debe responder en 127.0.0.1, puerto 11434. La verificación utiliza una solicitud breve sin correo. Ollama local funciona sin clave API ni cuota diaria de iClare.
 
-### Gmail y Microsoft 365
+### Gmail y Microsoft 365 en el servidor de ejemplos
 
 Necesitas una aplicación OAuth registrada por el propietario. Autoriza como dirección de retorno de escritorio `http://127.0.0.1:4198/api/mail/callback`. Google requiere el cliente de escritorio, la API de Gmail activada y usuarios de prueba habilitados. Microsoft requiere un cliente público de escritorio compatible con el tipo de cuenta y el retorno de bucle local. El administrador puede tener que autorizar los permisos.
 
@@ -175,7 +204,7 @@ Carga los valores mediante un gestor de secretos local. No los incluyas en el re
 ## Correo unificado
 
 1. Abre **Cuentas**. Introduce una dirección y pulsa **Detectar proveedor**. El asistente reconoce dominios comunes de Google y Microsoft. Para otros dominios sugiere IMAP. Comprueba siempre el servidor autorizado antes de introducir la contraseña.
-2. En OAuth, activa el permiso de lectura bajo demanda solo si quieres abrir mensajes. Google usará gmail.readonly y Microsoft Mail.Read junto con User.Read. Sin ese permiso se mantienen los metadatos. Tras autorizar, selecciona la cuenta y sincroniza.
+2. En el modo de lectura por API del servidor de ejemplos, activa el permiso de lectura bajo demanda solo si quieres abrir mensajes. Google usará gmail.readonly y Microsoft Mail.Read junto con User.Read. Sin ese permiso se mantienen los metadatos. Tras autorizar, selecciona la cuenta y sincroniza.
 3. Pulsa **Abrir bandeja unificada**. En Windows, IMAP consulta los encabezados cada dos minutos mientras la bandeja está visible. Selecciona la cuenta para cambiar su color o desactivar la consulta periódica. La flecha de actualización respeta el filtro de cuenta. Las automatizaciones que autorices tienen su propia programación mientras la aplicación esté abierta.
 4. Abre un mensaje para leer texto y formato básico. Se bloquean recursos externos, navegación automática, estilos no admitidos y scripts. Se admiten cuerpos de hasta 8 MiB. Si falla la parte HTML de un mensaje IMAP, se intenta mostrar su alternativa de texto plano. Pulsa cada adjunto para descargarlo, hasta 8 MiB. Puede contener material peligroso. Comprueba su origen antes de abrirlo. Gmail puede incluir partes pequeñas en la respuesta al abrir el mensaje. POP3 requiere descargar de nuevo el mensaje entero en cada operación y solicita confirmación. Se rechazan mensajes POP3 mayores de 8 MiB.
 5. Para enviar, activa SMTP al crear la cuenta o desde Cuentas. Usa **Redactar**, **Responder**, **Responder a todos** o **Reenviar**. Revisa la cuenta, Para, Cc, Cco, asunto y texto. El reenvío copia solo texto. Los mensajes no incorporan adjuntos ni notas privadas. **Confirmar y enviar** es una acción real en local, irreversible. Una revisión caduca al cabo de dos minutos. Si el resultado es incierto o parcial, comprueba la entrega con el proveedor antes de repetir. No se crea una copia en Enviados.

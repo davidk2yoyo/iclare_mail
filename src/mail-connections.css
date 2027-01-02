@@ -327,3 +327,75 @@
   color: var(--text);
   font-weight: 600;
 }
+.providerSign,
+.providerAccess {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.providerSign > p,
+.providerAccess p {
+  margin: 0;
+}
+.providerSign ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.providerSign li,
+.providerAccess p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.providerSign button,
+.providerAccess button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+}
+.providerSign details {
+  width: 100%;
+  color: var(--mid);
+}
+.providerSign summary {
+  cursor: pointer;
+}
+.providerSign li {
+  flex-wrap: nowrap;
+  align-items: start;
+}
+.providerSign li svg {
+  flex: none;
+  margin-top: 3px;
+}
+.providerSign form {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  max-width: 560px;
+  margin-top: 12px;
+}
+.providerSign form label {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  color: var(--text);
+}
+.providerSign code {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.providerAccess {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.providerAccess[data-state="out"] {
+  border-color: #d98a1f;
+}

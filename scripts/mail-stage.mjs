@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { ImapFlow } from "imapflow";
 import { chromium, webkit } from "playwright";
 import worker from "../site-build/server/index.js";
+import { checkpoints } from "../server/mail/cache.mjs";
 import { mailGateway } from "../server/mail/gateway.mjs";
 import { imapWork } from "../server/mail/readers.mjs";
 import { connectionPool } from "../server/mail/pool.mjs";
@@ -185,8 +186,14 @@ export const servers = {
 export const network = { delay: 0, down: false };
 /** Every message a journey would have sent. */
 export const sent = [];
+// The connection journey supplies all provider traffic and sign-in callbacks.
+// Neither an external browser nor a network provider is a fallback.
+export const provider = process.env.STAGE_CONNECT === "1" ? {} : undefined;
+const port = provider ? 43582 : 4198;
 const pool = connectionPool(3000);
 const socket = async (a, previous, op, size) => {
+  if (provider && a.provider && a.address === provider.reject)
+    throw Object.assign(Error("expired"), { authenticationFailed: true });
   if (op?.draft) {
     sent.push(op.draft);
     // A real server answers for each recipient.
@@ -203,7 +210,9 @@ const socket = async (a, previous, op, size) => {
         async () => {
           const client = new ImapFlow({
             host: "127.0.0.1",
-            port: servers[a.address].port,
+            port: servers[
+              provider && a.provider ? "ventas@example.test" : a.address
+            ].port,
             secure: false,
             doSTARTTLS: false,
             auth: { user: a.address, pass: "x" },
@@ -224,15 +233,19 @@ const { env, api, send: silent } = gateway();
 const send = model?.send ?? silent;
 export const app = mailGateway(
   { ICLARE_DESKTOP: "1", ICLARE_MAIL_COPY: "1" },
-  undefined,
+  provider ? (...args) => provider.send(...args) : undefined,
   socket,
-  undefined,
+  provider
+    ? checkpoints(":memory:", randomBytes(32).toString("base64"))
+    : undefined,
   model
     ? {
         ...automationAi(env, "native", send),
         guard: (allowed) => (env.allowed = allowed),
       }
     : undefined,
+  provider ? (url) => provider.open(url) : undefined,
+  port,
 );
 if (model) {
   const first = await (
@@ -255,7 +268,7 @@ if (model) {
   );
   assert.ok(r.ok, await r.text());
 }
-export const origin = "http://127.0.0.1:4198";
+export const origin = "http://127.0.0.1:" + port;
 /** The same request the window makes. */
 export async function ask(route, value) {
   const body = JSON.stringify(value);

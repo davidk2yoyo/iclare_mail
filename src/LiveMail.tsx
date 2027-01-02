@@ -2045,6 +2045,7 @@ function Mailbox({
               ) : view === "calendar" ? (
                 <AgendaSpace
                   tr={tr}
+                  accounts={available}
                   me={owner?.address}
                   goal={goal}
                   openMail={openSource}
@@ -2674,6 +2675,7 @@ function Mailbox({
         {dayOpen && (
           <AgendaSpace
             tr={tr}
+            accounts={available}
             me={owner?.address}
             panel
             full={calendarAt}
@@ -2695,6 +2697,7 @@ function Mailbox({
       {quick && (
         <AgendaSpace
           tr={tr}
+          accounts={available}
           me={owner?.address}
           quick
           goal={quick}

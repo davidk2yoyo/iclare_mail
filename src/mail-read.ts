@@ -80,6 +80,11 @@ export function reason(e: unknown, tr: Tr) {
         "Exceeds the local size limit.",
         "Supera el límite de tamaño local.",
       );
+    case "reauth":
+      return tr(
+        "Sign in again in Settings, Accounts.",
+        "Vuelve a entrar en Ajustes, Cuentas.",
+      );
     case "expired":
       return tr(
         "Session expired. Reconnect the account.",

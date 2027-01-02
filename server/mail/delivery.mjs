@@ -163,7 +163,8 @@ export function delivery() {
       try {
         const receipt = await socket(account, null, { draft: p.draft });
         return { accepted: receipt.accepted, rejected: receipt.rejected };
-      } catch {
+      } catch (error) {
+        if (error.message === "reauth") throw error;
         throw Error("uncertain");
       }
     },

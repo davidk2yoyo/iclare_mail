@@ -247,7 +247,7 @@ export async function imapWork(client, previous, operation, size = 20) {
   return await imapWindow(client, previous, size);
 }
 export async function readSocket(
-  { kind, address, host, password, port, login = address, manual },
+  { kind, address, host, password, accessToken, port, login = address, manual },
   previous,
   operation,
   size = 20,
@@ -261,7 +261,9 @@ export async function readSocket(
     greetingTimeout: 10000,
     socketTimeout: 15000,
     logger: false,
-    auth: { user: login, pass: password },
+    auth: accessToken
+      ? { user: login, accessToken, ...(kind === "smtp" && { type: "OAuth2" }) }
+      : { user: login, pass: password },
     secure: true,
     tls: { ...tls, servername: host },
   };
@@ -295,7 +297,7 @@ export async function readSocket(
     }
     // Credentials are part of the key, so a changed password signs in again.
     const key = createHash("sha256")
-      .update(JSON.stringify([host, port, login, password]))
+      .update(JSON.stringify([host, port, login, password, accessToken]))
       .digest("hex");
     return pool.use(key, connect, work);
   }

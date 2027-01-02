@@ -1,12 +1,12 @@
 {
-  "version": "0.49.0",
-  "run": 53192120006,
-  "commit": "c6721b8a517f7f016aaf611df54768897bc12e02",
+  "version": "0.50.0",
+  "run": 53192612724,
+  "commit": "2d7a5388b226012ec99f8f929ca8d1d5823cbd61",
   "platforms": [
     "windows",
     "linux",
     "mac"
   ],
-  "es": "Tus automatizaciones ya usan el calendario: empiezan antes o después de una reunión o cuando algo va a vencer, apuntan fechas desde un correo y proponen horas libres en una respuesta. También puedes invitar a personas a un evento y pedir a Clara que te prepare una reunión.",
-  "en": "Your automations now use the calendar: they start before or after a meeting or when something is due, save dates from a mail and offer free times in a reply. You can also invite people to an event and ask Clara to prepare a meeting."
+  "es": "Preparada para entrar con Google y Microsoft desde tu navegador y usar sus calendarios para leer y escribir. Para activarlo hay que registrar la aplicación en cada servicio; mientras tanto sigue funcionando la contraseña de aplicación. Esta parte se ha probado con servicios simulados y falta probarla con cuentas reales.",
+  "en": "Ready to sign in with Google and Microsoft from your browser and to read and write their calendars. It needs the app to be registered in each service; until then the app password keeps working. This part was tested with simulated services and still has to be tested with real accounts."
 }

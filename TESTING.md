@@ -48,6 +48,10 @@ Run `CHROME=/usr/bin/chromium node scripts/reader-review.mjs` after the desktop 
 
 After `npm run build:desktop`, run `CHROME=/usr/bin/chromium node scripts/desktop-eml.mjs`. The test holds back the inbox response while switching between two local IMAP accounts, checks for cross-account rows and verifies that the attached message loads only on request. It also checks collapsed Vercel metadata, inert HTML, text fallback and responsive layout. Run `node --test tests/eml.mjs` for MIME and malformed input cases.
 
+## Desktop 0.50.0
+
+`scripts/connect-ui.mjs` signs in against fictional Google and Microsoft services on its own port, never with a real account. It saves and removes an invented registration, adds a calendar, signs in again, and creates, changes and removes events with a guest. `tests/cloud-agenda.mjs` covers the copy of connected calendars. Real accounts remain untested until the app is registered.
+
 ## Desktop 0.49.0
 
 `tests/calendar-flows.mjs` runs automations that start from a fictional calendar and write in it: one run for each occurrence, missed meetings, dates that cannot be found, free times in a reply, guests checked again before sending, and undo. `scripts/calendar-ui.mjs` also invites a person from the form and checks the exact approval.
