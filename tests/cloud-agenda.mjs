@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkpoints } from "../server/mail/cache.mjs";
+import { mailPair } from "../server/mail/oauth.mjs";
+import { mailGateway } from "../server/mail/gateway.mjs";
+import { identity, checkpoints } from "../server/mail/cache.mjs";
 import { calendarService } from "../server/mail/calendar.mjs";
 import { cloudAgenda } from "../server/mail/cloud-agenda.mjs";
 import { DAY, here } from "../src/moments.ts";
@@ -325,4 +327,163 @@ test("a late refresh cannot overwrite a successful edit; only the selected occur
   wait.resolve(before);
   await loading;
   assert.equal((await list()).entries[0].title, "Fresh");
+});
+
+for (const kind of ["gmail", "microsoft", undefined])
+  test(
+    "desktop routes with " +
+      (kind ?? "no registration") +
+      " use calendar consent and keep the last view after 401",
+    async (t) => {
+      const google = kind === "gmail";
+      const config = {
+        ICLARE_DESKTOP: "1",
+        ...(kind &&
+          (google
+            ? { ICLARE_GOOGLE_ID: "fiction", ICLARE_GOOGLE_SECRET: "fiction" }
+            : { ICLARE_MICROSOFT_ID: "fiction" })),
+      };
+      const store = checkpoints(
+        ":memory:",
+        Buffer.alloc(32, 8).toString("base64"),
+      );
+      let id;
+      if (kind) {
+        const [a] = mailPair({
+          address,
+          desktop: true,
+          calendar: true,
+          kind,
+          remember: true,
+          token: "hidden-access",
+          renewAt: Date.now() + 3600000,
+          refresh: "hidden-rotation",
+        });
+        id = identity(a);
+        store.remember(id, a);
+      }
+      const calls = [];
+      let rejected = false;
+      const send = async (url, init) => {
+        calls.push(url);
+        if (init.body instanceof URLSearchParams)
+          return Response.json({
+            access_token: "hidden-access",
+            expires_in: 3600,
+          });
+        if (rejected) return new Response(null, { status: 401 });
+        if (url.includes("/calendarList") || url.includes("/me/calendars?"))
+          return Response.json(
+            google
+              ? {
+                  items: [
+                    { id: "primary", accessRole: "owner", summary: "Demo" },
+                  ],
+                }
+              : { value: [{ id: "primary", canEdit: true, name: "Demo" }] },
+          );
+        const row = {
+          id: "remoteKey",
+          summary: "Demo",
+          subject: "Demo",
+          etag: "first",
+          start: { dateTime: new Date(start).toISOString() },
+          end: { dateTime: new Date(start + 3600000).toISOString() },
+        };
+        return Response.json(google ? { items: [row] } : { value: [row] });
+      };
+      const gate = mailGateway(
+        config,
+        send,
+        async () => {
+          throw Error("No socket");
+        },
+        store,
+      );
+      t.after(() => gate.close());
+      const request = async (op) => {
+        const origin = "http://127.0.0.1:4198";
+        const body = op
+          ? JSON.stringify({ op, from: start - DAY, to: start + DAY })
+          : undefined;
+        const response = await gate.request(
+          new Request(origin + "/api/mail/" + (op ? "calendar" : "status"), {
+            method: op ? "POST" : "GET",
+            body,
+            headers: {
+              origin,
+              "x-iclare": "1",
+              "x-iclare-approve": "once",
+              "content-type": "application/json",
+              "content-length": String(body?.length ?? 0),
+            },
+          }),
+        );
+        const data = await response.json();
+        assert.doesNotMatch(
+          JSON.stringify(data),
+          /hidden-access|hidden-rotation|remoteKey/,
+        );
+        assert.equal(response.status, 200);
+        return data;
+      };
+      const status = await request();
+      assert.deepEqual(status.oauth, kind ? [kind] : []);
+      await request("refresh");
+      const first = await request("list");
+      if (!kind) {
+        assert.equal(first.calendars.length, 1);
+        assert.equal(calls.length, 0);
+        return;
+      }
+      assert.equal(status.accounts[0].calendar, true);
+      const calendar = first.calendars.at(-1);
+      assert.equal(calendar.account, id);
+      assert.equal(calendar.from, status.accounts[0].provider);
+      assert.equal(first.entries[0].calendar, calendar.id);
+      rejected = true;
+      await request("refresh");
+      const second = await request("list");
+      assert.equal(second.calendars.at(-1).error, "reauth");
+      assert.deepEqual(second.entries, first.entries);
+    },
+  );
+
+test("stale data is pruned on disk even if consent expired before the app reopened", async (t) => {
+  const { account, store, refresh, reopen } = setup(t);
+  await refresh();
+  const rows = store.feature("cloud-agenda", "box");
+  rows[0].events.push({
+    ...event,
+    key: "old",
+    id: "old",
+    time: time(start - 47 * DAY),
+  });
+  store.writeFeature("cloud-agenda", "box", rows);
+  account.reauth = true;
+  const next = reopen();
+  assert.equal((await next.list()).calendars.at(-1).error, "reauth");
+  assert.equal(store.feature("cloud-agenda", "box")[0].events.length, 1);
+});
+test("free time skips a busy cloud occurrence even with its calendar hidden", async (t) => {
+  const { mock, run, list, refresh } = setup(t);
+  const day = new Date();
+  day.setDate(day.getDate() + 2);
+  day.setHours(10, 0, 0, 0);
+  const from = day.getTime();
+  mock.rows = [{ ...event, time: time(from) }];
+  await refresh();
+  await run("calendar", {
+    calendar: (await list()).calendars.at(-1).id,
+    shown: false,
+  });
+  const { free } = await run("free", {
+    from,
+    to: from + 7200000,
+    minutes: 30,
+    start: 600,
+    end: 720,
+    days: [day.getDay()],
+  });
+  assert.equal(free[0].start, from + 3600000);
 });

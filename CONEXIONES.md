@@ -81,6 +81,14 @@ Con una cuenta de prueba confirma que aparecen recepción IMAP y salida SMTP una
 
 El servicio solicita una decisión sobre avisos antes de escribir en un calendario. Microsoft puede [avisar a los asistentes al eliminar una reunión](https://learn.microsoft.com/en-us/graph/api/event-delete?view=graph-rest-1.0). Se bloquea esa operación sin permiso para avisar. En Google, [omitir los avisos](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert) puede impedir que los invitados externos reciban los cambios.
 
+### Copia local del calendario conectado
+
+Tras autorizar el calendario, el escritorio guarda en el equipo una copia cifrada de los 45 días anteriores y los 120 siguientes. Se actualiza cada cinco minutos y después de cada cambio. Por cuenta se conservan hasta 40 calendarios y 4000 eventos, con un máximo de 8 MB de datos de eventos. Si se alcanza el límite, la disponibilidad puede quedar incompleta. Al quitar la cuenta de lectura se retira su copia.
+
+Sin conexión o con el acceso caducado se puede consultar la última copia. Los cambios requieren conexión. Ocultar un calendario lo quita de la vista y conserva sus avisos y horas ocupadas. Las series se editan por ocurrencia. Deshacer está disponible para cambios personales sencillos sin invitados, mientras la versión siga siendo la misma. Al deshacer una eliminación se crea un evento nuevo con los datos de la cita.
+
+Los recordatorios y vencimientos personales guardan su tipo y estado de finalización mediante [propiedades privadas de Google](https://developers.google.com/workspace/calendar/api/guides/extended-properties) o [propiedades extendidas de Microsoft Graph](https://learn.microsoft.com/en-us/graph/api/singlevaluelegacyextendedproperty-get?view=graph-rest-1.0). Esas propiedades no incluyen el correo de origen.
+
 ## Escritorio
 
 ### Windows 10 y 11 de 64 bits (x64)

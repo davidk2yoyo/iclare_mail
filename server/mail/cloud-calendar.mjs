@@ -473,6 +473,7 @@ export function cloudCalendars({ send = fetch, token }) {
       "changed",
     );
     check(old.type !== "seriesMaster" && !old.recurrence, "fixed");
+    if (notify && !answer) check(!old.attendeesOmitted, "changed");
     // Exchange sends meeting updates and cancellations on its own.
     if (
       !answer &&
