@@ -18,7 +18,7 @@ jobs:
       matrix:
         os: [ubuntu-22.04, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
-    # GitHub drops a system that waits about 20 minutes for a machine, often a Mac. Push again.
+    # GitHub cancels a system that waits too long for a machine. Push again.
     timeout-minutes: 40
     defaults:
       run:
