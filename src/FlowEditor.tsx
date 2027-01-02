@@ -498,6 +498,7 @@ function Panel({
   useEffect(() => {
     root.current?.scrollIntoView({ block: "nearest" });
   }, []);
+  const [customBefore, setCustomBefore] = useState(false);
   const head = (title: string) => (
     <div className="flowPanelHead">
       <b>{title}</b>
@@ -581,43 +582,61 @@ function Panel({
               </button>
             ))}
           </div>
-          {w.on === "before" && (
-            <>
-              <div
-                className="flowChips"
-                role="group"
-                aria-label={t("How early", "Con cuánta antelación")}
-              >
-                {(
-                  [
-                    [15, "15 min"],
-                    [60, t("1 hour", "1 hora")],
-                    [1440, t("1 day", "1 día")],
-                    [4320, t("3 days", "3 días")],
-                  ] as const
-                ).map(([mins, label]) => (
-                  <button
-                    key={mins}
-                    type="button"
-                    aria-pressed={(w.minutes ?? 60) === mins}
-                    onClick={() =>
-                      set({ ...plan, when: { ...w, minutes: mins } })
-                    }
+          {w.on === "before" &&
+            (() => {
+              const presets = [
+                [15, "15 min"],
+                [60, t("1 hour", "1 hora")],
+                [1440, t("1 day", "1 día")],
+                [4320, t("3 days", "3 días")],
+              ] as const;
+              const cur = w.minutes ?? 60;
+              const isCustom =
+                customBefore || !presets.some(([mins]) => mins === cur);
+              return (
+                <>
+                  <div
+                    className="flowChips"
+                    role="group"
+                    aria-label={t("How early", "Con cuánta antelación")}
                   >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <Stepper
-                label={t("Minutes before the event", "Minutos antes del evento")}
-                value={w.minutes ?? 60}
-                min={0}
-                max={40320}
-                set={(n) => set({ ...plan, when: { ...w, minutes: n } })}
-                t={t}
-              />
-            </>
-          )}
+                    {presets.map(([mins, label]) => (
+                      <button
+                        key={mins}
+                        type="button"
+                        aria-pressed={!isCustom && cur === mins}
+                        onClick={() => {
+                          setCustomBefore(false);
+                          set({ ...plan, when: { ...w, minutes: mins } });
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      aria-pressed={isCustom}
+                      onClick={() => setCustomBefore(true)}
+                    >
+                      {t("Other", "Otro")}
+                    </button>
+                  </div>
+                  {isCustom && (
+                    <Stepper
+                      label={t(
+                        "Minutes before the event",
+                        "Minutos antes del evento",
+                      )}
+                      value={cur}
+                      min={0}
+                      max={40320}
+                      set={(n) => set({ ...plan, when: { ...w, minutes: n } })}
+                      t={t}
+                    />
+                  )}
+                </>
+              );
+            })()}
           {w.on === "due" && (
             <Stepper
               label={t(
