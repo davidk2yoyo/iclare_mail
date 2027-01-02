@@ -470,6 +470,7 @@ export function MailConnections({
         const {
           desktop,
           oauth,
+          oauthOwn,
           hosts,
           accounts,
           persistent,
@@ -479,6 +480,7 @@ export function MailConnections({
         set({
           desktop,
           oauth,
+          oauthOwn,
           hosts,
           accounts,
           persistent,
@@ -766,9 +768,13 @@ export function MailConnections({
                         "Incoming mail and optional sending",
                         "Recepción y envío opcional",
                       )
-                    : tr("Read-only inbox", "Bandeja de solo lectura")}
+                    : native
+                      ? kind === "gmail"
+                        ? "Google"
+                        : "Microsoft"
+                      : tr("Read-only inbox", "Bandeja de solo lectura")}
             </strong>
-            {!(native && account && !web && !smtp) && (
+            {!(native && ((account && !web && !smtp) || (!account && web))) && (
               <p>
                 {web && (account ? account.full : full)
                   ? tr(
@@ -886,7 +892,7 @@ export function MailConnections({
                   tr(" · Encrypted cache · 24 h", " · Caché cifrada · 24 h")}
               </p>
             )}
-            {native && account.provider && state && (
+            {native && account.kind === "imap" && account.provider && state && (
               <ProviderAccess
                 key={"access" + account.id}
                 tr={tr}
@@ -992,7 +998,7 @@ export function MailConnections({
                     )}
                   </button>
                 )}
-              {native && !web && account.host && (
+              {native && !web && !account.provider && account.host && (
                 <button
                   disabled={busy}
                   className="outline"
