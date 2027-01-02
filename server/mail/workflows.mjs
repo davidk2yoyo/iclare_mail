@@ -59,6 +59,27 @@ function formatSlot(start, end, es, zone = here()) {
     ")"
   );
 }
+/** A whole day, without moving it to another zone. */
+const formatDay = (ymd, es) =>
+  new Date(ymd + "T12:00:00Z").toLocaleDateString(es ? "es" : "en", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+/** «3 días antes» reads better than «4320 min». */
+function ahead(minutes, es) {
+  if (!minutes) return es ? "aviso en el momento" : "alert at the time";
+  const [n, one, many] =
+    minutes % 1440 === 0
+      ? [minutes / 1440, es ? "día" : "day", es ? "días" : "days"]
+      : minutes % 60 === 0
+        ? [minutes / 60, es ? "hora" : "hour", es ? "horas" : "hours"]
+        : [minutes, es ? "minuto" : "minute", es ? "minutos" : "minutes"];
+  const span = n + " " + (n === 1 ? one : many);
+  return es ? "aviso " + span + " antes" : "alert " + span + " before";
+}
 const fingerprint = (value) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
@@ -512,13 +533,14 @@ export function workflows(
       }
       mark.at = startOf(time);
       const when = time.allDay
-        ? time.from
+        ? formatDay(time.from, p.es)
         : formatSlot(time.start, time.end, p.es, time.zone);
       changes.push({
         id: step.id,
         do: step.do,
         subject: draft.title,
-        text: when + (minutes === undefined ? "" : " · " + minutes + " min"),
+        text:
+          when + (minutes === undefined ? "" : " · " + ahead(minutes, p.es)),
         draft,
       });
     }
