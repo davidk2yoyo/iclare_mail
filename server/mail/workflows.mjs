@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-import { randomUUID } from "node:crypto";
+import { findDate, cleanSubject } from "../../src/date-hints.ts";
+import { readDraft, isAddress } from "../../src/event-draft.ts";
+import {
+  startOf,
+  endOf,
+  here,
+  momentOf,
+  readDay,
+  wallOf,
+} from "../../src/moments.ts";
+import { createHash, randomUUID } from "node:crypto";
 import {
   category,
   choose,
@@ -13,6 +23,8 @@ import {
   blocks,
   checked,
   checkedBlock,
+  calendarStart,
+  dated,
   isAct,
   isChoice,
   isFork,
@@ -27,6 +39,29 @@ import {
 import { decodeId, encodeId, ToolError } from "./tools.mjs";
 import { recent, unanswerable } from "./outbound.mjs";
 const day = 86400000;
+
+function formatSlot(start, end, es, zone = here()) {
+  const locale = es ? "es" : "en";
+  const clock = { hour: "2-digit", minute: "2-digit", timeZone: zone };
+  const at = new Date(start).toLocaleString(locale, {
+    ...clock,
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    weekday: "short",
+  });
+  return (
+    at +
+    " – " +
+    new Date(end).toLocaleTimeString(locale, clock) +
+    " (" +
+    zone +
+    ")"
+  );
+}
+const fingerprint = (value) =>
+  createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
 function check(x) {
   if (!x) throw Error("invalid");
 }
@@ -56,9 +91,17 @@ const onArrival = (p) => p.when.on === "arrival";
 /** A name for the same change on screen and here. */
 const shape = (x) =>
   JSON.stringify(
-    ["do", "to", "text", "note", "subject", "url", "brief"].map(
-      (k) => x?.[k] ?? "",
-    ),
+    [
+      "do",
+      "to",
+      "text",
+      "note",
+      "subject",
+      "url",
+      "brief",
+      "slots",
+      "duration",
+    ].map((k) => x?.[k] ?? ""),
   );
 /**
  * What leaves without asking was approved word by word: the same list, in the
@@ -378,6 +421,104 @@ export function workflows(
     const must = async (reply) => {
       if (!digest && !(await consult(reply))) throw new AiError("model");
     };
+
+    const calendar = box?.calendar;
+    let waiting,
+      review = false;
+    const offered = new Map();
+    async function withSlots(value, step) {
+      if (!step.slots) return value;
+      const minutes = step.duration ?? 30;
+      if (!offered.has(minutes)) {
+        const from = Date.now();
+        const { free } = await calendar.run({
+          op: "free",
+          from,
+          to: from + 14 * day,
+          minutes,
+          max: 12,
+        });
+        offered.set(minutes, free);
+      }
+      const options = offered.get(minutes).slice(0, step.slots);
+      if (options.length !== step.slots) {
+        waiting = "slots";
+        return;
+      }
+      const times = options
+        .map(({ start, end }) => "• " + formatSlot(start, end, p.es))
+        .join("\n");
+      const placeholder = /\{\{(?:huecos|slots)\}\}/gi;
+      return placeholder.test(value)
+        ? value.replace(placeholder, () => times)
+        : [value, times].filter(Boolean).join("\n\n");
+    }
+    async function dateAction(step, mark) {
+      await open();
+      const now = Date.now();
+      const hint = findDate(row.subject, text, { now: row.date ?? now });
+      let time;
+      if (hint && !hint.unsure) time = hint.time;
+      else if (step.do === "alarm" && p.when.on === "delay" && row.date) {
+        // The explicit wait is itself a date, even for a message with none.
+        const zone = here(),
+          wall = wallOf(row.date, zone);
+        const start = momentOf({ ...wall, day: wall.day + p.when.days }, zone);
+        time = { allDay: false, start, end: start, zone };
+      } else {
+        if (!digest && p.ai) await consult();
+        const due = digest?.due;
+        if (
+          typeof due === "string" &&
+          readDay(due) !== undefined &&
+          readDay(due) >= wallOf(now, here()).day
+        ) {
+          time = { allDay: true, from: due, to: due };
+          // A date suggested by a model always needs a person to verify it.
+          review = true;
+        }
+      }
+      if (!time) {
+        waiting = "date";
+        mark.none = true;
+        return;
+      }
+      const minutes =
+        step.minutes ??
+        (step.days === undefined ? undefined : step.days * 1440);
+      const draft = readDraft({
+        title: hint?.title || cleanSubject(row.subject) || row.subject,
+        kind: { event: "event", alarm: "reminder", deadline: "due" }[step.do],
+        calendar: "mine",
+        time,
+        alerts: minutes === undefined ? [] : [minutes],
+        source: {
+          account: id,
+          folder: "INBOX",
+          epoch: snap.epoch,
+          message: row.id,
+          subject: row.subject,
+          sender: row.sender || row.from,
+        },
+      });
+      if (!draft?.source) {
+        waiting = "date";
+        mark.none = true;
+        return;
+      }
+      mark.at = startOf(time);
+      const when = time.allDay
+        ? time.from
+        : formatSlot(time.start, time.end, p.es, time.zone);
+      changes.push({
+        id: step.id,
+        do: step.do,
+        subject: draft.title,
+        text: when + (minutes === undefined ? "" : " · " + minutes + " min"),
+        draft,
+      });
+    }
+
     const trail = [],
       changes = [],
       labels = [],
@@ -418,13 +559,20 @@ export function workflows(
         }
         const mark = { id: step.id, do: step.do };
         if (step.to) mark.to = step.to;
+        if (dated(step.do)) {
+          await dateAction(step, mark);
+          trail.push(mark);
+          continue;
+        }
         if (leaves(step.do)) {
           const why = step.do === "send" && unanswerable(row, own());
           if (why) Object.assign(mark, { none: true, why });
           else {
             await open();
             if (step.brief && !digest) await consult();
-            changes.push({ ...step, ...(result ? { result } : {}) });
+            const { slots, duration, ...change } = step;
+            if (slots) change.text = await withSlots(step.text, step);
+            changes.push({ ...change, ...(result ? { result } : {}) });
           }
           trail.push(mark);
           continue;
@@ -452,6 +600,13 @@ export function workflows(
                   : "Thank you for your email. I’ll review it and get back to you.",
                 p.es,
               );
+          if (step.slots)
+            draft = await withSlots(
+              !digest && step.note?.match(/\{\{(?:huecos|slots)\}\}/i)
+                ? step.note
+                : draft,
+              step,
+            );
           if (!draft) mark.none = true;
         } else if (step.do === "remind") reminders.push([step, mark]);
         else if (step.do === "label") labels.push(step.to);
@@ -508,10 +663,11 @@ export function workflows(
         : {}),
       ...(labels.length ? { labels } : {}),
       ...(trail.some((x) => x.do) ? {} : { idle: true }),
-      changes: [
-        ...changes.filter((x) => !places(x)),
-        ...changes.filter(places),
-      ],
+      ...(waiting ? { reason: waiting } : {}),
+      ...(review ? { review: true } : {}),
+      changes: waiting
+        ? []
+        : [...changes.filter((x) => !places(x)), ...changes.filter(places)],
     };
   }
   async function execute(id, a, snap, key) {
@@ -586,11 +742,15 @@ export function workflows(
           ? { status: "paused" }
           : {
               ...info,
-              status: info.changes?.length || info.draft ? "pending" : "done",
+              status:
+                info.reason || info.changes?.length || info.draft
+                  ? "pending"
+                  : "done",
             },
       );
       save(id, next);
-      if (p.auto && event.status === "pending") await settle(id, a, key);
+      if (p.auto && !event.review && event.status === "pending")
+        await settle(id, a, key);
     } catch (error) {
       if (accounts.get(id) === a) {
         const next = get(id),
@@ -688,6 +848,30 @@ export function workflows(
         change = e?.changes?.[0];
       if (!change || stopped(s, e) || e.status !== "pending") return;
       const place = ["move", "archive"].includes(change.do);
+
+      if (dated(change.do)) {
+        e.status = "uncertain";
+        save(id, s);
+        const result = await box.calendar.run(
+          { op: "save", draft: change.draft, notify: false },
+          "workflow",
+        );
+        if (accounts.get(id) !== a) return;
+        const state = get(id),
+          item = state.events.find((v) => v.key === key);
+        if (item?.status !== "uncertain") return;
+        const created = box.calendar.find(result.id);
+        check(created?.source?.account === id);
+        (item.calendarUndo ??= []).push({
+          id: result.id,
+          stamp: fingerprint(created),
+        });
+        item.changes.shift();
+        item.status = item.changes.length || item.draft ? "pending" : "done";
+        save(id, state);
+        continue;
+      }
+
       if (leaves(change.do)) {
         if (!(await dispatch(id, a, key, approved))) return;
         continue;
@@ -847,7 +1031,7 @@ export function workflows(
       },
     ];
     for (const p of jobs) {
-      if (p.paused) continue;
+      if (p.paused || calendarStart(p.when)) continue;
       if (onArrival(p) && p.id !== "auto") {
         if (!starts.has(p.id)) continue;
         const start = starts.get(p.id);
@@ -1120,10 +1304,38 @@ export function workflows(
       check(e);
       if (op === "approve" || op === "retry")
         check(!s.jobs.some((j) => j.id === e.job && j.paused));
-      if (op === "retry") {
+      if (op === "undo") {
+        check(
+          b.confirm === true &&
+            e.calendarUndo?.length &&
+            !running.has(id + "|" + e.key),
+        );
+        // A calendar-wide undo snapshot could discard later, unrelated edits.
+        // Remove only unchanged records created by this exact run.
+        for (const saved of e.calendarUndo) {
+          const current = box.calendar.find(saved.id);
+          check(
+            current?.source?.account === id &&
+              current.by === "workflow" &&
+              fingerprint(current) === saved.stamp,
+          );
+        }
+        const removed = e.calendarUndo.map(({ id }) =>
+          box.calendar.run({ op: "remove", id, notify: false }, "workflow"),
+        );
+        await Promise.all(removed);
+        const now = get(id),
+          item = now.events.find((v) => v.key === e.key);
+        if (item && accounts.get(id) === a) {
+          delete item.calendarUndo;
+          save(id, now);
+        }
+      } else if (op === "retry") {
         check(
           !s.paused &&
-            ["failed", "interrupted", "paused"].includes(e.status) &&
+            (["failed", "interrupted", "paused"].includes(e.status) ||
+              (e.status === "pending" &&
+                ["date", "slots"].includes(e.reason))) &&
             e.epoch === snap?.epoch &&
             (box?.page || snap.rows.some((row) => row.id === e.message)),
         );

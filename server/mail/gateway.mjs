@@ -176,6 +176,9 @@ export function mailGateway(
     writeAction,
     ai,
     {
+      get calendar() {
+        return calendar;
+      },
       page: (a, epoch, after, through) =>
         socket(a, null, { arrivals: true, epoch, after, through }),
       restored: (id, epoch, uid) => filters.isRestored(id, epoch, uid),
