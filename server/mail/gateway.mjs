@@ -26,6 +26,7 @@ import { delivery, mailbox } from "./delivery.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { checkpoints, identity } from "./cache.mjs";
+import { cloudCalendars } from "./cloud-calendar.mjs";
 import { oauth, mailPair, cloudAccess } from "./oauth.mjs";
 import { closeConnections, readSocket, readWeb } from "./readers.mjs";
 const headers = {
@@ -1252,6 +1253,19 @@ export function mailGateway(
   return {
     poll,
     copy,
+    cloud: cloudCalendars({
+      send,
+      token: async (account, force) => {
+        const live = accounts.get(account.id);
+        if (
+          !live?.calendar ||
+          live.provider !== account.provider ||
+          live.kind !== "imap"
+        )
+          throw Error("scope");
+        return access.ensure(live, true, force);
+      },
+    }),
     async requestAi(req) {
       const id = req.headers.get("x-iclare-mailbox");
       if (id === null) return ai.request(req);

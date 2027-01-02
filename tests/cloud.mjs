@@ -112,3 +112,119 @@ test("expiry, simultaneous connections, rotation, Graph audience and revoked gra
   assert.ok(pair.every((a) => a.reauth));
   await assert.rejects(ensure(imap), /expired/);
 });
+
+import { cloudCalendars } from "../server/mail/cloud-calendar.mjs";
+function calendarMock(provider, handle) {
+  const account = { id: "box", provider, address, calendar: true };
+  const requests = [];
+  const service = cloudCalendars({
+    token: async (a, force) => {
+      assert.equal(a.id, "box");
+      return force ? "new" : "old";
+    },
+    send: async (url, init) => {
+      const call = {
+        url: new URL(url),
+        method: init.method,
+        headers: init.headers,
+        body: init.body && JSON.parse(init.body),
+      };
+      requests.push(call);
+      return handle(call, requests.length);
+    },
+  });
+  return { service, requests, account };
+}
+const rawGoogle = {
+  id: "instance",
+  recurringEventId: "series",
+  summary: "Demo",
+  start: { date: "2027-03-27" },
+  end: { date: "2027-03-29" },
+  attendees: [{ email: address, self: true, responseStatus: "needsAction" }],
+};
+const rawGraph = {
+  id: "instance",
+  seriesMasterId: "series",
+  subject: "Demo",
+  type: "occurrence",
+  start: { dateTime: "2027-03-27T03:30:00.0000000", timeZone: "UTC" },
+  end: { dateTime: "2027-03-27T04:30:00", timeZone: "UTC" },
+  responseStatus: { response: "tentativelyAccepted" },
+};
+for (const provider of ["google", "microsoft"])
+  test(
+    provider + " lists and expands occurrences with a bounded window",
+    async () => {
+      const google = provider === "google";
+      const { service, account, requests } = calendarMock(
+        provider,
+        (call, n) => {
+          if (n === 1) return new Response(null, { status: 401 });
+          if (n === 2)
+            return Response.json(
+              google
+                ? {
+                    items: [
+                      {
+                        id: "a+b@example.test",
+                        summary: "Demo",
+                        accessRole: "owner",
+                      },
+                    ],
+                  }
+                : {
+                    value: [
+                      { id: "a+b@example.test", name: "Demo", canEdit: true },
+                    ],
+                  },
+            );
+          return Response.json(
+            google ? { items: [rawGoogle] } : { value: [rawGraph] },
+          );
+        },
+      );
+      const [calendar] = await service.list(account);
+      assert.equal(requests[1].headers.Authorization, "Bearer new");
+      assert.equal(calendar.readOnly, false);
+      const [entry] = await service.events(
+        account,
+        calendar,
+        Date.UTC(2027, 2, 25),
+        Date.UTC(2027, 3, 1),
+      );
+      assert.equal(entry.id, "series");
+      assert.equal(entry.key, "instance");
+      assert.ok(entry.fixed);
+      assert.equal(entry.answer, google ? "waiting" : "maybe");
+      const url = requests[2].url;
+      assert.match(url.pathname, /a%2Bb%40example.test/);
+      if (google) {
+        assert.equal(url.searchParams.get("singleEvents"), "true");
+        assert.equal(entry.time.to, "2027-03-28");
+      } else {
+        assert.match(url.pathname, /calendarView$/);
+        assert.equal(entry.time.start, Date.UTC(2027, 2, 27, 3, 30));
+      }
+      await assert.rejects(
+        service.events(account, { ...calendar, account: "other" }, 0, 1000),
+        /scope/,
+      );
+    },
+  );
+test("Graph pagination cannot send a grant elsewhere and throttling is bounded", async () => {
+  const { service, account, requests } = calendarMock("microsoft", () =>
+    Response.json({
+      value: [],
+      "@odata.nextLink": "https://example.test/elsewhere",
+    }),
+  );
+  await assert.rejects(service.list(account), /provider/);
+  assert.equal(requests.length, 1);
+  const fail = calendarMock(
+    "google",
+    () => new Response(null, { status: 429 }),
+  );
+  await assert.rejects(fail.service.list(fail.account), /limited/);
+  assert.equal(fail.requests.length, 3);
+});
