@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-import { randomUUID } from "node:crypto";
+import { findDate, cleanSubject } from "../../src/date-hints.ts";
+import { readDraft, isAddress } from "../../src/event-draft.ts";
+import {
+  startOf,
+  endOf,
+  here,
+  momentOf,
+  readDay,
+  wallOf,
+} from "../../src/moments.ts";
+import { createHash, randomUUID } from "node:crypto";
 import {
   category,
   choose,
@@ -13,6 +23,8 @@ import {
   blocks,
   checked,
   checkedBlock,
+  calendarStart,
+  dated,
   isAct,
   isChoice,
   isFork,
@@ -27,6 +39,29 @@ import {
 import { decodeId, encodeId, ToolError } from "./tools.mjs";
 import { recent, unanswerable } from "./outbound.mjs";
 const day = 86400000;
+
+function formatSlot(start, end, es, zone = here()) {
+  const locale = es ? "es" : "en";
+  const clock = { hour: "2-digit", minute: "2-digit", timeZone: zone };
+  const at = new Date(start).toLocaleString(locale, {
+    ...clock,
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    weekday: "short",
+  });
+  return (
+    at +
+    " – " +
+    new Date(end).toLocaleTimeString(locale, clock) +
+    " (" +
+    zone +
+    ")"
+  );
+}
+const fingerprint = (value) =>
+  createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
 function check(x) {
   if (!x) throw Error("invalid");
 }
@@ -56,9 +91,17 @@ const onArrival = (p) => p.when.on === "arrival";
 /** A name for the same change on screen and here. */
 const shape = (x) =>
   JSON.stringify(
-    ["do", "to", "text", "note", "subject", "url", "brief"].map(
-      (k) => x?.[k] ?? "",
-    ),
+    [
+      "do",
+      "to",
+      "text",
+      "note",
+      "subject",
+      "url",
+      "brief",
+      "slots",
+      "duration",
+    ].map((k) => x?.[k] ?? ""),
   );
 /**
  * What leaves without asking was approved word by word: the same list, in the
@@ -277,6 +320,10 @@ export function workflows(
       shelves = [];
     async function open() {
       if (body) return;
+      if (row.guests) {
+        body = { runs: [] };
+        return;
+      }
       body = await socket(a, null, op);
       file = body.files?.find((f) => /\.pdf$/i.test(f.name));
       text += "\n" + body.runs.map((r) => r.text).join("");
@@ -378,6 +425,104 @@ export function workflows(
     const must = async (reply) => {
       if (!digest && !(await consult(reply))) throw new AiError("model");
     };
+
+    const calendar = box?.calendar;
+    let waiting,
+      review = false;
+    const offered = new Map();
+    async function withSlots(value, step) {
+      if (!step.slots) return value;
+      const minutes = step.duration ?? 30;
+      if (!offered.has(minutes)) {
+        const from = Date.now();
+        const { free } = await calendar.run({
+          op: "free",
+          from,
+          to: from + 14 * day,
+          minutes,
+          max: 12,
+        });
+        offered.set(minutes, free);
+      }
+      const options = offered.get(minutes).slice(0, step.slots);
+      if (options.length !== step.slots) {
+        waiting = "slots";
+        return;
+      }
+      const times = options
+        .map(({ start, end }) => "• " + formatSlot(start, end, p.es))
+        .join("\n");
+      const placeholder = /\{\{(?:huecos|slots)\}\}/gi;
+      return placeholder.test(value)
+        ? value.replace(placeholder, () => times)
+        : [value, times].filter(Boolean).join("\n\n");
+    }
+    async function dateAction(step, mark) {
+      await open();
+      const now = Date.now();
+      const hint = findDate(row.subject, text, { now: row.date ?? now });
+      let time;
+      if (hint && !hint.unsure) time = hint.time;
+      else if (step.do === "alarm" && p.when.on === "delay" && row.date) {
+        // The explicit wait is itself a date, even for a message with none.
+        const zone = here(),
+          wall = wallOf(row.date, zone);
+        const start = momentOf({ ...wall, day: wall.day + p.when.days }, zone);
+        time = { allDay: false, start, end: start, zone };
+      } else {
+        if (!digest && p.ai) await consult();
+        const due = digest?.due;
+        if (
+          typeof due === "string" &&
+          readDay(due) !== undefined &&
+          readDay(due) >= wallOf(now, here()).day
+        ) {
+          time = { allDay: true, from: due, to: due };
+          // A date suggested by a model always needs a person to verify it.
+          review = true;
+        }
+      }
+      if (!time) {
+        waiting = "date";
+        mark.none = true;
+        return;
+      }
+      const minutes =
+        step.minutes ??
+        (step.days === undefined ? undefined : step.days * 1440);
+      const draft = readDraft({
+        title: hint?.title || cleanSubject(row.subject) || row.subject,
+        kind: { event: "event", alarm: "reminder", deadline: "due" }[step.do],
+        calendar: "mine",
+        time,
+        alerts: minutes === undefined ? [] : [minutes],
+        source: {
+          account: id,
+          folder: "INBOX",
+          epoch: snap.epoch,
+          message: row.id,
+          subject: row.subject,
+          sender: row.sender || row.from,
+        },
+      });
+      if (!draft?.source) {
+        waiting = "date";
+        mark.none = true;
+        return;
+      }
+      mark.at = startOf(time);
+      const when = time.allDay
+        ? time.from
+        : formatSlot(time.start, time.end, p.es, time.zone);
+      changes.push({
+        id: step.id,
+        do: step.do,
+        subject: draft.title,
+        text: when + (minutes === undefined ? "" : " · " + minutes + " min"),
+        draft,
+      });
+    }
+
     const trail = [],
       changes = [],
       labels = [],
@@ -418,13 +563,50 @@ export function workflows(
         }
         const mark = { id: step.id, do: step.do };
         if (step.to) mark.to = step.to;
+        if (dated(step.do)) {
+          await dateAction(step, mark);
+          trail.push(mark);
+          continue;
+        }
+        if (row.guests && (leaves(step.do) || step.do === "reply")) {
+          // Recipients come only from this occurrence. A generated reply
+          // has no approved wording, so always show it before sending.
+          if (!row.guests.length || row.guests.length > 25) {
+            mark.none = true;
+            waiting = "guests";
+          } else {
+            let words = step.text;
+            if (step.do === "reply") {
+              await consult(step);
+              words =
+                digest?.reply?.text ||
+                (p.es
+                  ? "Gracias por la reunión."
+                  : "Thank you for the meeting.");
+              review = true;
+            }
+            const to = row.guests.join(", ");
+            mark.to = to;
+            changes.push({
+              id: step.id,
+              do: "mail",
+              to,
+              subject: step.subject || row.subject,
+              text: await withSlots(words, step),
+            });
+          }
+          trail.push(mark);
+          continue;
+        }
         if (leaves(step.do)) {
           const why = step.do === "send" && unanswerable(row, own());
           if (why) Object.assign(mark, { none: true, why });
           else {
             await open();
             if (step.brief && !digest) await consult();
-            changes.push({ ...step, ...(result ? { result } : {}) });
+            const { slots, duration, ...change } = step;
+            if (slots) change.text = await withSlots(step.text, step);
+            changes.push({ ...change, ...(result ? { result } : {}) });
           }
           trail.push(mark);
           continue;
@@ -452,6 +634,13 @@ export function workflows(
                   : "Thank you for your email. I’ll review it and get back to you.",
                 p.es,
               );
+          if (step.slots)
+            draft = await withSlots(
+              !digest && step.note?.match(/\{\{(?:huecos|slots)\}\}/i)
+                ? step.note
+                : draft,
+              step,
+            );
           if (!draft) mark.none = true;
         } else if (step.do === "remind") reminders.push([step, mark]);
         else if (step.do === "label") labels.push(step.to);
@@ -508,17 +697,160 @@ export function workflows(
         : {}),
       ...(labels.length ? { labels } : {}),
       ...(trail.some((x) => x.do) ? {} : { idle: true }),
-      changes: [
-        ...changes.filter((x) => !places(x)),
-        ...changes.filter(places),
-      ],
+      ...(waiting ? { reason: waiting } : {}),
+      ...(review ? { review: true } : {}),
+      changes: waiting
+        ? []
+        : [...changes.filter((x) => !places(x)), ...changes.filter(places)],
     };
   }
+  // Local clock jobs do not depend on a successful IMAP sync. The cursor is
+  // committed with the queue. A restarted process may only propose missed work.
+  const opened = Date.now(),
+    ticking = new Set();
+  function occurrence(id, p, entry) {
+    if (
+      entry.state === "cancelled" ||
+      entry.answer === "no" ||
+      entry.done ||
+      (entry.source?.account && entry.source.account !== id) ||
+      (entry.account && entry.account !== id)
+    )
+      return;
+    const w = p.when,
+      t = entry.time;
+    if (entry.kind !== (w.on === "due" ? "due" : "event")) return;
+    if (w.words?.length && !says({ words: w.words }, entry.title)) return;
+    const guests = [
+      ...new Set(
+        (entry.people ?? [])
+          .filter((x) => x.answer !== "no" && typeof x.address === "string")
+          .map((x) => x.address.toLowerCase())
+          .filter((x) => isAddress(x) && !unanswerable({ sender: x }, own())),
+      ),
+    ].sort();
+    if (w.guests && !guests.length) return;
+    const start = startOf(t),
+      end = endOf(t);
+    let at;
+    if (w.on === "after") at = end;
+    else if (w.on === "before") at = start - w.minutes * 60000;
+    else {
+      const zone = t.allDay ? here() : t.zone;
+      const { day, sec } = wallOf(start, zone);
+      at = momentOf(
+        { day: day - (w.days ?? 0), sec: t.allDay ? 9 * 3600 : sec },
+        zone,
+      );
+    }
+    const title = entry.title;
+    const row = {
+      id: entry.key,
+      subject: title,
+      from: title,
+      date: at,
+      guests,
+    };
+    if (!matches(p, row)) return;
+    const stamp = fingerprint([
+      entry.calendar,
+      entry.key,
+      start,
+      end,
+      title,
+      guests,
+      entry.state,
+      entry.answer,
+      entry.organizer?.address,
+    ]);
+    return {
+      row,
+      slot: { key: entry.key, calendar: entry.calendar, at, start, stamp },
+    };
+  }
+  function currentOccurrence(id, p, slot) {
+    if (!p || !calendarStart(p.when)) return;
+    const hit = box.calendar
+      .entries(slot.start - 1, slot.start + 1)
+      .find((x) => x.key === slot.key && x.calendar === slot.calendar);
+    const found = hit && occurrence(id, p, hit);
+    if (found?.slot.stamp === slot.stamp && found.slot.at === slot.at)
+      return found.row;
+  }
+  async function tick(only) {
+    if (!box?.calendar) return;
+    for (const [id, a] of accounts) {
+      if ((only && id !== only) || a.kind !== "imap" || ticking.has(id))
+        continue;
+      const s = list(id);
+      if (s.paused || !s.jobs.some((j) => calendarStart(j.when) && !j.paused))
+        continue;
+      ticking.add(id);
+      try {
+        const now = Date.now();
+        let changed = false;
+        for (const p of s.jobs) {
+          if (p.paused || !calendarStart(p.when)) continue;
+          const from = p.through ?? now - 1;
+          if (from >= now) continue;
+          const through = Math.min(now, from + 30 * day);
+          const look =
+            p.when.on === "before"
+              ? p.when.minutes * 60000
+              : p.when.on === "due"
+                ? (p.when.days ?? 0) * day + day
+                : 0;
+          const all = box.calendar.entries(from - day, through + look + day);
+          let full = false;
+          for (const entry of all) {
+            const found = occurrence(id, p, entry);
+            if (!found || found.slot.at <= from || found.slot.at > through)
+              continue;
+            const { row, slot } = found;
+            const key =
+              p.id + ":calendar:" + fingerprint([slot.calendar, slot.key]);
+            if (s.events.some((x) => x.key === key) || s.history?.includes(key))
+              continue;
+            if (!enqueue(s, { epoch: "calendar" }, row, p, key)) {
+              full = true;
+              break;
+            }
+            const local = box.calendar.find(entry.id);
+            Object.assign(s.events[0], {
+              occurrence: slot,
+              review:
+                slot.at <= opened ||
+                now - slot.at > 120000 ||
+                entry.state !== "sure" ||
+                !!entry.readOnly ||
+                !local ||
+                !!local.raw ||
+                (!!local.sent &&
+                  !own().includes(local.organizer?.address?.toLowerCase())),
+            });
+          }
+          if (!full) p.through = through;
+          changed = true;
+        }
+        if (changed) save(id, s);
+        for (const e of s.events
+          .filter((x) => x.occurrence && live(x))
+          .reverse()) {
+          if (accounts.get(id) !== a) break;
+          await execute(id, a, undefined, e.key);
+        }
+      } finally {
+        ticking.delete(id);
+      }
+    }
+  }
+
   async function execute(id, a, snap, key) {
     let s = get(id);
     let e = s.events.find((v) => v.key === key);
     if (
       e &&
+      !e.occurrence &&
       box?.page &&
       e.epoch === snap.epoch &&
       !snap.rows.some((r) => r.id === e.message) &&
@@ -540,7 +872,7 @@ export function workflows(
       running.has(lock)
     )
       return;
-    const row = snap?.rows.find((r) => r.id === e.message);
+
     const job = e.job ?? key.split(":")[0];
     const p =
       job === "auto"
@@ -553,6 +885,18 @@ export function workflows(
           ? e.plan
           : s.jobs.find((j) => j.id === job);
     if (p?.paused) return;
+    if (e.occurrence) {
+      const occurrence = currentOccurrence(id, p, e.occurrence);
+      if (!occurrence) {
+        e.status = "dismissed";
+        save(id, s);
+        return;
+      }
+      snap = { epoch: "calendar", rows: [occurrence] };
+      if (e.occurrence.at <= opened || Date.now() - e.occurrence.at > 120000)
+        e.review = true;
+    }
+    const row = snap?.rows.find((r) => r.id === e.message);
     if (
       !p ||
       !row ||
@@ -586,11 +930,15 @@ export function workflows(
           ? { status: "paused" }
           : {
               ...info,
-              status: info.changes?.length || info.draft ? "pending" : "done",
+              status:
+                info.reason || info.changes?.length || info.draft
+                  ? "pending"
+                  : "done",
             },
       );
       save(id, next);
-      if (p.auto && event.status === "pending") await settle(id, a, key);
+      if (p.auto && !event.review && event.status === "pending")
+        await settle(id, a, key);
     } catch (error) {
       if (accounts.get(id) === a) {
         const next = get(id),
@@ -687,7 +1035,49 @@ export function workflows(
         e = s.events.find((x) => x.key === key),
         change = e?.changes?.[0];
       if (!change || stopped(s, e) || e.status !== "pending") return;
+      if (e.occurrence) {
+        const current = currentOccurrence(
+          id,
+          s.jobs.find((j) => j.id === e.job),
+          e.occurrence,
+        );
+        if (
+          !current ||
+          change.do !== "mail" ||
+          !current.guests.length ||
+          current.guests.join(", ") !== change.to
+        ) {
+          e.status = "dismissed";
+          save(id, s);
+          if (approved) throw Error("changed");
+          return;
+        }
+      }
       const place = ["move", "archive"].includes(change.do);
+
+      if (dated(change.do)) {
+        e.status = "uncertain";
+        save(id, s);
+        const result = await box.calendar.run(
+          { op: "save", draft: change.draft, notify: false },
+          "workflow",
+        );
+        if (accounts.get(id) !== a) return;
+        const state = get(id),
+          item = state.events.find((v) => v.key === key);
+        if (item?.status !== "uncertain") return;
+        const created = box.calendar.find(result.id);
+        check(created?.source?.account === id);
+        (item.calendarUndo ??= []).push({
+          id: result.id,
+          stamp: fingerprint(created),
+        });
+        item.changes.shift();
+        item.status = item.changes.length || item.draft ? "pending" : "done";
+        save(id, state);
+        continue;
+      }
+
       if (leaves(change.do)) {
         if (!(await dispatch(id, a, key, approved))) return;
         continue;
@@ -847,7 +1237,7 @@ export function workflows(
       },
     ];
     for (const p of jobs) {
-      if (p.paused) continue;
+      if (p.paused || calendarStart(p.when)) continue;
       if (onArrival(p) && p.id !== "auto") {
         if (!starts.has(p.id)) continue;
         const start = starts.get(p.id);
@@ -980,7 +1370,10 @@ export function workflows(
     if (accounts.get(id) !== a || s.paused) return;
     save(id, s);
     if (phase === "stage") return;
-    for (const e of s.events.filter(live).reverse()) {
+    if (s.jobs.some((j) => calendarStart(j.when))) await tick(id);
+    for (const e of s.events
+      .filter((x) => !x.occurrence && live(x))
+      .reverse()) {
       if (accounts.get(id) !== a) break;
       await execute(id, a, snap, e.key);
     }
@@ -1015,6 +1408,7 @@ export function workflows(
     const newJob = (p) => ({
       ...p,
       id: randomUUID(),
+      ...(calendarStart(p.when) ? { through: Date.now() - 1 } : {}),
       ...(onArrival(p) && box?.page && snap
         ? { cursor: { epoch: snap.epoch, high: highest(snap) } }
         : {}),
@@ -1037,6 +1431,10 @@ export function workflows(
       rules.pauseAll(id, a);
       save(id, s);
     } else if (op === "resume") {
+      // An explicit pause is not downtime. Never make up missed sends.
+      if (s.paused)
+        for (const job of s.jobs)
+          if (calendarStart(job.when)) job.through = Date.now();
       s.paused = false;
       for (const job of s.jobs)
         if (!job.when.catchUp && snap && job.cursor)
@@ -1048,6 +1446,8 @@ export function workflows(
       if (op === "disable" || op === "enable") {
         const job = s.jobs[index];
         if (op === "enable") approved(job, b.sends);
+        if (job.paused && op === "enable" && calendarStart(job.when))
+          job.through = Date.now();
         job.paused = op === "disable";
         if (!job.paused && !job.when.catchUp && snap && job.cursor)
           job.cursor = { epoch: snap.epoch, high: highest(snap) };
@@ -1083,11 +1483,12 @@ export function workflows(
           ["id", "single"].includes(k) ? undefined : x,
         );
       const twin = s.jobs.find(
-        ({ paused, cursor, ...j }) => plain(j) === plain(p),
+        ({ paused, cursor, through, ...j }) => plain(j) === plain(p),
       );
       if (twin) {
         // Turning on what was already there, but switched off.
         if (twin.paused && b.paused !== true) {
+          if (calendarStart(twin.when)) twin.through = Date.now();
           twin.paused = false;
           if (!twin.when.catchUp && snap && twin.cursor)
             twin.cursor = { epoch: snap.epoch, high: highest(snap) };
@@ -1100,6 +1501,7 @@ export function workflows(
       save(id, s);
     } else if (op === "preview" || op === "once") {
       const p = reviewed(b.plan);
+      check(!calendarStart(p.when));
       const row = snap?.rows.find((r) => r.id === b.message);
       check(row && snap.epoch === b.epoch);
       if (op === "preview")
@@ -1120,12 +1522,41 @@ export function workflows(
       check(e);
       if (op === "approve" || op === "retry")
         check(!s.jobs.some((j) => j.id === e.job && j.paused));
-      if (op === "retry") {
+      if (op === "undo") {
+        check(
+          b.confirm === true &&
+            e.calendarUndo?.length &&
+            !running.has(id + "|" + e.key),
+        );
+        // A calendar-wide undo snapshot could discard later, unrelated edits.
+        // Remove only unchanged records created by this exact run.
+        for (const saved of e.calendarUndo) {
+          const current = box.calendar.find(saved.id);
+          check(
+            current?.source?.account === id &&
+              current.by === "workflow" &&
+              fingerprint(current) === saved.stamp,
+          );
+        }
+        const removed = e.calendarUndo.map(({ id }) =>
+          box.calendar.run({ op: "remove", id, notify: false }, "workflow"),
+        );
+        await Promise.all(removed);
+        const now = get(id),
+          item = now.events.find((v) => v.key === e.key);
+        if (item && accounts.get(id) === a) {
+          delete item.calendarUndo;
+          save(id, now);
+        }
+      } else if (op === "retry") {
         check(
           !s.paused &&
-            ["failed", "interrupted", "paused"].includes(e.status) &&
-            e.epoch === snap?.epoch &&
-            (box?.page || snap.rows.some((row) => row.id === e.message)),
+            (["failed", "interrupted", "paused"].includes(e.status) ||
+              (e.status === "pending" &&
+                ["date", "slots"].includes(e.reason))) &&
+            (e.occurrence ||
+              (e.epoch === snap?.epoch &&
+                (box?.page || snap.rows.some((row) => row.id === e.message)))),
         );
         e.status = "queued";
         save(id, s);
@@ -1155,8 +1586,9 @@ export function workflows(
         check(
           !s.paused &&
             e.status === "pending" &&
-            e.epoch === snap?.epoch &&
-            (box?.page || snap.rows.some((r) => r.id === e.message)) &&
+            (e.occurrence ||
+              (e.epoch === snap?.epoch &&
+                (box?.page || snap.rows.some((r) => r.id === e.message)))) &&
             e.changes?.length &&
             Array.isArray(b.changes) &&
             JSON.stringify(b.changes.map(shape)) ===
@@ -1209,5 +1641,5 @@ export function workflows(
       if (plan?.ai) plan.ai.revision = "revoked";
     save(id, state);
   }
-  return { receive, reserve, run, active, list, paused, revokeAi };
+  return { receive, reserve, run, active, list, paused, revokeAi, tick };
 }
