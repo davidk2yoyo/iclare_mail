@@ -27,6 +27,7 @@ import { delivery, mailbox } from "./delivery.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { checkpoints, identity } from "./cache.mjs";
+import { cloudAgenda } from "./cloud-agenda.mjs";
 import { cloudCalendars } from "./cloud-calendar.mjs";
 import { oauth, mailPair, cloudAccess } from "./oauth.mjs";
 import { closeConnections, readSocket, readWeb } from "./readers.mjs";
@@ -289,8 +290,25 @@ export function mailGateway(
     return yes;
   }
   const writtenTo = new Map();
+  const cloud = cloudCalendars({
+    send,
+    token: async (account, force) => {
+      const live = accounts.get(account.id);
+      if (
+        !live?.calendar ||
+        live.provider !== account.provider ||
+        live.kind !== "imap"
+      )
+        throw Error("scope");
+      return access.ensure(live, true, force);
+    },
+  });
+  const agenda = manual
+    ? cloudAgenda({ store: sessions, accounts, cloud })
+    : undefined;
   const calendar = manual
     ? calendarService({
+        cloud: agenda,
         store: sessions,
         accounts,
         queue: () => queue,
@@ -495,6 +513,7 @@ export function mailGateway(
         ai?.drop?.(id);
         history.delete(id);
         accounts.delete(id);
+        agenda?.drop(id);
         arrivals.forget(id);
         temporaryContacts.delete(id);
         syncErrors.delete(id);
@@ -606,8 +625,10 @@ export function mailGateway(
             outbox.forget(id);
             agents.delete(id);
             accounts.set(id, account);
+            if (!account.calendar) agenda?.drop(id);
             syncErrors.delete(id);
           }
+          agenda?.tick();
         } else {
           if (locks.has(identity(a))) throw Error("busy");
           rules.drop(identity(a));
@@ -1361,19 +1382,7 @@ export function mailGateway(
   return {
     poll,
     copy,
-    cloud: cloudCalendars({
-      send,
-      token: async (account, force) => {
-        const live = accounts.get(account.id);
-        if (
-          !live?.calendar ||
-          live.provider !== account.provider ||
-          live.kind !== "imap"
-        )
-          throw Error("scope");
-        return access.ensure(live, true, force);
-      },
-    }),
+    cloud,
     async requestAi(req) {
       const id = req.headers.get("x-iclare-mailbox");
       if (id === null) return ai.request(req);

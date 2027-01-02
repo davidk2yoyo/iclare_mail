@@ -81,6 +81,7 @@ export function calendarService({
     version++;
   };
   let version = 1;
+  const revision = () => version + (cloud?.version?.() ?? 0);
   const undo = new Map();
   const keepUndo = (job) => {
     const ticket = fresh();
@@ -201,16 +202,39 @@ export function calendarService({
         to - from <= 800 * DAY,
     );
     const shown = new Set(
-      s.calendars.filter((c) => all || c.shown).map((c) => c.id),
+      calendars()
+        .filter((c) => all || c.shown)
+        .map((c) => c.id),
     );
+    // Prefer the provider copy, retaining the link to the original mail.
+    // Match the occurrence too so a recurring invitation keeps all its dates.
+    const remote = cloud?.entries?.(from, to, shown) ?? [];
+    const byUid = Map.groupBy(
+      remote.filter((e) => e.uid),
+      (e) => e.uid,
+    );
+    const local = [];
+    for (const e of s.events) {
+      if (!shown.has(e.calendar)) continue;
+      for (const item of occurrences(e, from, to)) {
+        const peer = byUid
+          .get(e.uid)
+          ?.find(
+            (r) =>
+              (!e.source?.account || r.account === e.source.account) &&
+              (!(e.repeat || e.rule || e.more?.length) ||
+                startOf(item.time) === startOf(r.time)),
+          );
+        if (!peer) local.push(item);
+        else if (e.source) peer.source = e.source;
+      }
+    }
     const list = [
-      ...s.events
-        .filter((e) => shown.has(e.calendar))
-        .flatMap((e) => occurrences(e, from, to)),
+      ...local,
       ...s.calendars
         .filter((c) => c.from === "link" && shown.has(c.id))
         .flatMap((c) => fromFeed(c, from, to)),
-      ...(cloud?.entries?.(from, to, shown) ?? []),
+      ...remote.map(({ uid, ...entry }) => entry),
     ];
     list.sort(
       (a, b) =>
@@ -1177,6 +1201,7 @@ export function calendarService({
   let lastRound = 0;
   /** Linked calendars are read again every quarter of an hour. */
   function tick(now = Date.now()) {
+    cloud?.tick?.(now);
     if (now - lastRound < 60000) return;
     lastRound = now;
     for (const c of s.calendars)
@@ -1186,8 +1211,9 @@ export function calendarService({
   async function run(b, by) {
     switch (b.op) {
       case "list":
+        cloud?.tick?.();
         return {
-          version,
+          version: revision(),
           calendars: calendars(),
           entries: entries(b.from, b.to),
           found: s.found.filter((f) => f.until > Date.now()),
@@ -1225,14 +1251,17 @@ export function calendarService({
       case "subscribe":
         return subscribe(b);
       case "refresh":
-        await Promise.all(s.calendars.filter((c) => c.url).map(refresh));
+        await Promise.all([
+          ...s.calendars.filter((c) => c.url).map(refresh),
+          cloud?.refresh?.(),
+        ]);
         return { calendars: calendars() };
       case "add":
       case "forget":
       case "calendar":
         return calendar(b);
       case "alerts":
-        return { version, alerts: alerts() };
+        return { version: revision(), alerts: alerts() };
       case "told":
         return told(b);
       case "dismiss": {
@@ -1276,9 +1305,10 @@ export function calendarService({
     free,
     find,
     alerts,
-    version: () => version,
+    version: revision,
     /** An account leaves: its mail cannot be opened from here any more. */
     drop(id) {
+      cloud?.drop?.(id);
       let any = false;
       for (const e of s.events)
         if (e.source?.account === id) {
