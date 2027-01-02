@@ -32,6 +32,9 @@ export const deedsOf = [
   "star",
   "read",
   "remind",
+  "event",
+  "alarm",
+  "deadline",
   "reply",
   "report",
   "send",
@@ -48,6 +51,11 @@ export type Act = {
   /** Reminder: days before the due date, or days from now. */
   when?: "due" | "later";
   days?: number;
+  /** Calendar alert in minutes before the date, or use days for whole days. */
+  minutes?: number;
+  /** Insert free times in reply or mail. Duration is in minutes. */
+  slots?: number;
+  duration?: number;
   /** What a reply should say, or what goes above a forwarded message. */
   note?: string;
   /** Exactly what is sent. Nobody rewrites it. */
@@ -68,7 +76,12 @@ export type Choice = {
 };
 export type Step = Act | Fork | Choice;
 export type When = {
-  on: "arrival" | "delay" | "schedule";
+  on: "arrival" | "delay" | "schedule" | "before" | "after" | "due";
+  /** Minutes before the start, or days before a due date. */
+  minutes?: number;
+  /** Match any of these words in the title. Ignore events without guests. */
+  words?: string[];
+  guests?: boolean;
   days?: number;
   weekdays?: number[];
   time?: string;
