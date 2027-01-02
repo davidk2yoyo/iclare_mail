@@ -365,6 +365,14 @@
 .providerSign summary {
   cursor: pointer;
 }
+.providerSign li {
+  flex-wrap: nowrap;
+  align-items: start;
+}
+.providerSign li svg {
+  flex: none;
+  margin-top: 3px;
+}
 .providerSign form {
   display: grid;
   justify-items: start;
