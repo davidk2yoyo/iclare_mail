@@ -1,6 +1,10 @@
 # iClare Mail · Estado del producto y prioridades
 
-## 0.49.0 · Beta pública
+## 0.50.0 · Beta pública
+
+Entrada con Google y Microsoft y sus calendarios, construida y probada con servicios simulados. Lo siguiente es registrar la aplicación en los dos servicios y probarla con cuentas reales. Para abrirla a cualquier persona, Google pide además una verificación.
+
+## 0.49.0 · Beta anterior
 
 Automatizaciones con calendario, invitados y preparación de reuniones. Durante la beta, probarlas con calendarios reales. Lo siguiente es entrar con Google y Microsoft, que necesita registrar la aplicación en los dos servicios.
 

@@ -9,7 +9,7 @@
 - Para entrar hace falta registrar la aplicación en Google y en Microsoft. Mientras no esté registrada, la app ofrece la contraseña de aplicación y el calendario por enlace.
 - Esta parte se ha probado con servicios simulados. Falta probarla con cuentas reales.
 
-## 0.49.0 · Beta pública
+## 0.49.0 · Beta anterior
 
 - **Automatizaciones con calendario.** Pueden empezar antes de una reunión, cuando termina o cuando se acerca un vencimiento, y elegir solo las que tienen invitados o ciertas palabras.
 - **Nuevos pasos**: crear un evento, un recordatorio o un vencimiento a partir de un correo, y poner horas libres de tu agenda en una respuesta. Lo que se crea es solo para ti y se puede deshacer.
