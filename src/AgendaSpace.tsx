@@ -57,6 +57,7 @@ export function AgendaSpace({
   full,
   openMail,
   ask: askClara,
+  me: address,
   close,
   accounts = [],
 }: {
@@ -73,6 +74,8 @@ export function AgendaSpace({
   ask?: (text: string) => void;
   /** To name the accounts behind Google and Microsoft calendars. */
   accounts?: { id: string; address: string }[];
+  /** The account on screen: invitations leave from it. */
+  me?: string;
   close?: () => void;
 }) {
   const now = useClock();
@@ -204,6 +207,9 @@ export function AgendaSpace({
   const loud = (e: { calendar: string }) =>
     calendarOf(e.calendar)?.from === "microsoft";
   const es = t("en", "es") === "es";
+  const sender =
+    data?.senders.find((s) => s.toLowerCase() === address?.toLowerCase()) ??
+    data?.senders[0];
   /** Asks which ones of a series, and whether others should know. */
   function save(draft: Draft, old?: Entry) {
     localStorage.agendaLast = draft.calendar;
@@ -219,7 +225,7 @@ export function AgendaSpace({
         : draft.people,
       me,
     );
-    const from = me ?? old?.organizer?.address ?? data?.senders[0];
+    const from = me ?? old?.organizer?.address ?? sender;
     const theirs = !!old?.organizer && !mine(old);
     const go = (scope: "one" | "all" | undefined, notify: boolean) =>
       run(
@@ -507,6 +513,7 @@ export function AgendaSpace({
           draft={edit.draft}
           editing={!!edit.entry}
           fixed={edit.entry?.fixed}
+          guests={!edit.entry?.organizer || mine(edit.entry)}
           calendars={
             // An event stays where it is: its guests know it from there.
             edit.entry

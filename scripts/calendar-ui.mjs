@@ -108,8 +108,19 @@ try {
   await dock.getByRole("button", { name: "Añadir a este día" }).click();
   const form = page.locator("dialog[open]");
   await form.locator("input").first().fill("Comida con Marta");
+  await form.getByLabel("Invitados").fill("marta@example.test, marta");
+  await form.getByRole("button", { name: /Guardar|Crear/ }).click();
+  await form.getByText("Revisa esta dirección: marta").waitFor();
+  await form.getByLabel("Invitados").fill("marta@example.test");
   await shot("03-nuevo");
   await form.getByRole("button", { name: /Guardar|Crear/ }).click();
+  // Nobody is told before seeing exactly who and from where.
+  const review = page.locator(".agendaAsk");
+  await review
+    .getByText("marta@example.test · desde alex@example.test")
+    .waitFor();
+  await shot("03-invitar");
+  await review.getByRole("button", { name: "Guardar y enviar" }).click();
   await dock.getByText("Comida con Marta").waitFor();
   await shot("04-junto-al-correo");
 
@@ -222,9 +233,12 @@ try {
   await setup.getByText(/Pega un enlace que empiece/).waitFor();
   await shot("12-ajustes");
   // The organizer got one answer, and nobody else heard anything.
-  for (let i = 0; i < 60 && !sent.length; i++) await page.waitForTimeout(250);
-  assert.equal(sent.length, 1);
-  assert.deepEqual(sent[0].to, ["ana@example.test"]);
+  for (let i = 0; i < 60 && sent.length < 2; i++)
+    await page.waitForTimeout(250);
+  assert.deepEqual(sent.map((m) => [m.to.join(), m.icalEvent.method]).sort(), [
+    ["ana@example.test", "REPLY"],
+    ["marta@example.test", "REQUEST"],
+  ]);
   await context.close();
 
   for (const [theme, lang, size] of [

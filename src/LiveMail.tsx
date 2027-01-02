@@ -2046,6 +2046,7 @@ function Mailbox({
                 <AgendaSpace
                   tr={tr}
                   accounts={available}
+                  me={owner?.address}
                   goal={goal}
                   openMail={openSource}
                   ask={askClara}
@@ -2675,6 +2676,7 @@ function Mailbox({
           <AgendaSpace
             tr={tr}
             accounts={available}
+            me={owner?.address}
             panel
             full={calendarAt}
             openMail={openSource}
@@ -2696,6 +2698,7 @@ function Mailbox({
         <AgendaSpace
           tr={tr}
           accounts={available}
+          me={owner?.address}
           quick
           goal={quick}
           openMail={openSource}
