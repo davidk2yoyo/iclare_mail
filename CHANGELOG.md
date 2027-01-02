@@ -1,6 +1,16 @@
 # iClare Mail
 
-## 0.47.0 · Beta pública
+## 0.48.0 · Beta pública
+
+- **Calendario**, en el menú de la izquierda: día, semana, mes y lista, con eventos, recordatorios y vencimientos tuyos, que pueden repetirse. El botón de la agenda pone el día junto al correo.
+- **Invitaciones a reuniones** dentro del propio correo: Sí, Quizás o No con un clic. Ves si coincide con otra cita y a quién se avisa, y puedes contestar sin avisar. Las de gente que conoces esperan tu respuesta en el calendario. Las de desconocidos no entran solas, y solo quien organiza puede cambiarlas o cancelarlas.
+- **¿Lo pongo en el calendario?** Si un correo menciona una cita o una fecha límite, la app lo ve en tu equipo, sin IA, y te pregunta. Lo añades, lo cambias o dices que no, y siempre puedes deshacerlo. El evento guarda el enlace a su correo.
+- **Clara usa el calendario**: «¿qué tengo mañana?», «recuérdame llamar a Ana el jueves», «mueve la revisión a las cinco» o «busca un hueco y responde a Marta». Te enseña cada cambio antes de guardarlo. Si siempre aceptas, te ofrece hacerlo sin preguntar, solo para ti. Un recordatorio sencillo no gasta tu IA.
+- **Avisos** con la app abierta: Hecho, Abrir o más tarde. Al abrirla ves lo que quedó pendiente.
+- Puedes **ver tu calendario de Google u Outlook** con su enlace privado, solo para leer. Se actualiza cada cuarto de hora.
+- En Cuentas, el botón del logo ya no se repite al pasar de una cuenta a otra.
+
+## 0.47.0 · Beta anterior
 
 - Clara resume periodos largos: el último mes, tres meses, un año o las fechas que elijas. También puedes escribirlo: «resume el mes pasado» o «resume diciembre». Cuenta qué pasó por temas y qué sigue pendiente, y debajo quedan los correos.
 - Antes de leer muchos correos dice cuántos son y cuántas solicitudes de tu IA gasta. Los automáticos, como boletines y avisos, no se leen. Si son más de 100, puedes seguir con los demás.

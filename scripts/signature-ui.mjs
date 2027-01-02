@@ -29,6 +29,12 @@ try {
     await page.getByRole("button", { name: address }).first().click();
     await box.locator("summary").click();
   }
+  // Going from one account to another leaves one logo, not a pile of them.
+  await open("alex@example.test");
+  for (let i = 0; i < 3; i++)
+    for (const a of ["ventas@example.test", "alex@example.test"])
+      await page.getByRole("button", { name: a }).first().click();
+  assert.equal(await page.locator(".logoPicker").count(), 1);
   const paste = async (text) => {
     await code.evaluate((el, text) => {
       el.focus();

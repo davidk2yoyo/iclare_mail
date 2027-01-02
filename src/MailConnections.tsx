@@ -887,9 +887,9 @@ export function MailConnections({
                   value={color(account.id, incoming.indexOf(account))}
                   onChange={(hex) => change(account.id, hex)}
                 />
-                <MailboxLogo key={account.id} id={account.id} tr={tr} />
+                <MailboxLogo key={"logo" + account.id} id={account.id} tr={tr} />
                 <AppearancePicker
-                  key={account.id}
+                  key={"look" + account.id}
                   id={account.id}
                   color={color(account.id, incoming.indexOf(account))}
                   tr={tr}

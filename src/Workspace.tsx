@@ -14,6 +14,7 @@ import {
   Sparkles,
   Workflow,
   Archive,
+  CalendarDays,
   Search,
   MessagesSquare,
 } from "lucide-react";
@@ -27,11 +28,18 @@ import type { Flow } from "./flow";
 import { ideas } from "./flow-ideas";
 
 export type Space =
-  "home" | "mail" | "automation" | "activity" | "approval" | "integrations";
+  | "home"
+  | "mail"
+  | "calendar"
+  | "automation"
+  | "activity"
+  | "approval"
+  | "integrations";
 export function titles(t: Tr) {
   return {
     home: t("Command Center", "Centro de comandos"),
     mail: t("Mail", "Correo"),
+    calendar: t("Calendar", "Calendario"),
     automation: t("Automations", "Automatizaciones"),
     integrations: t("Integrations", "Integraciones"),
     activity: t("Activity", "Actividad"),
@@ -121,6 +129,10 @@ export function WorkspaceHome({
           {t("Inbox", "Entrada")}
         </button>
       )}
+      <button aria-pressed={view === "calendar"} onClick={() => go("calendar")}>
+        <CalendarDays size={17} />
+        {titles(t).calendar}
+      </button>
     </>
   );
 }

@@ -121,6 +121,36 @@ const messages = mail.map(([from, subject, topic, ago, flags, attachment]) => ({
   date: Date.now() - ago * hour,
   body: text(from.split("@")[0], topic),
 }));
+if (process.env.STAGE_CALENDAR) {
+  const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, "");
+  const start = new Date(Date.now() + 2 * day).setHours(15, 0, 0, 0);
+  messages.push({
+    from: "ana@example.test",
+    to: "alex@example.test",
+    subject: "Invitación: Revisión del plan",
+    flags: [],
+    date: Date.now() - 0.1 * hour,
+    body: "Hola Alex:\n\nTe invito a revisar el plan.\n\nAna",
+    invite: [
+      "BEGIN:VCALENDAR",
+      "METHOD:REQUEST",
+      "BEGIN:VEVENT",
+      "UID:plan-1",
+      "SEQUENCE:0",
+      "DTSTART:" + stamp(start),
+      "DTEND:" + stamp(start + hour),
+      "SUMMARY:Revisión del plan",
+      "LOCATION:Sala 2",
+      "URL:https://meet.google.com/abc-defg-hij",
+      "ORGANIZER;CN=Ana Ruiz:mailto:ana@example.test",
+      "ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:alex@example.test",
+      "ATTENDEE;PARTSTAT=ACCEPTED:mailto:marcos@example.test",
+      "END:VEVENT",
+      "END:VCALENDAR",
+      "",
+    ].join("\r\n"),
+  });
+}
 const few = (n, from) =>
   Array.from({ length: n }, (_, i) => ({
     from,

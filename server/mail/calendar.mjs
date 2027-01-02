@@ -88,6 +88,21 @@ export function calendarService({
     if (undo.size > 30) undo.delete(undo.keys().next().value);
     return ticket;
   };
+  /** Takes back one change, and nothing that arrived after it. */
+  const reverting = (before) => {
+    const text = (list) => new Map(list.map((e) => [e.id, JSON.stringify(e)]));
+    const then = text(before),
+      now = text(s.events);
+    const touched = new Set(
+      [...then.keys(), ...now.keys()].filter((k) => then.get(k) !== now.get(k)),
+    );
+    return keepUndo(() => {
+      s.events = [
+        ...s.events.filter((e) => !touched.has(e.id)),
+        ...before.filter((e) => touched.has(e.id)),
+      ];
+    });
+  };
   const feeds = new Map();
   const feedOf = (id) => {
     if (!feeds.has(id))
@@ -438,7 +453,7 @@ export function calendarService({
       id: e.id,
       entry: occurrences(e, startOf(e.time) - DAY, endOf(e.time) + DAY)[0],
       // What others already received cannot be taken back from here.
-      ...(mail ? { mail } : { undo: keepUndo(() => (s.events = before)) }),
+      ...(mail ? { mail } : { undo: reverting(before) }),
     };
   }
   /** Moving one time of a series moves all of them by the same. */
@@ -495,7 +510,7 @@ export function calendarService({
       if (e.raw) s.refused = [e.uid, ...s.refused].slice(0, 300);
     }
     save();
-    return b.notify ? {} : { undo: keepUndo(() => (s.events = before)) };
+    return b.notify ? {} : { undo: reverting(before) };
   }
   function finish(b) {
     const { id, at } = split(b.key);
@@ -755,7 +770,7 @@ export function calendarService({
       }
     } else adopt(found, sourceOf(b));
     save();
-    return { undo: keepUndo(() => (s.events = before)) };
+    return { undo: reverting(before) };
   }
   /** An invitation that has just arrived, or a change to one already here. */
   async function arrive(id, a, row, epoch) {

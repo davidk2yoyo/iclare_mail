@@ -194,3 +194,9 @@ Activar un filtro autoriza, para esa cuenta y esa entrada, las condiciones y acc
 El proveedor evalúa las búsquedas. Los datos del mensaje nunca eligen acciones o destinos. Un remitente puede ser falsificado. Una carpeta ausente, renombrada o con nueva identidad interrumpe la regla. Las escrituras se registran antes de contactar al servidor. Una interrupción deja el resultado para verificación y no se reintenta. El historial conserva hasta 1250 registros por cuenta en el almacén cifrado o en memoria si la cuenta es temporal. Deshacer necesita identificadores de destino confirmados. Si el servidor no implementa MOVE, la operación requiere UIDPLUS y no es atómica frente a fallos de red. Deben comprobarse ambas carpetas antes de repetir manualmente una operación incierta.
 
 La retirada de una carpeta requiere que esté vacía y sin subcarpetas. Si contiene mensajes, la persona confirma trasladarlos a un destino elegido, limitado a la cuenta, con recuento, identidad y conjunto de mensajes comprobados. Si el lote falla se conserva la carpeta de origen. El campo de búsqueda de carpetas mantiene los destinos recientes solo en memoria.
+
+## Calendario
+
+Las invitaciones y las fechas de un correo las escriben otras personas. Una invitación solo entra sola si antes escribiste a quien la manda, y queda pendiente de tu respuesta. Solo la dirección de quien organiza puede cambiarla o cancelarla. Un remitente puede falsificarse: si quien envía no es quien organiza, la tarjeta lo advierte. Responder y avisar a invitados exige confirmar las direcciones exactas. Las fechas se buscan en el equipo y solo se proponen.
+
+El enlace privado de un calendario da acceso a todo su contenido. Se guarda cifrado, no vuelve a mostrarse y solo se usa para leer de direcciones públicas https. No se admiten direcciones de este equipo ni de su red. Las aplicaciones conectadas por MCP no ven el calendario.

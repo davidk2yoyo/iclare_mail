@@ -6,6 +6,7 @@ import { MailboxLogo, MailboxMark } from "./MailboxLogo";
 import { useDownloads } from "./Downloads";
 import {
   FunnelPlus,
+  CalendarDays,
   Paperclip,
   Folders,
   PanelLeftClose,
@@ -46,6 +47,10 @@ import {
 import { dayGroup, humanDate, thread } from "./mail-tools";
 import type { Arrival } from "./ArrivalCenter";
 import { Reminder, useMailAlerts } from "./MailAlerts";
+import { AgendaAlerts } from "./AgendaAlerts";
+import { AgendaSpace } from "./AgendaSpace";
+import type { AgendaGoal } from "./agenda";
+import type { Source } from "./calendar";
 
 import type { AttachedMessage } from "./AttachedMessage";
 import { LiveReader, type Content } from "./LiveReader";
@@ -339,8 +344,30 @@ function Mailbox({
   const view = owner ? space : "mail";
   const outside = view !== "mail";
   const hasRail = !!owner || accounts.some((a) => restore && a.kind === "imap");
+  // The calendar: where it starts, a form over the mail, and today beside it.
+  const [goal, aim] = useState<AgendaGoal>();
+  const [quick, edit] = useState<AgendaGoal>();
+  const [today, beside] = useState(() => localStorage.agendaPanel === "on");
+  const showToday = (v: boolean) => {
+    beside(v);
+    localStorage.agendaPanel = v ? "on" : "off";
+    if (v && desk) minimize(true);
+  };
+  function calendarAt(next: AgendaGoal) {
+    if (next.draft && view !== "calendar") return edit({ ...next });
+    aim({ ...next });
+    if (view !== "calendar") go("calendar");
+  }
+  useEffect(() => {
+    if (!nav) return;
+    const open = (e: Event) =>
+      calendarAt((e as CustomEvent<AgendaGoal>).detail);
+    window.addEventListener("iclare-agenda-open", open);
+    return () => window.removeEventListener("iclare-agenda-open", open);
+  });
   function go(next: Space) {
     fill(false);
+    if (next !== "calendar") aim(undefined);
     if (next !== "mail") {
       clear();
       folders.home();
@@ -1220,6 +1247,17 @@ function Mailbox({
   const spread =
     centre && view === "home" && desk && !minimized && !!owner && !!nav;
   const docked = desk && !minimized && accounts.length > 0 && !spread;
+  const openSource = (s: Source) => {
+    if (!available.some((a) => a.id === s.account))
+      return note(
+        tr("That account is no longer here.", "Esa cuenta ya no está aquí."),
+      );
+    if (view !== "mail") go("mail");
+    deskProps.open(s.account, s.message, s.epoch, undefined, {
+      folder: s.folder,
+      subject: s.subject,
+    });
+  };
   const toggleClara = () => {
     if (!restore) {
       agent(true);
@@ -1447,6 +1485,8 @@ function Mailbox({
       void load(row, undefined, true);
     },
   };
+  const dayOpen =
+    today && !docked && !spread && !narrow && !!nav && view === "mail";
   const railDrawer = narrow || (docked && compact);
   const claraSingle = docked && medium;
   const railInline = hasRail && !railDrawer && !folded;
@@ -1780,6 +1820,17 @@ function Mailbox({
               <span>{tr("Automations", "Automatizaciones")}</span>
             </button>
           )}
+          {restore && nav && !narrow && view === "mail" && (
+            <button
+              className="agentLaunch agendaLaunch"
+              aria-pressed={dayOpen}
+              title={tr("Today's agenda", "Agenda de hoy")}
+              aria-label={tr("Today's agenda", "Agenda de hoy")}
+              onClick={() => showToday(!dayOpen)}
+            >
+              <CalendarDays size={17} />
+            </button>
+          )}
           {restore && <ClaraStatus tr={tr} />}
           <button
             className="agentLaunch"
@@ -1900,6 +1951,7 @@ function Mailbox({
         className={
           "mailSplit" +
           (docked ? " hasClara" : "") +
+          (dayOpen ? " hasDay" : "") +
           (spread ? " claraSpread" + (railInline ? "" : " noRail") : "")
         }
       >
@@ -1985,6 +2037,8 @@ function Mailbox({
                     template(p);
                   }}
                 />
+              ) : view === "calendar" ? (
+                <AgendaSpace tr={tr} goal={goal} openMail={openSource} />
               ) : (
                 <div className="spaceCanvas">
                   <div className="spaceStudio desk">
@@ -2606,6 +2660,15 @@ function Mailbox({
             )}
           </div>
         )}
+        {dayOpen && (
+          <AgendaSpace
+            tr={tr}
+            panel
+            full={calendarAt}
+            openMail={openSource}
+            close={() => showToday(false)}
+          />
+        )}
         {desk && !!owner && (
           <AgentDesk
             key={owner.id}
@@ -2616,6 +2679,16 @@ function Mailbox({
           />
         )}
       </div>
+      {quick && (
+        <AgendaSpace
+          tr={tr}
+          quick
+          goal={quick}
+          openMail={openSource}
+          close={() => edit(undefined)}
+        />
+      )}
+      {restore && nav && <AgendaAlerts tr={tr} privateList={privateList} />}
       {letters && !!senders.length && (
         <MailboxAi mailbox={senders[0].aiInbox}>
           <Suspense>

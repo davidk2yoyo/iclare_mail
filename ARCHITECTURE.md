@@ -82,6 +82,16 @@ Pictures inside the text are runs with `image` and `width`. `delivery.mjs` check
 
 `src/periods.ts` turns "last three months" or "December" into dates without a model, and only when the request is a summary of a period and nothing narrower. `MailChat` gathers the headers from the mail server with `search_mail`, page by page, up to 1,000. Automatic mail is left out. Messages are read in the same batches and with the same results as the other overviews, 100 at a time, so going on does not read them again. One last request puts the one-line summaries together, never the whole messages.
 
+## Desktop 0.48 · Calendar
+
+`src/calendar.ts` holds the terms shared by the screen, Clara, automations and connected calendars. `src/moments.ts` does the arithmetic of days, zones and repetitions. Local days stay local, and a weekly event keeps its hour when the clocks change. `server/mail/ics.mjs` reads and writes iCalendar for invitations and linked calendars, and `zones.mjs` translates Windows zone names.
+
+`server/mail/calendar.mjs` is the only service that changes the calendar. It lives in the encrypted store with settings, alerts already told and dates waiting for an answer. Every change that only concerns the person returns an undo ticket that takes back that change and nothing that came after it. Telling others goes through the outgoing queue and needs a confirmation that repeats the exact addresses.
+
+An invitation enters by itself only if the person has written before to its sender, and it waits for an answer. Only the address of the organizer can change or cancel it, never with an older sequence. `src/date-hints.ts` finds dates in Spanish and English without a model and proposes; it never adds. Calendars by link are downloaded from public https addresses only, without credentials, with size, time and redirect limits.
+
+`src/agenda.tsx` has the requests and the card with a proposal, used in the message, the chat and the calendar. `AgendaMail`, `AgendaAlerts` and `AgendaSpace` are the reader, the reminders and the views over `CalendarBoard` and `EventForm`. In the chat, Clara asks for days with `agenda` and proposes with `events`, using short codes instead of identifiers. Apps connected by MCP do not see the calendar: that needs its own permission.
+
 ## Desktop 0.28–0.32 · Per-mailbox workspace
 
 `LiveMail` selects one receiving identity from the gateway. The local preference stores an opaque identity or an explicit unified selection. Switching remounts the mailbox so folder state, reading buffers, queued replies and the Clara dock cannot be reused by the next account. The all-mail view has no agent authority. The same profile can still synchronize several accounts in the background. The desktop account picker is a context selector within an authenticated device, not an authorization boundary between different people.
