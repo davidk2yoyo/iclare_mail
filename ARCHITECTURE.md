@@ -82,6 +82,12 @@ Pictures inside the text are runs with `image` and `width`. `delivery.mjs` check
 
 `src/periods.ts` turns "last three months" or "December" into dates without a model, and only when the request is a summary of a period and nothing narrower. `MailChat` gathers the headers from the mail server with `search_mail`, page by page, up to 1,000. Automatic mail is left out. Messages are read in the same batches and with the same results as the other overviews, 100 at a time, so going on does not read them again. One last request puts the one-line summaries together, never the whole messages.
 
+## Desktop 0.49 · Automations with the calendar
+
+`When.on` in `src/flow.ts` adds `before`, `after` and `due`. They start from an entry of the calendar instead of a message, once for each occurrence, and only while the app is open. `Act.do` adds `event`, `alarm` and `deadline`. `slots` and `duration` put free times in a reply or a message.
+
+`server/mail/workflows.mjs` asks `calendar.mjs` for every change as `workflow`, without guests. It keeps what it created in `calendarUndo` and takes it back only while it has not been changed since. A missing date (`date`) or a full agenda (`slots`) stops the run with its reason. Messages keep the same approval with the exact recipients.
+
 ## Desktop 0.48 · Calendar
 
 `src/calendar.ts` holds the terms shared by the screen, Clara, automations and connected calendars. `src/moments.ts` does the arithmetic of days, zones and repetitions. Local days stay local, and a weekly event keeps its hour when the clocks change. `server/mail/ics.mjs` reads and writes iCalendar for invitations and linked calendars, and `zones.mjs` translates Windows zone names.
