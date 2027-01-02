@@ -433,3 +433,6 @@ dialog.agendaSetup :is(form, li) button:not(.icon) {
 .agendaSetup .settingRow small {
   margin-inline: 0;
 }
+.agendaSetup form > p input {
+  margin: 0;
+}
