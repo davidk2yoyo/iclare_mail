@@ -76,6 +76,18 @@ export const agendaTrouble = (e: unknown, t: Tr) => {
         "Sign in again in Accounts to use that calendar.",
         "Vuelve a entrar en Cuentas para usar ese calendario.",
       ),
+      "calendar:notify": t(
+        "Microsoft always tells the guests. Change it from the calendar.",
+        "Microsoft avisa siempre a los invitados. Cámbiala desde el calendario.",
+      ),
+      "calendar:changed": t(
+        "That event has just changed. Look at it again.",
+        "Ese evento acaba de cambiar. Míralo otra vez.",
+      ),
+      "calendar:busy": t(
+        "The calendar is still saving. Try again in a moment.",
+        "El calendario aún está guardando. Inténtalo en un momento.",
+      ),
       "calendar:gone": t(
         "That event is no longer there.",
         "Ese evento ya no está.",
@@ -247,7 +259,7 @@ export function OfferCard({
                 ? t("Only this time", "Solo esta vez")
                 : verb}
             </button>
-            {o.repeats && o.do !== "done" && (
+            {o.repeats && o.do !== "done" && !o.id?.startsWith("cloud:") && (
               <button onClick={() => void go("all")}>
                 {t("All of them", "Todas las veces")}
               </button>

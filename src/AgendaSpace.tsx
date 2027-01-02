@@ -58,6 +58,7 @@ export function AgendaSpace({
   openMail,
   ask: askClara,
   close,
+  accounts = [],
 }: {
   tr: Tr;
   /** Where to start. A new object is a new request. */
@@ -70,6 +71,8 @@ export function AgendaSpace({
   openMail: (s: Source) => void;
   /** Hands a request to Clara. */
   ask?: (text: string) => void;
+  /** To name the accounts behind Google and Microsoft calendars. */
+  accounts?: { id: string; address: string }[];
   close?: () => void;
 }) {
   const now = useClock();
@@ -120,8 +123,21 @@ export function AgendaSpace({
   const calendars = (data?.calendars ?? []).map((c) =>
     c.id === "mine" && !c.name
       ? { ...c, name: t("My calendar", "Mi calendario") }
-      : c,
+      : c.account
+        ? {
+            ...c,
+            account:
+              accounts.find((a) => a.id === c.account)?.address ?? c.account,
+          }
+        : c,
   );
+  const cloud = (id: string) => id.startsWith("cloud:");
+  const calendarOf = (id: string) => calendars.find((c) => c.id === id);
+  /** The address this event belongs to, in a connected calendar. */
+  const self = (e: { calendar: string }) =>
+    cloud(e.calendar)
+      ? calendarOf(e.calendar)?.account?.toLowerCase()
+      : undefined;
   const own = calendars.filter((c) => !c.readOnly);
   const usual = own.find((c) => c.id === localStorage.agendaLast) ?? own[0];
   const alert = data?.settings.alert ?? 10;
@@ -171,19 +187,39 @@ export function AgendaSpace({
   }
   const repeats = (e: Entry) => e.key !== e.id;
   const mine = (e: Entry) =>
-    !!data?.senders.some(
-      (s) => s.toLowerCase() === e.organizer?.address.toLowerCase(),
+    cloud(e.calendar)
+      ? !e.organizer || e.organizer.address.toLowerCase() === self(e)
+      : !!data?.senders.some(
+          (s) => s.toLowerCase() === e.organizer?.address.toLowerCase(),
+        );
+  const guests = (people: Draft["people"], me?: string) =>
+    (people ?? []).filter((p) =>
+      me
+        ? p.address.toLowerCase() !== me
+        : !data?.senders.some(
+            (s) => s.toLowerCase() === p.address.toLowerCase(),
+          ),
     );
-  const guests = (people: Draft["people"]) =>
-    (people ?? []).filter(
-      (p) =>
-        !data?.senders.some((s) => s.toLowerCase() === p.address.toLowerCase()),
-    );
+  /** Microsoft always writes to the guests, so silence is not offered. */
+  const loud = (e: { calendar: string }) =>
+    calendarOf(e.calendar)?.from === "microsoft";
   const es = t("en", "es") === "es";
   /** Asks which ones of a series, and whether others should know. */
   function save(draft: Draft, old?: Entry) {
     localStorage.agendaLast = draft.calendar;
-    const people = guests(draft.people);
+    const me = self(draft);
+    const people = guests(
+      me
+        ? [
+            ...(draft.people ?? []),
+            ...(old?.people ?? []).filter(
+              (p) => !draft.people?.some((x) => x.address === p.address),
+            ),
+          ]
+        : draft.people,
+      me,
+    );
+    const from = me ?? old?.organizer?.address ?? data?.senders[0];
     const theirs = !!old?.organizer && !mine(old);
     const go = (scope: "one" | "all" | undefined, notify: boolean) =>
       run(
@@ -197,7 +233,7 @@ export function AgendaSpace({
                 notify: true,
                 confirm: true,
                 people: people.map((p) => p.address),
-                from: old?.organizer?.address ?? data?.senders[0],
+                from,
                 es,
               }
             : {}),
@@ -209,8 +245,7 @@ export function AgendaSpace({
         },
       );
     const invite = (scope?: "one" | "all") => {
-      if (!people.length || theirs || !data?.senders.length)
-        return go(scope, false);
+      if (!people.length || theirs || !from) return go(scope, false);
       ask({
         title: old
           ? t("Tell the guests?", "¿Avisar a los invitados?")
@@ -219,17 +254,21 @@ export function AgendaSpace({
           people.map((p) => p.address).join(", ") +
           " · " +
           t("from ", "desde ") +
-          (old?.organizer?.address ?? data.senders[0]),
+          from,
         options: [
           {
             name: t("Save and send", "Guardar y enviar"),
             main: true,
             go: () => go(scope, true),
           },
-          {
-            name: t("Save only", "Solo guardar"),
-            go: () => go(scope, false),
-          },
+          ...(loud(draft)
+            ? []
+            : [
+                {
+                  name: t("Save only", "Solo guardar"),
+                  go: () => go(scope, false),
+                },
+              ]),
         ],
       });
       return Promise.resolve();
@@ -252,7 +291,7 @@ export function AgendaSpace({
     else void invite(old && repeats(old) ? "one" : undefined);
   }
   function remove(e: Entry) {
-    const people = mine(e) ? guests(e.people) : [];
+    const people = mine(e) ? guests(e.people, self(e)) : [];
     const go = (scope: "one" | "all", notify = false) =>
       run(
         "remove",
@@ -264,7 +303,9 @@ export function AgendaSpace({
             ? {
                 notify: true,
                 confirm: true,
-                people: (e.people ?? []).map((p) => p.address),
+                people: (cloud(e.calendar) ? people : (e.people ?? [])).map(
+                  (p) => p.address,
+                ),
                 es,
               }
             : {}),
@@ -285,15 +326,22 @@ export function AgendaSpace({
             main: true,
             go: () => go(scope, true),
           },
-          {
-            name: t("Only remove it here", "Solo quitarlo aquí"),
-            go: () => go(scope),
-          },
+          ...(loud(e)
+            ? []
+            : [
+                {
+                  name: cloud(e.calendar)
+                    ? t("Remove without telling", "Quitar sin avisar")
+                    : t("Only remove it here", "Solo quitarlo aquí"),
+                  go: () => go(scope),
+                },
+              ]),
         ],
       });
       return Promise.resolve();
     };
-    if (repeats(e))
+    if (cloud(e.calendar)) void last("one");
+    else if (repeats(e))
       ask({
         title: t("It repeats. What do you remove?", "Se repite. ¿Qué quitas?"),
         options: [
@@ -317,12 +365,13 @@ export function AgendaSpace({
         "answer",
         {
           id: e.id,
+          ...(cloud(e.calendar) ? { key: e.key } : {}),
           answer: v,
           ...(notify ? { notify: true, confirm: true, to, es } : {}),
         },
         t("Answer saved", "Respuesta guardada"),
       );
-    if (!to || !data?.senders.length) return void go(false);
+    if (!to || (!self(e) && !data?.senders.length)) return void go(false);
     ask({
       title: t("Tell the organizer?", "¿Avisar a quien organiza?"),
       detail: to,
@@ -458,7 +507,16 @@ export function AgendaSpace({
           draft={edit.draft}
           editing={!!edit.entry}
           fixed={edit.entry?.fixed}
-          calendars={own}
+          calendars={
+            // An event stays where it is: its guests know it from there.
+            edit.entry
+              ? own.filter((c) =>
+                  cloud(edit.entry!.calendar)
+                    ? c.id === edit.entry!.calendar
+                    : !cloud(c.id),
+                )
+              : own
+          }
           busy={busy}
           error={problem}
           onSave={(d) => save(d, edit.entry)}
@@ -706,13 +764,15 @@ function AgendaSetup({
             <span>
               <b dir="auto">{c.name}</b>
               <small>
-                {c.error
-                  ? t("Could not update", "No se pudo actualizar")
-                  : c.from === "link"
-                    ? t("By link, read only", "Por enlace, solo lectura")
-                    : c.from === "here"
-                      ? t("On this device", "En este equipo")
-                      : c.account}
+                {c.error === "reauth"
+                  ? t("Sign in again in Accounts", "Vuelve a entrar en Cuentas")
+                  : c.error
+                    ? t("Could not update", "No se pudo actualizar")
+                    : c.from === "link"
+                      ? t("By link, read only", "Por enlace, solo lectura")
+                      : c.from === "here"
+                        ? t("On this device", "En este equipo")
+                        : c.account}
               </small>
             </span>
             {c.id !== "mine" && (c.from === "link" || c.from === "here") && (
