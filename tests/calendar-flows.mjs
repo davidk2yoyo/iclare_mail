@@ -151,6 +151,20 @@ test("a clear invoice date stays local, carries the source and undo affects only
   );
   await assert.rejects(e.run("undo", { key: item.key, confirm: true }));
 });
+test("an approval says the day and the alert in plain words", async (t) => {
+  for (const [days, minutes, es, said] of [
+    [3, undefined, true, "viernes, 19 de marzo de 2027 · aviso 3 días antes"],
+    [undefined, 60, false, "Friday, March 19, 2027 · alert 1 hour before"],
+  ]) {
+    const e = engine(t, { text: "La factura vence el 19 de marzo de 2027." });
+    await e.create({
+      ...plan(arrival, { do: "deadline", days, minutes }),
+      es,
+    });
+    await e.go();
+    assert.equal(e.events()[0].changes[0].text, said);
+  }
+});
 test("missing date never makes up a day or lets the next action leave", async (t) => {
   const e = engine(t);
   const p = plan(arrival, { do: "event", minutes: 10 }, { auto: true });
