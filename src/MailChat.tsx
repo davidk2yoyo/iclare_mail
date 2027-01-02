@@ -47,6 +47,16 @@ import { aiReach } from "./ai-reach";
 import type { AiPart } from "./AiCenter";
 import { request, type Account, type Header } from "./MailConnections";
 import {
+  agenda,
+  agendaAuto,
+  OfferCard,
+  offerFrom,
+  type Agenda,
+} from "./agenda";
+import { spokenReminder } from "./date-hints";
+import { addDays, here, localDay, momentOf, readDay } from "./moments";
+import {
+  agendaText,
   always,
   batches,
   byNumbers,
@@ -61,10 +71,12 @@ import {
   newTalk,
   numberOf,
   mailRef,
+  offerOf,
   pairs,
   planOf,
   type Link,
   type Mail,
+  type Offer,
   type Person,
   type Piece,
   type Plan,
@@ -1449,6 +1461,39 @@ export function MailChat({
     }
     return { text, mails };
   }
+  /** Days of the calendar, only when Clara needs them to answer. */
+  async function days(q: NonNullable<Turn["agenda"]>) {
+    const at = (day: string) =>
+      momentOf({ day: readDay(day)!, sec: 0 }, here());
+    const from = at(q.since),
+      to = Math.min(at(q.before), from + 370 * 86400000);
+    const { entries } = await agenda<Agenda>("list", { from, to });
+    const { free } = q.minutes
+      ? await agenda<{ free: { start: number; end: number }[] }>("free", {
+          from,
+          to: to - 1,
+          minutes: q.minutes,
+        })
+      : { free: [] };
+    return agendaText(talk.plots, entries, free, es, 5000);
+  }
+  async function plan(offers: Offer[], text: string, used?: string[]) {
+    say({ who: "ai", text, events: offers, used });
+    // The person said once that what they ask for needs no confirmation.
+    if (agendaAuto() && offers.every((o) => o.do === "add")) {
+      const { carryOffer } = await import("./agenda");
+      for (const o of offers)
+        try {
+          o.state = "doing";
+          o.undo = await carryOffer(o);
+          o.state = "done";
+        } catch {
+          o.state = "failed";
+        }
+      persist(talk);
+      refresh();
+    }
+  }
   async function answer(said: string, before: string, c: AbortController) {
     const kit = await toolkit();
     await permit();
@@ -1476,7 +1521,7 @@ export function MailChat({
     const results: string[] = [];
     let hits: string[] = [];
     let turn: Turn | undefined;
-    const rounds = kit.length ? 6 : 4;
+    const rounds = kit.length ? 7 : 5;
     for (let round = 0; round < rounds; round++) {
       const found = results.join("\n\n").slice(-(free ? 2000 : 9000));
       const room =
@@ -1526,6 +1571,24 @@ export function MailChat({
                 ":\n" +
                 excerpt(await body(m), free ? 900 : 3000),
             );
+          if (c.signal.aborted) throw new Stopped();
+          doing({ label: t("Thinking", "Pensando") });
+          continue;
+        }
+        const dates = turn.agenda && "agenda " + JSON.stringify(turn.agenda);
+        if (turn.agenda && dates && !asked.has(dates) && !last) {
+          asked.add(dates);
+          doing({
+            label: t("Looking at your calendar", "Mirando tu calendario"),
+          });
+          results.push(
+            (es ? "Calendario del " : "Calendar from ") +
+              turn.agenda.since +
+              (es ? " al " : " to ") +
+              addDays(turn.agenda.before, -1) +
+              ":\n" +
+              (await days(turn.agenda)),
+          );
           if (c.signal.aborted) throw new Stopped();
           doing({ label: t("Thinking", "Pensando") });
           continue;
@@ -1586,6 +1649,20 @@ export function MailChat({
     }
     if (!turn) return;
     const rows = everything();
+    if (turn.events) {
+      const offers = turn.events.flatMap(
+        (p) => offerOf(p, talk.plots, byNumbers(talk, rows, [p.mail])[0]) ?? [],
+      );
+      if (offers.length) return plan(offers, turn.answer, note());
+      say({
+        who: "ai",
+        text: t(
+          "I could not find that event, or its calendar can only be read.",
+          "No encontré ese evento, o su calendario es solo para leer.",
+        ),
+      });
+      return;
+    }
     if (turn.write) return letter(turn.write, turn.answer, note());
     if (turn.digest) return overview(turn.digest, c);
     if (turn.actions.length) {
@@ -2115,6 +2192,15 @@ export function MailChat({
       letters!({ people, ask: withoutPeople(value).slice(0, 2000) });
       return;
     }
+    // "Remind me to call Ana on Thursday" needs no model.
+    const order = spokenReminder(said);
+    if (order?.time) {
+      say({ who: "user", text: said });
+      type("");
+      const { time, title, kind } = order;
+      void plan([offerFrom({ title, kind, time })], "");
+      return;
+    }
     if (!ready) return;
     if (
       /^(cada (vez|d[ií]a|semana|lunes|martes|mi[eé]rcoles|jueves|viernes)|cuando (llegue|reciba|me)|siempre que|every (time|day|week|friday)|whenever|when (a|an|i|new) )/i.test(
@@ -2457,7 +2543,7 @@ export function MailChat({
                   "Organízame la bandeja en carpetas",
                 ),
                 t("Write an email to ", "Escríbele un correo a "),
-                t("Find my invoices", "Busca mis facturas"),
+                t("What do I have tomorrow?", "¿Qué tengo mañana?"),
                 t(
                   "Which newsletters could I archive?",
                   "¿Qué boletines puedo archivar?",
@@ -2579,6 +2665,17 @@ export function MailChat({
             )}
             {s.digest && digest(s.digest)}
             {s.plan && planCard(s.plan)}
+            {s.events?.map((o, n) => (
+              <OfferCard
+                key={n}
+                tr={t}
+                offer={o}
+                changed={() => {
+                  persist(talk);
+                  refresh();
+                }}
+              />
+            ))}
           </div>
         ))}
         {ask && (

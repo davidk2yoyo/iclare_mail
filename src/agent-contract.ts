@@ -112,8 +112,25 @@ export type Find = {
 };
 /** A new message. The person sees it before anything leaves. */
 export type Letter = { to: string; cc: string; subject: string; text: string };
+/** A change in the calendar. The person sees it before it is saved. */
+export type Plot = {
+  do: "add" | "change" | "remove" | "done";
+  code: string;
+  title: string;
+  kind: "event" | "reminder" | "due" | "";
+  date: string;
+  time: string;
+  end: string;
+  place: string;
+  repeat: "day" | "week" | "month" | "year" | "";
+  alert?: number;
+  mail: string;
+};
 export type Turn = {
   search?: Find;
+  /** Days of the calendar to look at, and the length of a free time. */
+  agenda?: { since: string; before: string; minutes: number };
+  events?: Plot[];
   write?: Letter;
   /** A tool of another service, by its exact name in the list. */
   tool?: { name: string; input: Record<string, unknown> };
@@ -125,6 +142,61 @@ export type Turn = {
   note: string;
   digest: Range | "";
 };
+const one = <T extends string>(all: readonly T[], v: string) =>
+  all.find((x) => x === v);
+/** 9:30, 09:30 or 9:30 h. */
+const clock = (s: string) => {
+  const m = /^(\d{1,2}):(\d\d)/.exec(s);
+  return m && +m[1] < 24 && +m[2] < 60
+    ? m[1].padStart(2, "0") + ":" + m[2]
+    : "";
+};
+export function readPlot(raw: unknown): Plot | undefined {
+  const x = pick(raw, [
+    "do",
+    "code",
+    "title",
+    "kind",
+    "date",
+    "time",
+    "end",
+    "place",
+    "repeat",
+    "alert",
+    "mail",
+  ]);
+  if (!x) return;
+  const word = (k: string, n: number) =>
+    plain(typeof x[k] === "number" ? String(x[k]) : x[k], n).replace(
+      /\s+/g,
+      " ",
+    );
+  const what = one(
+    ["add", "change", "remove", "done"] as const,
+    word("do", 12),
+  );
+  const date = word("date", 10),
+    alert = word("alert", 6);
+  const plot: Plot = {
+    do: what ?? "add",
+    code: /^E\d{1,4}$/i.test(word("code", 8))
+      ? word("code", 8).toUpperCase()
+      : "",
+    title: word("title", 300),
+    kind: one(["event", "reminder", "due"] as const, word("kind", 12)) ?? "",
+    date: realDate(date) ? date : "",
+    time: clock(word("time", 12)),
+    end: clock(word("end", 12)),
+    place: word("place", 400),
+    repeat:
+      one(["day", "week", "month", "year"] as const, word("repeat", 8)) ?? "",
+    ...(/^\d+$/.test(alert) && +alert <= 40320 ? { alert: +alert } : {}),
+    mail: ids([x.mail], 1)[0] ?? "",
+  };
+  return what && (what === "add" ? plot.title && plot.date : plot.code)
+    ? plot
+    : undefined;
+}
 /** What the assistant may ask for: text, and messages by their number. */
 export function readTurn(v: unknown): Turn | undefined {
   const o = pick(v, [
@@ -138,6 +210,8 @@ export function readTurn(v: unknown): Turn | undefined {
     "actions",
     "write",
     "tool",
+    "agenda",
+    "events",
   ]);
   if (!o) return;
   const words = (x: Record<string, unknown> | undefined, k: string, n = 160) =>
@@ -208,7 +282,25 @@ export function readTurn(v: unknown): Turn | undefined {
       input = undefined;
     }
   const usable = !!input && typeof input === "object" && !Array.isArray(input);
+  const g = pick(o.agenda, ["since", "before", "minutes"]);
+  const since = words(g, "since", 10),
+    before = words(g, "before", 10);
+  const length = Number(g?.minutes) || 0;
+  const look = realDate(since) && {
+    since,
+    before:
+      realDate(before) && before > since
+        ? before
+        : new Date(Date.parse(since) + 86400000).toISOString().slice(0, 10),
+    minutes: length >= 5 && length <= 720 ? Math.round(length) : 0,
+  };
+  const plots = (Array.isArray(o.events) ? o.events : [])
+    .slice(0, 12)
+    .map(readPlot)
+    .filter((p): p is Plot => !!p);
   const turn: Turn = {
+    ...(look ? { agenda: look } : {}),
+    ...(plots.length ? { events: plots } : {}),
     ...(Object.values(search).some(Boolean) ? { search } : {}),
     ...(write.to ? { write } : {}),
     ...(tool && usable
@@ -229,6 +321,8 @@ export function readTurn(v: unknown): Turn | undefined {
     turn.search ||
     turn.write ||
     turn.tool ||
+    turn.agenda ||
+    turn.events ||
     turn.actions.length ||
     turn.digest
     ? turn

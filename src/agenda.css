@@ -1,0 +1,59 @@
+.agendaOffer {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel, transparent);
+}
+.agendaOffer[data-state="no"],
+.agendaOffer[data-state="undone"] {
+  opacity: 0.65;
+}
+.agendaOffer > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.agendaOffer > div {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.agendaOffer b,
+.agendaOffer span {
+  overflow-wrap: anywhere;
+}
+.agendaOffer p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+.agendaOffer p small {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.agendaOffer p button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.agendaOffer p button svg {
+  width: 15px;
+  height: 15px;
+}
+.agendaClash {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--warning, #9a5b00);
+}
+[data-theme="dark"] .agendaClash {
+  color: #f0b866;
+}

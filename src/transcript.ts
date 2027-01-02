@@ -3,6 +3,7 @@
 // permission, no action to press and no identifier of a message or a draft.
 import type { Plan, Said } from "./mail-chat";
 import type { Tr } from "./AiSession";
+import { whenText } from "./agenda-words.ts";
 
 export const longest = 100000;
 type Words = {
@@ -95,6 +96,30 @@ export function spoken(s: Said, words: Words) {
       [name, ...all].filter(Boolean).join("\n"),
     ),
     s.plan && planWords(s.plan, words),
+    s.events
+      ?.map(
+        (o) =>
+          ({
+            ask: tr("Proposed, not done", "Propuesto, sin hacer"),
+            doing: tr("In progress", "En curso"),
+            done: tr("Done", "Hecho"),
+            no: tr("Not done", "No se hizo"),
+            undone: tr("Undone", "Deshecho"),
+            failed: tr("It failed", "No se pudo"),
+          })[o.state] +
+          ": " +
+          {
+            add: tr("Add to the calendar", "Poner en el calendario"),
+            change: tr("Change in the calendar", "Cambiar en el calendario"),
+            remove: tr("Remove from the calendar", "Quitar del calendario"),
+            done: tr("Mark as done", "Marcar como hecho"),
+          }[o.do] +
+          " · " +
+          o.draft.title +
+          " · " +
+          whenText(o.draft.time, tr),
+      )
+      .join("\n"),
   ]
     .filter(Boolean)
     .join("\n\n")
