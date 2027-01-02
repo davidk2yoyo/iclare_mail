@@ -10,10 +10,12 @@ import {
   Flag,
   MapPin,
   Repeat as RepeatIcon,
+  Users,
   Video,
   X,
 } from "lucide-react";
 import type { Calendar, Draft, Kind, Repeat, Time } from "./calendar";
+import { isAddress } from "./event-draft";
 import type { Tr } from "./AiSession";
 import "./calendar.css";
 
@@ -65,6 +67,8 @@ export type EventFormProps = {
   editing?: boolean;
   /** Repeating rule managed by its own provider cannot be changed here. */
   fixed?: boolean;
+  /** False when someone else organizes it: the guests are theirs. */
+  guests?: boolean;
   tr?: Tr;
 };
 
@@ -77,6 +81,7 @@ export function EventForm({
   onClose,
   editing,
   fixed = false,
+  guests = true,
   tr = defaultTr,
 }: EventFormProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -115,6 +120,9 @@ export function EventForm({
   const [place, setPlace] = useState(draft.place ?? "");
   const [link, setLink] = useState(draft.link ?? "");
   const [note, setNote] = useState(draft.note ?? "");
+  const [people, setPeople] = useState(
+    (draft.people ?? []).map((p) => p.address).join(", "),
+  );
 
   const writable = useMemo(
     () => calendars.filter((c) => !c.readOnly || c.id === draft.calendar),
@@ -231,6 +239,26 @@ export function EventForm({
       return;
     }
 
+    const invited = [
+      ...new Set(
+        people
+          .toLowerCase()
+          .split(/[\s,;]+/)
+          .filter(Boolean),
+      ),
+    ];
+    const wrong = guests && invited.find((a) => !isAddress(a));
+    if (wrong) {
+      setLocalError(
+        tr("Check this address: ", "Revisa esta dirección: ") + wrong,
+      );
+      return;
+    }
+    if (guests && invited.length > 25) {
+      setLocalError(tr("Up to 25 guests.", "Hasta 25 invitados."));
+      return;
+    }
+
     let repeat: Repeat | undefined;
     if (fixed) {
       repeat = draft.repeat;
@@ -254,6 +282,18 @@ export function EventForm({
       place: place.trim() || undefined,
       link: validLink,
       note: note.trim() || undefined,
+      ...(guests
+        ? {
+            people: invited.length
+              ? invited.map(
+                  (address) =>
+                    draft.people?.find((p) => p.address === address) ?? {
+                      address,
+                    },
+                )
+              : undefined,
+          }
+        : {}),
       repeat,
       alerts: [...alerts].sort((a, b) => a - b),
       calendar: calendarId || draft.calendar,
@@ -336,7 +376,10 @@ export function EventForm({
               maxLength={160}
               placeholder={
                 kind === "due"
-                  ? tr("e.g. Pay hosting invoice", "Ej. Pagar factura del dominio")
+                  ? tr(
+                      "e.g. Pay hosting invoice",
+                      "Ej. Pagar factura del dominio",
+                    )
                   : kind === "reminder"
                     ? tr("e.g. Call supplier", "Ej. Llamar al proveedor")
                     : tr("e.g. Team review", "Ej. Revisión semanal")
@@ -444,7 +487,9 @@ export function EventForm({
                   }
                 }}
               >
-                <option value="">{tr("Does not repeat", "No se repite")}</option>
+                <option value="">
+                  {tr("Does not repeat", "No se repite")}
+                </option>
                 <option value="day">{tr("Daily", "Cada día")}</option>
                 <option value="week">{tr("Weekly", "Cada semana")}</option>
                 <option value="month">{tr("Monthly", "Cada mes")}</option>
@@ -585,6 +630,27 @@ export function EventForm({
               />
             </div>
           </div>
+
+          {guests && kind === "event" && (
+            <div className="efField">
+              <label htmlFor={`${titleId}-people`}>
+                <Users />
+                {tr("Guests", "Invitados")}
+              </label>
+              <input
+                id={`${titleId}-people`}
+                type="text"
+                inputMode="email"
+                autoComplete="off"
+                placeholder={tr(
+                  "Addresses separated by commas",
+                  "Direcciones separadas por comas",
+                )}
+                value={people}
+                onChange={(e) => setPeople(e.target.value)}
+              />
+            </div>
+          )}
 
           <div className="efField">
             <label htmlFor={`${titleId}-note`}>
