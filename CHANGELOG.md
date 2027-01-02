@@ -1,5 +1,14 @@
 # iClare Mail
 
+## 0.50.0 · Beta pública
+
+- **Entrar con Google o Microsoft** desde Cuentas, en tu navegador. iClare Mail no ve tu contraseña, y si el acceso caduca te pide volver a entrar sin perder lo guardado.
+- **Sus calendarios, para leer y escribir.** Se añaden aparte, cuando tú quieras. Ver, crear, cambiar, quitar y contestar desde la misma pantalla y con Clara.
+- Antes de avisar a alguien ves a quién y desde qué cuenta. Microsoft siempre avisa a los invitados, y la app te lo dice.
+- **Datos del registro dentro de la app.** Se guardan cifrados en tu equipo y no vuelven a mostrarse.
+- Para entrar hace falta registrar la aplicación en Google y en Microsoft. Mientras no esté registrada, la app ofrece la contraseña de aplicación y el calendario por enlace.
+- Esta parte se ha probado con servicios simulados. Falta probarla con cuentas reales.
+
 ## 0.49.0 · Beta pública
 
 - **Automatizaciones con calendario.** Pueden empezar antes de una reunión, cuando termina o cuando se acerca un vencimiento, y elegir solo las que tienen invitados o ciertas palabras.

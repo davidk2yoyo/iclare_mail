@@ -201,4 +201,6 @@ Las invitaciones y las fechas de un correo las escriben otras personas. Una invi
 
 El enlace privado de un calendario da acceso a todo su contenido. Se guarda cifrado, no vuelve a mostrarse y solo se usa para leer de direcciones públicas https. No se admiten direcciones de este equipo ni de su red. Las aplicaciones conectadas por MCP no ven el calendario.
 
+Los calendarios de Google y Microsoft piden un permiso aparte del correo. La copia local está cifrada y limitada. Las claves de acceso y los datos del registro se guardan cifrados y nunca llegan a la pantalla. Avisar a invitados exige confirmar las direcciones exactas y la cuenta. Las automatizaciones no escriben en esos calendarios.
+
 Una automatización solo crea entradas para ti: nunca invita ni avisa a otras personas desde el calendario. Un correo que escribe pasa por la misma aprobación de siempre, con sus destinatarios exactos.
