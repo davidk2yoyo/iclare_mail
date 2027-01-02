@@ -1,5 +1,14 @@
 # iClare Mail
 
+## 0.49.0 · Beta pública
+
+- **Automatizaciones con calendario.** Pueden empezar antes de una reunión, cuando termina o cuando se acerca un vencimiento, y elegir solo las que tienen invitados o ciertas palabras.
+- **Nuevos pasos**: crear un evento, un recordatorio o un vencimiento a partir de un correo, y poner horas libres de tu agenda en una respuesta. Lo que se crea es solo para ti y se puede deshacer.
+- **Ejemplos listos para usar**: factura con aviso antes de vencer, proponer tres horas libres, confirmar la reunión del día siguiente, recordar si no contestan y dar plazo a un caso.
+- **Prepararla**: desde un evento, Clara reúne lo que has hablado con esas personas.
+- **Invitados** al crear un evento. Antes de avisar ves a quién se escribe y desde qué cuenta.
+- Las automatizaciones con calendario funcionan con la app abierta. Si falta la fecha o no hay huecos, se paran y te lo dicen en lugar de inventarlo.
+
 ## 0.48.0 · Beta pública
 
 - **Calendario**, en el menú de la izquierda: día, semana, mes y lista, con eventos, recordatorios y vencimientos tuyos, que pueden repetirse. El botón de la agenda pone el día junto al correo.
