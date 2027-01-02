@@ -103,14 +103,20 @@ export function mailPair(account) {
 }
 const random = () => randomBytes(32).toString("base64url");
 export const redirect = "http://127.0.0.1:4198/api/mail/callback";
-export function oauth(config, send = fetch, offline = false) {
+export function oauth(
+  config,
+  send = fetch,
+  offline = false,
+  store,
+  callback = redirect,
+) {
   const desktop =
     offline &&
     config.ICLARE_DESKTOP === "1" &&
     !config.ICLARE_MAIL_HOSTS?.trim();
   const pending = new Map();
   const microsoft = "https://login.microsoftonline.com/common/oauth2/v2.0/";
-  const specs = {
+  const factory = {
     gmail: {
       id: config.ICLARE_GOOGLE_ID,
       secret: config.ICLARE_GOOGLE_SECRET,
@@ -128,11 +134,51 @@ export function oauth(config, send = fetch, offline = false) {
       me: "https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName",
     },
   };
-  const enabled = Object.keys(specs).filter(
-    (k) => specs[k].id && (k !== "gmail" || specs[k].secret),
-  );
+  const specs = { ...factory };
+  const kinds = Object.keys(factory);
+  const enabled = () =>
+    kinds.filter((k) => specs[k].id && (k !== "gmail" || specs[k].secret));
+  const feature = "oauth-app";
+  if (desktop && store)
+    for (const kind of kinds) {
+      const own = store.feature(feature, kind);
+      if (own)
+        specs[kind] = { ...factory[kind], id: own.id, secret: own.secret };
+    }
   return {
-    enabled,
+    get enabled() {
+      return enabled();
+    },
+    get own() {
+      return kinds.filter((k) => specs[k] !== factory[k]);
+    },
+    register({ kind, clientId, clientSecret, clear }) {
+      if (!desktop || !store) throw Error("scope");
+      if (!kinds.includes(kind)) throw Error("invalid");
+      if (clear === true) {
+        store.dropFeature(feature, kind);
+        specs[kind] = factory[kind];
+      } else {
+        const google = kind === "gmail";
+        const format = google
+          ? /^[a-z0-9_-]+\.apps\.googleusercontent\.com$/i
+          : /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+        if (
+          typeof clientId !== "string" ||
+          clientId.length > 200 ||
+          !format.test(clientId) ||
+          (google &&
+            (typeof clientSecret !== "string" ||
+              !/^[!-~]{1,200}$/.test(clientSecret)))
+        )
+          throw Error("invalid");
+        const own = { id: clientId, ...(google && { secret: clientSecret }) };
+        store.writeFeature(feature, kind, own);
+        specs[kind] = { ...factory[kind], ...own };
+      }
+      for (const [key, flow] of pending)
+        if (flow.kind === kind) pending.delete(key);
+    },
     async renew(a, calendar = false) {
       const kind = providerOf(a),
         s = specs[kind];
@@ -143,7 +189,7 @@ export function oauth(config, send = fetch, offline = false) {
             ? graphCalendar
             : mailScope
           : "";
-      if (!offline || !enabled.includes(kind) || !a.refresh)
+      if (!offline || !enabled().includes(kind) || !a.refresh)
         throw Error("expired");
       const body = new URLSearchParams({
         grant_type: "refresh_token",
@@ -153,6 +199,7 @@ export function oauth(config, send = fetch, offline = false) {
         ...(s.secret ? { client_secret: s.secret } : {}),
       });
       const r = await exchange(s.token, send, body);
+      if (s !== specs[kind]) throw Error("expired");
       if (scope) checkScope(r, scope);
       return {
         token: r.access_token,
@@ -174,7 +221,7 @@ export function oauth(config, send = fetch, offline = false) {
       return res.ok;
     },
     start(kind, full = false, calendar = false, expected) {
-      if (!enabled.includes(kind)) throw Error("config");
+      if (!enabled().includes(kind)) throw Error("config");
       const s = specs[kind];
       const verifier = random(),
         state = random();
@@ -187,7 +234,7 @@ export function oauth(config, send = fetch, offline = false) {
       const params = new URLSearchParams({
         client_id: s.id,
         response_type: "code",
-        redirect_uri: redirect,
+        redirect_uri: callback,
         scope: desktop
           ? scope
           : full
@@ -238,7 +285,7 @@ export function oauth(config, send = fetch, offline = false) {
         ...(desktop &&
           kind === "microsoft" && { scope: flow.graph + " offline_access" }),
         grant_type: "authorization_code",
-        redirect_uri: redirect,
+        redirect_uri: callback,
       });
       const r = await exchange(s.token, send, body);
       if (desktop) checkScope(r, kind === "gmail" ? flow.scope : flow.graph);
@@ -277,6 +324,7 @@ export function oauth(config, send = fetch, offline = false) {
       // rotating grant for Exchange Online before IMAP or SMTP sees it.
       if (desktop && kind === "microsoft")
         Object.assign(grant, await this.renew(grant));
+      if (s !== specs[kind]) throw Error("expired");
       return grant;
     },
   };

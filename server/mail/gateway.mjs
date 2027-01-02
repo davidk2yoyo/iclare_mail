@@ -46,7 +46,6 @@ async function webContent(account, operation, send) {
   return (await import("./content.mjs")).webContent(account, operation, send);
 }
 const ports = { imap: 993, pop: 995, smtp: 465 };
-const origin = "http://127.0.0.1:4198";
 /** Sign-in pages open in the person's own browser. */
 async function browse(url) {
   const [file, ...args] =
@@ -78,7 +77,11 @@ export function mailGateway(
   desktopVault,
   ai,
   openSignIn = browse,
+  port = 4198,
 ) {
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    throw Error("invalid");
+  const origin = "http://127.0.0.1:" + port;
   // Reading or moving mail waits for a running sync instead of failing.
   async function turn(id) {
     const until = Date.now() + 30000;
@@ -96,6 +99,8 @@ export function mailGateway(
     config,
     send,
     !!desktopVault && config.ICLARE_DESKTOP === "1",
+    desktopVault,
+    origin + "/api/mail/callback",
   );
   const accounts = new Map(),
     locks = new Set();
@@ -529,6 +534,7 @@ export function mailGateway(
   const state = () => ({
     hosts,
     oauth: auth.enabled,
+    oauthOwn: auth.own,
     persistent: remembered,
     canSave: manual ? rememberManual : !!desktopVault || remembered,
     rememberManual,
@@ -867,6 +873,10 @@ export function mailGateway(
       return result(contactBook(sessions, accounts, temporaryContacts, b));
     if (u.pathname === "/api/mail/outgoing" && manual)
       return result(queue.run(b));
+    if (u.pathname === "/api/mail/oauth-app") {
+      auth.register(b);
+      return result({ ok: true });
+    }
     if (u.pathname === "/api/mail/authorize") {
       const prior = accounts.get(b.id);
       if (
