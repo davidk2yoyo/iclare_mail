@@ -18,7 +18,7 @@
 - **Invitados** al crear un evento. Antes de avisar ves a quién se escribe y desde qué cuenta.
 - Las automatizaciones con calendario funcionan con la app abierta. Si falta la fecha o no hay huecos, se paran y te lo dicen en lugar de inventarlo.
 
-## 0.48.0 · Beta pública
+## 0.48.0 · Beta anterior
 
 - **Calendario**, en el menú de la izquierda: día, semana, mes y lista, con eventos, recordatorios y vencimientos tuyos, que pueden repetirse. El botón de la agenda pone el día junto al correo.
 - **Invitaciones a reuniones** dentro del propio correo: Sí, Quizás o No con un clic. Ves si coincide con otra cita y a quién se avisa, y puedes contestar sin avisar. Las de gente que conoces esperan tu respuesta en el calendario. Las de desconocidos no entran solas, y solo quien organiza puede cambiarlas o cancelarlas.

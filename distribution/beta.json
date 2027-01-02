@@ -1,12 +1,12 @@
 {
-  "version": "0.47.0",
-  "run": 53174652306,
-  "commit": "ec6954f89dcb5cc710d0a51d04c3c282d772a9bf",
+  "version": "0.49.0",
+  "run": 53192120006,
+  "commit": "c6721b8a517f7f016aaf611df54768897bc12e02",
   "platforms": [
     "windows",
     "linux",
     "mac"
   ],
-  "es": "Clara resume periodos largos: el último mes, tres meses, un año o las fechas que elijas. Cuenta qué pasó por temas y qué sigue pendiente, y te dice antes cuántos correos va a leer. Además, la conversación con Clara gana espacio.",
-  "en": "Clara summarizes long periods: the last month, three months, a year or the dates you choose. She tells what happened by topics and what is still pending, and says first how many emails she will read. The chat with Clara also gains space."
+  "es": "Tus automatizaciones ya usan el calendario: empiezan antes o después de una reunión o cuando algo va a vencer, apuntan fechas desde un correo y proponen horas libres en una respuesta. Además puedes invitar a personas a un evento y pedir a Clara que te prepare una reunión.",
+  "en": "Your automations now use the calendar: they start before or after a meeting or when something is due, save dates from a mail and offer free times in a reply. You can also invite people to an event and ask Clara to prepare a meeting."
 }
