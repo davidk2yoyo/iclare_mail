@@ -67,8 +67,25 @@ function instant(v) {
   check(Number.isFinite(ms), "provider");
   return ms;
 }
+// Only the kind and completion flag travel with a personal reminder.
+// The source message, account and local IDs never go in this property.
+const property =
+  "String {d0b1a455-61e9-4d86-b865-99bbc8ab787e} Name iClareTask";
+function taskFields(google, kind, done = false) {
+  const value = kind + (done ? ":done" : "");
+  return google
+    ? { extendedProperties: { private: { iclareTask: value } } }
+    : { singleValueExtendedProperties: [{ id: property, value }] };
+}
 function entry(account, cal, e) {
   const google = cal.from === "google";
+  const task = google
+    ? e.extendedProperties?.private?.iclareTask
+    : e.singleValueExtendedProperties?.find((p) => p.id === property)?.value;
+  const personal =
+    !e.attendees?.length &&
+    typeof task === "string" &&
+    /^(due|reminder)(:done)?$/.test(task);
   const series = e.recurringEventId ?? e.seriesMasterId;
   const cancelled = e.status === "cancelled" || e.isCancelled;
   const time =
@@ -114,7 +131,9 @@ function entry(account, cal, e) {
     id: series ?? e.id,
     key: e.id,
     title: (google ? e.summary : e.subject) ?? "",
-    kind: "event",
+    uid: google ? e.iCalUID : e.iCalUId,
+    kind: personal ? task.split(":")[0] : "event",
+    ...(personal && { done: task.endsWith(":done") }),
     time,
     people,
     organizer: person(e.organizer),
@@ -246,11 +265,11 @@ function timeFields(t, google) {
     ...(!google && { isAllDay: false }),
   };
 }
-function payload(d, cal, notify, old) {
+function payload(d, cal, notify, old, prior) {
   const google = cal.from === "google";
   check(
     d.calendar === cal.id &&
-      d.kind === "event" &&
+      ["event", "due", "reminder"].includes(d.kind) &&
       typeof d.title === "string" &&
       d.title.trim() &&
       d.time,
@@ -261,6 +280,13 @@ function payload(d, cal, notify, old) {
       d.alerts.every((x) => Number.isInteger(x) && x >= 0 && x <= 40320),
   );
   const out = timeFields(d.time, google);
+  if (d.kind !== "event" || (prior?.kind && prior.kind !== "event")) {
+    check(!notify && !d.people?.length && !old?.attendees?.length, "scope");
+    Object.assign(
+      out,
+      taskFields(google, d.kind, prior?.kind === d.kind && prior.done),
+    );
+  }
   if (d.repeat) {
     check(!old, "fixed");
     out.recurrence = recurrence(d, google);
@@ -498,7 +524,15 @@ export function cloudCalendars({ send = fetch, token }) {
               showDeleted: true,
               maxResults: 2500,
             }
-          : { startDateTime: iso(from), endDateTime: iso(to), $top: 500 },
+          : {
+              startDateTime: iso(from),
+              endDateTime: iso(to),
+              $top: 500,
+              $expand:
+                "singleValueExtendedProperties($filter=id eq '" +
+                property +
+                "')",
+            },
       );
       // A deleted Google instance may only have an identifier and no time.
       return all
@@ -520,7 +554,9 @@ export function cloudCalendars({ send = fetch, token }) {
       const tag = hash([body, notify]);
       if (google) {
         body.id = id;
-        body.extendedProperties = { private: { iclareRequest: tag } };
+        body.extendedProperties = {
+          private: { ...body.extendedProperties?.private, iclareRequest: tag },
+        };
       } else body.transactionId = id;
       let result;
       try {
@@ -540,12 +576,12 @@ export function cloudCalendars({ send = fetch, token }) {
           "changed",
         );
       }
-      return entry(a, cal, result);
+      return { ...entry(a, cal, result), kind: draft.kind };
     },
     async change(a, cal, e, draft, opts) {
       const { url, notify, old, etag } = await target(a, cal, e, opts);
-      const body = payload(draft, cal, notify, old);
-      return entry(
+      const body = payload(draft, cal, notify, old, e);
+      const changed = entry(
         a,
         cal,
         await call(a, url + updates(cal, notify), {
@@ -554,6 +590,32 @@ export function cloudCalendars({ send = fetch, token }) {
           etag,
         }),
       );
+      return {
+        ...changed,
+        kind: draft.kind,
+        done: draft.kind === e.kind && e.done,
+      };
+    },
+    async done(a, cal, e, done, opts) {
+      check(
+        typeof done === "boolean" &&
+          ["due", "reminder"].includes(e.kind) &&
+          opts?.notify === false,
+        "scope",
+      );
+      const { url, old, etag } = await target(a, cal, e, opts);
+      check(
+        !old.attendees?.length &&
+          !old.attendeesOmitted &&
+          old.isOrganizer !== false,
+        "scope",
+      );
+      const result = await call(a, url + updates(cal, false), {
+        method: "PATCH",
+        etag,
+        body: taskFields(cal.from === "google", e.kind, done),
+      });
+      return { ...entry(a, cal, result), kind: e.kind, done };
     },
     async remove(a, cal, e, opts) {
       const { url, notify, etag } = await target(a, cal, e, opts);

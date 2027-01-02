@@ -460,3 +460,70 @@ test("repeated 401 asks for sign-in after only one renewal", async () => {
   await assert.rejects(service.list(account), /reauth/);
   assert.equal(requests.length, 2);
 });
+
+for (const provider of ["google", "microsoft"])
+  test(
+    provider +
+      " keeps the invitation UID and completes a private deadline without guests",
+    async () => {
+      const google = provider === "google";
+      const cal = {
+        id: "box:default",
+        account: "box",
+        from: provider,
+        readOnly: false,
+      };
+      const draft = {
+        title: "Example",
+        calendar: cal.id,
+        kind: "due",
+        alerts: [],
+        time: { allDay: true, from: "2027-02-01", to: "2027-02-01" },
+      };
+      let row;
+      const { service, account, requests } = calendarMock(
+        provider,
+        ({ method, body, url }) => {
+          if (method === "POST")
+            row = {
+              ...body,
+              id: "demo",
+              iCalUID: "same",
+              iCalUId: "same",
+              etag: "one",
+            };
+          if (method === "PATCH") row = { ...row, ...body, etag: "two" };
+          if (method === "GET" && !url.pathname.endsWith("/demo")) {
+            if (!google)
+              assert.match(
+                url.searchParams.get("$expand"),
+                /singleValueExtendedProperties/,
+              );
+            return Response.json(google ? { items: [row] } : { value: [row] });
+          }
+          return Response.json(row);
+        },
+      );
+      const e = await service.create(account, cal, draft, {
+        requestId: "once",
+        notify: false,
+      });
+      assert.equal(e.uid, "same");
+      assert.equal(e.kind, "due");
+      await service.done(account, cal, e, true, { notify: false });
+      const [updated] = await service.events(account, cal, 0, 10000);
+      assert.equal(updated.kind, "due");
+      assert.equal(updated.done, true);
+      const patch = requests.find((x) => x.method === "PATCH");
+      assert.equal(patch.headers["If-Match"], "one");
+      assert.deepEqual(Object.keys(patch.body), [
+        google ? "extendedProperties" : "singleValueExtendedProperties",
+      ]);
+      row.attendees = [{ email: address }];
+      await assert.rejects(
+        service.done(account, cal, updated, false, { notify: false }),
+        /scope|notify/,
+      );
+      assert.equal(requests.filter((x) => x.method === "PATCH").length, 1);
+    },
+  );
