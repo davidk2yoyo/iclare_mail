@@ -17,5 +17,8 @@ jobs:
       - run: CHROME="$(command -v google-chrome)" node website/check.mjs
       - run: npm run licenses && git diff --exit-code
       - run: npm audit --audit-level=high
-      - run: npm run build:worker && npm test
+      - run: |
+          npm run build:worker
+          npm test > tests.log 2>&1 || { cat tests.log; grep -A12 "^✖ failing" -A40 tests.log | head -40 | sed 's/^/::error::/'; exit 1; }
+          tail -12 tests.log
       - run: CHROME="$(command -v google-chrome)" npm run browser

@@ -54,6 +54,11 @@ const letter = (subject, extra = {}) => ({
   date: Date.now(),
   ...extra,
 });
+/** A slow computer gets there later, not never. */
+async function until(check) {
+  for (let i = 0; i < 300 && !(await check()); i++)
+    await new Promise((r) => setTimeout(r, 100));
+}
 async function setup(t, { messages = [], sent = [], store, send } = {}) {
   const server = await imapServer({
     folders: {
@@ -276,7 +281,7 @@ describe("with mail", { concurrency: true }, () => {
     await cal("answer", { ...yes, confirm: true });
     const [e] = (await list()).entries;
     assert.deepEqual([e.state, e.answer, e.source.message], ["sure", "yes", m]);
-    await new Promise((r) => setTimeout(r, 11500));
+    await until(() => out.length);
     assert.equal(out.length, 1);
     assert.deepEqual(out[0].to, ["ana@example.test"]);
     assert.equal(out[0].icalEvent.method, "REPLY");
@@ -289,6 +294,7 @@ describe("with mail", { concurrency: true }, () => {
     await new Promise((r) => setTimeout(r, 1800));
     const start = soon();
     await arrive(letter("Invitación", { invite: invite({ start }) }));
+    await until(async () => (await list()).entries.length);
     let [e] = (await list()).entries;
     assert.equal(e?.state, "waiting");
     // Someone else cannot move or cancel it.
@@ -306,6 +312,7 @@ describe("with mail", { concurrency: true }, () => {
     await arrive(
       letter("Cambio", { invite: invite({ start: start + DAY, seq: 1 }) }),
     );
+    await until(async () => (await list()).entries[0].time.start > start);
     [e] = (await list()).entries;
     assert.deepEqual(
       [e.state, e.answer, e.time.start],
@@ -316,6 +323,7 @@ describe("with mail", { concurrency: true }, () => {
         invite: invite({ start, seq: 2, method: "CANCEL" }),
       }),
     );
+    await until(async () => (await list()).entries[0].state === "cancelled");
     [e] = (await list()).entries;
     assert.equal(e.state, "cancelled");
     // Removed by the person: it stays removed.
@@ -336,7 +344,7 @@ describe("with mail", { concurrency: true }, () => {
       /calendar:approval/,
     );
     const { id } = await cal("save", { ...v, people: ["ana@example.test"] });
-    await new Promise((r) => setTimeout(r, 11500));
+    await until(() => out.length);
     assert.equal(out[0].icalEvent.method, "REQUEST");
     const uid = /UID:(\S+)/.exec(out[0].icalEvent.content)[1];
     const reply = (from) =>
@@ -353,6 +361,9 @@ describe("with mail", { concurrency: true }, () => {
     await arrive(reply("mala@example.test"));
     assert.equal((await list()).entries[0].people[0].answer, "waiting");
     await arrive(reply("ana@example.test"));
+    await until(
+      async () => (await list()).entries[0].people[0].answer === "yes",
+    );
     assert.equal((await list()).entries[0].people[0].answer, "yes");
     // Without telling them, it only changes here.
     await cal("remove", { id });
@@ -366,6 +377,7 @@ describe("with mail", { concurrency: true }, () => {
     const m = await arrive(
       letter("Propuesta", { body: "¿Podemos vernos mañana a las 15:00?" }),
     );
+    await until(async () => (await list()).found.length);
     let all = await list();
     assert.equal(all.entries.length, 0);
     assert.equal(all.found.length, 1);
