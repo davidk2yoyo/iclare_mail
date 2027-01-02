@@ -5,6 +5,10 @@ on:
   push:
     branches: [main, "fix/desktop-*"]
     paths: ["native-voice/**", "licenses/voice.cdx.json", "src-tauri/**", "scripts/**", "tests/helpers/**", "distribution/package.sh", "distribution/mac*", "server/**", "src/**", "package*.json", ".github/workflows/desktop.yml"]
+# A newer push to a working branch replaces the one still waiting for a machine.
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
 jobs:
