@@ -54,7 +54,13 @@ export function useAgendaNews(job: () => void) {
   });
 }
 /** Opens the calendar, on a day, an event or a new one. */
-export type AgendaGoal = { day?: string; draft?: Draft; settings?: boolean };
+export type AgendaGoal = {
+  day?: string;
+  /** A moment of that day. */
+  at?: number;
+  draft?: Draft;
+  settings?: boolean;
+};
 export const openAgenda = (goal: AgendaGoal = {}) =>
   window.dispatchEvent(new CustomEvent("iclare-agenda-open", { detail: goal }));
 

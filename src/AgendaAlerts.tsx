@@ -128,9 +128,7 @@ export function AgendaAlerts({
                     {t("Join", "Entrar")}
                   </a>
                 )}
-                <button
-                  onClick={() => openAgenda({ at: startOf(e.time) })}
-                >
+                <button onClick={() => openAgenda({ at: startOf(e.time) })}>
                   {t("Open", "Abrir")}
                 </button>
                 <button

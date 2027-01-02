@@ -57,3 +57,379 @@
 [data-theme="dark"] .agendaClash {
   color: #f0b866;
 }
+.inviteCard {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 12px;
+  background: var(--solid);
+}
+.inviteCard > svg {
+  flex: none;
+  color: var(--accent);
+}
+.inviteCard > div {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+}
+.inviteCard h3 {
+  margin: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.inviteCard[data-state="cancelled"] h3,
+.inviteCard[data-state="no"] h3 {
+  text-decoration: line-through;
+}
+.inviteCard span,
+.inviteCard small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.inviteCard span svg,
+.inviteCard small svg {
+  flex: none;
+}
+.inviteCard > div > small {
+  color: var(--mid);
+}
+.inviteAnswers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.inviteAnswers button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+}
+.inviteAnswers button svg {
+  width: 16px;
+  height: 16px;
+}
+.inviteAnswers button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--hover);
+  font-weight: 650;
+}
+.inviteAnswers label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--mid);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.inviteCard p,
+p.dateChip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 0;
+}
+.dateChip {
+  margin: 10px 0;
+}
+.dateChip > small {
+  color: var(--mid);
+}
+.dateChip q {
+  font-style: italic;
+}
+.agendaAlerts {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  width: min(360px, calc(100vw - 24px));
+}
+.agendaAlerts section {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--solid);
+  box-shadow: 0 10px 34px #0003;
+}
+.agendaAlerts section > svg {
+  flex: none;
+  color: var(--accent);
+}
+.agendaAlerts section > div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.agendaAlerts b {
+  overflow-wrap: anywhere;
+}
+.agendaAlerts small {
+  color: var(--mid);
+}
+.agendaAlerts p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+.agendaAlerts p > * {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  text-decoration: none;
+}
+.agendaAlerts p svg {
+  width: 14px;
+  height: 14px;
+}
+.agendaAlerts > .link {
+  justify-self: end;
+}
+.agendaSpace {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.agendaSpace > .calBoard,
+.agendaSpace > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+.agendaDock {
+  position: relative;
+  display: flex;
+  flex: 0 0 clamp(260px, 20vw, 320px);
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-inline-start: 1px solid var(--line);
+  background: var(--solid);
+}
+.agendaDock .dayPanel {
+  flex: 1;
+  width: auto;
+  min-height: 0;
+}
+.agendaDock .dpHead {
+  padding-inline-end: 44px;
+}
+.agendaShut {
+  position: absolute;
+  top: 12px;
+  right: 10px;
+  z-index: 2;
+}
+.agendaNote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--hover);
+}
+.agendaNote .iconButton {
+  margin-inline-start: auto;
+}
+.agendaFound {
+  flex: none;
+  max-height: 45%;
+  overflow: auto;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.agendaFound summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.agendaFound > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  gap: 10px;
+  padding-top: 8px;
+}
+.agendaFound .link {
+  max-width: 100%;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agendaAsk > div:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.agendaAsk p {
+  overflow-wrap: anywhere;
+}
+.agendaSetup ul {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.agendaSetup li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.agendaSetup li > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agendaSetup form {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.agendaSetup form h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.agendaSetup form > p {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+.agendaSetup form input {
+  flex: 1;
+  min-width: 0;
+}
+.agendaSetup form > p button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 760px) {
+  .agendaAlerts {
+    right: 12px;
+    bottom: 12px;
+  }
+}
+:is(.agendaAlerts, .agendaDock, .agendaSpace, .agendaSetup) .iconButton {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--mid);
+  background: transparent;
+}
+:is(.agendaAlerts, .agendaDock, .agendaSpace, .agendaSetup) .iconButton:hover {
+  background: var(--hover);
+}
+.liveReader .inviteCard h3 {
+  color: var(--text);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.inviteCard a {
+  color: var(--accent);
+}
+dialog.agendaCard {
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 0;
+  border-radius: 16px;
+  color: var(--text);
+  background: transparent;
+}
+dialog.agendaCard > * {
+  width: 100%;
+  margin: 0;
+}
+dialog.agendaCard::backdrop {
+  background: #0a122440;
+}
+dialog.agendaSetup {
+  width: min(540px, calc(100vw - 24px));
+}
+.agendaSetup form {
+  display: block;
+}
+.agendaSetup form > p {
+  align-items: stretch;
+}
+.agendaSetup details {
+  margin-top: 10px;
+}
+.agendaSetup details p {
+  margin: 6px 0;
+  color: var(--mid);
+}
+.agendaSetup li small {
+  margin: 0;
+  color: var(--mid);
+}
+.agendaSetup li select {
+  width: auto;
+}
+.dateChip > small {
+  display: block;
+}
+aside.agendaAlerts {
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+.agendaAlerts p > * {
+  height: auto;
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+dialog.agendaCard button {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+}
+dialog.mailPanel.agendaSetup {
+  width: min(560px, calc(100vw - 24px));
+  max-width: none;
+}
+.agendaSetup :is(form, li) button {
+  flex: none;
+  width: auto;
+  margin: 0;
+}
+.agendaSetup form > p input {
+  width: auto;
+}
+.agendaSetup .settingRow > span {
+  flex: 1;
+}
+.agendaSetup .settingRow small {
+  margin-inline: 0;
+}

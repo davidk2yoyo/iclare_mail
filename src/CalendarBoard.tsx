@@ -112,19 +112,25 @@ function entryTouchesDay(entry: Entry, ymd: string): boolean {
     return entry.time.from <= ymd && ymd <= entry.time.to;
   }
   const [start, end] = dayBounds(ymd);
-  return entry.time.start < end && entry.time.end > start;
+  return (
+    entry.time.start < end &&
+    // A reminder has a moment, not a length.
+    (entry.time.end > start || entry.time.start >= start)
+  );
 }
 
 function formatHm(ms: number, locale: string): string {
   return new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
+    // As in the rest of the app: 5:30 PM in English, 17:30 in Spanish.
+    hour: locale.startsWith("en") ? "numeric" : "2-digit",
     minute: "2-digit",
-    hour12: false,
   }).format(new Date(ms));
 }
 
 function formatTimeRange(entry: Entry, locale: string, tr: Tr): string {
   if (entry.time.allDay) return tr("All day", "Todo el día");
+  if (entry.time.end === entry.time.start)
+    return formatHm(entry.time.start, locale);
   return `${formatHm(entry.time.start, locale)}–${formatHm(entry.time.end, locale)}`;
 }
 
@@ -150,7 +156,7 @@ function formatFullTime(entry: Entry, locale: string, tr: Tr): string {
     month: "short",
   });
   if (sameDay) {
-    return `${dateFmt.format(s)} · ${formatHm(entry.time.start, locale)}–${formatHm(entry.time.end, locale)}`;
+    return `${dateFmt.format(s)} · ${formatTimeRange(entry, locale, tr)}`;
   }
   return `${dateFmt.format(s)} ${formatHm(entry.time.start, locale)} – ${dateFmt.format(e)} ${formatHm(entry.time.end, locale)}`;
 }
@@ -722,7 +728,13 @@ export function CalendarBoard({
         </div>
       </div>
 
-      {busy && <div className="calBusyBar" role="progressbar" aria-label={tr("Updating calendar", "Actualizando calendario")} />}
+      {busy && (
+        <div
+          className="calBusyBar"
+          role="progressbar"
+          aria-label={tr("Updating calendar", "Actualizando calendario")}
+        />
+      )}
 
       <div className="calBody">
         <button
@@ -735,7 +747,10 @@ export function CalendarBoard({
 
         <aside
           className="calRail"
-          aria-label={tr("Mini calendar and calendars", "Mini calendario y calendarios")}
+          aria-label={tr(
+            "Mini calendar and calendars",
+            "Mini calendario y calendarios",
+          )}
         >
           <div className="calRailHeadMobile">
             <strong>{tr("Calendars", "Calendarios")}</strong>
@@ -849,9 +864,7 @@ export function CalendarBoard({
                         />
                       )}
                       {cal.readOnly && (
-                        <Lock
-                          aria-label={tr("Read-only", "Solo lectura")}
-                        />
+                        <Lock aria-label={tr("Read-only", "Solo lectura")} />
                       )}
                     </span>
                   </label>
@@ -865,9 +878,7 @@ export function CalendarBoard({
           {(effectiveView === "day" || effectiveView === "week") && (
             <div
               className="timeShell"
-              style={
-                { "--cols": gridDays.length } as React.CSSProperties
-              }
+              style={{ "--cols": gridDays.length } as React.CSSProperties}
             >
               <div className="timeHead">
                 <div className="timeGutterHead" aria-hidden="true">
@@ -982,10 +993,7 @@ export function CalendarBoard({
                       </span>
                     ))}
                     {gridDays.includes(todayYmd) && (
-                      <span
-                        className="timeNowBadge"
-                        style={{ top: nowTop }}
-                      >
+                      <span className="timeNowBadge" style={{ top: nowTop }}>
                         {formatHm(now, locale)}
                       </span>
                     )}
@@ -1111,11 +1119,7 @@ export function CalendarBoard({
                   </div>
                 ))}
               </div>
-              <div
-                className="monthGrid"
-                role="grid"
-                aria-label={periodTitle}
-              >
+              <div className="monthGrid" role="grid" aria-label={periodTitle}>
                 {monthDays.map((ymd) => {
                   const dateObj = parseYmd(ymd);
                   const isOut = dateObj.getMonth() !== currentMonthIdx;
@@ -1465,8 +1469,9 @@ export function DayPanel({
   const timedItems = useMemo(
     () =>
       dayEntries
-        .filter((e): e is Entry & { time: Extract<Time, { allDay: false }> } =>
-          !e.time.allDay,
+        .filter(
+          (e): e is Entry & { time: Extract<Time, { allDay: false }> } =>
+            !e.time.allDay,
         )
         .sort((a, b) => a.time.start - b.time.start),
     [dayEntries],
@@ -1479,10 +1484,7 @@ export function DayPanel({
   }, [isToday, timedItems, now]);
 
   return (
-    <aside
-      className="dayPanel"
-      aria-label={tr("Day agenda", "Agenda del día")}
-    >
+    <aside className="dayPanel" aria-label={tr("Day agenda", "Agenda del día")}>
       <div className="dpHead">
         <div className="dpTitleWrap">
           <span className="dpKicker">
@@ -1773,9 +1775,7 @@ export function EventCard({
             )}
             <span className="calTag">{kindLabel}</span>
             {entry.state === "waiting" && (
-              <span className="calTag warn">
-                {tr("Pending", "Pendiente")}
-              </span>
+              <span className="calTag warn">{tr("Pending", "Pendiente")}</span>
             )}
             {entry.state === "cancelled" && (
               <span className="calTag danger">
@@ -1815,10 +1815,7 @@ export function EventCard({
             )}
             {entry.clash && (
               <small style={{ color: "var(--cal-warn)", fontWeight: 560 }}>
-                {tr(
-                  "Overlaps with another entry",
-                  "Coincide con otro evento",
-                )}
+                {tr("Overlaps with another entry", "Coincide con otro evento")}
               </small>
             )}
           </div>
@@ -1860,12 +1857,8 @@ export function EventCard({
             <ul className="ecPeople">
               {entry.organizer && (
                 <li className="ecPerson">
-                  <span>
-                    {entry.organizer.name || entry.organizer.address}
-                  </span>
-                  <span className="calTag">
-                    {tr("Organizer", "Organiza")}
-                  </span>
+                  <span>{entry.organizer.name || entry.organizer.address}</span>
+                  <span className="calTag">{tr("Organizer", "Organiza")}</span>
                 </li>
               )}
               {entry.people?.map((p) => (
@@ -1919,7 +1912,11 @@ export function EventCard({
           <span className="ecRsvpLabel">
             {tr("Your response", "Tu respuesta")}
           </span>
-          <div className="ecRsvpBtns" role="group" aria-label={tr("RSVP", "Responder invitación")}>
+          <div
+            className="ecRsvpBtns"
+            role="group"
+            aria-label={tr("RSVP", "Responder invitación")}
+          >
             {(
               [
                 ["yes", tr("Yes", "Sí")],

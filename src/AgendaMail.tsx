@@ -145,8 +145,7 @@ export function InviteCard({
         <b>
           {whenText(card.time, t)}
           {card.repeats && " · " + t("repeats", "se repite")}
-          {card.count > 1 &&
-            " · " + card.count + t(" events", " eventos")}
+          {card.count > 1 && " · " + card.count + t(" events", " eventos")}
         </b>
         {card.place && (
           <span dir="auto">
@@ -250,16 +249,17 @@ export function InviteCard({
           <p role="status">
             <small>
               {card.cancelled
-                ? t("Crossed out in your calendar.", "Tachada en tu calendario.")
+                ? t(
+                    "Crossed out in your calendar.",
+                    "Tachada en tu calendario.",
+                  )
                 : given === "no"
                   ? t("You said no.", "Dijiste que no.")
                   : t("In your calendar.", "En tu calendario.")}
             </small>
             <button
               className="link"
-              onClick={() =>
-                openAgenda({ at: startOf(card.time) })
-              }
+              onClick={() => openAgenda({ at: startOf(card.time) })}
             >
               {t("See the day", "Ver el día")}
             </button>
@@ -315,8 +315,7 @@ export function DateChip({
   useEffect(() => {
     keep(
       hint && state
-        ? (old) =>
-            old ?? offerFrom(hint, place, state.settings.alert)
+        ? (old) => old ?? offerFrom(hint, place, state.settings.alert)
         : undefined,
     );
   }, [hint, state]);
@@ -325,7 +324,8 @@ export function DateChip({
   );
   if (!hint || !offer || !state?.settings.dates || gone) return null;
   const there = state.entries.find(
-    (e) => e.source?.message === place.message && e.source.epoch === place.epoch,
+    (e) =>
+      e.source?.message === place.message && e.source.epoch === place.epoch,
   );
   if (there && offer.state === "ask")
     return (

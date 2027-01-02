@@ -6,7 +6,7 @@ import { DAY, addDays, localDay, readDay } from "./moments.ts";
 
 const clockOf = (ms: number, lang: string, zone?: string) =>
   new Date(ms).toLocaleTimeString(lang, {
-    hour: "2-digit",
+    hour: lang === "en" ? "numeric" : "2-digit",
     minute: "2-digit",
     timeZone: zone,
   });

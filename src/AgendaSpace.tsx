@@ -52,6 +52,7 @@ export function AgendaSpace({
   tr: t,
   goal,
   panel,
+  quick,
   full,
   openMail,
   close,
@@ -61,6 +62,8 @@ export function AgendaSpace({
   goal?: AgendaGoal;
   /** Only one day, beside the mail. */
   panel?: boolean;
+  /** Only the form, over whatever is on screen. */
+  quick?: boolean;
   full?: (goal: AgendaGoal) => void;
   openMail: (s: Source) => void;
   close?: () => void;
@@ -196,7 +199,10 @@ export function AgendaSpace({
             : {}),
         },
         t("Saved", "Guardado"),
-        () => write(undefined),
+        () => {
+          write(undefined);
+          if (quick) close?.();
+        },
       );
     const invite = (scope?: "one" | "all") => {
       if (!people.length || theirs || !data?.senders.length)
@@ -264,7 +270,10 @@ export function AgendaSpace({
     const last = (scope: "one" | "all") => {
       if (!people.length) return go(scope);
       ask({
-        title: t("Tell the guests it is cancelled?", "¿Avisar de la cancelación?"),
+        title: t(
+          "Tell the guests it is cancelled?",
+          "¿Avisar de la cancelación?",
+        ),
         detail: people.map((p) => p.address).join(", "),
         options: [
           {
@@ -330,21 +339,27 @@ export function AgendaSpace({
   const entries = data?.entries ?? [];
   const extras = (
     <>
-      <Found
-        tr={t}
-        list={data?.found ?? []}
-        alert={alert}
-        openMail={source}
-        small={panel}
-      />
-      {(problem || note) && (
+      {!quick && (
+        <Found
+          tr={t}
+          list={data?.found ?? []}
+          alert={alert}
+          openMail={source}
+          small={panel}
+        />
+      )}
+      {(problem || note) && !quick && (
         <div className="agendaNote" role={problem ? "alert" : "status"}>
           {problem || note!.text}
           {!problem && note!.undo && (
             <button
               className="link"
               onClick={() =>
-                void run("undo", { ticket: note!.undo }, t("Undone", "Deshecho"))
+                void run(
+                  "undo",
+                  { ticket: note!.undo },
+                  t("Undone", "Deshecho"),
+                )
               }
             >
               {t("Undo", "Deshacer")}
@@ -363,27 +378,33 @@ export function AgendaSpace({
         </div>
       )}
       {open && (
-        <EventCard
-          tr={t}
-          entry={open}
-          calendar={calendars.find((c) => c.id === open.calendar)}
-          onClose={() => show(undefined)}
-          onEdit={(e) => {
-            show(undefined);
-            write({ draft: draftOf(e), entry: e });
-          }}
-          onRemove={remove}
-          onDone={(done, e) =>
-            void run(
-              "done",
-              { key: e.key, done },
-              done ? t("Done", "Hecho") : t("Pending again", "Pendiente otra vez"),
-            )
-          }
-          onAnswer={answer}
-          onSource={source}
-          onJoin={(link) => window.open(link, "_blank", "noopener,noreferrer")}
-        />
+        <Float close={() => show(undefined)}>
+          <EventCard
+            tr={t}
+            entry={open}
+            calendar={calendars.find((c) => c.id === open.calendar)}
+            onClose={() => show(undefined)}
+            onEdit={(e) => {
+              show(undefined);
+              write({ draft: draftOf(e), entry: e });
+            }}
+            onRemove={remove}
+            onDone={(done, e) =>
+              void run(
+                "done",
+                { key: e.key, done },
+                done
+                  ? t("Done", "Hecho")
+                  : t("Pending again", "Pendiente otra vez"),
+              )
+            }
+            onAnswer={answer}
+            onSource={source}
+            onJoin={(link) =>
+              window.open(link, "_blank", "noopener,noreferrer")
+            }
+          />
+        </Float>
       )}
       {edit && (
         <EventForm
@@ -399,6 +420,7 @@ export function AgendaSpace({
           onClose={() => {
             write(undefined);
             fail("");
+            if (quick) close?.();
           }}
         />
       )}
@@ -439,6 +461,7 @@ export function AgendaSpace({
       )}
     </>
   );
+  if (quick) return own.length ? extras : null;
   if (panel)
     return (
       <div className="agendaDock">
@@ -490,6 +513,36 @@ export function AgendaSpace({
         onSettings={() => settings(true)}
       />
     </div>
+  );
+}
+/** One event over the calendar. A click outside closes it. */
+function Float({
+  children,
+  close,
+}: {
+  children: React.ReactNode;
+  close: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current!;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="agendaCard"
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      {children}
+    </dialog>
   );
 }
 /** Dates that arrived by mail and wait for a yes. */
@@ -595,13 +648,12 @@ function AgendaSetup({
                       blue: t("Blue", "Azul"),
                       teal: t("Teal", "Turquesa"),
                       green: t("Green", "Verde"),
-                      amber: t("Amber", "Ámbar"),
                       orange: t("Orange", "Naranja"),
                       red: t("Red", "Rojo"),
                       pink: t("Pink", "Rosa"),
                       purple: t("Purple", "Morado"),
                       gray: t("Gray", "Gris"),
-                    }[x as string] ?? x
+                    }[x]
                   }
                 </option>
               ))}
@@ -709,7 +761,10 @@ function AgendaSetup({
             name="name"
             required
             maxLength={60}
-            placeholder={t("New calendar: Family, Team…", "Calendario nuevo: Familia, Equipo…")}
+            placeholder={t(
+              "New calendar: Family, Team…",
+              "Calendario nuevo: Familia, Equipo…",
+            )}
             aria-label={t("Name of the calendar", "Nombre del calendario")}
           />
           <button className="outline" disabled={busy}>
@@ -761,9 +816,7 @@ function AgendaSetup({
       <label className="settingRow">
         <span>
           <b>{t("Remind me", "Avisarme")}</b>
-          <small>
-            {t("While the app is open.", "Con la app abierta.")}
-          </small>
+          <small>{t("While the app is open.", "Con la app abierta.")}</small>
         </span>
         <select
           value={settings.alert}
