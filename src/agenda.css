@@ -379,7 +379,7 @@ dialog.agendaSetup {
   display: block;
 }
 .agendaSetup form > p {
-  align-items: stretch;
+  align-items: center;
 }
 .agendaSetup details {
   margin-top: 10px;
@@ -410,7 +410,7 @@ aside.agendaAlerts {
   border-radius: 9px;
   font-size: 13px;
 }
-dialog.agendaCard button {
+dialog.agendaCard button:not(.icon) {
   width: auto;
   min-width: 0;
   margin: 0;
@@ -419,7 +419,7 @@ dialog.mailPanel.agendaSetup {
   width: min(560px, calc(100vw - 24px));
   max-width: none;
 }
-.agendaSetup :is(form, li) button {
+dialog.agendaSetup :is(form, li) button:not(.icon) {
   flex: none;
   width: auto;
   margin: 0;
