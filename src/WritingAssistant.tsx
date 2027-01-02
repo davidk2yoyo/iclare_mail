@@ -161,7 +161,13 @@ function useAssistant(
       );
       return;
     }
-    if ((remote || local) && !whole.includes(task) && text.length > 6000) {
+    // A draft is never cut: what is missing would be lost when replacing it.
+    const draft = task === "revise" ? (input.context?.length ?? 0) : 0;
+    if (
+      (remote || local) &&
+      ((!whole.includes(task) && text.length > 6000) ||
+        draft > (follow && !small ? 12000 : 6000))
+    ) {
       fail(true);
       return;
     }
@@ -173,10 +179,16 @@ function useAssistant(
       guide: input.guide ?? guide ?? optionsForMail?.current.rules[task],
       provider: isProvider(mode) ? mode : undefined,
       language: lang,
-      context: input.context?.slice(0, small ? 4000 : 24000),
+      context:
+        task === "revise"
+          ? input.context
+          : input.context?.slice(0, small ? 4000 : 24000),
+      background: input.background?.slice(0, small ? 4000 : 24000),
       subject: input.subject?.slice(0, 300) || undefined,
       first: input.first?.slice(0, 120) || undefined,
-      today: ["reply", "write", "ask"].includes(task) ? today(lang) : undefined,
+      today: ["reply", "write", "ask", "revise"].includes(task)
+        ? today(lang)
+        : undefined,
     };
     // In the installed app the service asks once for each provider.
     if (remote && !follow && !inbox && !confirmed) {
@@ -283,10 +295,24 @@ function useAssistant(
           {review.context && (
             <details>
               <summary>
-                {tr("Original email included", "Correo original incluido")} ·{" "}
-                {review.context.length}
+                {review.task === "revise"
+                  ? tr("Your text", "Tu texto")
+                  : tr(
+                      "Original email included",
+                      "Correo original incluido",
+                    )}{" "}
+                · {review.context.length}
               </summary>
               {review.context}
+            </details>
+          )}
+          {review.background && (
+            <details>
+              <summary>
+                {tr("Original email included", "Correo original incluido")} ·{" "}
+                {review.background.length}
+              </summary>
+              {review.background}
             </details>
           )}
           {profile.style && (
@@ -405,11 +431,16 @@ export function WritingAssistant({
     ["friendly", tr("Friendly", "Cercano")],
     ["subject", tr("Subject", "Asunto")],
   ];
+  // With text already written, a request changes that text.
+  const editing = hasBody && smart;
   const context = include && reply ? reply : undefined;
+  // What the first request already sent, so later changes keep it in mind.
+  const sent = useRef<Partial<Ask>>({});
   // Keep the current draft and suggestion separate until the user applies it.
   function run(task: Task, extra: Partial<Ask> = {}) {
     edit(undefined);
     want("");
+    sent.current = { subject: extra.subject, background: extra.background };
     return a.run({ task, text: body, ...extra });
   }
   /** One button: from the notes, or straight from the message being answered. */
@@ -417,13 +448,22 @@ export function WritingAssistant({
     if (idea.trim()) void run("write", { text: idea, first, subject, context });
     else if (reply) void run("reply", { text: reply, first, subject });
   }
+  function rework() {
+    if (idea.trim())
+      void run("revise", {
+        text: idea,
+        context: body,
+        background: context,
+        subject,
+      });
+  }
   function adjust(task: Task, note?: string) {
     const current = suggestion;
     edit(undefined);
     want("");
     void a.run(
       note
-        ? { task: "revise", text: note, context: current }
+        ? { ...sent.current, task: "revise", text: note, context: current }
         : { task, text: current },
       false,
       true,
@@ -464,16 +504,17 @@ export function WritingAssistant({
       </div>
       {!a.result && !a.busy && !a.review && (
         <>
-          {selected ? (
+          {selected && (
             <p className="contextToggle">
               {tr(
                 "Editing selected text only",
                 "Editando solo el texto seleccionado",
               )}
             </p>
-          ) : (
+          )}
+          {(!selected || editing) && (
             <>
-              {robot.test(to.trim()) && (
+              {!selected && robot.test(to.trim()) && (
                 <p role="note">
                   {tr(
                     "This address usually does not read replies.",
@@ -489,15 +530,20 @@ export function WritingAssistant({
                   value={idea}
                   aria-label={tr("Instructions", "Instrucciones")}
                   placeholder={
-                    reply
+                    editing
                       ? tr(
-                          "What do you want to say? Optional",
-                          "¿Qué quieres decir? Opcional",
+                          "What should change in your text? For example: make it warmer",
+                          "¿Qué cambio en tu texto? Por ejemplo: hazlo más cordial",
                         )
-                      : tr(
-                          "What do you want to say? For example: ask Ana for the contract",
-                          "¿Qué quieres decir? Por ejemplo: pídele el contrato a Ana",
-                        )
+                      : reply
+                        ? tr(
+                            "What do you want to say? Optional",
+                            "¿Qué quieres decir? Opcional",
+                          )
+                        : tr(
+                            "What do you want to say? For example: ask Ana for the contract",
+                            "¿Qué quieres decir? Por ejemplo: pídele el contrato a Ana",
+                          )
                   }
                   onChange={(e) => type(e.target.value)}
                   onKeyDown={(e) => {
@@ -507,7 +553,8 @@ export function WritingAssistant({
                       !e.nativeEvent.isComposing
                     ) {
                       e.preventDefault();
-                      compose();
+                      if (editing) rework();
+                      else compose();
                     }
                   }}
                 />
@@ -544,16 +591,38 @@ export function WritingAssistant({
                     {tr("Use the original email", "Usar el correo original")}
                   </label>
                 )}
-                <button
-                  className="primary"
-                  disabled={!idea.trim() && !reply}
-                  onClick={compose}
-                >
-                  <Sparkles />
-                  {reply
-                    ? tr("Write the reply", "Escribir la respuesta")
-                    : tr("Write the email", "Escribir el correo")}
-                </button>
+                {editing ? (
+                  <>
+                    {!selected && (
+                      <button
+                        className="outline"
+                        disabled={!idea.trim() && !reply}
+                        onClick={compose}
+                      >
+                        {tr("Write from scratch", "Escribir de cero")}
+                      </button>
+                    )}
+                    <button
+                      className="primary"
+                      disabled={!idea.trim()}
+                      onClick={rework}
+                    >
+                      <Sparkles />
+                      {tr("Change my text", "Cambiar mi texto")}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    className="primary"
+                    disabled={!idea.trim() && !reply}
+                    onClick={compose}
+                  >
+                    <Sparkles />
+                    {reply
+                      ? tr("Write the reply", "Escribir la respuesta")
+                      : tr("Write the email", "Escribir el correo")}
+                  </button>
+                )}
               </div>
             </>
           )}

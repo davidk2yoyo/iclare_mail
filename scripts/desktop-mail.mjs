@@ -600,19 +600,21 @@ try {
   await button("Escribir con IA").click();
   await page
     .getByLabel("Instrucciones", { exact: true })
-    .fill("Pregunta por los horarios");
+    .fill("Añade una pregunta por los horarios");
   // The model is chosen in Settings, so the editor only says which one it is.
   assert.equal(await page.locator(".aiHeading select").count(), 0);
   await page
     .locator(".aiHeading")
     .getByText(/OpenAI/)
     .waitFor();
-  await button("Escribir la respuesta").click();
+  // There is a draft already, so the request changes it.
+  await button("Cambiar mi texto").click();
   // Saving the AI in Settings was the permission. Writing does not ask again.
   await page.locator(".aiPreview").waitFor();
   assert.equal(await page.locator(".transferReview").count(), 0);
   await check("context");
   assert.match(aiCalls.at(-1).body, /Texto de la colección/);
+  assert.match(aiCalls.at(-1).body, /Gracias por compartir el proyecto/);
   assert.doesNotMatch(aiCalls.at(-1).body, /Alex Torres|editor@example/);
   await button("Cerrar asistente").click();
   assert.equal(deliveries.length, 0);

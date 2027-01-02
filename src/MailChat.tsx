@@ -1208,7 +1208,14 @@ export function MailChat({
     let value: string;
     if (note && before?.key === key)
       value = await ai(
-        { ...common, task: "revise", text: note, context: before.text },
+        {
+          ...common,
+          task: "revise",
+          text: note,
+          context: before.text,
+          subject: m.subject.slice(0, 300),
+          today: now().slice(0, 60),
+        },
         c,
       );
     else {

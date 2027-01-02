@@ -100,7 +100,7 @@ export async function assistantChecks(browser, url = "http://127.0.0.1:4197/") {
   await by("Volver").click();
   await p.locator(".composer .aiHeading select").selectOption("device");
   await p.locator(".ideaRow>textarea").fill("");
-  await by("Escribir la respuesta").click();
+  await by("Escribir de cero").click();
   assert.equal(
     await p.locator(".aiPreview").inputValue(),
     "Sugerencia <img src=demo>",

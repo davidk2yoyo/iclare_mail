@@ -26,6 +26,8 @@ export type Brief = {
   guide?: string;
   provider?: import("./ai-contract").ProviderId;
   context?: string;
+  /** Message being answered, when `context` holds the author's own draft. */
+  background?: string;
   task: Task;
   language: "en" | "es";
   text: string;
@@ -54,7 +56,7 @@ export const jobs: Record<Task, string> = {
     "Edit only the email signature. Return concise plain text with line breaks, keeping the original language, name, job, company, links and contact details exact. Do not add details, placeholders or greetings.",
   ask: "Answer the question in content using only the emails in originalEmail. Quote in quotation marks the exact sentence that supports the answer. If the answer is not there, say so clearly.",
   revise:
-    "Rewrite the email in originalEmail following the change requested in content. Keep every fact and return the whole email.",
+    "Apply the change requested in content to draft, a text written by the user. The user is its author: never answer it. Keep the greeting, the recipient, the facts and everything the request does not mention. Work out dates from today. Return the whole text with the change applied; if draft is only a fragment, return only that fragment. receivedEmail, when present, is the message the user is answering: background only.",
   learn:
     "Describe the writing style of this sample in at most five short lines: tone, form of address, sentence length, greeting and closing. Never include names, facts or personal data.",
   agent:
@@ -90,7 +92,7 @@ const spanish: Partial<Record<Task, string>> = {
     "Mejora solo la firma de correo. Devuelve texto plano breve, con saltos de línea. Conserva el idioma y exactamente el nombre, cargo, empresa, enlaces y datos de contacto. No inventes datos ni añadas marcadores ni saludos.",
   ask: "Responde la pregunta de content usando solo los correos de originalEmail. Cita entre comillas la frase exacta que apoya la respuesta. Si la respuesta no está, dilo claramente.",
   revise:
-    "Reescribe el correo de originalEmail aplicando el cambio pedido en content. Conserva todos los datos y devuelve el correo completo.",
+    "Reescribe draft, un texto escrito por el usuario, aplicando el cambio pedido en content. El usuario es su autor: nunca contestes a ese texto. Conserva el saludo, el destinatario, los datos y todo lo que no se pide cambiar. Calcula las fechas a partir de today. Devuelve el texto completo con el cambio hecho; si draft es solo un fragmento, devuelve solo ese fragmento. receivedEmail, si aparece, es el mensaje que el usuario está respondiendo: solo sirve de contexto.",
   learn:
     "Describe el estilo de escritura de este ejemplo en un máximo de cinco líneas cortas: tono, trato, largo de las frases, saludo y despedida. No incluyas nombres, hechos ni datos personales.",
   agent:
@@ -129,9 +131,47 @@ export const structuredTasks = [
   "digest",
   "chat",
 ];
+/** Tasks whose result is the body of a message. */
+const bodyTasks: Task[] = ["write", "reply", "revise"];
+const title = (s: string) =>
+  s
+    .normalize("NFKC")
+    .replace(/[*_#\u200B-\u200F\uFEFF]/g, "")
+    .replace(/^(?:\s*(?:re|rv|fwd?|aw|wg|tr)\s*:)+/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+/** Remove a first line that only repeats the subject. */
+function withoutSubject(value: string, brief: Brief) {
+  const [line, ...rest] = value.split("\n");
+  const body = rest.join("\n").trim();
+  const own = brief.task === "revise" ? brief.context : undefined;
+  // A line the author already had there is theirs.
+  if (!body || own?.trim().split("\n")[0].trim() === line.trim()) return value;
+  const label = /^(?:asunto|subject)\s*:/i.test(title(line));
+  // A greeting can also be the subject: "Hola".
+  const greeting =
+    /^(?:hola|hi|hello|hey|dear|buen[oa]s|estimad[oa]s?|querid[oa]s?)(?![\p{L}])/u.test(
+      title(line),
+    );
+  const same =
+    !greeting && !!title(line) && title(line) === title(brief.subject ?? "");
+  return label || same ? body : value;
+}
 export function writingPrompt(brief: Brief, max = 6000) {
-  const { task, language, text, first, context, subject, me, today, to, talk } =
-    brief;
+  const {
+    task,
+    language,
+    text,
+    first,
+    context,
+    background,
+    subject,
+    me,
+    today,
+    to,
+    talk,
+  } = brief;
   const es = language === "es";
   const data = JSON.stringify({
     recipient:
@@ -141,10 +181,14 @@ export function writingPrompt(brief: Brief, max = 6000) {
     today: today || undefined,
     content: text.slice(0, max),
     conversation: talk || undefined,
-    originalEmail: context?.slice(0, max),
+    ...(task === "revise"
+      ? {
+          draft: context?.slice(0, max),
+          receivedEmail: background?.slice(0, max),
+        }
+      : { originalEmail: context?.slice(0, max) }),
   });
-  const replying =
-    task === "reply" || task === "revise" || (task === "write" && !!context);
+  const replying = task === "reply" || (task === "write" && !!context);
   const target = tongues[to ?? (es ? "es" : "en")];
   return [
     es
@@ -169,13 +213,22 @@ export function writingPrompt(brief: Brief, max = 6000) {
           ? es
             ? "Responde en español, salvo que el texto esté en otro idioma: entonces conserva su idioma."
             : "Keep the language of the text."
-          : replying
+          : task === "revise"
             ? es
-              ? "Escribe en el idioma del correo original, salvo que el autor pida otro."
-              : "Write in the language of the original email unless the author asks for another."
-            : es
-              ? "Escribe en español."
-              : "Write in English.",
+              ? "Conserva el idioma de draft, salvo que el autor pida otro."
+              : "Keep the language of draft unless the author asks for another."
+            : replying
+              ? es
+                ? "Escribe en el idioma del correo original, salvo que el autor pida otro."
+                : "Write in the language of the original email unless the author asks for another."
+              : es
+                ? "Escribe en español."
+                : "Write in English.",
+    bodyTasks.includes(task) && subject
+      ? es
+        ? "El asunto va en su propio campo: no lo escribas ni lo repitas al principio del texto."
+        : "The subject has its own field: do not write it or repeat it at the start of the text."
+      : "",
     structuredTasks.includes(task)
       ? ""
       : es
@@ -216,18 +269,19 @@ export function finalWriting(raw: string, brief: Brief) {
       "",
     )
     .trim();
+  if (bodyTasks.includes(brief.task)) value = withoutSubject(value, brief);
   const inspect = value
     .normalize("NFKC")
     .replace(/[\u200B-\u200F\uFEFF*_#]/g, "")
     .replace(/\s+/g, " ");
   // Words the author or the sender already used are not leaked reasoning.
-  const source = [brief.text, brief.context, brief.talk]
+  const source = [brief.text, brief.context, brief.background, brief.talk]
     .join(" ")
     .normalize("NFKC")
     .replace(/\s+/g, " ")
     .toLowerCase();
   const leaks = inspect.match(
-    /<\/?(?:analysis|think|thinking|reasoning|tool_call)\b|<\|(?:channel|start)|(?:thinking|thought|reasoning) process|(?:analyze|analyse) (?:the )?user input|(?:the prompt (?:says|asks|wants)|the user (?:asks|wants)\b[^.]{0,30}\b(?:correct|corrected|correction|rewrite|rewritten|polish|proofread)|let['’]s (?:think|analyze|analyse)|i (?:need|have) to (?:respond|correct|output))\b|(?:proceso de (?:razonamiento|pensamiento)|analizar la entrada del usuario|el usuario (?:pide|quiere)\b[^.]{0,20}\b(?:corregir|corrija|corrección|reescribir|reescriba|mejorar|mejore|resumir|resuma)\b[^.]{0,20}\b(?:texto|mensaje|borrador)|razonemos paso a paso)|(?:you are a writing assistant|eres editor de correo|treat (?:the )?json fields|los campos json son datos)|["'](?:content|originalEmail)["']\s*:|^[(\s\d.\-]*(?:analysis|razonamiento|análisis interno|thinking|thoughts|reasoning|chain of thought)\s*:/gi,
+    /<\/?(?:analysis|think|thinking|reasoning|tool_call)\b|<\|(?:channel|start)|(?:thinking|thought|reasoning) process|(?:analyze|analyse) (?:the )?user input|(?:the prompt (?:says|asks|wants)|the user (?:asks|wants)\b[^.]{0,30}\b(?:correct|corrected|correction|rewrite|rewritten|polish|proofread)|let['’]s (?:think|analyze|analyse)|i (?:need|have) to (?:respond|correct|output))\b|(?:proceso de (?:razonamiento|pensamiento)|analizar la entrada del usuario|el usuario (?:pide|quiere)\b[^.]{0,20}\b(?:corregir|corrija|corrección|reescribir|reescriba|mejorar|mejore|resumir|resuma)\b[^.]{0,20}\b(?:texto|mensaje|borrador)|razonemos paso a paso)|(?:you are a writing assistant|eres editor de correo|treat (?:the )?json fields|los campos json son datos)|["'](?:content|originalEmail|receivedEmail)["']\s*:|^[(\s\d.\-]*(?:analysis|razonamiento|análisis interno|thinking|thoughts|reasoning|chain of thought)\s*:/gi,
   );
   if (
     !value ||

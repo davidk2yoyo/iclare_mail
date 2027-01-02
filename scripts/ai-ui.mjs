@@ -329,6 +329,35 @@ try {
   await page.getByLabel("Traducir mi texto").selectOption("en");
   await wait(answers.translate);
   await button("Volver").click();
+  // A request with text already written changes that text, never answers it.
+  await body.fill("Hola, Ana: nos vemos el 4 de diciembre.");
+  await page.getByLabel("Instrucciones", { exact: true }).waitFor();
+  assert.ok(await button("Cambiar mi texto").isDisabled());
+  assert.ok(await button("Escribir de cero").isVisible());
+  await page
+    .getByLabel("Instrucciones", { exact: true })
+    .fill("pon la fecha del 4 de enero y hazlo más cordial");
+  await shot("cambiar-mi-texto");
+  if (process.env.MAIL_SHOTS) {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.locator(".app").evaluate((el) => el.classList.add("dark"));
+    await button("Cambiar mi texto").scrollIntoViewIfNeeded();
+    await shot("cambiar-mi-texto-estrecho");
+    await page.locator(".app").evaluate((el) => el.classList.remove("dark"));
+    await page.setViewportSize({ width: 1280, height: 860 });
+  }
+  await button("Cambiar mi texto").click();
+  await wait(answers.revise);
+  assert.equal(provider.calls.at(-1).task, "revise");
+  const change = JSON.parse(
+    provider.calls.at(-1).body.messages[0].content.split("\n").at(-1),
+  );
+  assert.match(change.content, /4 de enero/);
+  assert.match(change.draft, /4 de diciembre/);
+  assert.match(change.receivedEmail, /firmado/);
+  assert.ok(change.today && change.subject);
+  await button("Volver").click();
+  await page.getByLabel("Instrucciones", { exact: true }).fill("");
   // Text that needs nothing is good news, not an error.
   await body.fill(answers.polish);
   await button("Escribir con IA").waitFor();

@@ -362,8 +362,18 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
     test && body.model !== undefined
       ? checkedModel(id, body.model)
       : prefs.models[id];
-  const { text, task, language, first, context, subject, me, to, talk } =
-    body as Brief;
+  const {
+    text,
+    task,
+    language,
+    first,
+    context,
+    background,
+    subject,
+    me,
+    to,
+    talk,
+  } = body as Brief;
   // Whole messages are read. Notes and drafts keep the shorter limit.
   const long = ["summary", "reply", "ask", "agent"].includes(task);
   const short = (v: unknown, max: number) =>
@@ -390,6 +400,8 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
           ].includes(task) &&
             typeof context === "string" &&
             context.length <= 24000)) &&
+        (background === undefined ||
+          (task === "revise" && short(background, 24000))) &&
         short(first || undefined, 120) &&
         short(subject, 300) &&
         short(me, 120) &&
@@ -443,6 +455,7 @@ async function handle(req: Request, env: Env, uid: string, send: Transport) {
                 language,
                 first,
                 context,
+                background,
                 subject,
                 me,
                 today: body.today,
