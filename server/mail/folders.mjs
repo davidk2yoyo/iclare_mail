@@ -1,5 +1,10 @@
 import { matching } from "./filters.mjs";
 import { validateFilters } from "./searches.mjs";
+import {
+  decorateFolders,
+  parseFolderStyle,
+  renameFolderStyles,
+} from "../../src/folder-icons.ts";
 // SPDX-License-Identifier: Apache-2.0
 import { randomUUID } from "node:crypto";
 import { ANSWERED, STARRED, UNREAD } from "./store.mjs";
@@ -564,16 +569,47 @@ const validName = (name, delimiter) =>
   !(delimiter && name.includes(delimiter)) &&
   !inbox(name.trim());
 
-export function folderService(socket, cache, history, copy) {
+export function folderService(socket, cache, history, copy, store, accounts) {
   const removals = new Map();
   const views = new Map(),
     undo = new Map(),
-    folders = new Map();
+    folders = new Map(),
+    tempStyles = new Map();
+  const persisted = (a) => !!store && (a?.remember || !store.persistent);
+  function loadStyles(id, a = accounts?.get(id)) {
+    const raw = persisted(a)
+      ? store.feature("folder-styles", id)
+      : tempStyles.get(id);
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  }
+  function saveStyles(id, a, map) {
+    if (persisted(a)) {
+      if (Object.keys(map).length) store.writeFeature("folder-styles", id, map);
+      else store.dropFeature("folder-styles", id);
+    } else if (Object.keys(map).length) tempStyles.set(id, map);
+    else tempStyles.delete(id);
+  }
+  function clearStyle(id, a, folder) {
+    const existing = loadStyles(id, a);
+    if (!Object.hasOwn(existing, folder)) return;
+    const next = {};
+    for (const [k, v] of Object.entries(existing))
+      if (k !== folder) next[k] = v;
+    saveStyles(id, a, next);
+  }
+  function keep(id) {
+    const saved = tempStyles.get(id);
+    if (!saved) return;
+    tempStyles.delete(id);
+    if (store && Object.keys(saved).length)
+      store.writeFeature("folder-styles", id, saved);
+  }
   function drop(id) {
     removals.delete(id);
     views.delete(id);
     undo.delete(id);
     folders.delete(id);
+    tempStyles.delete(id);
   }
   // Keep a few pages so an action queued just before navigating still works.
   function adopt(id, folder, filters, data) {
@@ -585,7 +621,14 @@ export function folderService(socket, cache, history, copy) {
   async function near(b) {
     const { id, kind } = b,
       folder = b.folder ?? "INBOX";
-    if (kind === "folders") return copy.folders(id) ?? { missing: true };
+    if (kind === "folders") {
+      const saved = copy.folders(id);
+      if (!saved) return { missing: true };
+      return {
+        ...saved,
+        folders: decorateFolders(saved.folders, loadStyles(id)),
+      };
+    }
     check(kind === "view" || kind === "matches");
     const filters = b.filters ?? {};
     validateFilters(filters);
@@ -610,9 +653,36 @@ export function folderService(socket, cache, history, copy) {
     async function refresh() {
       const list = await call({ kind: "folders" });
       folders.set(id, list);
-      return list;
+      return decorateFolders(list, loadStyles(id, a));
     }
     if (kind === "folders") return { folders: await refresh() };
+    if (kind === "style") {
+      if (typeof b.folder !== "string" || !b.folder || inbox(b.folder))
+        throw Error("invalid");
+      const list =
+        folders.get(id) ??
+        copy?.folders(id)?.folders ??
+        (await call({ kind: "folders" }));
+      if (!folders.has(id)) folders.set(id, list);
+      const target = list.find((f) => f.path === b.folder && !f.closed);
+      if (!target || target.role !== "custom") throw Error("invalid");
+      const parsed = parseFolderStyle({ icon: b.icon, color: b.color });
+      const existing = loadStyles(id, a);
+      const next = {};
+      for (const [k, v] of Object.entries(existing))
+        if (k !== b.folder) next[k] = v;
+      if (parsed) {
+        if (Object.keys(next).length >= 500) {
+          const present = new Set(list.map((f) => f.path));
+          for (const k of Object.keys(next))
+            if (!present.has(k)) delete next[k];
+        }
+        if (Object.keys(next).length >= 500) throw Error("quota");
+        next[b.folder] = parsed;
+      }
+      saveStyles(id, a, next);
+      return { folders: decorateFolders(list, next) };
+    }
     // A restart or a saved search may ask for a folder before it was listed.
     const known = async () => folders.get(id) ?? (await refresh());
     const find = async (path) => {
@@ -712,6 +782,7 @@ export function folderService(socket, cache, history, copy) {
         }
       }
       await call({ kind: "remove", folder });
+      clearStyle(id, a, folder);
       views.delete(id);
       return { folders: await refresh(), path: b.target };
     }
@@ -721,6 +792,7 @@ export function folderService(socket, cache, history, copy) {
         if (folders.get(id).some((f) => f.parent === folder))
           throw Error("notEmpty");
         await call({ kind, folder });
+        clearStyle(id, a, folder);
       } else {
         if (!validName(b.name, current.delimiter)) throw Error("invalid");
         const parent = b.parent ?? current.parent;
@@ -740,6 +812,13 @@ export function folderService(socket, cache, history, copy) {
         if (folders.get(id).some((f) => f.path === path))
           throw Error("duplicate");
         await call({ kind, folder, path });
+        const existing = loadStyles(id, a);
+        if (Object.keys(existing).length)
+          saveStyles(
+            id,
+            a,
+            renameFolderStyles(existing, folder, path, current.delimiter),
+          );
         views.delete(id);
         return { path, folders: await refresh() };
       }
@@ -910,5 +989,5 @@ export function folderService(socket, cache, history, copy) {
       strict: true,
     });
   }
-  return { run, near, drop, retireDraft };
+  return { run, near, drop, keep, retireDraft };
 }

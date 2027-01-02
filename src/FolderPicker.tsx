@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Folder as FolderIcon, FolderPlus, X, Clock3 } from "lucide-react";
+import { FolderPlus, X, Clock3 } from "lucide-react";
 import type { Tr } from "./AiSession";
 import { folderTree, roleNames, leafName, type Folder } from "./mail-tools";
+import { FolderGlyph } from "./FolderIconPicker";
 import { reason } from "./mail-read";
 export function Panel({
   children,
@@ -142,7 +143,11 @@ export function FolderPicker({
       }}
       onClick={() => choose(f.path)}
     >
-      {short ? <Clock3 size={16} /> : <FolderIcon size={16} />}
+      {short && !(f.role === "custom" && (f.icon || f.color)) ? (
+        <Clock3 size={16} />
+      ) : (
+        <FolderGlyph folder={f} size={16} />
+      )}
       <span>
         {name(f)}
         {(q || short) && f.parent && <small> · {f.parent}</small>}

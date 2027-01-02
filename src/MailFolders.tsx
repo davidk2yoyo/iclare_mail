@@ -1,6 +1,7 @@
 import { memory } from "./desktop-memory";
 import { MailboxMark } from "./MailboxLogo";
 import { FolderPicker, Panel } from "./FolderPicker";
+import { FolderGlyph, FolderIconPicker } from "./FolderIconPicker";
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useState, useRef } from "react";
 import {
@@ -8,7 +9,6 @@ import {
   ChevronDown,
   ChevronRight,
   Inbox,
-  Folder as FolderIcon,
   FolderPlus,
   ListFilter,
   Star,
@@ -536,16 +536,19 @@ export function useFolders(
   }
   /** Create, rename or remove a folder. Resolves to true when it worked. */
   async function create(account: string, name: string) {
+    const before = memory.generation;
     const r = await send<{ folders: Folder[]; path: string }>(account, {
       kind: "create",
       name,
     });
+    memory.saveTree(account, r.folders, before);
     plant((v) => ({ ...v, [account]: { folders: r.folders } }));
     if (!r.path) throw Error("changed");
     return r.path;
   }
   async function manage(account: string, body: object) {
     showError("");
+    const before = memory.generation;
     try {
       const r = await send<{
         folders: Folder[];
@@ -560,8 +563,9 @@ export function useFolders(
           ),
           undo: [],
         });
+      memory.saveTree(account, r.folders, before);
       plant((v) => ({ ...v, [account]: { folders: r.folders } }));
-      recount(account, 100);
+      if ((body as { kind?: string }).kind !== "style") recount(account, 100);
       if (r.path) {
         await visit(r.path, {}, undefined, account);
         return true;
@@ -784,7 +788,7 @@ export function FolderRail({
     path: s.page?.filters.star ? "*" : s.folder,
   };
   function entry(a: Account, f: Folder, depth = 0, own = false) {
-    const Icon = icons[f.role] ?? FolderIcon;
+    const StandardIcon = icons[f.role];
     const key = a.id + f.path;
     const unread = s.counts[a.id]?.[f.path];
     const mayDrop = () =>
@@ -827,7 +831,11 @@ export function FolderRail({
               : s.visit(f.path, {}, undefined, a.id))
           }
         >
-          <Icon size={17} />
+          {StandardIcon ? (
+            <StandardIcon size={17} />
+          ) : (
+            <FolderGlyph folder={f} size={17} />
+          )}
           <span>{label(f, tr)}</span>
           {!!unread && (
             <b aria-label={unread + " " + tr("unread", "sin leer")}>
@@ -976,7 +984,21 @@ export function FolderRail({
         <span>{tr("Mail rules", "Reglas de correo")}</span>
       </button>
       {menu &&
-        (mode === "parent" || mode === "rescue" ? (
+        (mode === "style" && menu.f.role === "custom" ? (
+          <FolderIconPicker
+            folder={menu.f}
+            error={s.formError}
+            tr={tr}
+            onClose={close}
+            onSave={({ icon, color }) =>
+              saveMenu({
+                kind: "style",
+                icon: icon ?? "",
+                color: color ?? "",
+              })
+            }
+          />
+        ) : mode === "parent" || mode === "rescue" ? (
           <FolderPicker
             id={menu.a.id}
             tr={tr}
@@ -1068,6 +1090,9 @@ export function FolderRail({
                 )}
                 {menu.f.role === "custom" && (
                   <>
+                    <button onClick={() => setMode("style")}>
+                      {tr("Change icon", "Cambiar icono")}
+                    </button>
                     <button onClick={() => setMode("rename")}>
                       {tr("Rename", "Cambiar nombre")}
                     </button>

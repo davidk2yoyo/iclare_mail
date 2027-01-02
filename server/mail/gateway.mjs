@@ -153,7 +153,14 @@ export function mailGateway(
   const images = imageAccess(sessions);
   const history = new Map();
   const filters = mailFilters(sessions, accounts, cache, socket);
-  const folders = folderService(socket, cache, history, copy);
+  const folders = folderService(
+    socket,
+    cache,
+    history,
+    copy,
+    sessions,
+    accounts,
+  );
   const writeAction = async (a, op) => {
     const id = identity(a);
     if (accounts.get(id) !== a || expired(a)) throw Error("expired");
@@ -517,6 +524,7 @@ export function mailGateway(
     for (const [id, a] of accounts)
       if (expired(a) && !locks.has(id)) {
         ai?.drop?.(id);
+        folders.drop(id);
         history.delete(id);
         accounts.delete(id);
         agenda?.drop(id);
@@ -966,6 +974,7 @@ export function mailGateway(
         rules.drop(b.id);
       }
       sessions.remember(b.id, saved);
+      folders.keep(b.id);
       outbox.forget(b.id);
       accounts.set(b.id, saved);
       return result(state());
