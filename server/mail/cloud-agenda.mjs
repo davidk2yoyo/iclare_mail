@@ -23,7 +23,7 @@ function need(ok, why = "invalid") {
   if (!ok) throw Error(why);
 }
 function view(cal, e) {
-  const { etag, ...fields } = e;
+  const { etag, incomplete, ...fields } = e;
   return {
     ...fields,
     id: ref(cal.id, e.id),
@@ -33,26 +33,29 @@ function view(cal, e) {
     readOnly: cal.readOnly || !!e.readOnly,
   };
 }
-function trim(rows, now) {
+function trim(rows, now, usage = { count: 0, bytes: 0 }) {
   const [from, to] = windowAt(now);
-  let count = 0,
-    bytes = 0;
+  let changed = false;
   for (const row of rows) {
     const valid = [];
     for (const e of row.events) {
       if (e.calendar !== row.cal.id || !overlaps(e.time, from, to)) continue;
       if (
-        count >= 4000 ||
-        (bytes += Buffer.byteLength(JSON.stringify(e))) > 8000000
+        usage.count >= 4000 ||
+        (usage.bytes += Buffer.byteLength(JSON.stringify(e))) > 8000000
       ) {
         row.error = "quota";
         break;
       }
-      count++;
+      usage.count++;
       valid.push(e);
     }
-    row.events = valid;
+    if (row.events.length !== valid.length) {
+      changed = true;
+      row.events = valid;
+    }
   }
+  return changed;
 }
 export function cloudAgenda({ store, accounts, cloud }) {
   const boxes = new Map();
@@ -88,7 +91,6 @@ export function cloudAgenda({ store, accounts, cloud }) {
         calendar: true,
       };
       const rows = store.feature(feature, id) ?? [];
-      trim(rows, Date.now());
       const box = {
         account,
         owner: a,
@@ -101,9 +103,20 @@ export function cloudAgenda({ store, accounts, cloud }) {
       // Do not let an in-flight retry use the credentials of a later sign-in.
       Object.defineProperty(account, "active", { value: () => current(box) });
       boxes.set(id, box);
+      prune(box, Date.now());
       version++;
     }
     return [...boxes.values()];
+  }
+  function prune(box, now) {
+    box.pruneAt = now + interval;
+    if (trim(box.rows, now)) {
+      try {
+        commit(box, box.rows);
+      } catch {
+        failed(box, Error("quota"));
+      }
+    }
   }
   function commit(box, rows) {
     if (!current(box)) return;
@@ -123,6 +136,7 @@ export function cloudAgenda({ store, accounts, cloud }) {
     const [from, to] = windowAt(Date.now());
     const all = await cloud.list(a);
     const rows = [];
+    const usage = { count: 0, bytes: 0 };
     for (const cal of all.slice(0, 40)) {
       if (!valid()) return;
       need(cal.account === a.id && cal.from === a.provider, "scope");
@@ -136,6 +150,7 @@ export function cloudAgenda({ store, accounts, cloud }) {
         if (error.message === "reauth") throw error;
         row.error = reason(error);
       }
+      trim([row], Date.now(), usage);
       rows.push(row);
     }
     if (!valid()) return;
@@ -164,7 +179,10 @@ export function cloudAgenda({ store, accounts, cloud }) {
     return box.loading;
   }
   function tick(now = Date.now()) {
-    for (const box of active()) if (now >= box.next) void load(box);
+    for (const box of active()) {
+      if (now >= box.pruneAt) prune(box, now);
+      if (now >= box.next) void load(box);
+    }
   }
   function calendars() {
     return active().flatMap((box) => {
