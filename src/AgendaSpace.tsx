@@ -325,7 +325,9 @@ export function AgendaSpace({
           "Tell the guests it is cancelled?",
           "¿Avisar de la cancelación?",
         ),
-        detail: people.map((p) => p.address).join(", "),
+        detail:
+          people.map((p) => p.address).join(", ") +
+          (self(e) ? " · " + t("from ", "desde ") + self(e) : ""),
         options: [
           {
             name: t("Remove and tell them", "Quitar y avisar"),

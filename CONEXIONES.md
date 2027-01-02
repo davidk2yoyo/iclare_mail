@@ -56,7 +56,11 @@ El inicio con Windows se activa en el menú del icono de iClare Mail junto al re
 
 ## Registro de Google y Microsoft para el escritorio
 
-El servicio de escritorio con almacén protegido y configuración manual usa el navegador del sistema y un código de un solo uso con PKCE. El retorno local es `http://127.0.0.1:4198/api/mail/callback`. Configura las variables en el entorno privado del proceso que inicia iClare Mail y reinicia la aplicación. Mantén los valores fuera del repositorio, las variables VITE, los registros y las capturas. La aplicación oculta los proveedores sin configurar.
+El servicio de escritorio con almacén protegido y configuración manual usa el navegador del sistema y un código de un solo uso con PKCE. El retorno local es `http://127.0.0.1:4198/api/mail/callback`. Mantén los valores fuera del repositorio, las variables VITE, los registros y las capturas.
+
+En **Ajustes → Cuentas → Añadir cuenta** elige Google o Microsoft y abre **Tengo mi propio registro**. Introduce el ID de cliente y, en Google, el secreto del cliente. **Guardar en este equipo** cifra los datos y los aplica en el momento. La pantalla confirma que están guardados sin volver a mostrarlos. **Quitarlo** recupera la configuración de fábrica de ese proveedor. Sin registro puedes usar una contraseña de aplicación.
+
+Las variables de entorno que se indican a continuación son opcionales. Si quieres usarlas como valores de fábrica, configúralas en el entorno privado del proceso antes de iniciar iClare Mail.
 
 ### Google
 
