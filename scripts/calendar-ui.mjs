@@ -22,6 +22,8 @@ const turn = (v) => ({ text: JSON.stringify({ answer: "", ...v }) });
 ai.script = (task, _, body) => {
   const text = body.messages[0].content;
   prompts.push([task, text]);
+  if (/Prepárame «/.test(text))
+    return turn({ answer: "Hablasteis del plan. Falta la cifra final." });
   const moving = /Cambia la revisión/.test(text);
   if (task !== "chat") return {};
   if (!moving && !/Calendario del/.test(text))
@@ -167,6 +169,17 @@ try {
   await space.getByText("Llamar a Ana").first().click();
   await shot("10-detalle");
   await page.keyboard.press("Escape");
+
+  // Clara prepares a meeting with what was said before.
+  await space.getByText("Revisión del plan").first().click();
+  await page.getByRole("button", { name: "Prepararla" }).click();
+  await clara.getByText("Falta la cifra final").waitFor();
+  assert.match(
+    prompts.at(-1)[1],
+    /Prepárame «Revisión del plan».*ana@example.test/,
+  );
+  await shot("10-preparar");
+  await page.getByRole("button", { name: "Minimizar Clara" }).click();
 
   // A reminder whose time has come, marked as done.
   await ask("calendar", {

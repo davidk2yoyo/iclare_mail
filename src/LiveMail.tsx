@@ -1247,6 +1247,11 @@ function Mailbox({
   const spread =
     centre && view === "home" && desk && !minimized && !!owner && !!nav;
   const docked = desk && !minimized && accounts.length > 0 && !spread;
+  const askClara = (text: string) => {
+    start((v) => ({ text, n: v.n + 1, fresh: true }));
+    workspace(true);
+    minimize(false);
+  };
   const openSource = (s: Source) => {
     if (!available.some((a) => a.id === s.account))
       return note(
@@ -2038,7 +2043,12 @@ function Mailbox({
                   }}
                 />
               ) : view === "calendar" ? (
-                <AgendaSpace tr={tr} goal={goal} openMail={openSource} />
+                <AgendaSpace
+                  tr={tr}
+                  goal={goal}
+                  openMail={openSource}
+                  ask={askClara}
+                />
               ) : (
                 <div className="spaceCanvas">
                   <div className="spaceStudio desk">
@@ -2666,6 +2676,7 @@ function Mailbox({
             panel
             full={calendarAt}
             openMail={openSource}
+            ask={askClara}
             close={() => showToday(false)}
           />
         )}

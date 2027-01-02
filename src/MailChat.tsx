@@ -2184,7 +2184,7 @@ export function MailChat({
     const people = letters ? readPeople(value) : [];
     if (
       people.length > 1 &&
-      !/^\W*(busca|encuentra|mu[eé]stra|qu[eé]|cu[aá]|resum|mueve|archiva|borra|elimina|find|search|show|what|which|move|archive|delete)/i.test(
+      !/^\W*(busca|encuentra|prep[aá]r|prepare|recu[eé]rd|remind|mu[eé]stra|qu[eé]|cu[aá]|resum|mueve|archiva|borra|elimina|find|search|show|what|which|move|archive|delete)/i.test(
         said,
       )
     ) {

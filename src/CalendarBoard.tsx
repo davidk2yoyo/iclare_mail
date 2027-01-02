@@ -34,6 +34,7 @@ import {
   Users,
   Video,
   X,
+  Sparkles,
 } from "lucide-react";
 import type {
   Answer,
@@ -1698,6 +1699,8 @@ export type EventCardProps = {
   onAnswer?: (answer: Answer, entry: Entry) => void;
   onSource?: (source: Source) => void;
   onJoin?: (link: string, entry: Entry) => void;
+  /** Clara gathers what was said with these people. */
+  onPrepare?: (entry: Entry) => void;
   tr?: Tr;
 };
 
@@ -1711,6 +1714,7 @@ export function EventCard({
   onAnswer,
   onSource,
   onJoin,
+  onPrepare,
   tr = defaultTr,
 }: EventCardProps) {
   const locale = tr("en-US", "es-ES");
@@ -1939,6 +1943,16 @@ export function EventCard({
       )}
 
       <div className="ecFoot">
+        {onPrepare && (
+          <button
+            type="button"
+            className="ecOutlineBtn"
+            onClick={() => onPrepare(entry)}
+          >
+            <Sparkles size={14} />
+            {tr("Prepare it", "Prepararla")}
+          </button>
+        )}
         {canComplete && onDone && (
           <button
             type="button"
