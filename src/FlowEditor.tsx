@@ -12,11 +12,14 @@ import {
   ArrowDown,
   ArrowUp,
   Bell,
+  CalendarCheck2,
   CalendarClock,
+  CalendarPlus,
   Check,
   CircleAlert,
   Clock,
   FileText,
+  Flag,
   Folder,
   FolderHeart,
   Forward,
@@ -48,7 +51,9 @@ import type { Tr } from "./AiSession";
 import {
   acts,
   blocks,
+  calendarStart,
   canFork,
+  dated,
   fresh,
   insert,
   isAct,
@@ -90,6 +95,9 @@ const icons: Record<Do, typeof Mail> = {
   star: Star,
   read: MailOpen,
   remind: Bell,
+  event: CalendarPlus,
+  alarm: CalendarClock,
+  deadline: Flag,
   reply: Reply,
   report: Newspaper,
   send: Send,
@@ -116,7 +124,7 @@ export const tone = (s: Step) =>
       ? "out"
       : ["summary", "extract", "sort", "reply", "report"].includes(s.do)
         ? "clara"
-        : s.do === "remind"
+        : s.do === "remind" || dated(s.do)
           ? "bell"
           : "tidy";
 export function StepIcon({ step }: { step: Step }) {
@@ -136,7 +144,16 @@ export function StepIcon({ step }: { step: Step }) {
   );
 }
 export function WhenIcon({ on }: { on: Flow["when"]["on"] }) {
-  const Icon = on === "arrival" ? Mail : on === "delay" ? Clock : CalendarClock;
+  const Icon =
+    on === "arrival"
+      ? Mail
+      : on === "delay"
+        ? Clock
+        : on === "after"
+          ? CalendarCheck2
+          : on === "due"
+            ? Flag
+            : CalendarClock;
   return (
     <span className="flowIcon" data-tone="start">
       <Icon />
@@ -333,7 +350,14 @@ export function FlowEditor(p: Props) {
               ? s.pick.name || t("Block without a name", "Bloque sin nombre")
               : isFork(s)
                 ? askText(s.ask, t)
-                : actText(s, t),
+                : calendarStart(plan.when) && s.do === "mail" && !s.to
+                  ? s.slots
+                    ? t(
+                        "Write to the guests (" + s.slots + " free times)",
+                        "Escribir a los invitados (" + s.slots + " huecos)",
+                      )
+                    : t("Write to the guests", "Escribir a los invitados")
+                  : actText(s, t),
             s.id,
           )}
           {isFork(s) && fork(s)}
@@ -490,6 +514,10 @@ function Panel({
     if (pick.kind === "when") {
       const w = plan.when;
       const names = days(t);
+      const calMeta = {
+        ...(w.words?.length ? { words: w.words } : {}),
+        ...(w.guests ? { guests: true } : {}),
+      };
       const start = (on: Flow["when"]["on"]) =>
         set({
           ...plan,
@@ -498,16 +526,23 @@ function Panel({
               ? { on }
               : on === "delay"
                 ? { on, days: w.days ?? 5 }
-                : {
-                    on,
-                    weekdays: w.weekdays ?? [5],
-                    time: w.time ?? "09:00",
-                  },
+                : on === "schedule"
+                  ? {
+                      on,
+                      weekdays: w.weekdays ?? [5],
+                      time: w.time ?? "09:00",
+                    }
+                  : on === "before"
+                    ? { on, minutes: w.minutes ?? 60, ...calMeta }
+                    : on === "after"
+                      ? { on, ...calMeta }
+                      : { on, days: w.days ?? 0, ...calMeta },
         });
       return (
         <>
           {head(t("When does it start?", "¿Cuándo empieza?"))}
           <div className="flowOptions">
+            <small className="flowGroup">{t("Mail", "Correo")}</small>
             {(
               [
                 ["arrival", t("A message arrives", "Llega un correo")],
@@ -526,6 +561,116 @@ function Panel({
               </button>
             ))}
           </div>
+          <div className="flowOptions">
+            <small className="flowGroup">{t("Calendar", "Calendario")}</small>
+            {(
+              [
+                ["before", t("Before an event", "Antes de un evento")],
+                ["after", t("When an event ends", "Al terminar un evento")],
+                ["due", t("When a due date arrives", "Al vencer")],
+              ] as const
+            ).map(([on, label]) => (
+              <button
+                key={on}
+                type="button"
+                aria-pressed={w.on === on}
+                onClick={() => w.on !== on && start(on)}
+              >
+                <WhenIcon on={on} />
+                {label}
+              </button>
+            ))}
+          </div>
+          {w.on === "before" && (
+            <>
+              <div
+                className="flowChips"
+                role="group"
+                aria-label={t("How early", "Con cuánta antelación")}
+              >
+                {(
+                  [
+                    [15, "15 min"],
+                    [60, t("1 hour", "1 hora")],
+                    [1440, t("1 day", "1 día")],
+                    [4320, t("3 days", "3 días")],
+                  ] as const
+                ).map(([mins, label]) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    aria-pressed={(w.minutes ?? 60) === mins}
+                    onClick={() =>
+                      set({ ...plan, when: { ...w, minutes: mins } })
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <Stepper
+                label={t("Minutes before the event", "Minutos antes del evento")}
+                value={w.minutes ?? 60}
+                min={0}
+                max={40320}
+                set={(n) => set({ ...plan, when: { ...w, minutes: n } })}
+                t={t}
+              />
+            </>
+          )}
+          {w.on === "due" && (
+            <Stepper
+              label={t(
+                "Days before (0 = same day)",
+                "Días antes (0 = el mismo día)",
+              )}
+              value={w.days ?? 0}
+              min={0}
+              max={365}
+              set={(n) => set({ ...plan, when: { ...w, days: n } })}
+              t={t}
+            />
+          )}
+          {calendarStart(w) && (
+            <>
+              <Words
+                t={t}
+                label={t(
+                  "Only if the title says (optional)",
+                  "Solo si el título dice (opcional)",
+                )}
+                value={w.words ?? []}
+                set={(words) =>
+                  set({
+                    ...plan,
+                    when: { ...w, words: words.length ? words : undefined },
+                  })
+                }
+              />
+              <label className="flowCheck">
+                <input
+                  type="checkbox"
+                  checked={!!w.guests}
+                  onChange={(e) =>
+                    set({
+                      ...plan,
+                      when: {
+                        ...w,
+                        guests: e.target.checked ? true : undefined,
+                      },
+                    })
+                  }
+                />
+                {t("Only events with guests", "Solo eventos con invitados")}
+              </label>
+              <small>
+                {t(
+                  "If the app was closed when it was due, it waits for your approval when you open it.",
+                  "Si la app estaba cerrada a esa hora, quedará pendiente de tu aprobación al abrirla.",
+                )}
+              </small>
+            </>
+          )}
           {w.on === "delay" && (
             <Stepper
               label={t("Days without answering", "Días sin responder")}
@@ -742,15 +887,23 @@ function Panel({
       const { ask } = step;
       const put = (more: Partial<Fork["ask"]>) =>
         save({ ...step, ask: { ...ask, ...more } });
-      const options: [Look, string][] = [
-        ["sender", t("Who sends it", "Quién lo envía")],
-        ["either", t("Sender or subject", "Remitente o asunto")],
-        ["subject", t("Subject", "Asunto")],
-        ["text", t("Any word in it", "Cualquier palabra")],
-        ["pdf", t("It has a PDF", "Trae un PDF")],
-        ["hours", t("Out of my hours", "Fuera de mi horario")],
-        ["ai", t("Clara decides", "Lo decide Clara")],
-      ];
+      const meeting = calendarStart(plan.when);
+      const options: [Look, string][] = meeting
+        ? [
+            ["subject", t("Event title", "Título del evento")],
+            ["either", t("Title or organizer", "Título u organizador")],
+            ["sender", t("Organizer", "Organizador")],
+            ["hours", t("Out of my hours", "Fuera de mi horario")],
+          ]
+        : [
+            ["sender", t("Who sends it", "Quién lo envía")],
+            ["either", t("Sender or subject", "Remitente o asunto")],
+            ["subject", t("Subject", "Asunto")],
+            ["text", t("Any word in it", "Cualquier palabra")],
+            ["pdf", t("It has a PDF", "Trae un PDF")],
+            ["hours", t("Out of my hours", "Fuera de mi horario")],
+            ["ai", t("Clara decides", "Lo decide Clara")],
+          ];
       const spoken = !["ai", "pdf", "hours"].includes(ask.look);
       const hours = ask.hours ?? work;
       return (
@@ -897,12 +1050,28 @@ function Panel({
         </>
       );
     }
+    const meeting = calendarStart(plan.when);
     return (
       <>
-        {head(actText({ ...step, to: undefined, url: undefined }, t))}
+        {head(
+          meeting && step.do === "mail"
+            ? t("Write to the guests", "Escribir a los invitados")
+            : actText(
+                {
+                  ...step,
+                  to: undefined,
+                  url: undefined,
+                  days: undefined,
+                  minutes: undefined,
+                  slots: undefined,
+                },
+                t,
+              ),
+        )}
         {needs}
         <ActFields
           {...{ t, id, step, ai, labels, folders, offline, known, made }}
+          meeting={meeting}
           put={(more) => save({ ...step, ...more })}
         />
         {foot}
@@ -951,6 +1120,7 @@ function Palette({
   const all = blocks(plan.flow),
     done = acts(plan.flow);
   const timed = plan.when.on === "schedule",
+    meeting = calendarStart(plan.when),
     report = done.some((s) => s.do === "report");
   // The steps already on this same way: before, after and above it.
   const way = (list: Step[]): Act[] | undefined => {
@@ -968,9 +1138,14 @@ function Palette({
   const act = (d: Do): Act => ({
     id: fresh(),
     do: d,
-    ...(["move", "label", "forward", "mail"].includes(d) ? { to: "" } : {}),
+    ...(!meeting && ["move", "label", "forward", "mail"].includes(d)
+      ? { to: "" }
+      : {}),
     ...(["send", "mail"].includes(d) ? { text: "" } : {}),
     ...(d === "hook" ? { url: "" } : {}),
+    ...(d === "event" ? { minutes: 15 } : {}),
+    ...(d === "alarm" ? { minutes: 0 } : {}),
+    ...(d === "deadline" ? { days: 3 } : {}),
     ...(d === "remind"
       ? near.some((s) => s.do === "extract")
         ? { when: "due" as const, days: 3 }
@@ -985,11 +1160,24 @@ function Palette({
           near.some((x) => x.do === d)
         ? t("Already here", "Ya está puesto")
         : "";
+    const label =
+      meeting && d === "mail"
+        ? t("Write to the guests", "Escribir a los invitados")
+        : actText(
+            {
+              ...s,
+              to: undefined,
+              when: "later",
+              days: undefined,
+              minutes: undefined,
+            },
+            t,
+          );
     return (
       <button key={d} type="button" disabled={!!why} onClick={() => add(s)}>
         <StepIcon step={s} />
         <span>
-          {actText({ ...s, to: undefined, when: "later", days: 0 }, t)}
+          {label}
           {why ? (
             <small>{why}</small>
           ) : (
@@ -1002,34 +1190,40 @@ function Palette({
   const full = all.length >= limits.blocks;
   const question: Fork = {
     id: fresh(),
-    ask: { look: "either", words: [] },
+    ask: { look: meeting ? "subject" : "either", words: [] },
     yes: [],
     no: [],
   };
   const groups: [string, Do[]][] = report
     ? []
-    : [
-        ...(timed && !done.length
-          ? ([[t("One text about all", "Un texto con todo"), ["report"]]] as [
-              string,
-              Do[],
-            ][])
-          : []),
-        [t("Tidy up", "Ordenar"), ["move", "archive", "label", "star", "read"]],
-        [t("Remind me", "Avisarme"), ["remind"]],
-        [
-          t("Clara helps", "Clara ayuda"),
-          ["summary", "extract", "reply", "sort"],
-        ],
-        ...(timed
-          ? []
-          : ([
-              [
-                t("Send and connect", "Enviar y conectar"),
-                ["send", "forward", "mail", "hook"],
-              ],
-            ] as [string, Do[]][])),
-      ];
+    : meeting
+      ? [
+          [t("Remind me", "Avisarme"), ["remind"]],
+          [t("Write to guests", "Escribir a invitados"), ["reply", "mail", "send"]],
+        ]
+      : [
+          ...(timed && !done.length
+            ? ([[t("One text about all", "Un texto con todo"), ["report"]]] as [
+                string,
+                Do[],
+              ][])
+            : []),
+          [t("Tidy up", "Ordenar"), ["move", "archive", "label", "star", "read"]],
+          [t("Remind me", "Avisarme"), ["remind"]],
+          [t("Calendar", "Calendario"), ["event", "alarm", "deadline"]],
+          [
+            t("Clara helps", "Clara ayuda"),
+            ["summary", "extract", "reply", "sort"],
+          ],
+          ...(timed
+            ? []
+            : ([
+                [
+                  t("Send and connect", "Enviar y conectar"),
+                  ["send", "forward", "mail", "hook"],
+                ],
+              ] as [string, Do[]][])),
+        ];
   return (
     <>
       {head(t("What comes next?", "¿Qué sigue?"))}
@@ -1038,7 +1232,7 @@ function Palette({
           {t("This drawing is full.", "Este dibujo ya está lleno.")}
         </p>
       )}
-      {!full && !report && canFork(plan.flow) && (
+      {!full && !report && !meeting && canFork(plan.flow) && (
         <div className="flowOptions">
           <small className="flowGroup">{t("My blocks", "Mis bloques")}</small>
           {own.map((b) => (
@@ -1373,6 +1567,7 @@ export function ActFields({
   offline,
   known,
   made,
+  meeting = false,
 }: {
   t: Tr;
   id: string;
@@ -1380,6 +1575,7 @@ export function ActFields({
   put: (more: Partial<Act>) => void;
   ai: boolean;
   labels: string[];
+  meeting?: boolean;
 } & Shelves) {
   const about = (
     {
@@ -1500,6 +1696,86 @@ export function ActFields({
           )}
         </>
       )}
+      {dated(step.do) && (
+        <>
+          <div
+            className="flowChips"
+            role="group"
+            aria-label={t("Calendar alert", "Aviso del calendario")}
+          >
+            <button
+              type="button"
+              aria-pressed={
+                step.days === undefined && step.minutes === undefined
+              }
+              onClick={() => put({ days: undefined, minutes: undefined })}
+            >
+              {t("No alert", "Sin aviso")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={step.minutes === 0}
+              onClick={() => put({ days: undefined, minutes: 0 })}
+            >
+              {t("At start", "Al empezar")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={step.minutes === 15}
+              onClick={() => put({ days: undefined, minutes: 15 })}
+            >
+              {t("15 min before", "15 min antes")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={step.minutes === 60}
+              onClick={() => put({ days: undefined, minutes: 60 })}
+            >
+              {t("1 hour before", "1 hora antes")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={step.days === 1}
+              onClick={() => put({ days: 1, minutes: undefined })}
+            >
+              {t("1 day before", "1 día antes")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={step.days === 3}
+              onClick={() => put({ days: 3, minutes: undefined })}
+            >
+              {t("3 days before", "3 días antes")}
+            </button>
+          </div>
+          {step.days !== undefined && (
+            <Stepper
+              t={t}
+              label={t("Days before", "Días antes")}
+              value={step.days}
+              min={0}
+              max={28}
+              set={(n) => put({ days: n, minutes: undefined })}
+            />
+          )}
+          {step.minutes !== undefined && (
+            <Stepper
+              t={t}
+              label={t("Minutes before", "Minutos antes")}
+              value={step.minutes}
+              min={0}
+              max={40320}
+              set={(n) => put({ minutes: n, days: undefined })}
+            />
+          )}
+          <small>
+            {t(
+              "The date comes from the message. If no clear date is found, it waits in To approve and never invents one.",
+              "La fecha sale del correo. Si no está clara, queda en Por aprobar y nunca se inventa.",
+            )}
+          </small>
+        </>
+      )}
       {step.do === "reply" && (
         <>
           <label className="flowField">
@@ -1517,11 +1793,17 @@ export function ActFields({
               }
             />
           </label>
+          <SlotsFields t={t} step={step} put={put} />
           <small>
-            {t(
-              "It is never sent by itself. You read it and send it.",
-              "Nunca se envía sola. Tú la lees y la envías.",
-            )}
+            {meeting
+              ? t(
+                  "Prepared for the event’s guests. You review and send it.",
+                  "Se prepara para los invitados del evento. Tú la revisas y la envías.",
+                )
+              : t(
+                  "It is never sent by itself. You read it and send it.",
+                  "Nunca se envía sola. Tú la lees y la envías.",
+                )}
             {!ai &&
               " " +
                 t("Without AI it is a fixed text.", "Sin IA es un texto fijo.")}
@@ -1541,14 +1823,19 @@ export function ActFields({
             )}
           />
           <small>
-            {t(
-              "It goes to whoever wrote, word by word and with your signature. At most once a day to each person, and never to automatic mail.",
-              "Llega a quien escribió, palabra por palabra y con tu firma. Como mucho una vez al día a cada persona, y nunca a correos automáticos.",
-            )}
+            {meeting
+              ? t(
+                  "It goes word by word to the guests of that event, with your signature.",
+                  "Llega palabra por palabra a los invitados de ese evento, con tu firma.",
+                )
+              : t(
+                  "It goes to whoever wrote, word by word and with your signature. At most once a day to each person, and never to automatic mail.",
+                  "Llega a quien escribió, palabra por palabra y con tu firma. Como mucho una vez al día a cada persona, y nunca a correos automáticos.",
+                )}
           </small>
         </>
       )}
-      {["forward", "mail"].includes(step.do) && (
+      {(step.do === "forward" || (step.do === "mail" && !meeting)) && (
         <label className="flowField">
           {t("For", "Para")}
           <input
@@ -1586,10 +1873,14 @@ export function ActFields({
             <input
               maxLength={200}
               value={step.subject ?? ""}
-              placeholder={t(
-                "The result and the original subject",
-                "El resultado y el asunto original",
-              )}
+              placeholder={
+                meeting
+                  ? t("The title of the event", "El título del evento")
+                  : t(
+                      "The result and the original subject",
+                      "El resultado y el asunto original",
+                    )
+              }
               onChange={(e) => put({ subject: e.target.value || undefined })}
             />
           </label>
@@ -1599,11 +1890,17 @@ export function ActFields({
             value={step.text}
             set={(text) => put({ text })}
           />
+          <SlotsFields t={t} step={step} put={put} />
           <small>
-            {t(
-              "Below it says who wrote, when and the subject.",
-              "Debajo dice quién escribió, cuándo y el asunto.",
-            )}
+            {meeting
+              ? t(
+                  "Goes only to the guests of that event, never to anyone else.",
+                  "Va solo a los invitados de ese evento, nunca a nadie más.",
+                )
+              : t(
+                  "Below it says who wrote, when and the subject.",
+                  "Debajo dice quién escribió, cuándo y el asunto.",
+                )}
           </small>
         </>
       )}
@@ -1639,6 +1936,69 @@ export function ActFields({
       )}
       {about && <p className="flowAbout">{about}</p>}
     </>
+  );
+}
+function SlotsFields({
+  t,
+  step,
+  put,
+}: {
+  t: Tr;
+  step: Act;
+  put: (more: Partial<Act>) => void;
+}) {
+  const on = step.slots !== undefined;
+  return (
+    <div className="flowSlots">
+      <label className="flowCheck">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) =>
+            put(
+              e.target.checked
+                ? { slots: 3, duration: 30 }
+                : { slots: undefined, duration: undefined },
+            )
+          }
+        />
+        {t("Include free calendar times", "Incluir huecos libres del calendario")}
+      </label>
+      {on && (
+        <>
+          <Stepper
+            t={t}
+            label={t("Free times to offer", "Huecos libres a ofrecer")}
+            value={step.slots ?? 3}
+            min={1}
+            max={12}
+            set={(n) => put({ slots: n })}
+          />
+          <div
+            className="flowChips"
+            role="group"
+            aria-label={t("Meeting duration", "Duración de cada hueco")}
+          >
+            {[15, 30, 45, 60].map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={(step.duration ?? 30) === m}
+                onClick={() => put({ duration: m })}
+              >
+                {m} min
+              </button>
+            ))}
+          </div>
+          <small>
+            {t(
+              "Write {{slots}} where you want them, or they go at the end.",
+              "Escribe {{huecos}} donde quieras ponerlos, o irán al final.",
+            )}
+          </small>
+        </>
+      )}
+    </div>
   );
 }
 function Lines({

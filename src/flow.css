@@ -1357,3 +1357,80 @@ blockquote.flowText {
 .desk .blockAdd select {
   padding-inline: 4px 28px;
 }
+.flowSlots {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.flowTaskTitle {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.flowReasonNote {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 11%, transparent);
+}
+.flowReasonNote svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  flex: none;
+}
+.flowChanges {
+  display: grid;
+  gap: 8px;
+}
+.flowChangeCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.flowChangeCard > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.flowChangeCard b {
+  font-size: 13px;
+  color: var(--text);
+}
+.flowChangeSub {
+  font-size: 13.5px;
+  font-weight: 560;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.flowChangeCard small {
+  font-size: 12px;
+  color: var(--mid);
+  background: none;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.flowChangeSubjects {
+  display: grid;
+  gap: 4px;
+}
+.flowChangeSubjects small {
+  font-size: 12.5px;
+  color: var(--mid);
+  background: none;
+  padding: 0;
+}

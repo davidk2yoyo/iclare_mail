@@ -27,7 +27,9 @@ import type { AiPart } from "./AiCenter";
 import {
   acts,
   blocks,
+  calendarStart,
   checked,
+  dated,
   drawn,
   everyone,
   insert,
@@ -58,6 +60,11 @@ import { BlockMaker, MyBlocks, SendReview, testBlock } from "./Blocks";
 import "./desk.css";
 import "./flow.css";
 
+type CalendarUndo = { id: string; stamp: string };
+type StudioEvent = FlowEvent & {
+  calendarUndo?: CalendarUndo[];
+  occurrence?: string;
+};
 type Job = Flow & {
   id: string;
   paused?: boolean;
@@ -65,7 +72,7 @@ type Job = Flow & {
 };
 type View = {
   jobs: Job[];
-  events: FlowEvent[];
+  events: StudioEvent[];
   paused: boolean;
   full?: boolean;
   /** The person's own blocks, the same in all their accounts. */
@@ -319,7 +326,9 @@ export function Studio({
         return;
       }
       show(await api(op, data));
-      if (op === "approve") changed();
+      if (op === "approve" || op === "undo") changed();
+      if (op === "undo")
+        say(t("Removed from calendar", "Quitado del calendario"));
       if (["create", "update", "once"].includes(op)) {
         edit();
         select(op === "once" ? 2 : 0);
@@ -333,15 +342,20 @@ export function Studio({
       say(
         e instanceof Error && e.message.startsWith("ai:")
           ? errorText(Error(e.message.slice(3)), t)
-          : op === "approve"
+          : op === "undo"
             ? t(
-                "It could not be completed. Check what is still waiting.",
-                "No se pudo completar. Revisa lo que sigue esperando.",
+                "Could not undo it. The calendar entry may have been edited.",
+                "No se pudo deshacer. Puede que ya hayas cambiado el evento en el calendario.",
               )
-            : t(
-                "Check the account and the folder. Refresh before continuing.",
-                "Revisa la cuenta y la carpeta. Actualiza antes de continuar.",
-              ),
+            : op === "approve"
+              ? t(
+                  "It could not be completed. Check what is still waiting.",
+                  "No se pudo completar. Revisa lo que sigue esperando.",
+                )
+              : t(
+                  "Check the account and the folder. Refresh before continuing.",
+                  "Revisa la cuenta y la carpeta. Actualiza antes de continuar.",
+                ),
       );
       void api("list").then(show, () => {});
     } finally {
@@ -423,7 +437,15 @@ export function Studio({
           type="button"
           className="outline"
           aria-expanded={trying}
-          disabled={blocked || !list.length}
+          disabled={blocked || !list.length || calendarStart(plan.when)}
+          title={
+            calendarStart(plan.when)
+              ? t(
+                  "Calendar starts run on your calendar events",
+                  "Los inicios de calendario actúan sobre tus eventos",
+                )
+              : undefined
+          }
           onClick={() => {
             attempt(!trying);
             display(undefined);
@@ -959,7 +981,7 @@ export function Studio({
     </>
   );
 
-  const task = (e: FlowEvent) => {
+  const task = (e: StudioEvent) => {
     const paused = view.jobs.some((j) => j.id === e.job && j.paused);
     const go = (text?: string) =>
       e.place
@@ -968,13 +990,46 @@ export function Studio({
             subject: e.subject,
           })
         : open(id, e.message, e.epoch, text);
+    const calendarReason =
+      e.reason === "date"
+        ? t(
+            "No clear date was found in this message, so nothing was added to the calendar. You can add it yourself or try again.",
+            "No se encontró una fecha clara en este correo, así que no se añadió nada al calendario. Puedes crearlo a mano o reintentar.",
+          )
+        : e.reason === "slots"
+          ? t(
+              "Could not read your free times right now. Try again when the calendar is ready.",
+              "No se pudieron consultar tus huecos libres ahora mismo. Reintenta cuando el calendario esté listo.",
+            )
+          : e.reason === "guests"
+            ? t(
+                "This event had no guests (or too many) to write to, so nothing was sent.",
+                "Este evento no tenía invitados (o tenía demasiados) a los que escribir, así que no se envió nada.",
+              )
+            : "";
+    const detailEvent = calendarReason ? { ...e, reason: undefined } : e;
+    const shownChanges = (e.changes ?? []).filter(
+      (c) => dated(c.do) || (!leaves(c.do) && (c.subject || c.text)),
+    );
+    const mailSubjects = (e.changes ?? []).filter(
+      (c) => leaves(c.do) && c.subject,
+    );
+    const canRetry =
+      ["failed", "interrupted", "paused"].includes(e.status) ||
+      (e.status === "pending" && ["date", "slots"].includes(e.reason ?? ""));
     return (
       <div key={e.key} className="deskCard flowTask" data-status={e.status}>
         <div className="flowTaskHead">
-          <button type="button" className="deskLink" onClick={() => go()}>
-            {e.subject || t("No subject", "Sin asunto")}
-            <ChevronRight />
-          </button>
+          {e.message ? (
+            <button type="button" className="deskLink" onClick={() => go()}>
+              {e.subject || t("No subject", "Sin asunto")}
+              <ChevronRight />
+            </button>
+          ) : (
+            <span className="flowTaskTitle">
+              {e.subject || t("Calendar event", "Evento del calendario")}
+            </span>
+          )}
           <small>
             {e.name && e.name + " · "}
             {e.created &&
@@ -985,7 +1040,36 @@ export function Studio({
           </small>
           <b>{state[e.status]}</b>
         </div>
-        <FlowDetails event={e} t={t} />
+        <FlowDetails event={detailEvent} t={t} />
+        {calendarReason && (
+          <p className="flowReasonNote" role="note">
+            <CircleAlert aria-hidden="true" />
+            <span>{calendarReason}</span>
+          </p>
+        )}
+        {shownChanges.length > 0 && (
+          <div className="flowChanges">
+            {shownChanges.map((c, idx) => (
+              <div key={c.id ?? c.do + idx} className="flowChangeCard">
+                <StepIcon step={{ id: c.id ?? String(idx), ...c }} />
+                <div>
+                  <b>{changeText(c, t)}</b>
+                  {c.subject && <span className="flowChangeSub">{c.subject}</span>}
+                  {c.text && <small>{c.text}</small>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {mailSubjects.length > 0 && (
+          <div className="flowChangeSubjects">
+            {mailSubjects.map((c, idx) => (
+              <small key={c.id ?? "s" + idx}>
+                <b>{t("Subject", "Asunto")}:</b> {c.subject}
+              </small>
+            ))}
+          </div>
+        )}
         {e.sources && (
           <details>
             <summary>{t("Messages included", "Correos incluidos")}</summary>
@@ -1015,7 +1099,7 @@ export function Studio({
                 run("approve", {
                   key: e.key,
                   changes: e.changes!.map(
-                    ({ do: d, to, text, note, subject, url, brief }) => ({
+                    ({
                       do: d,
                       to,
                       text,
@@ -1023,6 +1107,18 @@ export function Studio({
                       subject,
                       url,
                       brief,
+                      slots,
+                      duration,
+                    }) => ({
+                      do: d,
+                      to,
+                      text,
+                      note,
+                      subject,
+                      url,
+                      brief,
+                      slots,
+                      duration,
                     }),
                   ),
                 })
@@ -1050,12 +1146,22 @@ export function Studio({
               {t("Mark as checked", "Marcar como revisada")}
             </button>
           )}
-          {["failed", "interrupted", "paused"].includes(e.status) && (
+          {canRetry && (
             <button
               disabled={busy || view.paused}
               onClick={() => run("retry", { key: e.key })}
             >
               {t("Try again", "Reintentar")}
+            </button>
+          )}
+          {!!e.calendarUndo?.length && e.status !== "dismissed" && (
+            <button
+              disabled={busy}
+              onClick={() => void run("undo", { key: e.key })}
+            >
+              {e.actions?.length
+                ? t("Undo calendar", "Deshacer calendario")
+                : t("Undo", "Deshacer")}
             </button>
           )}
           {!!e.actions?.length && e.status !== "dismissed" && (
