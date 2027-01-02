@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Provider calendars are read on demand. No mailbox or calendar copy here.
 import { setTimeout as wait } from "node:timers/promises";
+import { createHash } from "node:crypto";
 import { colors } from "../../src/calendar.ts";
 const googleRoot = "https://www.googleapis.com/calendar/v3";
 const graphRoot = "https://graph.microsoft.com/v1.0/me";
@@ -132,6 +133,209 @@ function entry(account, cal, e) {
     etag: e.etag ?? e["@odata.etag"],
   };
 }
+
+const week = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
+// Graph uses a local clock and zone. Google's timed UNTIL must be UTC,
+// even when the series crosses a daylight-saving boundary.
+function clock(ms, zone) {
+  const local = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+  return local.format(ms).replace(" ", "T");
+}
+function lastSecond(date, zone) {
+  const target = Date.parse(date + "T23:59:59Z");
+  let ms = target;
+  for (let i = 0; i < 3; i++) ms += target - Date.parse(clock(ms, zone) + "Z");
+  return iso(ms).replace(".000", "").replace(/[-:]/g, "");
+}
+function recurrence(d, google) {
+  const r = d.repeat;
+  if (!r) return;
+  const t = d.time,
+    zone = t.allDay ? "UTC" : t.zone;
+  const date = t.allDay ? t.from : clock(t.start, zone).slice(0, 10);
+  const types = {
+    day: ["DAILY", "daily"],
+    week: ["WEEKLY", "weekly"],
+    month: ["MONTHLY", "absoluteMonthly"],
+    year: ["YEARLY", "absoluteYearly"],
+  };
+  check(
+    Object.hasOwn(types, r.every) &&
+      Number.isSafeInteger(r.step) &&
+      r.step >= 1 &&
+      r.step <= 999,
+  );
+  const [freq, type] = types[r.every];
+  const days = r.days?.length ? r.days : [new Date(date).getUTCDay()];
+  check(days.length <= 7 && days.every((x) => Number.isInteger(x) && week[x]));
+  if (r.until) check(day(r.until) >= date);
+  if (google) {
+    let rule = "RRULE:FREQ=" + freq + ";INTERVAL=" + r.step;
+    if (r.every === "week")
+      rule +=
+        ";BYDAY=" +
+        days.map((x) => week[x].slice(0, 2).toUpperCase()).join(",");
+    if (r.until)
+      rule +=
+        ";UNTIL=" +
+        (t.allDay ? r.until.replaceAll("-", "") : lastSecond(r.until, zone));
+    return [rule];
+  }
+  const pattern = { type, interval: r.step };
+  if (r.every === "week")
+    Object.assign(pattern, {
+      daysOfWeek: days.map((x) => week[x]),
+      firstDayOfWeek: "monday",
+    });
+  if (["month", "year"].includes(r.every))
+    pattern.dayOfMonth = Number(date.slice(8));
+  if (r.every === "year") pattern.month = Number(date.slice(5, 7));
+  return {
+    pattern,
+    range: {
+      startDate: date,
+      ...(r.until ? { type: "endDate", endDate: r.until } : { type: "noEnd" }),
+    },
+  };
+}
+function timeFields(t, google) {
+  if (t.allDay) {
+    const first = day(t.from),
+      end = day(t.to, 1);
+    check(first < end);
+    const at = (date) =>
+      google ? { date } : { dateTime: date + "T00:00:00", timeZone: "UTC" };
+    return {
+      start: at(first),
+      end: at(end),
+      ...(!google && { isAllDay: true }),
+    };
+  }
+  check(
+    t.allDay === false &&
+      Number.isSafeInteger(t.start) &&
+      Number.isSafeInteger(t.end) &&
+      t.start < t.end &&
+      typeof t.zone === "string" &&
+      t.zone,
+  );
+  const at = (ms) => ({
+    dateTime: google ? iso(ms) : clock(ms, t.zone),
+    timeZone: t.zone,
+  });
+  return {
+    start: at(t.start),
+    end: at(t.end),
+    ...(!google && { isAllDay: false }),
+  };
+}
+function payload(d, cal, notify, old) {
+  const google = cal.from === "google";
+  check(
+    d.calendar === cal.id &&
+      d.kind === "event" &&
+      typeof d.title === "string" &&
+      d.title.trim() &&
+      d.time,
+  );
+  check(
+    Array.isArray(d.alerts) &&
+      d.alerts.length <= (google ? 5 : 1) &&
+      d.alerts.every((x) => Number.isInteger(x) && x >= 0 && x <= 40320),
+  );
+  const out = timeFields(d.time, google);
+  if (d.repeat) {
+    check(!old, "fixed");
+    out.recurrence = recurrence(d, google);
+  }
+  if (d.people !== undefined) {
+    check(Array.isArray(d.people) && d.people.length <= 200);
+    if (!google && d.people.length && !notify) throw Error("notify");
+    const before = old?.attendees?.map(person).filter(Boolean) ?? [];
+    const addresses = (people) =>
+      people
+        .map((p) => p.address.toLowerCase())
+        .sort()
+        .join(",");
+    if (addresses(before) !== addresses(d.people)) {
+      check(!old?.attendeesOmitted, "changed");
+      out.attendees = d.people.map((p) => {
+        check(
+          typeof p.address === "string" &&
+            /^[^\s@,;<>]+@[^\s@,;<>]+$/.test(p.address),
+        );
+        return google
+          ? { email: p.address, displayName: p.name }
+          : {
+              emailAddress: { address: p.address, name: p.name },
+              type: "required",
+            };
+      });
+    }
+  }
+  const link = d.link && urlFor(d.link);
+  if (d.link) check(link);
+  const previous = old && entry({}, cal, old);
+  const note = [
+    d.note,
+    link && link !== previous?.link && !d.note?.includes(link) ? link : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const contentChanged =
+    !old || (d.note ?? "") !== (previous.note ?? "") || link !== previous.link;
+  if (google) {
+    out.summary = d.title;
+    out.location = d.place ?? "";
+    if (contentChanged)
+      out.description = note
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+    if (!old || JSON.stringify(previous.alerts) !== JSON.stringify(d.alerts))
+      out.reminders = {
+        useDefault: false,
+        overrides: d.alerts.map((minutes) => ({ method: "popup", minutes })),
+      };
+  } else {
+    out.subject = d.title;
+    if (!old || d.place !== previous.place)
+      out.location = { displayName: d.place ?? "" };
+    if (contentChanged) {
+      check(!old?.isOnlineMeeting, "fixed");
+      out.body = { contentType: "text", content: note };
+    }
+    out.isReminderOn = d.alerts.length > 0;
+    if (d.alerts.length) out.reminderMinutesBeforeStart = d.alerts[0];
+  }
+  return out;
+}
+function permission(cal, opts) {
+  check(typeof opts?.notify === "boolean");
+  check(cal.readOnly === false, "scope");
+  return opts.notify;
+}
+const updates = (cal, notify) =>
+  cal.from === "google" ? "?sendUpdates=" + (notify ? "all" : "none") : "";
+const hash = (value) =>
+  createHash("sha256").update(JSON.stringify(value)).digest("hex");
 export function cloudCalendars({ send = fetch, token }) {
   async function call(
     a,
@@ -224,6 +428,30 @@ export function cloudCalendars({ send = fetch, token }) {
     }
     throw Error("limited");
   }
+  async function target(a, cal, e, opts, answer = false) {
+    const notify = permission(cal, opts);
+    check(e?.calendar === cal.id && !e.readOnly, "scope");
+    const url = root(a, cal) + "/events/" + segment(e.key);
+    const old = await call(a, url);
+    const etag = old.etag ?? old["@odata.etag"];
+    check(
+      old.id === e.key &&
+        (old.recurringEventId ?? old.seriesMasterId ?? old.id) === e.id &&
+        etag &&
+        (!e.etag || e.etag === etag),
+      "changed",
+    );
+    check(old.type !== "seriesMaster" && !old.recurrence, "fixed");
+    // Exchange sends meeting updates and cancellations on its own.
+    if (
+      !answer &&
+      cal.from === "microsoft" &&
+      !notify &&
+      (old.attendees?.length || old.isOrganizer === false)
+    )
+      throw Error("notify");
+    return { url, notify, old, etag };
+  }
   return {
     async list(a) {
       const google = a.provider === "google";
@@ -273,6 +501,88 @@ export function cloudCalendars({ send = fetch, token }) {
       return all
         .filter((e) => e.id && e.start && e.end)
         .map((e) => entry(a, cal, e));
+    },
+
+    async create(a, cal, draft, opts) {
+      const notify = permission(cal, opts);
+      check(
+        typeof opts.requestId === "string" &&
+          opts.requestId.trim() &&
+          opts.requestId.length <= 256,
+      );
+      const google = cal.from === "google";
+      const url = root(a, cal) + "/events";
+      const body = payload(draft, cal, notify);
+      const id = hash([a.id, cal.id, opts.requestId]);
+      const tag = hash([body, notify]);
+      if (google) {
+        body.id = id;
+        body.extendedProperties = { private: { iclareRequest: tag } };
+      } else body.transactionId = id;
+      let result;
+      try {
+        result = await call(a, url + updates(cal, notify), {
+          method: "POST",
+          body,
+          retry: true,
+        });
+      } catch (error) {
+        if (!google || error.message !== "changed") throw error;
+        // A lost reply to insert may surface as a duplicate on retry.
+        result = await call(a, url + "/" + id);
+        check(
+          result.id === id &&
+            result.extendedProperties?.private?.iclareRequest === tag &&
+            result.status !== "cancelled",
+          "changed",
+        );
+      }
+      return entry(a, cal, result);
+    },
+    async change(a, cal, e, draft, opts) {
+      const { url, notify, old, etag } = await target(a, cal, e, opts);
+      const body = payload(draft, cal, notify, old);
+      return entry(
+        a,
+        cal,
+        await call(a, url + updates(cal, notify), {
+          method: "PATCH",
+          body,
+          etag,
+        }),
+      );
+    },
+    async remove(a, cal, e, opts) {
+      const { url, notify, etag } = await target(a, cal, e, opts);
+      return call(a, url + updates(cal, notify), { method: "DELETE", etag });
+    },
+    async answer(a, cal, e, answer, opts) {
+      const responses = {
+        yes: ["accepted", "accept"],
+        no: ["declined", "decline"],
+        maybe: ["tentative", "tentativelyAccept"],
+      };
+      check(Object.hasOwn(responses, answer));
+      const { url, notify, old, etag } = await target(a, cal, e, opts, true);
+      const [responseStatus, action] = responses[answer];
+      if (cal.from === "google") {
+        const self = old.attendees?.find((p) => p.self);
+        check(self?.email && !self.organizer, "scope");
+        return call(a, url + updates(cal, notify), {
+          method: "PATCH",
+          etag,
+          body: {
+            attendeesOmitted: true,
+            attendees: [{ email: self.email, responseStatus }],
+          },
+        });
+      }
+      check(!old.isOrganizer, "scope");
+      return call(a, url + "/" + action, {
+        method: "POST",
+        etag,
+        body: { sendResponse: notify },
+      });
     },
   };
 }

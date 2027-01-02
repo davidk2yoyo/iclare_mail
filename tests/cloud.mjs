@@ -228,3 +228,136 @@ test("Graph pagination cannot send a grant elsewhere and throttling is bounded",
   await assert.rejects(fail.service.list(fail.account), /limited/);
   assert.equal(fail.requests.length, 3);
 });
+
+const opts = { notify: false, requestId: "planned-event-001" };
+for (const provider of ["google", "microsoft"]) {
+  const google = provider === "google";
+  const calendar = {
+    id: "box:work",
+    from: provider,
+    account: "box",
+    readOnly: false,
+  };
+  const draft = {
+    calendar: calendar.id,
+    kind: "event",
+    title: "Demo",
+    time: { allDay: true, from: "2027-03-25", to: "2027-03-26" },
+    alerts: [20],
+    repeat: { every: "week", step: 2, days: [1, 4], until: "2027-05-01" },
+  };
+  const event = {
+    calendar: calendar.id,
+    id: "series",
+    key: "instance",
+    etag: "v1",
+  };
+  test(
+    provider +
+      " creates once after timeouts and keeps recurrence, exclusive end and explicit notification policy",
+    async () => {
+      const { service, requests, account } = calendarMock(
+        provider,
+        ({ body }, n) => {
+          if (n === 1) throw Error("timeout");
+          return Response.json({ ...body, id: body.id ?? "one" });
+        },
+      );
+      await assert.rejects(
+        service.create(account, calendar, draft, {}),
+        /invalid/,
+      );
+      assert.equal(requests.length, 0);
+      const result = await service.create(account, calendar, draft, opts);
+      assert.equal(result.time.to, draft.time.to);
+      assert.deepEqual(requests[0].body, requests[1].body);
+      const { body, url } = requests[0];
+      assert.equal(
+        body.end.date ?? body.end.dateTime.slice(0, 10),
+        "2027-03-27",
+      );
+      if (google) {
+        assert.equal(url.searchParams.get("sendUpdates"), "none");
+        assert.match(body.id, /^[a-v0-9]{5,1024}$/);
+        assert.match(
+          body.recurrence[0],
+          /WEEKLY;INTERVAL=2;BYDAY=MO,TH;UNTIL=20270501/,
+        );
+      } else {
+        assert.ok(body.transactionId);
+        assert.deepEqual(body.recurrence.pattern.daysOfWeek, [
+          "monday",
+          "thursday",
+        ]);
+        assert.equal(body.recurrence.range.endDate, "2027-05-01");
+        await assert.rejects(
+          service.create(
+            account,
+            calendar,
+            { ...draft, people: [{ address }] },
+            opts,
+          ),
+          /notify/,
+        );
+      }
+    },
+  );
+  test(
+    provider +
+      " prevents silent Graph invites and only acts on the selected occurrence",
+    async () => {
+      const raw = google
+        ? { ...rawGoogle, etag: "v1" }
+        : {
+            ...rawGraph,
+            "@odata.etag": "v1",
+            attendees: [{ emailAddress: { address } }],
+          };
+      const { service, requests, account } = calendarMock(
+        provider,
+        ({ method }) =>
+          method === "DELETE" || method === "POST"
+            ? new Response(null, { status: 204 })
+            : Response.json(raw),
+      );
+      const edit = { ...draft, repeat: undefined };
+      await assert.rejects(service.remove(account, calendar, event), /invalid/);
+      await assert.rejects(
+        service.answer(account, calendar, event, "yes"),
+        /invalid/,
+      );
+      await assert.rejects(
+        service.change(account, calendar, event, edit, {}),
+        /invalid/,
+      );
+      assert.equal(requests.length, 0);
+      if (!google) {
+        await assert.rejects(
+          service.change(account, calendar, event, edit, opts),
+          /notify/,
+        );
+        await assert.rejects(
+          service.remove(account, calendar, event, opts),
+          /notify/,
+        );
+        assert.ok(requests.every((x) => x.method === "GET"));
+      }
+      await service.answer(account, calendar, event, "maybe", opts);
+      const response = requests.at(-1);
+      if (google) {
+        assert.equal(response.body.attendees[0].responseStatus, "tentative");
+        assert.equal(response.url.searchParams.get("sendUpdates"), "none");
+      } else {
+        assert.equal(response.body.sendResponse, false);
+        assert.match(response.url.pathname, /tentativelyAccept$/);
+      }
+      await service.change(account, calendar, event, edit, { notify: true });
+      await service.remove(account, calendar, event, { notify: true });
+      assert.ok(
+        requests.every((x) => x.url.pathname.includes("/events/instance")),
+      );
+      assert.equal(requests.at(-1).headers["If-Match"], "v1");
+      assert.equal(requests.at(-1).method, "DELETE");
+    },
+  );
+}
