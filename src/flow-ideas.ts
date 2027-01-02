@@ -30,6 +30,18 @@ const join = (list: string[], last: string) =>
   list.length < 2
     ? (list[0] ?? "")
     : list.slice(0, -1).join(", ") + " " + last + " " + list.at(-1);
+const spanText = (minutes: number, t: Say) => {
+  if (minutes >= 1440 && minutes % 1440 === 0) {
+    const d = minutes / 1440;
+    return d === 1 ? t("1 day", "1 día") : d + t(" days", " días");
+  }
+  if (minutes >= 60 && minutes % 60 === 0) {
+    const h = minutes / 60;
+    return h === 1 ? t("1 hour", "1 hora") : h + t(" hours", " horas");
+  }
+  return minutes + " min";
+};
+
 /** The start of an automation, in words. */
 export function whenText(w: When, t: Say): string {
   if (w.on === "arrival")
@@ -44,6 +56,36 @@ export function whenText(w: When, t: Say): string {
           "When I go " + w.days + " days without answering",
           "Cuando lleve " + w.days + " días sin responder",
         );
+  if (w.on === "before" || w.on === "after" || w.on === "due") {
+    const filter = w.words?.length
+      ? t(" with ", " con ") + join(w.words, t("or", "o"))
+      : "";
+    const guests = w.guests ? t(" (with guests)", " (con invitados)") : "";
+    if (w.on === "after")
+      return t("When an event ends", "Al terminar un evento") + filter + guests;
+    if (w.on === "due") {
+      const d = w.days ?? 0;
+      const base = d
+        ? t(
+            "Before a due date (" + d + (d === 1 ? " day" : " days") + ")",
+            "Antes de un vencimiento (" +
+              d +
+              (d === 1 ? " día" : " días") +
+              ")",
+          )
+        : t("When a due date arrives", "Al llegar un vencimiento");
+      return base + filter + guests;
+    }
+    const mins = w.minutes ?? 60;
+    const base =
+      mins === 0
+        ? t("When an event starts", "Al empezar un evento")
+        : t(
+            "Before an event (" + spanText(mins, t) + ")",
+            "Antes de un evento (" + spanText(mins, t) + ")",
+          );
+    return base + filter + guests;
+  }
   const chosen = w.weekdays ?? [];
   const names = days(t),
     work = [1, 2, 3, 4, 5];
@@ -103,23 +145,61 @@ export function actText(s: Act, t: Say): string {
     star: t("Star it", "Destacarlo"),
     read: t("Mark as read", "Marcar como leído"),
     remind: remindText(s, t),
-    event: t("Add an event", "Añadir un evento"),
-    alarm: t("Add a reminder", "Añadir un recordatorio"),
-    deadline: t("Add a due date", "Añadir un vencimiento"),
-    reply: t("Prepare a reply", "Preparar una respuesta"),
+    event: datedText("event", s, t),
+    alarm: datedText("alarm", s, t),
+    deadline: datedText("deadline", s, t),
+    reply: s.slots
+      ? t(
+          "Prepare a reply with " + s.slots + " free times",
+          "Preparar respuesta con " + s.slots + " huecos",
+        )
+      : t("Prepare a reply", "Preparar una respuesta"),
     report: t("Write me one summary", "Hacerme un resumen"),
     send: t("Answer by itself", "Responder automáticamente"),
     forward: s.to
       ? t("Forward to ", "Reenviar a ") + s.to
       : t("Forward it", "Reenviarlo"),
     mail: s.to
-      ? t("Write to ", "Escribir a ") + s.to
-      : t("Write to a colleague", "Escribir a un compañero"),
+      ? t("Write to ", "Escribir a ") +
+        s.to +
+        (s.slots
+          ? t(" (" + s.slots + " free times)", " (" + s.slots + " huecos)")
+          : "")
+      : s.slots
+        ? t(
+            "Write with " + s.slots + " free times",
+            "Escribir con " + s.slots + " huecos",
+          )
+        : t("Write to a colleague", "Escribir a un compañero"),
     hook: s.url
       ? t("Tell ", "Avisar a ") + host(s.url)
       : t("Tell another app", "Avisar a otra app"),
   };
   return names[s.do];
+}
+function datedText(kind: "event" | "alarm" | "deadline", s: Act, t: Say) {
+  const base =
+    kind === "event"
+      ? t("Add event to calendar", "Crear evento en el calendario")
+      : kind === "alarm"
+        ? t("Add calendar reminder", "Crear recordatorio en el calendario")
+        : t("Add due date to calendar", "Guardar vencimiento en el calendario");
+  if (s.days !== undefined) {
+    if (s.days === 0) return base + t(" (same day)", " (el mismo día)");
+    return (
+      base +
+      " (" +
+      s.days +
+      (s.days === 1
+        ? t(" day before)", " día antes)")
+        : t(" days before)", " días antes)"))
+    );
+  }
+  if (s.minutes !== undefined) {
+    if (s.minutes === 0) return base + t(" (at start)", " (al empezar)");
+    return base + " (" + spanText(s.minutes, t) + t(" before)", " antes)");
+  }
+  return base;
 }
 const host = (url: string) => {
   try {
@@ -249,13 +329,14 @@ export function ideas(t: Say): Idea[] {
       "finance",
       t("Never miss an invoice", "Que no se me pase una factura"),
       t(
-        "Reads the total and reminds me before it is due",
-        "Lee el total y me avisa antes de que venza",
+        "Saves the due date in the calendar and reminds me 3 days before",
+        "Guarda el vencimiento en el calendario y avisa 3 días antes",
       ),
       () => ({
         flow: when({ look: "either", words: ["factura", "invoice"] }, [
           act("extract"),
           act("label", { to: t("Invoices", "Facturas") }),
+          act("deadline", { days: 3 }),
           act("remind", { when: "due", days: 3 }),
         ]),
       }),
@@ -273,17 +354,109 @@ export function ideas(t: Say): Idea[] {
       }),
     ),
     make(
+      "slots",
+      "follow",
+      t("Offer free times for a meeting", "Ofrecer huecos para una cita"),
+      t(
+        "When they ask for a meeting, drafts a reply with three free times",
+        "Si piden cita, prepara una respuesta con tres huecos libres",
+      ),
+      () => ({
+        flow: when(
+          {
+            look: "ai",
+            words: [],
+            question: t(
+              "Does it ask for a meeting or appointment?",
+              "¿Pide una cita o reunión?",
+            ),
+          },
+          [
+            act("reply", {
+              slots: 3,
+              duration: 30,
+              note: t(
+                "Offer these free times: {{slots}}",
+                "Ofrece estos huecos libres: {{huecos}}",
+              ),
+            }),
+          ],
+        ),
+      }),
+      true,
+    ),
+    make(
+      "confirm",
+      "orbit",
+      t("Confirm a meeting the day before", "Confirmar reunión el día antes"),
+      t(
+        "One day before a meeting with guests, prepares a confirmation email",
+        "Un día antes de una reunión con invitados, prepara el correo de confirmación",
+      ),
+      () => ({
+        when: { on: "before", minutes: 1440, guests: true },
+        flow: [
+          act("mail", {
+            subject: t(
+              "Confirming our meeting tomorrow",
+              "Confirmación de nuestra reunión de mañana",
+            ),
+            text: t(
+              "Hello,\n\nI’m writing to confirm our meeting tomorrow. Let me know if we need to adjust the time.",
+              "Hola,\n\nTe escribo para confirmar nuestra reunión de mañana. Avísame si hace falta ajustar la hora.",
+            ),
+          }),
+        ],
+      }),
+    ),
+    make(
       "waiting",
       "follow",
       t("Nobody left without an answer", "Que nadie se quede sin respuesta"),
       t(
-        "Reminds me after 5 days without answering",
+        "Reminds me when I have not answered in 5 days",
         "Me avisa si llevo 5 días sin responder",
       ),
       () => ({
         when: { on: "delay", days: 5 },
         flow: [act("remind", { when: "later", days: 0 })],
       }),
+    ),
+    make(
+      "supportCase",
+      "follow",
+      t("Support case with deadline", "Caso de soporte con vencimiento"),
+      t(
+        "Saves the due date and alerts a colleague",
+        "Guarda el vencimiento en el calendario y avisa a un compañero",
+      ),
+      () => ({
+        flow: when(
+          {
+            look: "ai",
+            words: [],
+            question: t(
+              "Is it a support case with a deadline?",
+              "¿Es un caso de soporte con plazo?",
+            ),
+          },
+          [
+            act("deadline", { days: 1 }),
+            act("mail", {
+              to: "",
+              subject: t(
+                "Support case with deadline",
+                "Caso de soporte con plazo",
+              ),
+              text: t(
+                "A support case arrived with a deadline. Please review it.",
+                "Ha llegado un caso de soporte con plazo. Por favor, revísalo.",
+              ),
+            }),
+          ],
+        ),
+      }),
+      true,
     ),
     make(
       "news",
