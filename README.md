@@ -2,7 +2,17 @@
 
 Cliente de correo gratuito y de código abierto. Gestiona varias cuentas, redacta con Clara y automatiza tareas bajo tu control. Desarrollado por INNOVALY BUSINESS.
 
-## Escritorio 0.48.0 · Beta pública
+## Escritorio 0.49.0 · Beta pública
+
+Descarga la [beta 0.49.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.49.0) o selecciona el canal Beta en **Ajustes → Actualizaciones**.
+
+- **Automatizaciones con calendario**: antes de un evento, al terminar o al vencer.
+- Crean eventos, recordatorios y vencimientos desde un correo, y se pueden deshacer.
+- **Horas libres** de tu agenda dentro de una respuesta.
+- Cinco ejemplos listos para usar.
+- **Invitados** en tus eventos y **Prepararla**, para que Clara reúna lo hablado antes de una reunión.
+
+## Escritorio 0.48.0 · Beta anterior
 
 Descarga la [beta 0.48.0 para Windows, Mac y Linux](https://github.com/davidk2yoyo/iclare_mail/releases/tag/beta-0.48.0) o selecciona el canal Beta en **Ajustes → Actualizaciones**.
 
