@@ -32,6 +32,9 @@ export const deedsOf = [
   "star",
   "read",
   "remind",
+  "event",
+  "alarm",
+  "deadline",
   "reply",
   "report",
   "send",
@@ -48,6 +51,11 @@ export type Act = {
   /** Reminder: days before the due date, or days from now. */
   when?: "due" | "later";
   days?: number;
+  /** Calendar alert in minutes before the date, or use days for whole days. */
+  minutes?: number;
+  /** Insert free times in reply or mail. Duration is in minutes. */
+  slots?: number;
+  duration?: number;
   /** What a reply should say, or what goes above a forwarded message. */
   note?: string;
   /** Exactly what is sent. Nobody rewrites it. */
@@ -68,7 +76,12 @@ export type Choice = {
 };
 export type Step = Act | Fork | Choice;
 export type When = {
-  on: "arrival" | "delay" | "schedule";
+  on: "arrival" | "delay" | "schedule" | "before" | "after" | "due";
+  /** Minutes before the start, or days before a due date. */
+  minutes?: number;
+  /** Match any of these words in the title. Ignore events without guests. */
+  words?: string[];
+  guests?: boolean;
   days?: number;
   weekdays?: number[];
   time?: string;
@@ -153,8 +166,13 @@ export const outgoing = (list: Step[]) =>
     .filter((s) => leaves(s.do))
     .map(({ id, ...s }) => s);
 /** Steps that change the mailbox and therefore wait for a yes. */
+export const dated = (d: Do) => ["event", "alarm", "deadline"].includes(d);
+export const calendarStart = (w: When) =>
+  ["before", "after", "due"].includes(w.on);
 export const writes = (d: Do) =>
-  ["star", "read", "move", "archive", "sort"].includes(d) || leaves(d);
+  ["star", "read", "move", "archive", "sort"].includes(d) ||
+  leaves(d) ||
+  dated(d);
 const shelves = ["move", "archive", "sort"];
 /** Blocks that cannot work without a model. */
 export const needsAi = (s: Step) =>
@@ -163,7 +181,9 @@ export const needsAi = (s: Step) =>
 export const usesAi = (s: Step) =>
   needsAi(s) ||
   (isAct(s) &&
-    (["summary", "extract", "reply", "report"].includes(s.do) || !!s.brief));
+    (dated(s.do) ||
+      ["summary", "extract", "reply", "report"].includes(s.do) ||
+      !!s.brief));
 
 /** The answer to a question, or nothing when the message must be read first. */
 export function passes(ask: Ask, row: Row): boolean | undefined {
@@ -281,11 +301,16 @@ const readyHours = (h?: Hours) =>
   clock.test(h.to) &&
   h.from < h.to;
 /** What is missing in a step that sends something. */
-function lacks(s: Act): "to" | "text" | "url" | undefined {
-  if (["forward", "mail"].includes(s.do) && !addresses(s.to).length)
+function lacks(s: Act, guests = false): "to" | "text" | "url" | undefined {
+  if (guests && s.to?.trim()) return "to";
+  if (!guests && ["forward", "mail"].includes(s.do) && !addresses(s.to).length)
     return "to";
   if (["send", "mail"].includes(s.do) && !s.text?.trim()) return "text";
-  if (unfinished.test([s.text, s.note, s.subject].join("\n"))) return "text";
+  const body =
+    s.do === "mail" && s.slots
+      ? s.text?.replace(/\{\{(?:slots|huecos)\}\}/gi, "")
+      : s.text;
+  if (unfinished.test([body, s.note, s.subject].join("\n"))) return "text";
   if (s.do === "hook" && !webAddress(s.url)) return "url";
 }
 function words(v: unknown) {
@@ -301,9 +326,21 @@ export function checked(v: unknown): Flow {
   const p = v as Flow;
   need(typeof p.es === "boolean" && p.when && Array.isArray(p.flow));
   const w = p.when;
-  need(["arrival", "delay", "schedule"].includes(w.on));
+  need(calendarStart(w) || ["arrival", "delay", "schedule"].includes(w.on));
   let when: When;
-  if (w.on === "delay") {
+  if (calendarStart(w)) {
+    need(w.guests === undefined || typeof w.guests === "boolean");
+    if (w.on === "before") need(whole(w.minutes, 0, 40320));
+    if (w.on === "due" && w.days !== undefined) need(whole(w.days, 0, 365));
+    const filter = words(w.words);
+    when = {
+      on: w.on,
+      ...(w.on === "before" ? { minutes: w.minutes } : {}),
+      ...(w.on === "due" && w.days !== undefined ? { days: w.days } : {}),
+      ...(filter.length ? { words: filter } : {}),
+      ...(w.guests ? { guests: true } : {}),
+    };
+  } else if (w.on === "delay") {
     need(whole(w.days, 1, 30));
     when = { on: "delay", days: w.days };
   } else if (w.on === "schedule") {
@@ -332,6 +369,7 @@ export function checked(v: unknown): Flow {
       seen.add(s.id);
       need(seen.size <= limits.blocks);
       if (isChoice(s)) {
+        need(!calendarStart(when));
         need(
           i === list.length - 1 &&
             s.pick &&
@@ -372,6 +410,8 @@ export function checked(v: unknown): Flow {
             s.ask &&
             (looks.includes(s.ask.look as never) || s.ask.look === "hours"),
         );
+        if (calendarStart(when))
+          need(["subject", "either", "hours", "sender"].includes(s.ask.look));
         const { look } = s.ask,
           said = words(s.ask.words),
           not = words(s.ask.not),
@@ -408,6 +448,32 @@ export function checked(v: unknown): Flow {
       need(deedsOf.includes(s.do));
       const to = text(s.to, 512),
         note = text(s.note, 400);
+      const meeting = calendarStart(when);
+      if (meeting)
+        need(["mail", "reply", "send", "remind"].includes(s.do) && !to);
+      const slots: Pick<Act, "slots" | "duration"> = {};
+      if (s.slots !== undefined || s.duration !== undefined) {
+        need(
+          ["mail", "reply"].includes(s.do) &&
+            whole(s.slots, 1, 12) &&
+            whole(s.duration ?? 30, 5, 720),
+        );
+        slots.slots = s.slots;
+        if (s.duration !== undefined) slots.duration = s.duration;
+      }
+      if (dated(s.do)) {
+        need(
+          (s.days === undefined || whole(s.days, 0, 28)) &&
+            (s.minutes === undefined || whole(s.minutes, 0, 40320)) &&
+            (s.days === undefined || s.minutes === undefined),
+        );
+        return {
+          id: s.id,
+          do: s.do,
+          ...(s.days !== undefined ? { days: s.days } : {}),
+          ...(s.minutes !== undefined ? { minutes: s.minutes } : {}),
+        };
+      }
       if (["move", "label"].includes(s.do)) need(to);
       if (s.do === "label") need(to.length <= 120);
       if (shelves.includes(s.do)) {
@@ -419,14 +485,15 @@ export function checked(v: unknown): Flow {
         need(["due", "later"].includes(s.when!) && whole(s.days, 0, 60));
       if (leaves(s.do)) {
         // The same message every week is not something to do by accident.
-        need(when.on !== "schedule" && !lacks(s));
+        need(when.on !== "schedule" && !lacks(s, meeting));
         const said = lines(s.text, 4000),
           above = lines(s.note, 1000),
           subject = text(s.subject, 200);
         return {
           id: s.id,
           do: s.do,
-          ...(["forward", "mail"].includes(s.do)
+          ...slots,
+          ...(!meeting && ["forward", "mail"].includes(s.do)
             ? { to: addresses(s.to).join(", ") }
             : {}),
           ...(["send", "mail"].includes(s.do) ? { text: said } : {}),
@@ -441,6 +508,7 @@ export function checked(v: unknown): Flow {
         do: s.do,
         ...(["move", "label"].includes(s.do) ? { to } : {}),
         ...(s.do === "remind" ? { when: s.when, days: s.days } : {}),
+        ...slots,
         ...(s.do === "reply" && note ? { note } : {}),
       };
     });
@@ -563,7 +631,7 @@ export function troubles(p: Flow, ai: boolean, sender = true): Trouble[] {
       if (s.do === "move" && !s.to?.trim()) add("folder");
       if (s.do === "label" && !s.to?.trim()) add("label");
       if (leaves(s.do)) {
-        const lack = lacks(s);
+        const lack = lacks(s, calendarStart(p.when));
         if (lack) add(lack);
         else if (p.when.on === "schedule") add("weekly");
         else if (s.do !== "hook" && !sender) add("sender");
