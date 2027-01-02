@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from "node:test";
 import assert from "node:assert/strict";
-import { oauth, mailPair } from "../server/mail/oauth.mjs";
-import { identity } from "../server/mail/cache.mjs";
+import { oauth, mailPair, cloudAccess } from "../server/mail/oauth.mjs";
+import { identity, checkpoints } from "../server/mail/cache.mjs";
+import { mailGateway } from "../server/mail/gateway.mjs";
+import { cloudCalendars } from "../server/mail/cloud-calendar.mjs";
 const config = {
   ICLARE_DESKTOP: "1",
   ICLARE_GOOGLE_ID: "example",
@@ -81,8 +83,6 @@ for (const kind of ["gmail", "microsoft"])
     },
   );
 
-import { cloudAccess } from "../server/mail/oauth.mjs";
-import { checkpoints } from "../server/mail/cache.mjs";
 test("expiry, simultaneous connections, rotation, Graph audience and revoked grant", async (t) => {
   const { auth, calls } = fixture();
   const pair = mailPair(await auth.finish(start(auth, "microsoft", true)));
@@ -107,13 +107,12 @@ test("expiry, simultaneous connections, rotation, Graph audience and revoked gra
   );
   await assert.rejects(
     cloudAccess(denied, accounts, db, identity).ensure(smtp, false, true),
-    /expired/,
+    /reauth/,
   );
   assert.ok(pair.every((a) => a.reauth));
-  await assert.rejects(ensure(imap), /expired/);
+  await assert.rejects(ensure(imap), /reauth/);
 });
 
-import { cloudCalendars } from "../server/mail/cloud-calendar.mjs";
 function calendarMock(provider, handle) {
   const account = { id: "box", provider, address, calendar: true };
   const requests = [];
@@ -361,3 +360,103 @@ for (const provider of ["google", "microsoft"]) {
     },
   );
 }
+
+test("gateway keeps the same IMAP and SMTP identities, hides credentials and requests reauthorization", async (t) => {
+  const db = checkpoints(":memory:", Buffer.alloc(32, 3).toString("base64"));
+  let opened,
+    denied = false,
+    grants = 0,
+    sockets = 0;
+  const send = async (url, { body }) => {
+    if (url.includes("/calendar/")) return Response.json({ items: [] });
+    if (!body) return Response.json({ emailAddress: address });
+    if (denied)
+      return Response.json({ error: "invalid_grant" }, { status: 400 });
+    return Response.json({
+      access_token: "opaque" + ++grants,
+      refresh_token: "sensitive" + grants,
+      expires_in: 3600,
+    });
+  };
+  const gate = mailGateway(
+    config,
+    send,
+    async (a) => {
+      assert.equal(a.kind, "imap");
+      assert.equal(a.accessToken, "opaque" + grants);
+      assert.equal(a.password, undefined);
+      if (++sockets === 1)
+        throw Object.assign(Error("unauthorized"), {
+          authenticationFailed: true,
+        });
+      return { epoch: "1", rows: [], hasMore: false };
+    },
+    db,
+    undefined,
+    (url) => {
+      opened = new URL(url);
+    },
+  );
+  t.after(() => gate.close());
+  const origin = "http://127.0.0.1:4198";
+  const req = async (name, body) => {
+    const data = JSON.stringify(body);
+    const response = await gate.request(
+      new Request(origin + "/api/mail/" + name, {
+        method: body ? "POST" : "GET",
+        headers: {
+          "x-iclare": "1",
+          "x-iclare-approve": "once",
+          origin,
+          "content-type": "application/json",
+          "content-length": String(data?.length ?? 0),
+        },
+        body: data,
+      }),
+    );
+    const value = await response.json();
+    assert.doesNotMatch(
+      JSON.stringify(value),
+      /opaque|sensitive|accessToken|refresh_token/,
+    );
+    return value;
+  };
+  const sign = async (extra) => {
+    assert.deepEqual(await req("authorize", { kind: "gmail", ...extra }), {
+      opened: true,
+    });
+    const cb = new URL(opened.searchParams.get("redirect_uri"));
+    cb.searchParams.set("state", opened.searchParams.get("state"));
+    cb.searchParams.set("code", "fiction");
+    assert.equal((await gate.request(new Request(cb))).status, 200);
+    return (await req("status")).accounts;
+  };
+  const before = await sign();
+  assert.deepEqual(
+    before.map((a) => a.kind),
+    ["imap", "smtp"],
+  );
+  const id = before[0].id;
+  assert.equal((await req("sync", { id })).selected, id);
+  assert.equal(sockets, 2);
+  const after = await sign({ calendar: true, id });
+  assert.deepEqual(
+    after.map((a) => a.id),
+    before.map((a) => a.id),
+  );
+  assert.ok(after[0].calendar);
+  assert.deepEqual(await gate.cloud.list(after[0]), []);
+  denied = true;
+  sockets = 0;
+  assert.equal((await req("sync", { id })).error, "reauth");
+  assert.ok((await req("status")).accounts.every((a) => a.reauth));
+  await assert.rejects(gate.cloud.list(after[0]), /reauth/);
+});
+test("repeated 401 asks for sign-in after only one renewal", async () => {
+  const { service, account, requests } = calendarMock(
+    "microsoft",
+    () => new Response(null, { status: 401 }),
+  );
+  await assert.rejects(service.list(account), /reauth/);
+  assert.equal(requests.length, 2);
+});

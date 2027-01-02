@@ -349,10 +349,12 @@ export function cloudCalendars({ send = fetch, token }) {
       "scope",
     );
     const graph = a.provider === "microsoft";
-    let refresh = false;
+    let refresh = false,
+      refreshed = false;
     for (let attempt = 0; attempt < 3; attempt++) {
       const grant = await token(a, refresh);
-      check(grant, "expired");
+      refresh = false;
+      check(grant, "reauth");
       const options = {
         method,
         redirect: "error",
@@ -381,7 +383,8 @@ export function cloudCalendars({ send = fetch, token }) {
           ? { ok: true }
           : res.json();
       if (res.status === 401) {
-        if (refresh || attempt === 2) throw Error("expired");
+        if (refreshed || attempt === 2) throw Error("reauth");
+        refreshed = true;
         refresh = true;
         continue;
       }

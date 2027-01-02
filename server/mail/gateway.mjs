@@ -75,6 +75,7 @@ export function mailGateway(
   link = readSocket,
   desktopVault,
   ai,
+  openSignIn = browse,
 ) {
   // Reading or moving mail waits for a running sync instead of failing.
   async function turn(id) {
@@ -131,7 +132,7 @@ export function mailGateway(
       } catch (error) {
         if (error.authenticationFailed || error.code === "EAUTH") {
           access.reject(a);
-          throw Error("expired");
+          throw Error("reauth");
         }
         throw error;
       }
@@ -756,7 +757,7 @@ export function mailGateway(
         prior?.address,
       );
       if (config.ICLARE_DESKTOP === "1") {
-        await browse(url);
+        await openSignIn(url);
         return result({ opened: true });
       }
       return result({ url });
@@ -1341,6 +1342,7 @@ export function mailGateway(
                       "scope",
                       "uncertain",
                       "expired",
+                      "reauth",
                       "eml",
                       "limited",
                       "invalid",

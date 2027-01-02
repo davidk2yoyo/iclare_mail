@@ -287,14 +287,14 @@ export function oauth(config, send = fetch, offline = false) {
 export function cloudAccess(auth, accounts, sessions, identity) {
   const pending = new Map();
   function current(a) {
-    if (!a?.provider || accounts.get(identity(a)) !== a || a.reauth)
-      throw Error("expired");
+    if (!a?.provider || accounts.get(identity(a)) !== a) throw Error("expired");
+    if (a.reauth) throw Error("reauth");
   }
   function siblings(a) {
     return [...accounts].filter(
       ([, b]) =>
         b.provider === a.provider &&
-        b.address === a.address &&
+        b.address.toLowerCase() === a.address.toLowerCase() &&
         b.refresh === a.refresh,
     );
   }
@@ -327,8 +327,10 @@ export function cloudAccess(auth, accounts, sessions, identity) {
         if (
           accounts.get(identity(a)) === a &&
           ["expired", "scope"].includes(e.message)
-        )
+        ) {
           update(a, { reauth: true });
+          throw Error("reauth");
+        }
         throw e;
       }
       current(a);
