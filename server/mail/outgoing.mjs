@@ -54,6 +54,16 @@ export function envelope(id, a, data) {
   // Other programs know by this that nobody should answer automatically.
   if (["auto-replied", "auto-generated"].includes(data.auto))
     draft.headers = { "Auto-Submitted": data.auto };
+  if (data.calendar) {
+    const { method, text } = data.calendar;
+    requireValid(
+      ["REQUEST", "REPLY", "CANCEL"].includes(method) &&
+        typeof text === "string" &&
+        text.length <= 200000 &&
+        text.startsWith("BEGIN:VCALENDAR\r\n"),
+    );
+    draft.icalEvent = { method, content: text, filename: "invite.ics" };
+  }
   draft.messageId = "<" + randomUUID() + "@" + a.address.split("@")[1] + ">";
   if (data.quote) {
     requireValid(typeof data.quote === "string" && data.quote.length <= 16000);

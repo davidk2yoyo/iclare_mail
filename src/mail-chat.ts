@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Conversation about the inbox. No network here: the screen decides what is sent.
 import type { Span } from "./periods.ts";
-import type { Deed, Item, Letter, Range } from "./agent-contract.ts";
+import type { Deed, Item, Letter, Plot, Range } from "./agent-contract.ts";
+import type { Draft, Entry } from "./calendar.ts";
+import { here, momentOf, readDay, wallOf } from "./moments.ts";
 export type Mail = {
   id: string;
   from: string;
@@ -68,9 +70,199 @@ export type Said = {
   mail?: Letter & { draft: string };
   /** Several people share the name: the person chooses. */
   pick?: { name: string; people: Person[]; mail: Letter; done?: boolean };
+  /** Changes in the calendar, waiting for the person. */
+  events?: Offer[];
   /** Outside tools used for this answer. */
   used?: string[];
 };
+/** One change in the calendar, as the person sees it. */
+export type Offer = {
+  do: Plot["do"];
+  draft: Draft;
+  /** The event it changes, and which time of a series. */
+  id?: string;
+  key?: string;
+  repeats?: boolean;
+  state: "ask" | "doing" | "done" | "no" | "undone" | "failed";
+  undo?: string;
+};
+/** What Clara asked for, over the event that is already there. */
+export function offerOf(
+  plot: Plot,
+  known: Map<string, Entry>,
+  mail?: Mail,
+  zone = here(),
+): Offer | undefined {
+  const old = plot.code ? known.get(plot.code) : undefined;
+  if (plot.do !== "add" && (!old || old.readOnly)) return;
+  const was = old?.time;
+  const date =
+    plot.date ||
+    (was && (was.allDay ? was.from : dayOf(was.start, was.zone))) ||
+    "";
+  const day = readDay(date);
+  if (day === undefined) return;
+  const minutes = (s: string) => +s.slice(0, 2) * 60 + +s.slice(3);
+  const at = plot.time
+    ? minutes(plot.time)
+    : was && !was.allDay
+      ? Math.floor(wallOf(was.start, was.zone).sec / 60)
+      : undefined;
+  let time: Draft["time"];
+  const kind = plot.kind || old?.kind || "event";
+  if (at === undefined) time = { allDay: true, from: date, to: date };
+  else {
+    const z = was && !was.allDay && !plot.time ? was.zone : zone;
+    const start = momentOf({ day, sec: at * 60 }, z);
+    const length =
+      was && !was.allDay && !plot.end
+        ? was.end - was.start
+        : plot.end
+          ? ((minutes(plot.end) - at + 1440) % 1440) * 60000
+          : kind === "reminder"
+            ? 0
+            : 3600000;
+    time = { allDay: false, start, end: start + length, zone: z };
+  }
+  const draft: Draft = {
+    title: plot.title || old?.title || "",
+    kind,
+    time,
+    calendar: old?.calendar ?? "mine",
+    alerts:
+      plot.alert !== undefined
+        ? [plot.alert]
+        : (old?.alerts ?? [kind === "event" && at !== undefined ? 10 : 0]),
+    ...(plot.place || old?.place ? { place: plot.place || old?.place } : {}),
+    ...(old?.note ? { note: old.note } : {}),
+    ...(old?.link ? { link: old.link } : {}),
+    ...(old?.people ? { people: old.people } : {}),
+    ...(plot.repeat
+      ? { repeat: { every: plot.repeat, step: 1 } }
+      : old?.repeat
+        ? { repeat: old.repeat }
+        : {}),
+    ...(old?.source
+      ? { source: old.source }
+      : mail
+        ? {
+            source: {
+              account: mail.a.id,
+              folder: mail.folder ?? "INBOX",
+              epoch: mail.epoch,
+              message: mail.id,
+              subject: mail.subject,
+              sender: mail.sender ?? "",
+            },
+          }
+        : {}),
+  };
+  return {
+    do: plot.do,
+    draft,
+    ...(old ? { id: old.id, key: old.key, repeats: old.key !== old.id } : {}),
+    state: "ask",
+  };
+}
+const dayOf = (ms: number, zone: string) => {
+  const d = new Date(wallOf(ms, zone).day * 86400000);
+  return d.toISOString().slice(0, 10);
+};
+/** The calendar in lines, with a code for each event. */
+export function agendaText(
+  known: Map<string, Entry>,
+  entries: Entry[],
+  free: { start: number; end: number }[],
+  es: boolean,
+  max: number,
+) {
+  const o = { weekday: "short", hour: "2-digit", minute: "2-digit" } as const;
+  const clock = (ms: number, zone?: string) =>
+    new Date(ms).toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: zone,
+    });
+  const named = (s: string) =>
+    new Date(s + "T12:00:00Z").toLocaleDateString(es ? "es" : "en", {
+      weekday: o.weekday,
+      timeZone: "UTC",
+    });
+  const codes = new Map([...known].map(([code, e]) => [e.key, code]));
+  const zone = here();
+  const lines: string[] = [];
+  let size = 0;
+  for (const e of entries) {
+    let code = codes.get(e.key);
+    if (!code) {
+      code = "E" + (known.size + 1);
+      codes.set(e.key, code);
+    }
+    known.set(code, e);
+    const t = e.time;
+    const day = t.allDay ? t.from : dayOf(t.start, zone);
+    const text = [
+      code,
+      day +
+        " " +
+        named(day) +
+        (t.allDay
+          ? t.to > t.from
+            ? " – " + t.to
+            : ""
+          : " " + clock(t.start) + "–" + clock(t.end)),
+      line(e.title, 120),
+      e.kind === "reminder"
+        ? es
+          ? "recordatorio"
+          : "reminder"
+        : e.kind === "due"
+          ? es
+            ? "vencimiento"
+            : "due"
+          : "",
+      e.place ? line(e.place, 80) : "",
+      e.state === "waiting"
+        ? es
+          ? "sin responder"
+          : "not answered"
+        : e.state === "cancelled"
+          ? es
+            ? "cancelado"
+            : "cancelled"
+          : "",
+      e.done ? (es ? "hecho" : "done") : "",
+      e.people?.length
+        ? e.people
+            .slice(0, 4)
+            .map((p) => p.name || p.address)
+            .join(", ")
+        : "",
+      e.readOnly ? (es ? "solo lectura" : "read only") : "",
+    ]
+      .filter(Boolean)
+      .join(" | ");
+    if (size + text.length > max) break;
+    size += text.length + 1;
+    lines.push(text);
+  }
+  return [
+    lines.join("\n") || (es ? "(sin eventos)" : "(no events)"),
+    free.length
+      ? (es ? "Huecos libres:\n" : "Free times:\n") +
+        free
+          .map((f) => {
+            const d = dayOf(f.start, zone);
+            return (
+              d + " " + named(d) + " " + clock(f.start) + "–" + clock(f.end)
+            );
+          })
+          .join("\n")
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
 export type Person = { name: string; address: string };
 /** A service connected to Clara, as the screen receives it. */
 export type Link = {
@@ -160,12 +352,15 @@ export type Talk = {
   read: Map<string, Omit<Item, "id">>;
   /** Messages found by searching, outside the list on screen. */
   found: Map<string, Mail>;
+  /** Events Clara has looked at, by the code she uses for them. */
+  plots: Map<string, Entry>;
 };
 export const newTalk = (): Talk => ({
   said: [],
   numbers: new Map(),
   read: new Map(),
   found: new Map(),
+  plots: new Map(),
 });
 export const mailKey = (m: Mail) =>
   JSON.stringify(
@@ -393,6 +588,33 @@ export function history(talk: Talk, es: boolean, max = 7000) {
           s.mail.subject +
           "\n" +
           s.mail.text.slice(0, 2500)
+        : "",
+      s.events
+        ? s.events
+            .map(
+              (x) =>
+                ({
+                  ask: es
+                    ? "Propuesto en el calendario"
+                    : "Proposed in the calendar",
+                  doing: es ? "En curso" : "In progress",
+                  done: es ? "Hecho en el calendario" : "Done in the calendar",
+                  no: es ? "Rechazado" : "Rejected",
+                  undone: es ? "Deshecho" : "Undone",
+                  failed: es ? "No se pudo" : "It failed",
+                })[x.state] +
+                ": " +
+                x.do +
+                " " +
+                x.draft.title +
+                " " +
+                (x.draft.time.allDay
+                  ? x.draft.time.from
+                  : new Date(x.draft.time.start).toLocaleString(
+                      es ? "es" : "en",
+                    )),
+            )
+            .join("\n")
         : "",
       s.pick
         ? (es ? "Hay varias personas: " : "Several people fit: ") +

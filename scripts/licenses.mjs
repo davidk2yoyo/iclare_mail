@@ -77,6 +77,12 @@ text +=
   "\n## Provider marks\n\n```\n" +
   readFileSync("licenses/provider-marks.txt", "utf8") +
   "\n```\n";
+text +=
+  "\n## Unicode CLDR (names of Windows time zones, server/mail/zones.mjs)\n\n```\n" +
+  readFileSync("licenses/unicode-3.0.txt", "utf8")
+    .replace(/\r\n/g, "\n")
+    .trimEnd() +
+  "\n```\n";
 writeFileSync("DEPENDENCIES.md", lines.join("\n") + "\n");
 writeFileSync("THIRD_PARTY_LICENSES.md", text);
 writeFileSync("public/licenses.txt", text);

@@ -91,6 +91,8 @@ export async function mailSummaries(
   const groups = new Map();
   for (const m of messages) {
     if (attachment(m.bodyStructure)) m.hasFile = true;
+    const invite = invitation(m.bodyStructure);
+    if (invite) m.invite = invite;
     let p = m.bodyStructure;
     while (
       p?.childNodes?.length &&
@@ -161,7 +163,23 @@ export function summaryFields(m) {
   return {
     ...(m.snippet ? { snippet: m.snippet } : {}),
     ...(m.hasFile ? { hasFile: true } : {}),
+    ...(m.invite ? { invite: m.invite } : {}),
   };
+}
+export const invites = (type, name) =>
+  /^(?:text\/calendar|application\/ics)(?:;|$)/i.test(type ?? "") ||
+  /\.ics$/i.test(name ?? "");
+/** The part of an invitation, if the message has one. */
+function invitation(part) {
+  if (!part) return;
+  const name = part.dispositionParameters?.filename || part.parameters?.name;
+  if (!part.childNodes?.length)
+    return invites(part.type, name) ? part.part || "1" : undefined;
+  if (/^message\//i.test(part.type ?? "")) return;
+  for (const p of part.childNodes) {
+    const found = invitation(p);
+    if (found) return found;
+  }
 }
 function attachment(part) {
   return (

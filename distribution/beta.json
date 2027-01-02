@@ -1,12 +1,12 @@
 {
-  "version": "0.47.0",
-  "run": 53174652306,
-  "commit": "ec6954f89dcb5cc710d0a51d04c3c282d772a9bf",
+  "version": "0.48.0",
+  "run": 53195490854,
+  "commit": "e1bf41f34d7cdc741384eb19477a479d7aeec9d0",
   "platforms": [
     "windows",
     "linux",
     "mac"
   ],
-  "es": "Clara resume periodos largos: el último mes, tres meses, un año o las fechas que elijas. Cuenta qué pasó por temas y qué sigue pendiente, y te dice antes cuántos correos va a leer. Además, la conversación con Clara gana espacio.",
-  "en": "Clara summarizes long periods: the last month, three months, a year or the dates you choose. She tells what happened by topics and what is still pending, and says first how many emails she will read. The chat with Clara also gains space."
+  "es": "Llega el calendario: día, semana, mes y lista, avisos, invitaciones que contestas desde el correo y fechas que la app detecta y te propone apuntar. Clara consulta tu agenda y crea o cambia eventos contigo. También puedes ver tu calendario de Google u Outlook con su enlace.",
+  "en": "The calendar arrives: day, week, month and list, alerts, invitations you answer from the mail, and dates the app finds and offers to add. Clara checks your agenda and creates or changes events with you. You can also see your Google or Outlook calendar by its link."
 }

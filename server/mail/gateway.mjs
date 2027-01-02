@@ -5,6 +5,7 @@ import { mailFilters } from "./filters.mjs";
 import { savedSearches } from "./searches.mjs";
 import { workflows } from "./workflows.mjs";
 import { letters } from "./letters.mjs";
+import { calendarService } from "./calendar.mjs";
 import { outbound } from "./outbound.mjs";
 import { documentText } from "./pdf.mjs";
 import { chatArchive } from "./chats.mjs";
@@ -203,23 +204,101 @@ export function mailGateway(
       peek: (id) => queue.peek(id),
     },
     saved: copy,
-    async content(id, a, { folder, epoch, uid, part }) {
-      const near = !part && copy.body(id, folder, epoch, uid);
-      if (near) return near;
-      if (a.kind === "imap")
-        return socket(a, null, {
-          folderOp: true,
-          kind: "body",
-          folder,
-          epoch,
-          message: uid,
-          part,
-        });
-      const op = { epoch, message: uid, ...(part ? { part } : {}) };
-      await ensureToken(id, a);
-      return a.token ? webContent(a, op, send) : socket(a, null, op);
-    },
+    content: messageOf,
   });
+  async function messageOf(id, a, { folder, epoch, uid, part }) {
+    const near = !part && copy.body(id, folder, epoch, uid);
+    if (near) return near;
+    if (a.kind === "imap")
+      return socket(a, null, {
+        folderOp: true,
+        kind: "body",
+        folder,
+        epoch,
+        message: uid,
+        part,
+      });
+    const op = { epoch, message: uid, ...(part ? { part } : {}) };
+    await ensureToken(id, a);
+    return a.token ? webContent(a, op, send) : socket(a, null, op);
+  }
+  /** The person has written to them, or keeps them as a contact. */
+  async function knownPerson(id, address) {
+    const who = String(address ?? "").toLowerCase();
+    const a = accounts.get(id);
+    if (!who || !a) return false;
+    const all = [...accounts];
+    if (all.some(([, x]) => x.address.toLowerCase() === who)) return true;
+    if (
+      all.some(
+        ([key, x]) =>
+          x.kind === "smtp" &&
+          queue.peek(key).contacts.some((c) => c.toLowerCase() === who),
+      ) ||
+      (sessions.feature("contacts", id) ?? []).some((c) => c.address === who)
+    )
+      return true;
+    const key = id + "|" + who,
+      kept = writtenTo.get(key);
+    if (kept && (kept.yes || kept.at > Date.now() - 3600000)) return kept.yes;
+    const wrote = (found) =>
+      !!found?.rows?.some((m) =>
+        m.rcpt?.some((x) => x.address?.toLowerCase() === who),
+      );
+    const filters = { person: who };
+    const ask = (op) => socket(a, null, { ...op, folderOp: true });
+    let yes = false;
+    try {
+      const all = copy.folders(id)?.folders ?? (await ask({ kind: "folders" }));
+      const sent = all.find((f) => f.role === "sent" && !f.closed);
+      if (sent)
+        yes =
+          wrote(await copy.find(id, sent.path, { filters })) ||
+          // The copy may not have everything yet.
+          wrote(await ask({ kind: "view", folder: sent.path, filters }));
+    } catch {
+      return false;
+    }
+    if (writtenTo.size > 2000) writtenTo.clear();
+    writtenTo.set(key, { yes, at: Date.now() });
+    return yes;
+  }
+  const writtenTo = new Map();
+  const calendar = manual
+    ? calendarService({
+        store: sessions,
+        accounts,
+        queue: () => queue,
+        send,
+        known: knownPerson,
+        async read(id, a, b) {
+          const place = { folder: b.folder, epoch: b.epoch, uid: b.message };
+          if (
+            [b.folder, b.epoch, b.message].some(
+              (x) => typeof x !== "string" || !x || x.length > 700,
+            )
+          )
+            throw Error("invalid");
+          const body = await messageOf(id, a, place);
+          if (b.text) return { text: body.runs.map((r) => r.text).join("") };
+          const file = body.files.find((f) =>
+            b.part ? f.id === b.part && f.calendar : f.calendar,
+          );
+          // Copies saved by an earlier version do not say which file it is.
+          const part =
+            file?.id ??
+            body.files.find((f) => /\.ics$/i.test(f.name))?.id ??
+            b.part;
+          if (!part) throw Error("empty");
+          const { data, name } = await messageOf(id, a, { ...place, part });
+          return {
+            file: Buffer.from(data, "base64").toString("utf8"),
+            name,
+            from: body.fromAddress,
+          };
+        },
+      })
+    : undefined;
   const mcp = mcpService(sessions, tools, accounts);
   const links = toolLinks({
     store: sessions,
@@ -258,6 +337,8 @@ export function mailGateway(
     if (accounts.get(id) !== a || expired(a)) throw Error("expired");
     const snap = cache.commit(id, previous, data);
     if (manual) arrivals.capture(id, a, previous, snap, syncPreference(id));
+    if (manual && a.kind === "imap")
+      await calendar.receive(id, a, previous, snap).catch(() => {});
     syncErrors.delete(id);
     a.at = snap.at;
     a.delta = snap.delta;
@@ -337,7 +418,10 @@ export function mailGateway(
       locks.delete(source.id);
     }
   });
-  const deliveries = setInterval(() => void queue.tick().catch(() => {}), 1000);
+  const deliveries = setInterval(() => {
+    void queue.tick().catch(() => {});
+    calendar?.tick();
+  }, 1000);
   deliveries.unref();
   const remembered = !!(
     config.ICLARE_CACHE_PATH && config.ICLARE_CACHE_PATH !== ":memory:"
@@ -543,6 +627,7 @@ export function mailGateway(
                         "/api/mail/tools",
                         "/api/mail/contacts",
                         "/api/mail/links",
+                        "/api/mail/calendar",
                       ].includes(u.pathname)
                     ? 160000
                     : 8192)
@@ -590,6 +675,15 @@ export function mailGateway(
     }
     if (u.pathname === "/api/mail/letters" && manual)
       return result(personal.run(b));
+    if (u.pathname === "/api/mail/calendar" && manual)
+      try {
+        return result(await calendar.run(b));
+      } catch (e) {
+        // A mail server that fails keeps its own words.
+        if (/^[a-z]{2,20}$/.test(e.message) && !e.code)
+          throw Error("calendar:" + e.message);
+        throw e;
+      }
     if (u.pathname === "/api/mail/mcp" && manual) return result(mcp.admin(b));
     if (u.pathname === "/api/mail/links" && manual)
       return result(await links.admin(b));
@@ -759,6 +853,7 @@ export function mailGateway(
       tools.drop(b.id);
       queue.drop(b.id);
       personal.drop(b.id);
+      calendar?.drop(b.id);
       cache.drop("agent:" + b.id);
       cache.drop(b.id);
       sessions.forget(b.id);
@@ -1143,6 +1238,8 @@ export function mailGateway(
         copy.soon(id, b.id ? 15000 : 1000);
         if (b.id && manual)
           void flows.receive(id, account, previous, snap).catch(() => {});
+        if (b.id && manual && account.kind === "imap")
+          void calendar.receive(id, account, previous, snap).catch(() => {});
         if (b.id && (!manual || !flows.paused(id)))
           void replies.receive(id, account, previous, snap).catch(() => {});
         if (account.kind === "imap" && account.remember)
@@ -1244,7 +1341,7 @@ export function mailGateway(
                       "endpoint",
                       "config",
                     ].includes(e.message) ||
-                    /^(?:ai|link):[a-z]{2,20}$/.test(e.message)
+                    /^(?:ai|link|calendar):[a-z]{2,20}$/.test(e.message)
                   ? e.message
                   : "connection";
         return result({ error: code }, code === "limited" ? 429 : 400);

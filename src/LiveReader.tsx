@@ -35,6 +35,7 @@ import {
   PanelsTopLeft,
 } from "lucide-react";
 import { MailFrame } from "./MailFrame";
+import { DateChip, InviteCard } from "./AgendaMail";
 import { PlainMail } from "./MailLinks";
 export type Content = {
   imageKey?: string;
@@ -54,6 +55,8 @@ export type Content = {
     id: string;
     size: number;
     eml?: boolean;
+    /** An invitation to a meeting. */
+    calendar?: boolean;
     /** Its name inside the message, when the text shows it. */
     cid?: string;
   }[];
@@ -350,6 +353,15 @@ export function LiveReader({
       );
     }
   }
+  const invite = body?.files.find((f) => f.calendar);
+  const place = {
+    account: selected.a.id,
+    folder: folders.page ? folders.folder : "INBOX",
+    epoch: selected.epoch,
+    message: selected.id,
+    subject: selected.subject,
+    sender: selected.sender ?? body?.fromAddress ?? "",
+  };
   const designed = !plain && !!body?.html;
   // A picture that the text already shows is not listed again below.
   const inside = (body?.files ?? []).filter(
@@ -862,6 +874,17 @@ export function LiveReader({
               <Attention from={selected.from} proof={attention.proof} tr={tr} />
             )}
           </div>
+          {restore &&
+            (invite ? (
+              <InviteCard tr={tr} place={place} part={invite.id} />
+            ) : (
+              <DateChip
+                tr={tr}
+                place={place}
+                text={bodyText}
+                date={selected.date}
+              />
+            ))}
           {designed ? (
             <MailFrame
               html={body.html!}
